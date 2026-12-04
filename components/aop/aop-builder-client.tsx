@@ -215,6 +215,24 @@ export default function AopBuilderClient({
         />
       </div>
 
+      {(() => {
+        const g = totals.growth;
+        const stance =
+          g < 5 ? { k: "Conservative", c: "#1C3687", bg: "rgba(28,54,135,0.08)", d: "A steady, renewals-led plan with low delivery risk." }
+          : g <= 18 ? { k: "Moderate", c: "#00875a", bg: "rgba(0,135,90,0.08)", d: "A balanced plan — renewals plus measured new business." }
+          : { k: "Aggressive", c: "#ED1B2F", bg: "rgba(237,27,47,0.08)", d: "A stretch plan — heavy dependence on new business & pipeline conversion." };
+        return (
+          <div className="rounded-xl border px-4 py-2.5 flex items-center gap-3" style={{ background: stance.bg, borderColor: `${stance.c}33` }}>
+            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md text-white" style={{ background: stance.c }}>
+              {stance.k} plan
+            </span>
+            <span className="text-[12px] text-ink-muted">
+              {stance.d} <span className="text-ink-subtle">({totals.growth >= 0 ? "+" : ""}{totals.growth.toFixed(1)}% vs {basisYear})</span>
+            </span>
+          </div>
+        );
+      })()}
+
       <Card>
         <CardHeader
           title={`${verticalName} — Client Plan`}

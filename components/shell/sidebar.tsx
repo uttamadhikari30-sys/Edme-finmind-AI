@@ -34,6 +34,7 @@ const NAV: NavItem[] = [
   { id: "reconciliation", label: "Reconciliation", href: "/reconciliation", icon: "🔗", section: "FINANCE DESK" },
   { id: "chart-of-accounts", label: "Chart of Accounts", href: "/chart-of-accounts", icon: "📂", section: "FINANCE DESK" },
   { id: "insurance-market", label: "Insurance Market", href: "/insurance-market", icon: "🏛", section: "INTELLIGENCE" },
+  { id: "market-opportunity", label: "Market Opportunity", href: "/market-opportunity", icon: "🚀", section: "INTELLIGENCE" },
   { id: "board-reports", label: "Board Reports", href: "/board-reports", icon: "📑", section: "INTELLIGENCE" },
   { id: "users", label: "Users & Roles", href: "/users", icon: "👤", section: "ADMIN" },
   { id: "business-units", label: "Business Verticals", href: "/business-units", icon: "🏢", section: "ADMIN" },

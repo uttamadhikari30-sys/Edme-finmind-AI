@@ -88,6 +88,12 @@ const FALLBACK_INSIGHTS: Record<string, any[]> = {
     { icon: "⚠️", tone: "warn", title: "Win-back lost book", body: "Lost clients carried real brokerage. Assign owners to the top lapsed accounts for a win-back push." },
     { icon: "💡", tone: "good", title: "New-addition momentum", body: "Document what won the new accounts and replicate the pitch across the vertical." },
   ],
+  "market-opportunity": [
+    { icon: "🎯", tone: "opportunity", title: "Specialty first", body: "Specialty/parametric carries the highest brokerage %. Launch 2–3 reinsurer-backed lines to lift blended margin." },
+    { icon: "⚠️", tone: "warn", title: "Hedge the commission caps", body: "IRDAI caps hit motor/health. Move mix toward fee, subscription and embedded where caps don't bite." },
+    { icon: "💡", tone: "good", title: "AI lowers cost-to-serve", body: "Automate onboarding, monitoring and claim intake; keep people on approvals to cut cost per policy 20–30%." },
+    { icon: "🎯", tone: "opportunity", title: "Embedded scale", body: "SME & marketplace embedded covers scale via APIs with low acquisition cost — target one anchor partner per quarter." },
+  ],
   "debtors-payables": [
     { icon: "⚠️", tone: "warn", title: "Chase 90+ first", body: "90+ day receivables are the highest write-off risk. Escalate those to the RI/Corporate lead this week." },
     { icon: "💰", tone: "cash", title: "DSO discipline", body: "Every 5 days of DSO reduction frees working capital. Target < 45 days across Corporate and RI books." },
