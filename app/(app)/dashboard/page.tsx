@@ -178,15 +178,16 @@ export default async function DashboardPage({
   const ytdNet = monthly.reduce((s: number, m: any) => s + m.net_income, 0);
   const ytdMargin = ytdRev > 0 ? (ytdNet / ytdRev) * 100 : 0;
   const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
-  // Top scroller = YTD figures
+  // Top scroller = YTD figures (shows whenever YTD data exists, even if the
+  // current month has no postings yet).
   const tickerItems: TickerItem[] =
-    revenue > 0
+    ytdRev > 0
       ? [
           { label: "YTD Revenue", value: L(ytdRev) },
           { label: "YTD EBITDA", value: L(ytdNet), delta: `${ytdMargin.toFixed(1)}%`, up: ytdMargin >= 20 },
           { label: "YTD Margin", value: `${ytdMargin.toFixed(1)}%`, delta: "mgn", up: ytdMargin >= 20 },
           { label: "YTD PAT (Est.)", value: L(ytdNet > 0 ? ytdNet * 0.75 : ytdNet) },
-          { label: "Rev / HC", value: L(revPerHc) },
+          { label: "Rev / HC", value: L(headcount > 0 ? ytdRev / headcount : 0) },
           { label: "Headcount", value: `${headcount}` },
         ]
       : [];
