@@ -3,19 +3,13 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import BoardPackClient, { type DeckData } from "@/components/aop/board-pack-client";
-import { computeFinancials, type Opening } from "@/lib/aop-financials";
+import { computeFinancials, DEFAULT_OPENING, OPENING_KEYS, type Opening } from "@/lib/aop-financials";
 
 export const dynamic = "force-dynamic";
 
 const PLAN_FY = "FY 2027-28";
 const BASIS_FY = "FY 2026-27";
 const CONV = 60;
-
-const DEFAULT_OPENING: Opening = {
-  cash: 0, receivables: 0, other_current_assets: 0, fixed_assets_net: 0,
-  payables: 0, other_current_liabilities: 0, share_capital: 0, reserves: 0,
-  receivable_days: 45, payable_days: 30, depreciation_annual: 0, tax_rate: 25, capex_annual: 0,
-};
 
 export default async function BoardPackPage() {
   await requireUser();
@@ -75,7 +69,8 @@ export default async function BoardPackPage() {
     verticals: verticals.length,
   };
 
-  const opening: Opening = ob ? ({ ...(ob as any) } as Opening) : DEFAULT_OPENING;
+  const opening: Opening = { ...DEFAULT_OPENING };
+  if (ob) OPENING_KEYS.forEach((k) => { const v = (ob as any)[k]; if (v != null) (opening as any)[k] = Number(v); });
   let bhCost = 0, overhead = 0;
   (costs ?? []).forEach((c: any) => {
     const amt = Number(c.amount) || 0;
@@ -90,7 +85,7 @@ export default async function BoardPackPage() {
     status: ((ver as any)?.status as string) || "draft",
     totals,
     verticals,
-    pl: { revenue: fin.pl.revenue, ebitda: fin.pl.ebitda, ebitdaMargin: fin.pl.ebitdaMargin, depreciation: fin.pl.depreciation, ebit: fin.pl.ebit, tax: fin.pl.tax, pat: fin.pl.pat, patMargin: fin.pl.patMargin },
+    pl: { revenue: fin.pl.revenue, ebitda: fin.pl.ebitda, ebitdaMargin: fin.pl.ebitdaMargin, depreciation: fin.pl.depreciation, ebit: fin.pl.ebit, tax: fin.pl.totalTax, pat: fin.pl.pat, patMargin: fin.pl.patMargin },
     bs: { totalAssets: fin.bs.totalAssets, cash: fin.bs.cash, receivables: fin.bs.receivables, fixedAssets: fin.bs.fixedAssets, payables: fin.bs.payables, equity: fin.bs.shareCapital + fin.bs.reserves, check: fin.bs.check },
     cf: { operatingCF: fin.cf.operatingCF, investingCF: fin.cf.investingCF, netCash: fin.cf.netCash, closingCash: fin.cf.closingCash },
     hasFinancials: tot.brokerage > 0 && (opening.share_capital > 0 || opening.cash > 0 || opening.reserves > 0),

@@ -1,8 +1,11 @@
-// AOP Financials engine — turns the frozen AOP (revenue + cost) plus an
-// opening balance sheet into a full P&L, Balance Sheet and Cash Flow, with a
-// month-on-month phasing. Pure functions, usable on server or client.
+// AOP Financials engine — turns the frozen AOP (revenue + cost) plus an opening
+// balance sheet and a set of supporting schedules (commission, VPB, lease,
+// deferred tax, dividend) into a full Ind-AS P&L, Balance Sheet and Cash Flow,
+// phased month-on-month. Double-entry consistent: the balance check ties to the
+// opening imbalance only. Pure functions, usable on server or client.
 
 export type Opening = {
+  // Opening balance sheet (₹, absolute)
   cash: number;
   receivables: number;
   other_current_assets: number;
@@ -11,168 +14,196 @@ export type Opening = {
   other_current_liabilities: number;
   share_capital: number;
   reserves: number;
+  // Assumptions
   receivable_days: number;
   payable_days: number;
   depreciation_annual: number;
   tax_rate: number; // %
   capex_annual: number;
+  // Supporting schedules
+  commission_pct: number; // fees & commission as % of revenue
+  vpb_pct: number; // variable pay bonus as % of revenue
+  lease_liability_opening: number;
+  lease_interest_rate: number; // %
+  lease_repayment_annual: number;
+  deferred_tax_annual: number; // deferred tax expense for the year
+  deferred_tax_asset_opening: number;
+  dividend_annual: number;
+  goodwill: number;
+  financial_assets_nc: number; // non-current financial assets / investments
+  investments_current: number;
 };
 
-export type AopInputs = {
-  revenue: number; // committed brokerage (annual)
-  bhCost: number; // hiring + direct (annual)
-  overhead: number; // mid + back office (annual)
+export type AopInputs = { revenue: number; bhCost: number; overhead: number };
+
+export const DEFAULT_OPENING: Opening = {
+  cash: 0, receivables: 0, other_current_assets: 0, fixed_assets_net: 0,
+  payables: 0, other_current_liabilities: 0, share_capital: 0, reserves: 0,
+  receivable_days: 45, payable_days: 30, depreciation_annual: 0, tax_rate: 25, capex_annual: 0,
+  commission_pct: 0, vpb_pct: 0,
+  lease_liability_opening: 0, lease_interest_rate: 9, lease_repayment_annual: 0,
+  deferred_tax_annual: 0, deferred_tax_asset_opening: 0,
+  dividend_annual: 0, goodwill: 0, financial_assets_nc: 0, investments_current: 0,
 };
+
+export const OPENING_KEYS: (keyof Opening)[] = Object.keys(DEFAULT_OPENING) as (keyof Opening)[];
 
 export type PL = {
-  revenue: number;
-  bhCost: number;
-  overhead: number;
-  totalOpex: number;
-  ebitda: number;
-  depreciation: number;
-  ebit: number;
-  tax: number;
-  pat: number;
-  ebitdaMargin: number;
-  patMargin: number;
+  revenue: number; commission: number; employee: number; other: number; totalExpenses: number;
+  ebitda: number; depreciation: number; financeCost: number; ebit: number;
+  currentTax: number; deferredTax: number; totalTax: number; pat: number;
+  ebitdaMargin: number; patMargin: number;
+  bhCost: number; overhead: number; vpb: number;
 };
 
 export type BS = {
-  cash: number;
-  receivables: number;
-  otherCA: number;
-  fixedAssets: number;
+  fixedAssets: number; financialAssetsNC: number; goodwill: number; deferredTaxAsset: number; totalNCA: number;
+  investments: number; receivables: number; cash: number; otherCA: number; totalCA: number;
   totalAssets: number;
-  payables: number;
-  otherCL: number;
-  shareCapital: number;
-  reserves: number;
-  totalEquityLiab: number;
-  check: number; // assets − (equity+liab); ≈ opening imbalance
+  shareCapital: number; reserves: number; totalEquity: number;
+  leaseNonCurrent: number; totalNCL: number;
+  leaseCurrent: number; payables: number; otherCL: number; vpbProvision: number; totalCL: number;
+  totalEquityLiab: number; check: number;
 };
 
 export type CF = {
-  pat: number;
-  depreciation: number;
-  deltaReceivables: number;
-  deltaPayables: number;
-  deltaOtherCA: number;
-  deltaOtherCL: number;
-  operatingCF: number;
-  capex: number;
-  investingCF: number;
-  financingCF: number;
-  netCash: number;
-  openingCash: number;
-  closingCash: number;
+  pbt: number; depreciation: number; financeCost: number; deltaReceivables: number; deltaPayables: number; deltaVpb: number;
+  operatingCF: number; currentTax: number; investingCF: number; leaseRepayment: number; dividend: number; financingCF: number;
+  netCash: number; openingCash: number; closingCash: number;
 };
 
 export type MonthRow = {
   label: string;
-  revenue: number;
-  opex: number;
-  ebitda: number;
-  depreciation: number;
-  ebit: number;
-  tax: number;
-  pat: number;
-  cumPat: number;
-  cash: number; // running cash estimate
+  revenue: number; commission: number; employee: number; other: number; totalExpenses: number;
+  ebitda: number; depreciation: number; financeCost: number; pbt: number;
+  currentTax: number; deferredTax: number; pat: number; cumPat: number; cash: number;
 };
 
 export type Financials = { pl: PL; bs: BS; cf: CF; monthly: MonthRow[]; openingImbalance: number };
 
 const FY_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 
-export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[], year = 2027): Financials {
-  const revenue = aop.revenue;
-  const totalOpex = aop.bhCost + aop.overhead;
-  const ebitda = revenue - totalOpex;
-  const depreciation = o.depreciation_annual;
-  const ebit = ebitda - depreciation;
-  const tax = ebit > 0 ? (ebit * o.tax_rate) / 100 : 0;
-  const pat = ebit - tax;
-
-  const pl: PL = {
-    revenue, bhCost: aop.bhCost, overhead: aop.overhead, totalOpex,
-    ebitda, depreciation, ebit, tax, pat,
-    ebitdaMargin: revenue > 0 ? (ebitda / revenue) * 100 : 0,
-    patMargin: revenue > 0 ? (pat / revenue) * 100 : 0,
-  };
-
-  // Closing balance sheet
-  const receivablesCl = (revenue * o.receivable_days) / 365;
-  const payablesCl = (totalOpex * o.payable_days) / 365;
-  const fixedCl = o.fixed_assets_net + o.capex_annual - depreciation;
-  const otherCACl = o.other_current_assets;
-  const otherCLCl = o.other_current_liabilities;
-  const reservesCl = o.reserves + pat;
-  const shareCapitalCl = o.share_capital;
-
-  // Cash flow → closing cash
-  const deltaReceivables = receivablesCl - o.receivables;
-  const deltaPayables = payablesCl - o.payables;
-  const deltaOtherCA = otherCACl - o.other_current_assets;
-  const deltaOtherCL = otherCLCl - o.other_current_liabilities;
-  const operatingCF = pat + depreciation - deltaReceivables - deltaOtherCA + deltaPayables + deltaOtherCL;
-  const capex = o.capex_annual;
-  const investingCF = -capex;
-  const financingCF = 0;
-  const netCash = operatingCF + investingCF + financingCF;
-  const closingCash = o.cash + netCash;
-
-  const totalAssets = closingCash + receivablesCl + otherCACl + fixedCl;
-  const totalEquityLiab = payablesCl + otherCLCl + shareCapitalCl + reservesCl;
-
-  const bs: BS = {
-    cash: closingCash, receivables: receivablesCl, otherCA: otherCACl, fixedAssets: fixedCl,
-    totalAssets,
-    payables: payablesCl, otherCL: otherCLCl, shareCapital: shareCapitalCl, reserves: reservesCl,
-    totalEquityLiab,
-    check: totalAssets - totalEquityLiab,
-  };
-
-  const cf: CF = {
-    pat, depreciation, deltaReceivables, deltaPayables, deltaOtherCA, deltaOtherCL,
-    operatingCF, capex, investingCF, financingCF, netCash,
-    openingCash: o.cash, closingCash,
-  };
-
-  // Monthly phasing
-  const w = normalizeWeights(weights);
-  let cumPat = 0;
-  let runCash = o.cash;
-  const cashPerPat = netCash; // approx: distribute net cash by PAT weight
-  const totalPat = pat || 1;
-  const monthly: MonthRow[] = FY_MONTHS.map((m, i) => {
-    const rev = revenue * w[i];
-    const opx = totalOpex * w[i];
-    const dep = depreciation / 12;
-    const eb = rev - opx;
-    const ebt = eb - dep;
-    const tx = ebt > 0 ? (ebt * o.tax_rate) / 100 : 0;
-    const p = ebt - tx;
-    cumPat += p;
-    runCash += cashPerPat * (p / totalPat);
-    const yr = i >= 9 ? year + 1 : year; // Jan–Mar fall in the next calendar year
-    return {
-      label: `${m} ${yr}`,
-      revenue: rev, opex: opx, ebitda: eb, depreciation: dep, ebit: ebt, tax: tx, pat: p,
-      cumPat, cash: runCash,
-    };
-  });
-
-  const openingImbalance =
-    (o.cash + o.receivables + o.other_current_assets + o.fixed_assets_net) -
-    (o.payables + o.other_current_liabilities + o.share_capital + o.reserves);
-
-  return { pl, bs, cf, monthly, openingImbalance };
-}
-
 function normalizeWeights(weights?: number[]): number[] {
   if (!weights || weights.length !== 12) return new Array(12).fill(1 / 12);
   const sum = weights.reduce((s, x) => s + (x || 0), 0);
   if (sum <= 0) return new Array(12).fill(1 / 12);
   return weights.map((x) => (x || 0) / sum);
+}
+
+export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[], year = 2027): Financials {
+  const w = normalizeWeights(weights);
+  const revenue = aop.revenue;
+  const commission = (revenue * o.commission_pct) / 100;
+  const vpb = (revenue * o.vpb_pct) / 100;
+  const employee = aop.bhCost + vpb; // hiring/direct + variable pay
+  const other = aop.overhead;
+  const totalExpenses = commission + employee + other;
+  const ebitda = revenue - totalExpenses;
+  const depreciation = o.depreciation_annual;
+  const financeCost = (o.lease_liability_opening * o.lease_interest_rate) / 100;
+  const ebit = ebitda - depreciation - financeCost; // profit before tax
+  const currentTax = ebit > 0 ? (ebit * o.tax_rate) / 100 : 0;
+  const deferredTax = o.deferred_tax_annual;
+  const totalTax = currentTax + deferredTax;
+  const pat = ebit - totalTax;
+  const dividend = o.dividend_annual;
+
+  const pl: PL = {
+    revenue, commission, employee, other, totalExpenses, ebitda, depreciation, financeCost, ebit,
+    currentTax, deferredTax, totalTax, pat,
+    ebitdaMargin: revenue > 0 ? (ebitda / revenue) * 100 : 0,
+    patMargin: revenue > 0 ? (pat / revenue) * 100 : 0,
+    bhCost: aop.bhCost, overhead: aop.overhead, vpb,
+  };
+
+  // Closing balance sheet
+  const receivablesCl = (revenue * o.receivable_days) / 365;
+  const payablesCl = (totalExpenses * o.payable_days) / 365;
+  const fixedCl = o.fixed_assets_net + o.capex_annual - depreciation;
+  const leaseClosing = o.lease_liability_opening + financeCost - o.lease_repayment_annual;
+  const leaseCurrent = Math.max(0, Math.min(o.lease_repayment_annual, leaseClosing));
+  const leaseNonCurrent = Math.max(0, leaseClosing - leaseCurrent);
+  const vpbProvision = vpb; // accrued, unpaid
+  const deferredTaxAsset = o.deferred_tax_asset_opening - deferredTax;
+  const reservesCl = o.reserves + pat - dividend;
+
+  // Cash flow → closing cash
+  const deltaReceivables = receivablesCl - o.receivables;
+  const deltaPayables = payablesCl - o.payables;
+  const deltaVpb = vpbProvision - 0;
+  const operatingCF = ebit + depreciation + financeCost - deltaReceivables + deltaPayables + deltaVpb - currentTax;
+  const investingCF = -o.capex_annual;
+  const financingCF = -o.lease_repayment_annual - dividend;
+  const netCash = operatingCF + investingCF + financingCF;
+  const closingCash = o.cash + netCash;
+
+  const totalNCA = fixedCl + o.financial_assets_nc + o.goodwill + deferredTaxAsset;
+  const totalCA = o.investments_current + receivablesCl + closingCash + o.other_current_assets;
+  const totalAssets = totalNCA + totalCA;
+  const totalEquity = o.share_capital + reservesCl;
+  const totalNCL = leaseNonCurrent;
+  const totalCL = leaseCurrent + payablesCl + o.other_current_liabilities + vpbProvision;
+  const totalEquityLiab = totalEquity + totalNCL + totalCL;
+
+  const bs: BS = {
+    fixedAssets: fixedCl, financialAssetsNC: o.financial_assets_nc, goodwill: o.goodwill, deferredTaxAsset, totalNCA,
+    investments: o.investments_current, receivables: receivablesCl, cash: closingCash, otherCA: o.other_current_assets, totalCA,
+    totalAssets,
+    shareCapital: o.share_capital, reserves: reservesCl, totalEquity,
+    leaseNonCurrent, totalNCL,
+    leaseCurrent, payables: payablesCl, otherCL: o.other_current_liabilities, vpbProvision, totalCL,
+    totalEquityLiab, check: totalAssets - totalEquityLiab,
+  };
+
+  const cf: CF = {
+    pbt: ebit, depreciation, financeCost, deltaReceivables, deltaPayables, deltaVpb,
+    operatingCF, currentTax, investingCF, leaseRepayment: o.lease_repayment_annual, dividend, financingCF,
+    netCash, openingCash: o.cash, closingCash,
+  };
+
+  // Monthly phasing
+  let cumPat = 0;
+  let runCash = o.cash;
+  let prevRecv = o.receivables;
+  let prevPay = o.payables;
+  let prevVpbProv = 0;
+  const monthly: MonthRow[] = FY_MONTHS.map((mm, i) => {
+    const rev = revenue * w[i];
+    const comm = commission * w[i];
+    const vpbM = vpb * w[i];
+    const emp = aop.bhCost * w[i] + vpbM;
+    const oth = other * w[i];
+    const texp = comm + emp + oth;
+    const eb = rev - texp;
+    const dep = depreciation / 12;
+    const fc = financeCost / 12;
+    const pbtM = eb - dep - fc;
+    const ctax = pbtM > 0 ? (pbtM * o.tax_rate) / 100 : 0;
+    const dtax = deferredTax / 12;
+    const patM = pbtM - ctax - dtax;
+    cumPat += patM;
+    // monthly cash build
+    const recvM = o.receivables + (receivablesCl - o.receivables) * ((i + 1) / 12);
+    const payM = o.payables + (payablesCl - o.payables) * ((i + 1) / 12);
+    const vpbProvM = vpbProvision * ((i + 1) / 12);
+    const dRecv = recvM - prevRecv, dPay = payM - prevPay, dVpbM = vpbProvM - prevVpbProv;
+    const opCF = pbtM + dep + fc - dRecv + dPay + dVpbM - ctax;
+    const invCF = -o.capex_annual / 12;
+    const finCF = -o.lease_repayment_annual / 12 - dividend / 12;
+    runCash += opCF + invCF + finCF;
+    prevRecv = recvM; prevPay = payM; prevVpbProv = vpbProvM;
+    const yr = i >= 9 ? year + 1 : year;
+    return {
+      label: `${mm} ${yr}`,
+      revenue: rev, commission: comm, employee: emp, other: oth, totalExpenses: texp,
+      ebitda: eb, depreciation: dep, financeCost: fc, pbt: pbtM,
+      currentTax: ctax, deferredTax: dtax, pat: patM, cumPat, cash: runCash,
+    };
+  });
+
+  const openingImbalance =
+    (o.cash + o.receivables + o.other_current_assets + o.fixed_assets_net + o.goodwill + o.financial_assets_nc + o.investments_current + o.deferred_tax_asset_opening) -
+    (o.payables + o.other_current_liabilities + o.share_capital + o.reserves + o.lease_liability_opening);
+
+  return { pl, bs, cf, monthly, openingImbalance };
 }

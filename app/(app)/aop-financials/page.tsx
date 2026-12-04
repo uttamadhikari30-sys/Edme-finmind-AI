@@ -3,18 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import FinancialsClient from "@/components/aop/financials-client";
-import type { Opening } from "@/lib/aop-financials";
+import { DEFAULT_OPENING, OPENING_KEYS, type Opening } from "@/lib/aop-financials";
 
 export const dynamic = "force-dynamic";
 
 const PLAN_FY = "FY 2027-28";
 const CONV_THRESHOLD = 60;
-
-const DEFAULT_OPENING: Opening = {
-  cash: 0, receivables: 0, other_current_assets: 0, fixed_assets_net: 0,
-  payables: 0, other_current_liabilities: 0, share_capital: 0, reserves: 0,
-  receivable_days: 45, payable_days: 30, depreciation_annual: 0, tax_rate: 25, capex_annual: 0,
-};
 
 export default async function AopFinancialsPage() {
   await requireUser();
@@ -65,19 +59,8 @@ export default async function AopFinancialsPage() {
     .eq("org_id", orgId)
     .eq("fiscal_year", PLAN_FY)
     .maybeSingle();
-  const opening: Opening = ob
-    ? {
-        cash: Number((ob as any).cash), receivables: Number((ob as any).receivables),
-        other_current_assets: Number((ob as any).other_current_assets),
-        fixed_assets_net: Number((ob as any).fixed_assets_net),
-        payables: Number((ob as any).payables),
-        other_current_liabilities: Number((ob as any).other_current_liabilities),
-        share_capital: Number((ob as any).share_capital), reserves: Number((ob as any).reserves),
-        receivable_days: Number((ob as any).receivable_days), payable_days: Number((ob as any).payable_days),
-        depreciation_annual: Number((ob as any).depreciation_annual), tax_rate: Number((ob as any).tax_rate),
-        capex_annual: Number((ob as any).capex_annual),
-      }
-    : DEFAULT_OPENING;
+  const opening: Opening = { ...DEFAULT_OPENING };
+  if (ob) OPENING_KEYS.forEach((k) => { const v = (ob as any)[k]; if (v != null) (opening as any)[k] = Number(v); });
 
   // Monthly phasing weights derived from this year's actual revenue pattern (fallback equal)
   const { data: monthly } = await supabase.rpc("fn_monthly_pl", { p_org_id: orgId });

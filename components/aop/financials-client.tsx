@@ -7,13 +7,18 @@ import EngineStatementTable from "@/components/aop/engine-statement-table";
 
 const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
 
-const OPENING_FIELDS: { key: keyof Opening; label: string; group: "asset" | "liab" | "assum"; suffix?: string }[] = [
+const OPENING_FIELDS: { key: keyof Opening; label: string; group: "asset" | "liab" | "assum" | "sched"; suffix?: string }[] = [
   { key: "cash", label: "Cash & bank", group: "asset" },
   { key: "receivables", label: "Receivables (Debtors)", group: "asset" },
   { key: "other_current_assets", label: "Other current assets", group: "asset" },
   { key: "fixed_assets_net", label: "Fixed assets (net)", group: "asset" },
+  { key: "financial_assets_nc", label: "Financial assets (non-current)", group: "asset" },
+  { key: "goodwill", label: "Goodwill", group: "asset" },
+  { key: "investments_current", label: "Investments (current)", group: "asset" },
+  { key: "deferred_tax_asset_opening", label: "Deferred tax asset", group: "asset" },
   { key: "payables", label: "Payables (Creditors)", group: "liab" },
   { key: "other_current_liabilities", label: "Other current liabilities", group: "liab" },
+  { key: "lease_liability_opening", label: "Lease liability", group: "liab" },
   { key: "share_capital", label: "Share capital", group: "liab" },
   { key: "reserves", label: "Reserves & surplus", group: "liab" },
   { key: "receivable_days", label: "Receivable days (DSO)", group: "assum", suffix: "days" },
@@ -21,6 +26,13 @@ const OPENING_FIELDS: { key: keyof Opening; label: string; group: "asset" | "lia
   { key: "depreciation_annual", label: "Depreciation (annual)", group: "assum" },
   { key: "capex_annual", label: "Capex (annual)", group: "assum" },
   { key: "tax_rate", label: "Tax rate", group: "assum", suffix: "%" },
+  // Supporting schedules
+  { key: "commission_pct", label: "Fees & commission", group: "sched", suffix: "% rev" },
+  { key: "vpb_pct", label: "VPB (variable pay)", group: "sched", suffix: "% rev" },
+  { key: "lease_interest_rate", label: "Lease interest rate", group: "sched", suffix: "%" },
+  { key: "lease_repayment_annual", label: "Lease repayment (annual)", group: "sched" },
+  { key: "deferred_tax_annual", label: "Deferred tax (annual)", group: "sched" },
+  { key: "dividend_annual", label: "Dividend (annual)", group: "sched" },
 ];
 
 export default function FinancialsClient({
@@ -71,6 +83,7 @@ export default function FinancialsClient({
   const assets = OPENING_FIELDS.filter((f) => f.group === "asset");
   const liabs = OPENING_FIELDS.filter((f) => f.group === "liab");
   const assums = OPENING_FIELDS.filter((f) => f.group === "assum");
+  const sched = OPENING_FIELDS.filter((f) => f.group === "sched");
 
   return (
     <div className="space-y-4">
@@ -123,10 +136,11 @@ export default function FinancialsClient({
           )}
         />
         <CardBody>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
             <OpeningGroup title="Opening Assets" fields={assets} o={o} set={set} canEdit={canEdit} numInp={numInp} />
             <OpeningGroup title="Opening Equity & Liabilities" fields={liabs} o={o} set={set} canEdit={canEdit} numInp={numInp} />
             <OpeningGroup title="Assumptions" fields={assums} o={o} set={set} canEdit={canEdit} numInp={numInp} />
+            <OpeningGroup title="Schedules" fields={sched} o={o} set={set} canEdit={canEdit} numInp={numInp} />
           </div>
           {Math.abs(fin.openingImbalance) >= 1 && (
             <p className="text-[11px] text-edred mt-3">
@@ -148,7 +162,7 @@ export default function FinancialsClient({
             ["EBITDA", fin.pl.ebitda, "green", true],
             ["Depreciation", -fin.pl.depreciation, "red"],
             ["EBIT", fin.pl.ebit, "navy", true],
-            [`Tax (${o.tax_rate}%)`, -fin.pl.tax, "red"],
+            [`Tax`, -fin.pl.totalTax, "red"],
             ["PAT", fin.pl.pat, "purple", true],
           ]} />
           <Statement title="Balance Sheet (Closing)" rows={[
@@ -164,7 +178,7 @@ export default function FinancialsClient({
             ["Total Equity + Liab.", fin.bs.totalEquityLiab, "green", true],
           ]} />
           <Statement title="Cash Flow" rows={[
-            ["PAT", fin.cf.pat, "navy"],
+            ["Profit before tax", fin.cf.pbt, "navy"],
             ["+ Depreciation", fin.cf.depreciation, "green"],
             ["Operating Cash Flow", fin.cf.operatingCF, "navy", true],
             ["− Capex (Investing)", fin.cf.investingCF, "red"],

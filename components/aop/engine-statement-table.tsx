@@ -4,151 +4,157 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import type { Financials, Opening } from "@/lib/aop-financials";
 
 const MONTH_LABELS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
-const Lk = (v: number) => (v === 0 ? "—" : `${v < 0 ? "−" : ""}₹${(Math.abs(v) / 1e5).toFixed(1)}`);
+const Lk = (v: number) => (Math.abs(v) < 1 ? "—" : `${v < 0 ? "−" : ""}₹${(Math.abs(v) / 1e5).toFixed(1)}`);
 const LkT = (v: number) => `${v < 0 ? "−" : ""}₹${(Math.abs(v) / 1e5).toFixed(2)} L`;
 
 type Line = { name: string; monthly: number[]; isTotal?: boolean; indent?: boolean; fy?: "sum" | "last" | "first" };
 type Section = { label: string; lines: Line[] };
 
-function sum(a: number[]) { return a.reduce((s, x) => s + x, 0); }
-function cum(a: number[], i: number) { return a.slice(0, i + 1).reduce((s, x) => s + x, 0); }
-
 const Z = new Array(12).fill(0);
 const neg = (a: number[]) => a.map((x) => -x);
 const add = (...arrs: number[][]) => Z.map((_, i) => arrs.reduce((s, a) => s + (a[i] || 0), 0));
+function sum(a: number[]) { return a.reduce((s, x) => s + x, 0); }
+// linear ramp from opening to year-end across the 12 months (month-end i)
+const lerp = (open: number, close: number) => Z.map((_, i) => open + (close - open) * ((i + 1) / 12));
 
-// Build the sectioned monthly line items in the Ind-AS statement format used in
-// the Edme Excel workbook. Lines the engine computes are populated; schedule-fed
-// lines (deferred tax, lease, goodwill, finance cost, etc.) show as nil for now.
+// Build the sectioned monthly line items in the Ind-AS format of the Edme Excel
+// workbook, mapped from the engine output (incl. commission, VPB, lease, deferred
+// tax and dividend schedules). Unmodeled lines remain nil.
 function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening): Section[] {
   const m = fin.monthly;
-  const rev = m.map((x) => x.revenue);
-  const opex = m.map((x) => x.opex);
-  const dep = m.map((x) => x.depreciation);
-  const pat = m.map((x) => x.pat);
-  const ebitda = m.map((x) => x.ebitda);
-  const ebit = m.map((x) => x.ebit);
-  const tax = m.map((x) => x.tax);
-  const bhShare = fin.pl.totalOpex > 0 ? fin.pl.bhCost / fin.pl.totalOpex : 0;
-  const bh = opex.map((x) => x * bhShare);
-  const ovh = opex.map((x, i) => x - bh[i]);
 
   if (view === "pl") {
     return [
       { label: "Revenue", lines: [
-        { name: "Revenue from operations", monthly: rev, indent: true },
-        { name: "Total Revenue", monthly: rev, isTotal: true },
+        { name: "Revenue from operations", monthly: m.map((x) => x.revenue), indent: true },
+        { name: "Total Revenue", monthly: m.map((x) => x.revenue), isTotal: true },
       ] },
       { label: "Expenses", lines: [
-        { name: "(a) Fees and commission expense", monthly: Z, indent: true },
-        { name: "(b) Employee benefits expenses", monthly: neg(bh), indent: true },
-        { name: "(d) Other expenses", monthly: neg(ovh), indent: true },
-        { name: "Total Expenses", monthly: neg(opex), isTotal: true },
+        { name: "(a) Fees and commission expense", monthly: neg(m.map((x) => x.commission)), indent: true },
+        { name: "(b) Employee benefits expenses", monthly: neg(m.map((x) => x.employee)), indent: true },
+        { name: "(d) Other expenses", monthly: neg(m.map((x) => x.other)), indent: true },
+        { name: "Total Expenses", monthly: neg(m.map((x) => x.totalExpenses)), isTotal: true },
       ] },
       { label: "Earnings", lines: [
-        { name: "EIBTA (EBITDA)", monthly: ebitda, isTotal: true },
+        { name: "EIBTA (EBITDA)", monthly: m.map((x) => x.ebitda), isTotal: true },
         { name: "Other income", monthly: Z, indent: true },
-        { name: "Depreciation and amortisation", monthly: neg(dep), indent: true },
-        { name: "Finance cost (lease liabilities)", monthly: Z, indent: true },
-        { name: "Profit / (Loss) before tax", monthly: ebit, isTotal: true },
+        { name: "Depreciation and amortisation", monthly: neg(m.map((x) => x.depreciation)), indent: true },
+        { name: "Finance cost (lease liabilities)", monthly: neg(m.map((x) => x.financeCost)), indent: true },
+        { name: "Profit / (Loss) before tax", monthly: m.map((x) => x.pbt), isTotal: true },
       ] },
       { label: "Tax", lines: [
-        { name: "(a) Current tax", monthly: neg(tax), indent: true },
-        { name: "(b) Deferred tax (net)", monthly: Z, indent: true },
-        { name: "Total Tax", monthly: neg(tax), isTotal: true },
-        { name: "Profit / (Loss) after tax", monthly: pat, isTotal: true },
+        { name: "(a) Current tax", monthly: neg(m.map((x) => x.currentTax)), indent: true },
+        { name: "(b) Deferred tax (net)", monthly: neg(m.map((x) => x.deferredTax)), indent: true },
+        { name: "Total Tax", monthly: neg(m.map((x) => x.currentTax + x.deferredTax)), isTotal: true },
+        { name: "Profit / (Loss) after tax", monthly: m.map((x) => x.pat), isTotal: true },
       ] },
     ];
   }
 
-  // Shared working-capital build (used by BS snapshots and CFS flows)
-  const recvYE = fin.bs.receivables, payYE = fin.bs.payables;
-  const annualRev = sum(rev) || 1, annualOpex = sum(opex) || 1;
-  const recvM = m.map((_, i) => (cum(rev, i) / annualRev) * recvYE);
-  const payM = m.map((_, i) => (cum(opex, i) / annualOpex) * payYE);
-  const capexM = m.map(() => o.capex_annual / 12);
-
-  if (view === "cfs") {
-    const dRecv = recvM.map((v, i) => v - (i === 0 ? o.receivables : recvM[i - 1]));
-    const dPay = payM.map((v, i) => v - (i === 0 ? o.payables : payM[i - 1]));
-    const opBeforeWC = add(ebit, dep);
-    const cashFromOps = m.map((_, i) => opBeforeWC[i] - dRecv[i] + dPay[i]);
-    const netOps = m.map((_, i) => cashFromOps[i] - tax[i]);
-    const netInv = neg(capexM);
-    const netChange = add(netOps, netInv);
-    const closing = m.map((x) => x.cash);
-    const opening = closing.map((v, i) => (i === 0 ? o.cash : closing[i - 1]));
-    return [
-      { label: "(A) Cash flow from operating activities", lines: [
-        { name: "Profit before tax", monthly: ebit, indent: true },
-        { name: "Add: Depreciation and amortisation", monthly: dep, indent: true },
-        { name: "Finance cost / interest (non-cash adj.)", monthly: Z, indent: true },
-        { name: "Operating profit before working-capital changes", monthly: opBeforeWC, isTotal: true },
-        { name: "(Increase) / Decrease in trade receivables", monthly: neg(dRecv), indent: true },
-        { name: "Increase / (Decrease) in trade payables", monthly: dPay, indent: true },
-        { name: "Cash generated from operations", monthly: cashFromOps, isTotal: true },
-        { name: "Income taxes paid", monthly: neg(tax), indent: true },
-        { name: "Net cash from operating activities", monthly: netOps, isTotal: true },
-      ] },
-      { label: "(B) Cash flow from investing activities", lines: [
-        { name: "Purchase of property, plant & equipment", monthly: netInv, indent: true },
-        { name: "Net cash used in investing activities", monthly: netInv, isTotal: true },
-      ] },
-      { label: "(C) Cash flow from financing activities", lines: [
-        { name: "Repayment of lease liability / dividend", monthly: Z, indent: true },
-        { name: "Net cash from financing activities", monthly: Z, isTotal: true },
-      ] },
-      { label: "Net change in cash", lines: [
-        { name: "Net increase / (decrease) in cash", monthly: netChange, isTotal: true },
-        { name: "Opening cash & equivalents", monthly: opening, indent: true, fy: "first" },
-        { name: "Closing cash & equivalents", monthly: closing, isTotal: true, fy: "last" },
-      ] },
-    ];
-  }
-
-  // Balance Sheet — Ind-AS structure, month-end closing snapshots
+  // Monthly balance-sheet snapshots (linear to year-end; cash & reserves exact)
   const cashM = m.map((x) => x.cash);
-  const fixedM = m.map((_, i) => o.fixed_assets_net + (o.capex_annual - o.depreciation_annual) * ((i + 1) / 12));
-  const ocaM = m.map(() => o.other_current_assets);
-  const oclM = m.map(() => o.other_current_liabilities);
-  const scM = m.map(() => o.share_capital);
-  const resM = m.map((x) => o.reserves + x.cumPat);
-  const totalNCA = fixedM;
-  const totalCA = add(recvM, cashM, ocaM);
-  const totalAssets = add(totalNCA, totalCA);
-  const totalEquity = add(scM, resM);
-  const totalCL = add(payM, oclM);
-  const totalEqLiab = add(totalEquity, totalCL);
-  const check = m.map((_, i) => totalAssets[i] - totalEqLiab[i]);
+  const recvM = lerp(o.receivables, fin.bs.receivables);
+  const payM = lerp(o.payables, fin.bs.payables);
+  const fixedM = lerp(o.fixed_assets_net, fin.bs.fixedAssets);
+  const dtaM = lerp(o.deferred_tax_asset_opening, fin.bs.deferredTaxAsset);
+  const resYE = lerp(o.reserves, fin.bs.reserves);
+  const vpbProvM = lerp(0, fin.bs.vpbProvision);
+  const leaseCurrM = lerp(0, fin.bs.leaseCurrent);
+  const leaseNCM = lerp(o.lease_liability_opening, fin.bs.leaseNonCurrent);
+  const finAssetsM = Z.map(() => fin.bs.financialAssetsNC);
+  const goodwillM = Z.map(() => fin.bs.goodwill);
+  const invM = Z.map(() => fin.bs.investments);
+  const ocaM = Z.map(() => fin.bs.otherCA);
+  const oclM = Z.map(() => fin.bs.otherCL);
+  const scM = Z.map(() => fin.bs.shareCapital);
+
+  if (view === "bs") {
+    const totalNCA = add(fixedM, finAssetsM, goodwillM, dtaM);
+    const totalCA = add(invM, recvM, cashM, ocaM);
+    const totalAssets = add(totalNCA, totalCA);
+    const totalEquity = add(scM, resYE);
+    const totalCL = add(leaseCurrM, payM, oclM, vpbProvM);
+    const totalEqLiab = add(totalEquity, leaseNCM, totalCL);
+    const check = Z.map((_, i) => totalAssets[i] - totalEqLiab[i]);
+    return [
+      { label: "Assets — Non-current", lines: [
+        { name: "(a) Fixed assets (net)", monthly: fixedM, indent: true },
+        { name: "(b) Financial assets (non-current)", monthly: finAssetsM, indent: true },
+        { name: "(c) Goodwill", monthly: goodwillM, indent: true },
+        { name: "(d) Deferred tax assets (net)", monthly: dtaM, indent: true },
+        { name: "Total Non-Current Assets", monthly: totalNCA, isTotal: true },
+      ] },
+      { label: "Assets — Current", lines: [
+        { name: "(i) Investments", monthly: invM, indent: true },
+        { name: "(ii) Trade and other receivables", monthly: recvM, indent: true },
+        { name: "(iii) Cash and cash equivalents", monthly: cashM, indent: true },
+        { name: "(b) Other current assets", monthly: ocaM, indent: true },
+        { name: "Total Current Assets", monthly: totalCA, isTotal: true },
+        { name: "Total Assets", monthly: totalAssets, isTotal: true },
+      ] },
+      { label: "Equity", lines: [
+        { name: "(a) Equity share capital", monthly: scM, indent: true },
+        { name: "(b) Other equity (reserves)", monthly: resYE, indent: true },
+        { name: "Total Equity", monthly: totalEquity, isTotal: true },
+      ] },
+      { label: "Liabilities", lines: [
+        { name: "Lease liabilities (non-current)", monthly: leaseNCM, indent: true },
+        { name: "Lease liabilities (current)", monthly: leaseCurrM, indent: true },
+        { name: "Trade and other payables", monthly: payM, indent: true },
+        { name: "Other current liabilities", monthly: oclM, indent: true },
+        { name: "Short-term provisions (VPB)", monthly: vpbProvM, indent: true },
+        { name: "Total Current Liabilities", monthly: totalCL, isTotal: true },
+        { name: "Total Equity and Liabilities", monthly: totalEqLiab, isTotal: true },
+        { name: "Check (Assets − Equity & Liab.)", monthly: check, indent: true },
+      ] },
+    ];
+  }
+
+  // Cash flow — monthly flows
+  const pbt = m.map((x) => x.pbt);
+  const dep = m.map((x) => x.depreciation);
+  const fc = m.map((x) => x.financeCost);
+  const ctax = m.map((x) => x.currentTax);
+  const dRecv = recvM.map((v, i) => v - (i === 0 ? o.receivables : recvM[i - 1]));
+  const dPay = payM.map((v, i) => v - (i === 0 ? o.payables : payM[i - 1]));
+  const dVpb = vpbProvM.map((v, i) => v - (i === 0 ? 0 : vpbProvM[i - 1]));
+  const opBeforeWC = add(pbt, dep, fc);
+  const cashFromOps = Z.map((_, i) => opBeforeWC[i] - dRecv[i] + dPay[i] + dVpb[i]);
+  const netOps = Z.map((_, i) => cashFromOps[i] - ctax[i]);
+  const capexM = Z.map(() => o.capex_annual / 12);
+  const netInv = neg(capexM);
+  const repayM = Z.map(() => o.lease_repayment_annual / 12);
+  const divM = Z.map(() => o.dividend_annual / 12);
+  const netFin = Z.map((_, i) => -repayM[i] - divM[i]);
+  const netChange = add(netOps, netInv, netFin);
+  const closing = cashM;
+  const opening = closing.map((v, i) => (i === 0 ? o.cash : closing[i - 1]));
   return [
-    { label: "Assets — Non-current", lines: [
-      { name: "(a) Fixed assets (net)", monthly: fixedM, indent: true },
-      { name: "(b) Financial assets (non-current)", monthly: Z, indent: true },
-      { name: "(c) Goodwill", monthly: Z, indent: true },
-      { name: "(d) Deferred tax assets (net)", monthly: Z, indent: true },
-      { name: "Total Non-Current Assets", monthly: totalNCA, isTotal: true },
+    { label: "(A) Cash flow from operating activities", lines: [
+      { name: "Profit before tax", monthly: pbt, indent: true },
+      { name: "Add: Depreciation and amortisation", monthly: dep, indent: true },
+      { name: "Add: Finance cost (lease interest)", monthly: fc, indent: true },
+      { name: "Operating profit before working-capital changes", monthly: opBeforeWC, isTotal: true },
+      { name: "(Increase) / Decrease in trade receivables", monthly: neg(dRecv), indent: true },
+      { name: "Increase / (Decrease) in trade payables", monthly: dPay, indent: true },
+      { name: "Increase in provisions (VPB)", monthly: dVpb, indent: true },
+      { name: "Cash generated from operations", monthly: cashFromOps, isTotal: true },
+      { name: "Income taxes paid", monthly: neg(ctax), indent: true },
+      { name: "Net cash from operating activities", monthly: netOps, isTotal: true },
     ] },
-    { label: "Assets — Current", lines: [
-      { name: "(i) Investments", monthly: Z, indent: true },
-      { name: "(ii) Trade and other receivables", monthly: recvM, indent: true },
-      { name: "(iii) Cash and cash equivalents", monthly: cashM, indent: true },
-      { name: "(b) Other current assets", monthly: ocaM, indent: true },
-      { name: "Total Current Assets", monthly: totalCA, isTotal: true },
-      { name: "Total Assets", monthly: totalAssets, isTotal: true },
+    { label: "(B) Cash flow from investing activities", lines: [
+      { name: "Purchase of property, plant & equipment", monthly: netInv, indent: true },
+      { name: "Net cash used in investing activities", monthly: netInv, isTotal: true },
     ] },
-    { label: "Equity", lines: [
-      { name: "(a) Equity share capital", monthly: scM, indent: true },
-      { name: "(b) Other equity (reserves)", monthly: resM, indent: true },
-      { name: "Total Equity", monthly: totalEquity, isTotal: true },
+    { label: "(C) Cash flow from financing activities", lines: [
+      { name: "Repayment of lease liability", monthly: neg(repayM), indent: true },
+      { name: "Payment of dividend", monthly: neg(divM), indent: true },
+      { name: "Net cash used in financing activities", monthly: netFin, isTotal: true },
     ] },
-    { label: "Liabilities", lines: [
-      { name: "Non-current (lease, acquisition, provisions)", monthly: Z, indent: true },
-      { name: "(i) Lease liabilities (current)", monthly: Z, indent: true },
-      { name: "(ii) Trade and other payables", monthly: payM, indent: true },
-      { name: "(b) Other current liabilities", monthly: oclM, indent: true },
-      { name: "Total Current Liabilities", monthly: totalCL, isTotal: true },
-      { name: "Total Equity and Liabilities", monthly: totalEqLiab, isTotal: true },
-      { name: "Check (Assets − Equity & Liab.)", monthly: check, indent: true },
+    { label: "Net change in cash", lines: [
+      { name: "Net increase / (decrease) in cash", monthly: netChange, isTotal: true },
+      { name: "Opening cash & equivalents", monthly: opening, indent: true, fy: "first" },
+      { name: "Closing cash & equivalents", monthly: closing, isTotal: true, fy: "last" },
     ] },
   ];
 }
@@ -173,9 +179,7 @@ export default function EngineStatementTable({
               </tr>
             </thead>
             <tbody>
-              {sections.map((sec) => (
-                <StatementSection key={sec.label} sec={sec} view={view} />
-              ))}
+              {sections.map((sec) => <StatementSection key={sec.label} sec={sec} view={view} />)}
             </tbody>
           </table>
         </div>
@@ -191,7 +195,6 @@ function StatementSection({ sec, view }: { sec: Section; view: string }) {
         <td colSpan={14} className="bg-navy-50 text-[10.5px] font-bold uppercase tracking-[1.5px] text-navy py-2">{sec.label}</td>
       </tr>
       {sec.lines.map((ln) => {
-        // Balance-sheet lines are point-in-time (year-end); flows sum across months.
         const mode = ln.fy ?? (view === "bs" ? "last" : "sum");
         const fyTotal = mode === "last" ? ln.monthly[ln.monthly.length - 1] : mode === "first" ? ln.monthly[0] : sum(ln.monthly);
         return (

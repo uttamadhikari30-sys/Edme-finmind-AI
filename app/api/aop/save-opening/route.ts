@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { OPENING_KEYS } from "@/lib/aop-financials";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,11 +12,7 @@ export const dynamic = "force-dynamic";
  * Finance saves the opening balance sheet + assumptions used to auto-generate
  * the AOP financial statements. Business Heads cannot edit this.
  */
-const FIELDS = [
-  "cash", "receivables", "other_current_assets", "fixed_assets_net",
-  "payables", "other_current_liabilities", "share_capital", "reserves",
-  "receivable_days", "payable_days", "depreciation_annual", "tax_rate", "capex_annual",
-];
+const FIELDS = OPENING_KEYS as string[];
 
 export async function POST(req: NextRequest) {
   const supabase = createClient();
