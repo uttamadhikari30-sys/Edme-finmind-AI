@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,6 +68,16 @@ export async function POST(req: NextRequest) {
     .select("id, name")
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await logAudit(supabase, {
+    orgId,
+    user,
+    role,
+    action: "client.add",
+    entity: "clients",
+    summary: `Added client "${(created as any).name}"`,
+    metadata: { client_id: (created as any).id, name: (created as any).name, business_unit_id: buId },
+  });
 
   return NextResponse.json({ ok: true, id: (created as any).id, name: (created as any).name, created: true });
 }

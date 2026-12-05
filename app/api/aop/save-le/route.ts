@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,5 +80,15 @@ export async function POST(req: NextRequest) {
     (s, r) => s + ((r.premium + (r.pipeline * r.conversion_pct) / 100) * r.brokerage_pct) / 100,
     0
   );
+  await logAudit(supabase, {
+    orgId,
+    user,
+    role,
+    action: "aop.save_le",
+    entity: "le_forecast_lines",
+    summary: `Saved Latest Estimate (${rows.length} lines) for ${fy}`,
+    metadata: { fiscal_year: fy, business_unit_id: buId, lines: rows.length, le_future_revenue: leRevenue },
+  });
+
   return NextResponse.json({ ok: true, lines: rows.length, le_future_revenue: leRevenue });
 }

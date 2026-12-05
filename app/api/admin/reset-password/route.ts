@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
   // Target must be a member of the caller's org
   const { data: target } = await supabase
     .from("org_members")
-    .select("user_id")
+    .select("user_id, full_name")
     .eq("org_id", callerMember.org_id)
     .eq("user_id", userId)
     .maybeSingle();
@@ -73,6 +74,16 @@ export async function POST(req: NextRequest) {
     const t = await res.text();
     return NextResponse.json({ error: `Reset failed: ${t.slice(0, 200)}` }, { status: 500 });
   }
+
+  await logAudit(supabase, {
+    orgId: callerMember.org_id,
+    user: caller,
+    role: callerMember.role,
+    action: "user.reset_password",
+    entity: "auth.users",
+    summary: `Reset password for ${(target as any).full_name || "a workspace member"}`,
+    metadata: { target_user_id: userId, target_name: (target as any).full_name ?? null },
+  });
 
   return NextResponse.json({ ok: true, password: newPassword });
 }

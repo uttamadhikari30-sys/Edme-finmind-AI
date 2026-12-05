@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { OPENING_KEYS } from "@/lib/aop-financials";
+import { logAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,6 +61,16 @@ export async function POST(req: NextRequest) {
       .insert({ org_id: orgId, fiscal_year: fy, ...patch });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  await logAudit(supabase, {
+    orgId,
+    user,
+    role,
+    action: "aop.save_opening",
+    entity: "aop_opening_balances",
+    summary: `Saved opening balances & assumptions for ${fy}`,
+    metadata: { fiscal_year: fy },
+  });
 
   return NextResponse.json({ ok: true });
 }

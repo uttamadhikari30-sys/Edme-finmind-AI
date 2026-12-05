@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -107,6 +108,16 @@ export async function POST(req: NextRequest) {
   const plannedBrokerage = rows
     .filter((r) => r.basis === "renewal" || r.conversion_pct >= 60)
     .reduce((s, r) => s + (r.planned_premium * r.brokerage_pct) / 100, 0);
+
+  await logAudit(supabase, {
+    orgId,
+    user,
+    role,
+    action: "aop.save_plan",
+    entity: "aop_plan_lines",
+    summary: `Saved AOP revenue plan (${rows.length} lines) for ${fy}`,
+    metadata: { fiscal_year: fy, business_unit_id: buId, lines: rows.length, planned_brokerage: plannedBrokerage },
+  });
 
   return NextResponse.json({ ok: true, lines: rows.length, planned_brokerage: plannedBrokerage });
 }

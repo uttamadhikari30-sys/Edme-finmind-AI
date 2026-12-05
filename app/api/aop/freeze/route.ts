@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,6 +70,17 @@ export async function POST(req: NextRequest) {
       .insert({ org_id: orgId, fiscal_year: fy, ...patch });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  const verb = action === "freeze" ? "Froze" : action === "approve" ? "Approved" : "Reopened";
+  await logAudit(supabase, {
+    orgId,
+    user,
+    role,
+    action: `aop.${action}`,
+    entity: "aop_versions",
+    summary: `${verb} AOP ${fy}`,
+    metadata: { fiscal_year: fy, status },
+  });
 
   return NextResponse.json({ ok: true, status });
 }

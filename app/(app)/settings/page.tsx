@@ -2,6 +2,11 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import PageHeader from "@/components/ui/page-header";
+import AuditTrail, { type AuditRow } from "@/components/settings/audit-trail";
+
+export const dynamic = "force-dynamic";
+
+const ADMIN_ROLES = ["owner", "cfo", "ceo"];
 
 export default async function SettingsPage() {
   const user = await requireUser();
@@ -13,6 +18,19 @@ export default async function SettingsPage() {
     .single();
 
   const org = membership?.organizations as any;
+  const role = (membership?.role as string | undefined)?.toLowerCase();
+  const isAdmin = !!role && ADMIN_ROLES.includes(role);
+
+  let auditRows: AuditRow[] = [];
+  if (isAdmin && membership?.org_id) {
+    const { data } = await supabase
+      .from("audit_log")
+      .select("id, created_at, actor_email, actor_name, actor_role, action, entity, summary, metadata")
+      .eq("org_id", membership.org_id)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    auditRows = (data as AuditRow[]) ?? [];
+  }
 
   return (
     <>
@@ -38,6 +56,21 @@ export default async function SettingsPage() {
           </CardBody>
         </Card>
       </div>
+
+      {isAdmin ? (
+        <div className="mt-4">
+          <AuditTrail rows={auditRows} />
+        </div>
+      ) : (
+        <Card className="mt-4">
+          <CardHeader title="Audit Trail" tag={{ label: "Admins only", tone: "navy" }} />
+          <CardBody>
+            <p className="text-sm text-ink-muted">
+              The audit trail records who changed what across the workspace. It is visible to Owner, CFO and CEO roles.
+            </p>
+          </CardBody>
+        </Card>
+      )}
 
       <Card className="mt-4">
         <CardHeader title="Coming soon" tag={{ label: "Roadmap", tone: "purple" }} />

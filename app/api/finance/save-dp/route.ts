@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +31,13 @@ export async function POST(req: NextRequest) {
     if (!it.id) return NextResponse.json({ error: "id required" }, { status: 400 });
     const { error } = await supabase.from("debtor_payable").delete().eq("org_id", orgId).eq("id", it.id);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    await logAudit(supabase, {
+      orgId, user, role,
+      action: "dp.delete",
+      entity: "debtor_payable",
+      summary: `Deleted a ${it.kind === "payable" ? "payable" : "debtor"}${it.party ? `: ${it.party}` : ""}`,
+      metadata: { id: it.id, kind: it.kind ?? null, party: it.party ?? null },
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -55,9 +63,23 @@ export async function POST(req: NextRequest) {
   if (it.id) {
     const { error } = await supabase.from("debtor_payable").update(row).eq("org_id", orgId).eq("id", it.id);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    await logAudit(supabase, {
+      orgId, user, role,
+      action: "dp.update",
+      entity: "debtor_payable",
+      summary: `Updated ${row.kind} ${row.party} (${status})`,
+      metadata: { id: it.id, kind: row.kind, party: row.party, amount, collected, status },
+    });
     return NextResponse.json({ ok: true, id: it.id });
   }
   const { data, error } = await supabase.from("debtor_payable").insert(row).select("id").single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  await logAudit(supabase, {
+    orgId, user, role,
+    action: "dp.create",
+    entity: "debtor_payable",
+    summary: `Added ${row.kind} ${row.party} (${status})`,
+    metadata: { id: (data as any).id, kind: row.kind, party: row.party, amount, collected, status },
+  });
   return NextResponse.json({ ok: true, id: (data as any).id });
 }

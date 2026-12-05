@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { sendTempPasswordEmail } from "@/lib/email/send-temp-password";
+import { logAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -155,6 +156,16 @@ export async function POST(req: NextRequest) {
     tempPassword,
     loginUrl,
     createdBy: caller.email ?? null,
+  });
+
+  await logAudit(supabase, {
+    orgId: callerMember.org_id,
+    user: caller,
+    role: callerMember.role,
+    action: "user.create",
+    entity: "org_members",
+    summary: `Created ${role} user ${email}${fullName ? ` (${fullName})` : ""}`,
+    metadata: { email, full_name: fullName, role, business_unit_id: buId, new_user_id: newUserId, email_sent: emailResult.sent },
   });
 
   return NextResponse.json({
