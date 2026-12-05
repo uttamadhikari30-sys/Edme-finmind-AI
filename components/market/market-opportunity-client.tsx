@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 
 // Company base — FY 2026-27 actual brokerage revenue (₹ Cr). Planning anchor
@@ -72,6 +72,32 @@ const SEGMENTS: Segment[] = [
   { name: "Semiconductor & Deep-Tech Fabs", white: true, scope: "Construction, equipment-breakdown & business-interruption cover for India's new fabs & deep-tech plants.", pool: 900, brokPct: 16, costPct: 49, stance: "Conservative", trend: "India Semiconductor Mission is funding fabs & ATMP plants; ultra-specialist risk with no local capability.",
     strategy: { beachhead: "Fab / ATMP / deep-tech manufacturing projects under the Semiconductor Mission.", channel: "Direct enterprise + global specialty-market placement.", product: "CAR/EAR, high-value equipment breakdown, BI and contamination cover.", pricing: "Large-programme brokerage; multi-year construction-to-operation cover.", partners: "Fab developers, equipment OEMs, global specialty reinsurers, lenders.", moat: "Specialist semiconductor risk-engineering + global capacity access first in India.", moves: ["Build a high-tech manufacturing risk desk.", "Win a fab/ATMP construction placement.", "Secure global specialty capacity lines."], kpis: ["Projects placed", "Sum insured", "Capacity secured"] } },
 ];
+
+// Extra, punchier strategy layer per segment — the bold bet, the urgency and
+// the concrete win condition. Surfaced in the go-to-market modal to make the
+// playbook more impactful. (Planning narrative, not advice.)
+const PLAYBOOK_EXTRA: Record<string, { bigBet: string; whyNow: string; win: string }> = {
+  "Creator Economy": { bigBet: "Become the default insurer embedded in every creator payout in India.", whyNow: "Monetised creators are doubling; none have income or scam protection built for them yet.", win: "1 anchor payout/MCN platform live + 25k creators insured in 12 months." },
+  "Gig & Platform Workers": { bigBet: "Own the active-worker insurance rail that every delivery & mobility platform plugs into.", whyNow: "Platforms face rising pressure (and regulation) to protect gig workers now.", win: "1 platform MOU with auto-enrol + weekly API billing live in 12 months." },
+  "EV & Rooftop Solar": { bigBet: "Attach cover to every EV and solar asset at the point of sale before rivals wake up.", whyNow: "EV + rooftop-solar sales are compounding; warranty/parametric cover is still an afterthought.", win: "2 OEM/EPC POS tie-ups + a live generation-shortfall parametric in 12 months." },
+  "SME Embedded": { bigBet: "Be the drop-in insurance API inside India's SME software stack.", whyNow: "ONDC + vertical SaaS are racing to monetise their SME base — insurance is the obvious attach.", win: "3 anchor platforms live with in-journey cover + revenue-share in 12 months." },
+  "Specialty / Parametric": { bigBet: "Run India's highest-brokerage specialty programmes end-to-end (Design/Run/Service).", whyNow: "Reinsurers want Indian parametric distribution; clean-data indices are finally available.", win: "1 flagship index programme + locked reinsurer capacity line in 12 months." },
+  "Distributor-AI": { bigBet: "Have the lowest cost-to-serve per policy in the market when commission caps bite.", whyNow: "IRDAI commission caps will crush high-cost distributors — tech-led survives.", win: "Sub-broker cohort onboarded + cost-per-policy halved in 12 months." },
+  "Cyber & UPI Scam": { bigBet: "Pay India's UPI-fraud victims within 24 hours — a national-scale land-grab at the payment layer.", whyNow: "UPI fraud is at record highs and politically hot; first embedded payout wins the market.", win: "1 pay-app/neobank integration + fraud-scoring live in 12 months." },
+  "Senior & Elder Care": { bigBet: "Own the parent-cover relationship with India's NRI children paying from abroad.", whyNow: "Ageing India + NRI remittance-for-care is a fast, underserved wave.", win: "Eldercare subscription bundle + NRI campaign funnel live in 12 months." },
+  "Climate & Parametric Agri": { bigBet: "Settle farmer weather claims to UPI with zero surveyors, at FPO scale.", whyNow: "Weather volatility + government push make index cover inevitable — aggregators are forming now.", win: "2–3 FPO/agri-lender tie-ups + district indices live in 12 months." },
+  "Pet & Companion Animal": { bigBet: "Make lost-pet reunions the viral hook that sells mainstream pet cover.", whyNow: "Urban pet ownership is booming; attach via vets is wide open and high-margin.", win: "Vet-chain + pet-commerce attach + QR reunion live in 12 months." },
+  "Women & Femtech Health": { bigBet: "Become the life-stage insurer women actually trust, via femtech & employers.", whyNow: "Women's health is structurally under-insured; femtech gives trusted distribution now.", win: "1–2 femtech embeds + a fertility SKU + employer packs in 12 months." },
+  "Drone & Commercial UAV": { bigBet: "Be the specialist drone insurer in a near-empty, high-brokerage niche.", whyNow: "DGCA-regulated commercial drone ops are scaling with almost no tailored cover.", win: "OEM/training referrals + per-flight app cover live in 12 months." },
+  "Space & NewSpace": { bigBet: "Build India's first domestic space-insurance capability and own the category.", whyNow: "IN-SPACe opened space to private players — zero local broking capability exists yet.", win: "Space-risk desk + 2–3 funded NewSpace accounts placed in 12 months." },
+  "Mental Health & Wellness": { bigBet: "Make mental-health cover a standard, parity-compliant benefit employers buy.", whyNow: "Demand is exploding and IRDAI mandates parity — yet policies still exclude it.", win: "Employer EAP SKU + 1 teletherapy embed + counsellor network in 12 months." },
+  "Migrant & Blue-Collar": { bigBet: "Solve cross-state portability no one has cracked for 100M+ migrant workers.", whyNow: "A massive, mobile, uninsured workforce with rising employer & welfare-board mandates.", win: "2–3 large contractors sponsored + portability engine live in 12 months." },
+  "Green Hydrogen & BESS": { bigBet: "Be the lender-mandated broker on every green-hydrogen & grid-storage project.", whyNow: "National Green Hydrogen Mission + BESS boom = new-tech risk with no tailored cover.", win: "Green-tech risk desk + 2–3 project placements at financial close in 12 months." },
+  "Cold Chain & Perishables": { bigBet: "Turn IoT temperature data into instant, no-dispute spoilage payouts.", whyNow: "Cold chain is expanding fast (pharma, quick-commerce) while spoilage stays self-insured.", win: "1 cold-chain IoT integration + per-shipment cover + anchors in 12 months." },
+  "Study-Abroad & Edtech": { bigBet: "Capture the student at loan/application stage — before travel cover is even bought.", whyNow: "Record study-abroad outflow; tuition-loss & visa-refusal risk is completely uncovered.", win: "Top consultancies + loan NBFCs embedded + visa-refusal SKU in 12 months." },
+  "Esports & Gaming": { bigBet: "Be the first and only insurer of India's competitive gaming economy.", whyNow: "Prize pools, pro teams and events are scaling with no tailored insurance at all.", win: "1–2 flagship tournaments insured + streamer/gear packs in 12 months." },
+  "Semiconductor & Deep-Tech Fabs": { bigBet: "Build the specialist fab-risk desk that every Semiconductor Mission project must use.", whyNow: "India is funding fabs & ATMP plants now — ultra-specialist risk with no local capability.", win: "High-tech risk desk + 1 fab/ATMP placement + global capacity in 12 months." },
+};
 
 // Entry strategy presets. capture = default share of the pool pursued;
 // costMult scales cost-to-serve (buy share = spend more); years = time to scale.
@@ -233,7 +259,21 @@ const VIRAL: ViralProduct[] = [
 ];
 
 const Cr = (v: number) => `₹${v.toFixed(1)} Cr`;
+// Large-number variant with thousands separators (e.g. ₹44,300 Cr).
+const CrBig = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")} Cr`;
 const STANCE_COLOR: Record<string, string> = { Conservative: "#1C3687", Moderate: "#00875a", Aggressive: "#ED1B2F" };
+
+// P&L for one segment at a given capture % and cost multiplier.
+function segPnl(s: Segment, capturePct: number, costMult: number) {
+  const premium = (s.pool * capturePct) / 100;
+  const brokerage = (premium * s.brokPct) / 100;
+  const cost = (brokerage * s.costPct * costMult) / 100;
+  const profit = brokerage - cost;
+  const margin = brokerage > 0 ? (profit / brokerage) * 100 : 0;
+  return { premium, brokerage, cost, profit, margin };
+}
+
+const MAX_POOL = Math.max(...SEGMENTS.map((s) => s.pool));
 
 export default function MarketOpportunityClient() {
   const [scenario, setScenario] = useState<Stance>("Moderate");
@@ -243,6 +283,8 @@ export default function MarketOpportunityClient() {
   const [capturePct, setCapturePct] = useState(sc.capture);
   const [activeProduct, setActiveProduct] = useState<ViralProduct | null>(null);
   const [strategyOpen, setStrategyOpen] = useState(false);
+  const [onlyWhite, setOnlyWhite] = useState(false); // markets table filter
+  const [openRow, setOpenRow] = useState<string | null>(null); // expanded P&L row
 
   // Picking a strategy snaps the slider to that strategy's default capture.
   function pickScenario(k: Stance) {
@@ -256,14 +298,7 @@ export default function MarketOpportunityClient() {
   }
 
   // Selected segment P&L under the chosen strategy.
-  const calc = useMemo(() => {
-    const premium = (seg.pool * capturePct) / 100;
-    const brokerage = (premium * seg.brokPct) / 100;
-    const cost = (brokerage * seg.costPct * sc.costMult) / 100;
-    const profit = brokerage - cost;
-    const margin = brokerage > 0 ? (profit / brokerage) * 100 : 0;
-    return { premium, brokerage, cost, profit, margin };
-  }, [seg, capturePct, sc.costMult]);
+  const calc = useMemo(() => segPnl(seg, capturePct, sc.costMult), [seg, capturePct, sc.costMult]);
 
   // Company trajectory — where we land if we attack THIS market at this strategy.
   const traj = useMemo(() => {
@@ -273,22 +308,32 @@ export default function MarketOpportunityClient() {
     return { newBrokerage, newProfit, growthPct };
   }, [calc]);
 
-  // Full-portfolio ceiling — the whole target book run at this strategy's capture.
+  // Whole target book run at the CURRENT capture slider (auto-updates on drag).
   const portfolio = useMemo(() => {
-    let premium = 0, brokerage = 0, cost = 0;
+    let pool = 0, whitePool = 0, whiteCount = 0, premium = 0, brokerage = 0, cost = 0;
     for (const s of SEGMENTS) {
-      const p = (s.pool * sc.capture) / 100;
-      const b = (p * s.brokPct) / 100;
-      premium += p;
-      brokerage += b;
-      cost += (b * s.costPct * sc.costMult) / 100;
+      pool += s.pool;
+      if (s.white) { whitePool += s.pool; whiteCount++; }
+      const pl = segPnl(s, capturePct, sc.costMult);
+      premium += pl.premium;
+      brokerage += pl.brokerage;
+      cost += pl.cost;
     }
     const profit = brokerage - cost;
     const margin = brokerage > 0 ? (profit / brokerage) * 100 : 0;
     const combined = BASE_BROKERAGE_CR + brokerage;
     const multiple = combined / BASE_BROKERAGE_CR;
-    return { premium, brokerage, cost, profit, margin, combined, multiple };
-  }, [sc.capture, sc.costMult]);
+    return { pool, whitePool, whiteCount, premium, brokerage, cost, profit, margin, combined, multiple };
+  }, [capturePct, sc.costMult]);
+
+  // Rows for the markets table — each segment's P&L at the current strategy,
+  // ranked by addressable pool, optionally filtered to untapped (white-space).
+  const rows = useMemo(() => {
+    return SEGMENTS
+      .map((s, i) => ({ s, i, pnl: segPnl(s, capturePct, sc.costMult) }))
+      .filter((r) => (onlyWhite ? r.s.white : true))
+      .sort((a, b) => b.s.pool - a.s.pool);
+  }, [capturePct, sc.costMult, onlyWhite]);
 
   return (
     <div className="space-y-4">
@@ -322,7 +367,48 @@ export default function MarketOpportunityClient() {
         </CardBody>
       </Card>
 
-      {/* Future of insurance trends removed from here to keep the focus on strategy — kept below. */}
+      {/* Total market opportunity — slider-reactive overall P&L across all targets */}
+      <Card>
+        <CardHeader
+          title="Total Market Opportunity — all targets combined"
+          tag={{ label: `${scenario} · ${capturePct}%`, tone: scenario === "Aggressive" ? "red" : scenario === "Moderate" ? "green" : "navy" }}
+          right={<span className="text-[10.5px] text-ink-subtle">auto-updates with the capture slider</span>}
+        />
+        <CardBody>
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            <Tile label="Total addressable market" value={CrBig(portfolio.pool)} sub={`${SEGMENTS.length} target markets`} tone="navy" big />
+            <Tile label="Untapped market size" value={CrBig(portfolio.whitePool)} sub={`${portfolio.whiteCount} white-space markets`} tone="gold" big />
+            <Tile label="Premium at this capture" value={CrBig(portfolio.premium)} sub={`${capturePct}% of total pool`} tone="navy" big />
+            <Tile label="Brokerage scope" value={CrBig(portfolio.brokerage)} sub="revenue intermediated" tone="green" big />
+            <Tile label="Cost to serve" value={CrBig(portfolio.cost)} tone="red" big />
+            <Tile label="Profit" value={CrBig(portfolio.profit)} sub={`${portfolio.margin.toFixed(0)}% margin`} tone="gold" big />
+          </div>
+
+          {/* Where the whole company lands */}
+          <div className="mt-3 rounded-xl border border-navy/15 bg-navy/[0.03] p-3.5">
+            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">Where the company lands if we attack the whole book</div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+              <div>
+                <div className="text-[10px] text-ink-subtle font-semibold">Brokerage today</div>
+                <div className="font-mono text-[16px] font-bold text-ink">{Cr(BASE_BROKERAGE_CR)}</div>
+              </div>
+              <div className="text-center">
+                <div className="text-[18px]" style={{ color: sc.color }}>→</div>
+                <div className="text-[10px] font-bold" style={{ color: sc.color }}>+{CrBig(portfolio.brokerage)} · {portfolio.multiple.toFixed(1)}×</div>
+                <div className="text-[9.5px] text-ink-subtle">over ~{sc.years} yrs (phased)</div>
+              </div>
+              <div className="text-right">
+                <div className="text-[10px] text-ink-subtle font-semibold">Company brokerage after</div>
+                <div className="font-mono text-[18px] font-bold text-edgreen">{CrBig(portfolio.combined)}</div>
+              </div>
+            </div>
+            <Bar base={BASE_BROKERAGE_CR} add={portfolio.brokerage} color={sc.color} />
+          </div>
+          <p className="text-[11px] text-ink-muted mt-3 leading-snug">
+            Theoretical ceiling if every target is pursued at the current <b>{capturePct}%</b> capture — a planning upper bound, not a forecast. Drag the capture slider below (or switch strategy) and this overall P&L recomputes instantly. Realistically you phase into 2–4 markets at a time.
+          </p>
+        </CardBody>
+      </Card>
 
       {/* Target segment selector */}
       <Card>
@@ -410,19 +496,111 @@ export default function MarketOpportunityClient() {
         </CardBody>
       </Card>
 
-      {/* Full-portfolio ceiling */}
+      {/* Markets by size — premium, brokerage & per-market P&L (click to expand) */}
       <Card>
-        <CardHeader title="Full-book ceiling — all targets at this strategy" tag={{ label: `${scenario} · ${sc.capture}%`, tone: scenario === "Aggressive" ? "red" : scenario === "Moderate" ? "green" : "navy" }} />
+        <CardHeader
+          title="Markets by size — premium, brokerage & P&L"
+          tag={{ label: `${rows.length} shown`, tone: "navy" }}
+          right={
+            <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] font-semibold">
+              <button onClick={() => setOnlyWhite(false)} className={`px-2.5 py-1 transition ${!onlyWhite ? "bg-navy text-white" : "bg-white text-ink-muted hover:text-navy"}`}>All</button>
+              <button onClick={() => setOnlyWhite(true)} className={`px-2.5 py-1 transition ${onlyWhite ? "bg-edgreen text-white" : "bg-white text-ink-muted hover:text-edgreen"}`}>Untapped only</button>
+            </div>
+          }
+        />
         <CardBody>
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <Tile label="New premium" value={Cr(portfolio.premium)} tone="navy" />
-            <Tile label="New brokerage" value={Cr(portfolio.brokerage)} sub={`across ${SEGMENTS.length} targets`} tone="green" />
-            <Tile label="New cost to serve" value={Cr(portfolio.cost)} tone="red" />
-            <Tile label="New profit" value={Cr(portfolio.profit)} sub={`${portfolio.margin.toFixed(0)}% margin`} tone="gold" />
-            <Tile label="Company brokerage" value={Cr(portfolio.combined)} sub={`${portfolio.multiple.toFixed(1)}× today`} tone="navy" />
+          <div className="overflow-x-auto">
+            <table className="w-full text-[12px] border-collapse">
+              <thead>
+                <tr className="text-[9.5px] uppercase tracking-wider text-ink-subtle text-left border-b border-[var(--border)]">
+                  <th className="py-2 pr-3 font-bold">Market</th>
+                  <th className="py-2 pr-3 font-bold w-[22%]">Addressable pool</th>
+                  <th className="py-2 pr-3 font-bold text-right">Premium</th>
+                  <th className="py-2 pr-3 font-bold text-right">Brokerage</th>
+                  <th className="py-2 pr-3 font-bold text-right">Profit</th>
+                  <th className="py-2 pr-3 font-bold text-right">Margin</th>
+                  <th className="py-2 font-bold w-6"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ s, i, pnl }) => {
+                  const isOpen = openRow === s.name;
+                  return (
+                    <Fragment key={s.name}>
+                      <tr
+                        className="border-b border-[var(--border-2)] hover:bg-navy/[0.02] cursor-pointer align-middle"
+                        onClick={() => setOpenRow(isOpen ? null : s.name)}
+                      >
+                        <td className="py-2 pr-3">
+                          <div className="flex items-center gap-1.5">
+                            {s.white && <span className="w-1.5 h-1.5 rounded-full bg-edgreen flex-shrink-0" title="Untapped in India" />}
+                            <span className="font-semibold text-navy">{s.name}</span>
+                            {s.white && <span className="text-[8.5px] font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-edgreen/15 text-edgreen">Untapped</span>}
+                          </div>
+                        </td>
+                        <td className="py-2 pr-3">
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 h-1.5 bg-bg-alt rounded overflow-hidden min-w-[40px]">
+                              <div className="h-full rounded" style={{ width: `${(s.pool / MAX_POOL) * 100}%`, background: STANCE_COLOR[s.stance] }} />
+                            </div>
+                            <span className="font-mono text-[11px] text-ink-muted w-[62px] text-right">{CrBig(s.pool)}</span>
+                          </div>
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono text-ink">{Cr(pnl.premium)}</td>
+                        <td className="py-2 pr-3 text-right font-mono font-bold text-edgreen">{Cr(pnl.brokerage)}</td>
+                        <td className="py-2 pr-3 text-right font-mono text-gold">{Cr(pnl.profit)}</td>
+                        <td className="py-2 pr-3 text-right font-mono text-ink-muted">{pnl.margin.toFixed(0)}%</td>
+                        <td className="py-2 text-ink-subtle text-center">{isOpen ? "▾" : "▸"}</td>
+                      </tr>
+                      {isOpen && (
+                        <tr className="border-b border-[var(--border-2)] bg-navy/[0.02]">
+                          <td colSpan={7} className="py-3 px-3">
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                              <div className="lg:col-span-1">
+                                <p className="text-[11.5px] text-ink-muted leading-snug">{s.scope}</p>
+                                <div className="mt-2 text-[11px] text-ink-muted bg-white rounded-lg border border-[var(--border)] px-2.5 py-1.5 leading-snug">
+                                  <span className="font-semibold text-navy">Trend:</span> {s.trend}
+                                </div>
+                                <div className="mt-2 flex gap-2">
+                                  <button onClick={(e) => { e.stopPropagation(); setIdx(i); setStrategyOpen(true); }}
+                                    className="flex-1 rounded-lg bg-navy text-white text-[11px] font-bold py-1.5 hover:bg-navy/90 transition">
+                                    🎯 Strategy
+                                  </button>
+                                  <button onClick={(e) => { e.stopPropagation(); setIdx(i); }}
+                                    className="flex-1 rounded-lg border border-navy text-navy text-[11px] font-bold py-1.5 hover:bg-navy/5 transition">
+                                    Focus above
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <MiniStat label="Premium intermediated" value={Cr(pnl.premium)} tone="navy" />
+                                <MiniStat label={`Brokerage (${s.brokPct}%)`} value={Cr(pnl.brokerage)} tone="green" />
+                                <MiniStat label={`Cost to serve (${s.costPct}%×${sc.costMult.toFixed(2)})`} value={Cr(pnl.cost)} tone="red" />
+                                <MiniStat label={`Profit (${pnl.margin.toFixed(0)}% margin)`} value={Cr(pnl.profit)} tone="gold" />
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-navy/20 font-bold text-navy">
+                  <td className="py-2 pr-3">{onlyWhite ? "Untapped total" : "All markets total"}</td>
+                  <td className="py-2 pr-3 font-mono text-right">{CrBig(rows.reduce((a, r) => a + r.s.pool, 0))}</td>
+                  <td className="py-2 pr-3 text-right font-mono">{Cr(rows.reduce((a, r) => a + r.pnl.premium, 0))}</td>
+                  <td className="py-2 pr-3 text-right font-mono text-edgreen">{Cr(rows.reduce((a, r) => a + r.pnl.brokerage, 0))}</td>
+                  <td className="py-2 pr-3 text-right font-mono text-gold">{Cr(rows.reduce((a, r) => a + r.pnl.profit, 0))}</td>
+                  <td className="py-2 pr-3"></td>
+                  <td className="py-2"></td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
           <p className="text-[11px] text-ink-muted mt-3 leading-snug">
-            Theoretical ceiling if every target is pursued at the {scenario.toLowerCase()} capture of {sc.capture}% — a planning upper bound, not a forecast. Realistically you phase into 2–4 segments at a time (see the strategy "Play" above).
+            Each market's P&L at the current <b>{scenario}</b> strategy ({capturePct}% capture). Click a row for the detail & per-market breakdown; toggle <b>Untapped only</b> to see the white-space P&L. Bars scale to the largest pool; all figures recompute when you drag the capture slider.
           </p>
         </CardBody>
       </Card>
@@ -482,20 +660,21 @@ export default function MarketOpportunityClient() {
       </p>
 
       {activeProduct && <ProductModal product={activeProduct} onClose={() => setActiveProduct(null)} />}
-      {strategyOpen && <StrategyModal segment={seg} onClose={() => setStrategyOpen(false)} />}
+      {strategyOpen && <StrategyModal segment={seg} scenario={scenario} capturePct={capturePct} costMult={sc.costMult} years={sc.years} color={sc.color} onClose={() => setStrategyOpen(false)} />}
     </div>
   );
 }
 
-function StrategyModal({ segment: s, onClose }: { segment: Segment; onClose: () => void }) {
+function StrategyModal({ segment: s, scenario, capturePct, costMult, years, color, onClose }: { segment: Segment; scenario: Stance; capturePct: number; costMult: number; years: number; color: string; onClose: () => void }) {
   const st = s.strategy;
+  const extra = PLAYBOOK_EXTRA[s.name];
+  const pnl = segPnl(s, capturePct, costMult);
   const rows: { icon: string; label: string; value: string }[] = [
     { icon: "🎯", label: "Beachhead — where to start", value: st.beachhead },
     { icon: "📡", label: "Channel — how to distribute", value: st.channel },
     { icon: "🧩", label: "Product — what to sell", value: st.product },
     { icon: "₹", label: "Pricing model", value: st.pricing },
     { icon: "🤝", label: "Partners", value: st.partners },
-    { icon: "🛡", label: "Moat — how to defend it", value: st.moat },
   ];
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
@@ -515,7 +694,50 @@ function StrategyModal({ segment: s, onClose }: { segment: Segment; onClose: () 
         </div>
 
         <div className="p-5 space-y-4">
+          {/* The big bet */}
+          {extra && (
+            <div className="rounded-xl p-3.5 text-white" style={{ background: `linear-gradient(135deg, ${color}, ${color}cc)` }}>
+              <div className="text-[9.5px] uppercase tracking-wider font-bold text-white/80">The big bet</div>
+              <div className="text-[14px] font-bold leading-snug mt-0.5">{extra.bigBet}</div>
+            </div>
+          )}
+
+          {/* The prize at the current strategy — live economics */}
+          <div className="rounded-xl border border-navy/15 bg-navy/[0.03] p-3.5">
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">The prize at {scenario} · {capturePct}% capture</div>
+              <span className="text-[9.5px] text-ink-subtle">over ~{years} yrs</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <MiniStat label="Premium" value={Cr(pnl.premium)} tone="navy" />
+              <MiniStat label="Brokerage revenue" value={Cr(pnl.brokerage)} tone="green" />
+              <MiniStat label={`Profit (${pnl.margin.toFixed(0)}%)`} value={Cr(pnl.profit)} tone="gold" />
+            </div>
+          </div>
+
           <p className="text-[12.5px] text-ink-muted leading-snug">{s.scope}</p>
+
+          {/* Why now + Win condition */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {extra && (
+              <div className="rounded-xl border border-gold/30 bg-gold-50/50 p-3">
+                <div className="text-[10px] uppercase tracking-wider font-bold text-gold flex items-center gap-1.5">⏳ Why now</div>
+                <div className="text-[11.5px] text-ink-muted leading-snug mt-1">{extra.whyNow}</div>
+              </div>
+            )}
+            {extra && (
+              <div className="rounded-xl border border-edgreen/30 bg-edgreen-50 p-3">
+                <div className="text-[10px] uppercase tracking-wider font-bold text-edgreen flex items-center gap-1.5">🏁 Win condition — 12 months</div>
+                <div className="text-[11.5px] text-ink-muted leading-snug mt-1">{extra.win}</div>
+              </div>
+            )}
+          </div>
+
+          {/* Unfair advantage (moat) — elevated */}
+          <div className="rounded-xl border border-navy/20 bg-navy/[0.04] p-3.5">
+            <div className="text-[10px] uppercase tracking-wider font-bold text-navy flex items-center gap-1.5">⚡ Unfair advantage — how we defend it</div>
+            <div className="text-[12.5px] text-ink leading-snug mt-1 font-semibold">{st.moat}</div>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {rows.map((r) => (
@@ -737,6 +959,16 @@ function Bar({ base, add, color }: { base: number; add: number; color: string })
     <div className="mt-3 h-2.5 w-full rounded-full overflow-hidden bg-[var(--border)] flex">
       <div className="h-full bg-navy" style={{ width: `${basePct}%` }} title="Brokerage today" />
       <div className="h-full" style={{ width: `${addPct}%`, background: color }} title="New brokerage" />
+    </div>
+  );
+}
+
+function MiniStat({ label, value, tone }: { label: string; value: string; tone: "navy" | "green" | "red" | "gold" }) {
+  const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
+  return (
+    <div className="rounded-lg bg-white border border-[var(--border)] px-2.5 py-2">
+      <div className="text-[9px] uppercase tracking-wider font-bold text-ink-subtle leading-tight">{label}</div>
+      <div className={`font-mono font-bold text-[15px] mt-0.5 ${color}`}>{value}</div>
     </div>
   );
 }
