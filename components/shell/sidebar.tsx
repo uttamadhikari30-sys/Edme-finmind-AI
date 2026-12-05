@@ -5,39 +5,52 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-type NavItem = { id: string; label: string; href: string; icon: string; section: string };
+type NavItem = { id: string; label: string; href?: string; icon?: string; section: string; heading?: boolean; sub?: boolean };
 
 const NAV: NavItem[] = [
   { id: "dashboard", label: "Dashboard", href: "/dashboard", icon: "⬛", section: "OVERVIEW" },
-  { id: "pl", label: "P&L Statement", href: "/pl", icon: "📋", section: "REPORTS" },
-  { id: "mom", label: "Month-on-Month P&L", href: "/mom", icon: "📅", section: "REPORTS" },
-  { id: "cash-flow", label: "Cash Flow", href: "/cash-flow", icon: "💵", section: "REPORTS" },
-  { id: "clients", label: "Customer List", href: "/clients", icon: "🧾", section: "ANALYTICS" },
-  { id: "client-movement", label: "Client Movement", href: "/client-movement", icon: "🔄", section: "ANALYTICS" },
+
+  // 2 · Intelligence
+  { id: "market-opportunity", label: "Market Opportunity", href: "/market-opportunity", icon: "🚀", section: "INTELLIGENCE" },
+  { id: "insurance-market", label: "Insurance Market", href: "/insurance-market", icon: "🏛", section: "INTELLIGENCE" },
+
+  // 3 · MIS
+  { id: "pl", label: "P&L Statement", href: "/pl", icon: "📋", section: "MIS" },
+  { id: "mom", label: "MoM P&L", href: "/mom", icon: "📅", section: "MIS" },
+  { id: "le-forecast", label: "LE & Forecast", href: "/le-forecast", icon: "🔮", section: "MIS" },
+  { id: "recon-bridge", label: "Reconciliation Bridge", icon: "🔗", section: "MIS", heading: true },
+  { id: "revenue-recon-bridge", label: "Revenue Recon Bridge", href: "/revenue-recon-bridge", section: "MIS", sub: true },
+  { id: "cost-bridge", label: "Cost Bridge", href: "/cost-bridge", section: "MIS", sub: true },
+  { id: "reconciliation-fs", label: "Reconciliation with FS", href: "/reconciliation-fs", section: "MIS", sub: true },
+  { id: "mis-deck", label: "MIS Deck (PPT)", href: "/mis-deck", icon: "📊", section: "MIS" },
+
+  // 4 · Analytics
   { id: "variance", label: "Variance Analysis", href: "/variance", icon: "📈", section: "ANALYTICS" },
   { id: "vertical", label: "Vertical Performance", href: "/vertical", icon: "👥", section: "ANALYTICS" },
   { id: "vpb", label: "Variable Pay (VPB)", href: "/vpb", icon: "💜", section: "ANALYTICS" },
-  { id: "le-forecast", label: "LE & Forecast", href: "/le-forecast", icon: "🔮", section: "PLANNING" },
+  { id: "market-to-target", label: "Market to Target", href: "/market-to-target", icon: "🎯", section: "ANALYTICS" },
+
+  // 5 · Planning
   { id: "aop-builder", label: "AOP / Budget", href: "/aop-builder", icon: "🏗️", section: "PLANNING" },
-  { id: "aop-costs", label: "Overhead (Finance)", href: "/aop-costs", icon: "🏦", section: "PLANNING" },
   { id: "aop-board", label: "AOP Board", href: "/aop-board", icon: "🧑‍⚖️", section: "PLANNING" },
-  { id: "aop-pl", label: "AOP P&L", href: "/aop-pl", icon: "📋", section: "PLANNING" },
-  { id: "aop-bs", label: "AOP Balance Sheet", href: "/aop-bs", icon: "🏛", section: "PLANNING" },
-  { id: "aop-cfs", label: "AOP Cash Flow", href: "/aop-cfs", icon: "💵", section: "PLANNING" },
-  { id: "aop-board-pack", label: "Board Pack", href: "/aop-board-pack", icon: "📑", section: "PLANNING" },
+  { id: "aop-costs", label: "AOP Cost (Finance)", href: "/aop-costs", icon: "🏦", section: "PLANNING" },
+  { id: "aop-comparison", label: "AOP Comparison", href: "/aop-comparison", icon: "⚖️", section: "PLANNING" },
+  { id: "financial", label: "Financial", icon: "📁", section: "PLANNING", heading: true },
+  { id: "aop-pl", label: "AOP P&L", href: "/aop-pl", section: "PLANNING", sub: true },
+  { id: "aop-bs", label: "AOP Balance Sheet", href: "/aop-bs", section: "PLANNING", sub: true },
+  { id: "aop-cfs", label: "AOP Cash Flow", href: "/aop-cfs", section: "PLANNING", sub: true },
+  { id: "aop-board-pack", label: "AOP Deck (Board) PPT", href: "/aop-board-pack", icon: "📑", section: "PLANNING" },
   { id: "allocation-rules", label: "Allocation Rules", href: "/allocation-rules", icon: "⚙️", section: "PLANNING" },
+
+  // 6 · Finance Desk
   { id: "ledger-upload", label: "Ledger Upload", href: "/ledger-upload", icon: "⬆️", section: "FINANCE DESK" },
   { id: "admin-expenses", label: "Admin Expenses", href: "/admin-expenses", icon: "🏢", section: "FINANCE DESK" },
-  { id: "salary-costs", label: "Salary Costs", href: "/salary-costs", icon: "👥", section: "FINANCE DESK" },
+  { id: "salary-costs", label: "Salary Cost", href: "/salary-costs", icon: "👥", section: "FINANCE DESK" },
   { id: "adjustments", label: "Adjustment Sheet", href: "/adjustments", icon: "⚖️", section: "FINANCE DESK" },
-  { id: "journal-entries", label: "Journal Entries", href: "/journal-entries", icon: "📝", section: "FINANCE DESK" },
-  { id: "reconciliation", label: "Reconciliation", href: "/reconciliation", icon: "🔗", section: "FINANCE DESK" },
-  { id: "chart-of-accounts", label: "Chart of Accounts", href: "/chart-of-accounts", icon: "📂", section: "FINANCE DESK" },
-  { id: "insurance-market", label: "Insurance Market", href: "/insurance-market", icon: "🏛", section: "INTELLIGENCE" },
-  { id: "market-opportunity", label: "Market Opportunity", href: "/market-opportunity", icon: "🚀", section: "INTELLIGENCE" },
-  { id: "board-reports", label: "Board Reports", href: "/board-reports", icon: "📑", section: "INTELLIGENCE" },
-  { id: "users", label: "Users & Roles", href: "/users", icon: "👤", section: "ADMIN" },
-  { id: "business-units", label: "Business Verticals", href: "/business-units", icon: "🏢", section: "ADMIN" },
+
+  // 7 · Admin
+  { id: "users", label: "User Roles", href: "/users", icon: "👤", section: "ADMIN" },
+  { id: "business-units", label: "Business Vertical", href: "/business-units", icon: "🏢", section: "ADMIN" },
   { id: "settings", label: "Settings", href: "/settings", icon: "⚙️", section: "ADMIN" },
 ];
 
@@ -59,7 +72,7 @@ const BH_ALLOWED = new Set([
 export default function Sidebar({ userName, userRole }: { userName: string; userRole: string }) {
   const pathname = usePathname();
   const isBH = (userRole || "").toLowerCase() === "bh";
-  const nav = isBH ? NAV.filter((n) => BH_ALLOWED.has(n.href)) : NAV;
+  const nav = isBH ? NAV.filter((n) => n.href != null && BH_ALLOWED.has(n.href)) : NAV;
   const now = new Date();
   const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
   const fyLabel = `FY ${fyStart}-${String(fyStart + 1).slice(2)}`;
@@ -107,7 +120,7 @@ export default function Sidebar({ userName, userRole }: { userName: string; user
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto py-2">
         {nav.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(item.href + "/");
+          const active = !!item.href && (pathname === item.href || pathname.startsWith(item.href + "/"));
           const showSection = item.section !== lastSection;
           if (showSection) lastSection = item.section;
           return (
@@ -117,16 +130,28 @@ export default function Sidebar({ userName, userRole }: { userName: string; user
                   {item.section}
                 </div>
               )}
-              <Link
-                href={item.href}
-                className={cn(
-                  "fm-sb-item flex items-center gap-2.5 px-4 py-2 mx-2 rounded-lg text-[12.5px] font-medium",
-                  active ? "active" : "text-white/55"
-                )}
-              >
-                <span className="w-4 text-center text-[14px]">{item.icon}</span>
-                <span>{item.label}</span>
-              </Link>
+              {item.heading ? (
+                <div className="flex items-center gap-2 px-4 pt-2 pb-0.5 mx-2 text-[11px] font-bold text-white/70">
+                  <span className="w-4 text-center text-[13px]">{item.icon}</span>
+                  <span>{item.label}</span>
+                </div>
+              ) : (
+                <Link
+                  href={item.href!}
+                  className={cn(
+                    "fm-sb-item flex items-center gap-2.5 py-2 mx-2 rounded-lg text-[12.5px] font-medium",
+                    item.sub ? "pl-10 pr-4 text-[12px]" : "px-4",
+                    active ? "active" : "text-white/55"
+                  )}
+                >
+                  {item.sub ? (
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/30 flex-shrink-0" />
+                  ) : (
+                    <span className="w-4 text-center text-[14px]">{item.icon}</span>
+                  )}
+                  <span>{item.label}</span>
+                </Link>
+              )}
             </div>
           );
         })}
