@@ -75,6 +75,9 @@ export default function MarketToTargetClient({
         <Stat label="Verticals" value={`${totals.count}`} tone="navy" sub={scoped ? "your vertical" : "company-wide"} />
       </div>
 
+      {/* Growth playbook — play the market & profit */}
+      <GrowthPlaybook totals={totals} />
+
       {/* Data visualization */}
       <Card>
         <CardHeader
@@ -183,6 +186,129 @@ export default function MarketToTargetClient({
       <p className="text-[11px] text-ink-muted">
         Revenue, cost &amp; profit are YTD posted actuals per vertical; margin = profit ÷ revenue. Attainment = YTD revenue ÷ full-year AOP target; the pace line marks the share of the year elapsed ({(pace * 100).toFixed(0)}%). Status flags Ahead / On track / At risk / Behind on the full-year run-rate.
       </p>
+    </div>
+  );
+}
+
+/* ---------- growth playbook (play the market & profit) ---------- */
+
+type Play = { key: string; name: string; icon: string; u: number; e: number; blurb: string; color: string };
+const PLAYS: Play[] = [
+  { key: "grow", name: "Accelerate Growth", icon: "🚀", u: 10, e: 3, color: "#1C3687", blurb: "Push the whole book +10% with light automation — land-and-expand on existing verticals." },
+  { key: "margin", name: "Margin & AI Efficiency", icon: "🤖", u: 0, e: 15, color: "#00875a", blurb: "Hold revenue, cut cost-to-serve 15% with AI onboarding, monitoring & claim intake." },
+  { key: "share", name: "Aggressive Share Grab", icon: "🔥", u: 22, e: 6, color: "#ED1B2F", blurb: "Buy share fast: +22% revenue, reinvest into distribution ahead of commission caps." },
+  { key: "combo", name: "Balanced Play", icon: "⚖️", u: 14, e: 10, color: "#D68910", blurb: "Grow +14% and improve margin 10% together — the recommended base plan." },
+];
+
+function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
+  const preset = PLAYS[3];
+  const [key, setKey] = useState(preset.key);
+  const [u, setU] = useState(preset.u); // revenue uplift %
+  const [e, setE] = useState(preset.e); // cost-to-serve efficiency %
+
+  const pick = (p: Play) => { setKey(p.key); setU(p.u); setE(p.e); };
+  const active = PLAYS.find((p) => p.key === key);
+  const accent = active?.color ?? "#1C3687";
+
+  const r0 = totals.actual, c0 = totals.expense, p0 = totals.profit;
+  const cr = r0 > 0 ? c0 / r0 : 0.66; // blended cost ratio for marginal growth
+  const addRev = r0 * (u / 100);
+  const r1 = r0 + addRev;
+  const c1 = (c0 + addRev * cr) * (1 - e / 100);
+  const p1 = r1 - c1;
+  const m1 = r1 > 0 ? (p1 / r1) * 100 : 0;
+  const dProfit = p1 - p0;
+  const dProfitPct = p0 !== 0 ? (dProfit / Math.abs(p0)) * 100 : 0;
+
+  // bar scale for baseline vs play profit
+  const maxP = Math.max(p0, p1, 1);
+
+  return (
+    <Card>
+      <CardHeader
+        title="📘 Growth Playbook — play the market & profit"
+        tag={{ label: active ? active.name : "Custom", tone: "navy" }}
+        right={<span className="text-[10.5px] text-ink-subtle">pick a play · drag the levers</span>}
+      />
+      <CardBody>
+        {/* Play tabs */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {PLAYS.map((p) => {
+            const on = key === p.key;
+            return (
+              <button key={p.key} onClick={() => pick(p)}
+                className={`text-left rounded-xl border p-3 transition ${on ? "text-white border-transparent shadow-sm" : "bg-white border-[var(--border)] hover:border-navy"}`}
+                style={on ? { background: p.color } : undefined}>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[15px]">{p.icon}</span>
+                  <span className={`text-[12px] font-bold ${on ? "text-white" : "text-navy"}`}>{p.name}</span>
+                </div>
+                <div className={`text-[10px] mt-1 font-mono font-bold ${on ? "text-white/90" : "text-ink-subtle"}`}>+{p.u}% rev · −{p.e}% cost</div>
+                <p className={`text-[10.5px] mt-1 leading-snug ${on ? "text-white/90" : "text-ink-muted"}`}>{p.blurb}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Levers */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+          <div>
+            <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted mb-1">
+              <span>📈 Revenue uplift</span><span className="font-mono text-navy">+{u}%</span>
+            </div>
+            <input type="range" min={0} max={30} value={u} onChange={(ev) => { setU(Number(ev.target.value)); setKey("custom"); }} className="w-full accent-navy" />
+            <div className="text-[10px] text-ink-subtle">adds {L(addRev)} of revenue</div>
+          </div>
+          <div>
+            <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted mb-1">
+              <span>🤖 Cost-to-serve efficiency</span><span className="font-mono text-edgreen">−{e}%</span>
+            </div>
+            <input type="range" min={0} max={25} value={e} onChange={(ev) => { setE(Number(ev.target.value)); setKey("custom"); }} className="w-full accent-edgreen" />
+            <div className="text-[10px] text-ink-subtle">lowers cost via AI & automation</div>
+          </div>
+        </div>
+
+        {/* Output */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+          <PlayTile label="Revenue" value={L(r1)} sub={`${u > 0 ? "+" : ""}${L(addRev)}`} tone="navy" />
+          <PlayTile label="Cost to serve" value={L(c1)} sub={`${(c1 - c0) <= 0 ? "" : "+"}${L(c1 - c0)}`} tone="red" />
+          <PlayTile label="Profit" value={L(p1)} sub={`${dProfit >= 0 ? "+" : ""}${L(dProfit)} · ${dProfitPct >= 0 ? "+" : ""}${dProfitPct.toFixed(0)}%`} tone="green" big />
+          <PlayTile label="Margin" value={`${m1.toFixed(0)}%`} sub={`from ${(r0 > 0 ? (p0 / r0) * 100 : 0).toFixed(0)}%`} tone="gold" big />
+        </div>
+
+        {/* Baseline -> play profit bar */}
+        <div className="mt-3 rounded-xl border border-navy/15 bg-navy/[0.03] p-3.5">
+          <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-2">
+            <span>Baseline profit</span><span>With this play</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-[14px] font-bold text-ink w-[90px]">{L(p0)}</span>
+            <div className="flex-1 h-3 rounded-full bg-[var(--border)] overflow-hidden flex">
+              <div className="h-full bg-navy" style={{ width: pctW((Math.min(p0, p1) / maxP) * 100) }} />
+              <div className="h-full" style={{ width: pctW((Math.abs(p1 - p0) / maxP) * 100), background: accent }} />
+            </div>
+            <span className="font-mono text-[16px] font-bold w-[90px] text-right" style={{ color: accent }}>{L(p1)}</span>
+          </div>
+          <p className="text-[11px] text-ink-muted mt-2 leading-snug">
+            Playing <b className="text-navy">{active ? active.name : "a custom play"}</b> — +{u}% revenue and −{e}% cost-to-serve — moves company profit from <b>{L(p0)}</b> to <b style={{ color: accent }}>{L(p1)}</b> ({dProfit >= 0 ? "+" : ""}{L(dProfit)}) at a <b>{m1.toFixed(0)}%</b> margin.
+          </p>
+        </div>
+
+        <p className="text-[10px] text-ink-subtle mt-3 leading-snug">
+          Planning levers on the current book — new revenue is costed at the blended cost ratio ({(cr * 100).toFixed(0)}%); efficiency trims total cost-to-serve. Illustrative, not a forecast.
+        </p>
+      </CardBody>
+    </Card>
+  );
+}
+
+function PlayTile({ label, value, sub, tone, big }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "red" | "gold"; big?: boolean }) {
+  const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
+  return (
+    <div className="rounded-xl border border-[var(--border)] bg-white p-3">
+      <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+      <div className={`font-mono font-bold mt-0.5 ${color} ${big ? "text-[24px]" : "text-[18px]"}`}>{value}</div>
+      {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
     </div>
   );
 }
