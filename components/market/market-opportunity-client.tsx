@@ -410,6 +410,9 @@ export default function MarketOpportunityClient() {
         </CardBody>
       </Card>
 
+      {/* Flagship productised play (adapted from the creator-membership concept) */}
+      <CreatorMembership />
+
       {/* Target segment selector */}
       <Card>
         <CardHeader title="Target a Market — scope & opportunity" tag={{ label: `${SEGMENTS.length} targets`, tone: "navy" }} />
@@ -960,6 +963,102 @@ function Bar({ base, add, color }: { base: number; add: number; color: string })
       <div className="h-full bg-navy" style={{ width: `${basePct}%` }} title="Brokerage today" />
       <div className="h-full" style={{ width: `${addPct}%`, background: color }} title="New brokerage" />
     </div>
+  );
+}
+
+// Flagship productised play — a creator "business membership" that bundles the
+// four risks creators actually face into one subscription, AI-operated. Adapted
+// as a planning concept for Edme's Creator Economy entry.
+const MEMBERSHIP_PILLARS = [
+  { icon: "💰", name: "Income", tone: "green" as const, body: "Daily payout when a hack or wrongful platform suspension stops the creator earning." },
+  { icon: "🪞", name: "Identity", tone: "navy" as const, body: "Deepfake & impersonation monitoring, takedown and rapid response." },
+  { icon: "⚖️", name: "Legal", tone: "purple" as const, body: "Panel lawyers & defence costs for defamation, copyright and endorsement claims." },
+  { icon: "🛡", name: "Scam", tone: "red" as const, body: "Money recovered on phishing, fraud and account-takeover theft." },
+];
+const MEMBERSHIP_FLOW = [
+  { step: "Assess", body: "Score the creator's exposure across the four pillars." },
+  { step: "Manage", body: "Monitor identity, accounts & threats continuously." },
+  { step: "Insure", body: "One membership wraps cover for all four risks." },
+  { step: "Remedy", body: "Takedowns, lawyers & concierge response on an incident." },
+  { step: "Benefit", body: "Fast, mostly auto payouts; people approve claims & legal." },
+];
+
+function CreatorMembership() {
+  const toneCls: Record<string, { ring: string; badge: string; text: string }> = {
+    green: { ring: "border-edgreen/25 bg-edgreen-50/50", badge: "bg-edgreen", text: "text-edgreen" },
+    navy: { ring: "border-navy/25 bg-navy/[0.04]", badge: "bg-navy", text: "text-navy" },
+    purple: { ring: "border-edpurple/25 bg-edpurple/[0.05]", badge: "bg-edpurple", text: "text-edpurple" },
+    red: { ring: "border-edred/25 bg-edred-50/50", badge: "bg-edred", text: "text-edred" },
+  };
+  return (
+    <Card>
+      <CardHeader
+        title="🪐 Flagship Play — Creator Business Membership"
+        tag={{ label: "Hero product", tone: "gold" }}
+        right={<span className="text-[10.5px] text-ink-subtle">one membership · four pillars · AI-operated</span>}
+      />
+      <CardBody>
+        <div className="rounded-xl p-3.5 text-white mb-3" style={{ background: "linear-gradient(135deg, #1C3687, #00875a)" }}>
+          <div className="text-[9.5px] uppercase tracking-wider font-bold text-white/80">The one-line pitch</div>
+          <div className="text-[14px] font-bold leading-snug mt-0.5">One membership that secures a creator's entire business — income, identity, legal and scams — not just a policy.</div>
+        </div>
+
+        {/* Four pillars */}
+        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-2">What the membership covers — 4 pillars</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {MEMBERSHIP_PILLARS.map((p) => {
+            const t = toneCls[p.tone];
+            return (
+              <div key={p.name} className={`rounded-xl border p-3 ${t.ring}`}>
+                <div className="flex items-center gap-2">
+                  <span className="text-[18px]">{p.icon}</span>
+                  <span className={`text-[13px] font-bold ${t.text}`}>{p.name}</span>
+                </div>
+                <p className="text-[11.5px] text-ink-muted mt-1.5 leading-snug">{p.body}</p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Operating flow */}
+        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mt-4 mb-2">How it works — Assess → Manage → Insure → Remedy → Benefit</div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+          {MEMBERSHIP_FLOW.map((f, i) => (
+            <div key={f.step} className="rounded-xl border border-[var(--border)] p-2.5 bg-white relative">
+              <div className="flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded-full bg-navy text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
+                <span className="text-[12px] font-bold text-navy">{f.step}</span>
+              </div>
+              <p className="text-[10.5px] text-ink-muted mt-1 leading-snug">{f.body}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Day one + market + AI */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mt-4">
+          <div className="rounded-xl border border-navy/20 bg-navy/[0.03] p-3">
+            <div className="text-[10px] uppercase tracking-wider font-bold text-navy mb-1.5">What a member gets on day one</div>
+            <div className="flex flex-wrap gap-1.5">
+              {["Membership certificate", "24×7 response team", "Panel lawyers", "Monitoring tools", "Member privileges"].map((x) => (
+                <span key={x} className="text-[10.5px] font-semibold text-ink-muted bg-white border border-[var(--border)] rounded-full px-2 py-0.5">{x}</span>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-xl border border-gold/30 bg-gold-50/50 p-3">
+            <div className="text-[10px] uppercase tracking-wider font-bold text-gold mb-1">The market</div>
+            <p className="text-[11.5px] text-ink-muted leading-snug">~20L monetised creators today; target <b className="text-navy">1L members</b>. Extends to founders & freelancers, microdrama producers, creators abroad and creator financial services.</p>
+          </div>
+          <div className="rounded-xl border border-edgreen/30 bg-edgreen-50 p-3">
+            <div className="text-[10px] uppercase tracking-wider font-bold text-edgreen mb-1">AI-operated, human-approved</div>
+            <p className="text-[11.5px] text-ink-muted leading-snug">AI runs onboarding, monitoring, support and claim intake. People approve claims and lead legal responses — low cost-to-serve at scale.</p>
+          </div>
+        </div>
+
+        <p className="text-[10px] text-ink-subtle mt-3 leading-snug">
+          Flagship product concept for the Creator Economy entry — a bundled, subscription membership rather than a single policy. Needs insurer/reinsurer capacity and IRDAI approval; figures are planning estimates.
+        </p>
+      </CardBody>
+    </Card>
   );
 }
 
