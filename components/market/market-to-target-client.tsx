@@ -1,0 +1,271 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+
+export type MTTRow = {
+  id: string;
+  name: string;
+  code: string;
+  actual: number;
+  target: number;
+  expense: number;
+  profit: number;
+  margin: number;
+  targetProfit: number;
+  attain: number;
+  gap: number;
+  runRate: number;
+  projAttain: number;
+  status: string;
+};
+
+export type MTTTotals = {
+  actual: number; target: number; expense: number; profit: number;
+  gap: number; runRate: number; attain: number; proj: number; margin: number;
+  onTrack: number; count: number;
+};
+
+const L = (v: number) => `₹${(v / 1e5).toFixed(1)}L`;
+const PILL: Record<string, string> = { Ahead: "pill-green", "On track": "pill-navy", "At risk": "pill-gold", Behind: "pill-red" };
+const STATUS_HEX: Record<string, string> = { Ahead: "#00875a", "On track": "#1C3687", "At risk": "#D68910", Behind: "#ED1B2F" };
+const pctW = (n: number) => `${Math.max(0, Math.min(100, n))}%`;
+
+type View = "target" | "pnl" | "attain";
+
+export default function MarketToTargetClient({
+  rows,
+  totals,
+  pace,
+  monthsElapsed,
+  scoped,
+}: {
+  rows: MTTRow[];
+  totals: MTTTotals;
+  pace: number;
+  monthsElapsed: number;
+  scoped: boolean;
+}) {
+  const [view, setView] = useState<View>("target");
+
+  // Chart ordering: by revenue for target/pnl, by projected attainment for attain.
+  const chartRows = useMemo(() => {
+    const r = [...rows];
+    if (view === "attain") r.sort((a, b) => b.projAttain - a.projAttain);
+    else r.sort((a, b) => b.actual - a.actual);
+    return r;
+  }, [rows, view]);
+
+  const maxVal = useMemo(() => Math.max(1, ...rows.map((r) => Math.max(r.actual, r.target))), [rows]);
+  const maxRev = useMemo(() => Math.max(1, ...rows.map((r) => r.actual)), [rows]);
+
+  const tableRows = useMemo(() => [...rows].sort((a, b) => b.projAttain - a.projAttain), [rows]);
+
+  return (
+    <div className="space-y-4">
+      {/* KPI strip — revenue attainment + P&L */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stat label="Revenue (YTD)" value={L(totals.actual)} tone="navy" />
+        <Stat label="AOP Target" value={L(totals.target)} tone="gold" sub={`gap ${L(totals.gap)}`} />
+        <Stat label="Attainment" value={`${totals.attain.toFixed(0)}%`} tone={totals.attain >= pace * 100 ? "green" : "red"} sub={`pace ${(pace * 100).toFixed(0)}% · ${monthsElapsed}/12 mo`} />
+        <Stat label="On Track" value={`${totals.onTrack}/${totals.count}`} tone="green" sub={`run-rate ${totals.proj.toFixed(0)}% of target`} />
+        <Stat label="Cost to Serve (YTD)" value={L(totals.expense)} tone="red" />
+        <Stat label="Profit (YTD)" value={L(totals.profit)} tone="green" sub={`${totals.margin.toFixed(0)}% margin`} />
+        <Stat label="Gap to Close" value={L(totals.gap)} tone="gold" />
+        <Stat label="Verticals" value={`${totals.count}`} tone="navy" sub={scoped ? "your vertical" : "company-wide"} />
+      </div>
+
+      {/* Data visualization */}
+      <Card>
+        <CardHeader
+          title="Data visualization — by vertical"
+          tag={{ label: view === "target" ? "Actual vs Target" : view === "pnl" ? "P&L" : "Attainment", tone: "navy" }}
+          right={
+            <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] font-semibold">
+              <SegBtn active={view === "target"} onClick={() => setView("target")} label="Actual vs Target" tone="navy" />
+              <SegBtn active={view === "pnl"} onClick={() => setView("pnl")} label="P&L" tone="green" />
+              <SegBtn active={view === "attain"} onClick={() => setView("attain")} label="Attainment" tone="gold" />
+            </div>
+          }
+        />
+        <CardBody>
+          {/* Legend */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-ink-muted mb-3">
+            {view === "target" && (<>
+              <Legend color="#1C3687" label="Actual (YTD)" />
+              <Legend color="#E7C86B" label="AOP Target" />
+              <Legend color="#ED1B2F" label={`Pace line (${(pace * 100).toFixed(0)}%)`} line />
+            </>)}
+            {view === "pnl" && (<>
+              <Legend color="#00875a" label="Profit" />
+              <Legend color="#ED1B2F" label="Cost to serve" />
+              <span className="text-ink-subtle">bar width = revenue</span>
+            </>)}
+            {view === "attain" && (<>
+              <Legend color="#00875a" label="Ahead / On track" />
+              <Legend color="#D68910" label="At risk" />
+              <Legend color="#ED1B2F" label="Behind" />
+              <Legend color="#1C3687" label={`Pace (${(pace * 100).toFixed(0)}%)`} line />
+            </>)}
+          </div>
+
+          <div className="space-y-2.5">
+            {chartRows.map((r) => (
+              <div key={r.id} className="flex items-center gap-3">
+                <div className="w-[120px] sm:w-[150px] flex-shrink-0 text-[11.5px] font-semibold text-navy truncate" title={r.name}>{r.name}</div>
+                <div className="flex-1 min-w-0">
+                  {view === "target" && <TargetBar r={r} maxVal={maxVal} pace={pace} />}
+                  {view === "pnl" && <PnlBar r={r} maxRev={maxRev} />}
+                  {view === "attain" && <AttainBar r={r} pace={pace} />}
+                </div>
+              </div>
+            ))}
+            {chartRows.length === 0 && <div className="text-center text-ink-subtle py-6 text-[12px]">No vertical data loaded yet.</div>}
+          </div>
+        </CardBody>
+      </Card>
+
+      {/* Full table — revenue, P&L and pace */}
+      <Card>
+        <CardHeader title="Vertical scorecard — revenue, P&L & pace" tag={{ label: `${monthsElapsed}/12 months elapsed`, tone: "navy" }} />
+        <CardBody className="p-0">
+          <div className="overflow-x-auto">
+            <table className="fm-table">
+              <thead>
+                <tr>
+                  <th>Vertical</th>
+                  <th className="r">Revenue</th>
+                  <th className="r">Cost</th>
+                  <th className="r">Profit</th>
+                  <th className="r">Margin</th>
+                  <th className="r">AOP Target</th>
+                  <th className="r">Attain</th>
+                  <th className="r">Gap</th>
+                  <th>Pace</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tableRows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="font-semibold">{r.name}</td>
+                    <td className="r">{L(r.actual)}</td>
+                    <td className="r text-ink-subtle">{L(r.expense)}</td>
+                    <td className="r font-semibold text-edgreen">{L(r.profit)}</td>
+                    <td className={`r font-semibold ${r.margin >= 30 ? "text-edgreen" : r.margin >= 20 ? "text-gold" : "text-edred"}`}>{r.actual > 0 ? `${r.margin.toFixed(0)}%` : "—"}</td>
+                    <td className="r text-ink-subtle">{r.target > 0 ? L(r.target) : "—"}</td>
+                    <td className={`r font-semibold ${r.attain >= pace * 100 ? "text-edgreen" : "text-edred"}`}>{r.target > 0 ? `${r.attain.toFixed(0)}%` : "—"}</td>
+                    <td className="r">{r.gap > 0 ? L(r.gap) : "—"}</td>
+                    <td>{r.target > 0 ? <span className={`pill ${PILL[r.status]}`}>{r.status}</span> : <span className="text-ink-muted text-[11px]">no target</span>}</td>
+                  </tr>
+                ))}
+                {tableRows.length === 0 && <tr><td colSpan={9} className="text-center text-ink-subtle py-6">No vertical revenue or AOP target loaded yet.</td></tr>}
+              </tbody>
+              {tableRows.length > 0 && (
+                <tfoot>
+                  <tr className="font-bold border-t-2 border-[var(--border)]">
+                    <td>Total</td>
+                    <td className="r">{L(totals.actual)}</td>
+                    <td className="r">{L(totals.expense)}</td>
+                    <td className="r text-edgreen">{L(totals.profit)}</td>
+                    <td className="r">{totals.margin.toFixed(0)}%</td>
+                    <td className="r">{L(totals.target)}</td>
+                    <td className="r">{totals.attain.toFixed(0)}%</td>
+                    <td className="r">{L(totals.gap)}</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </CardBody>
+      </Card>
+
+      <p className="text-[11px] text-ink-muted">
+        Revenue, cost &amp; profit are YTD posted actuals per vertical; margin = profit ÷ revenue. Attainment = YTD revenue ÷ full-year AOP target; the pace line marks the share of the year elapsed ({(pace * 100).toFixed(0)}%). Status flags Ahead / On track / At risk / Behind on the full-year run-rate.
+      </p>
+    </div>
+  );
+}
+
+/* ---------- chart bars ---------- */
+
+function TargetBar({ r, maxVal, pace }: { r: MTTRow; maxVal: number; pace: number }) {
+  const paceLeft = (r.target * pace) / maxVal * 100;
+  return (
+    <div className="relative h-5 w-full">
+      {/* target track */}
+      <div className="absolute inset-y-0 left-0 rounded bg-gold/25" style={{ width: pctW((r.target / maxVal) * 100) }} />
+      {/* actual bar */}
+      <div className="absolute top-1/2 -translate-y-1/2 h-2.5 rounded bg-navy" style={{ width: pctW((r.actual / maxVal) * 100) }} />
+      {/* pace marker */}
+      {r.target > 0 && <div className="absolute inset-y-0 w-[2px] bg-edred" style={{ left: pctW(paceLeft) }} title={`Pace target ${(pace * 100).toFixed(0)}%`} />}
+      {/* value label */}
+      <div className="absolute inset-y-0 right-1 flex items-center">
+        <span className="text-[10px] font-mono font-bold text-navy bg-white/70 rounded px-1">{L(r.actual)}{r.target > 0 ? ` · ${r.attain.toFixed(0)}%` : ""}</span>
+      </div>
+    </div>
+  );
+}
+
+function PnlBar({ r, maxRev }: { r: MTTRow; maxRev: number }) {
+  const barW = (r.actual / maxRev) * 100;
+  const costPct = r.actual > 0 ? (r.expense / r.actual) * 100 : 0;
+  const profitPct = r.actual > 0 ? Math.max(0, (r.profit / r.actual) * 100) : 0;
+  return (
+    <div className="flex items-center gap-2">
+      <div className="relative h-5 rounded overflow-hidden flex" style={{ width: pctW(barW), minWidth: "16px" }}>
+        <div className="h-full bg-edred" style={{ width: pctW(costPct) }} title={`Cost ${L(r.expense)}`} />
+        <div className="h-full bg-edgreen" style={{ width: pctW(profitPct) }} title={`Profit ${L(r.profit)}`} />
+      </div>
+      <span className="text-[10px] font-mono text-ink-muted whitespace-nowrap">{L(r.actual)} · <b className="text-edgreen">{r.margin.toFixed(0)}%</b></span>
+    </div>
+  );
+}
+
+function AttainBar({ r, pace }: { r: MTTRow; pace: number }) {
+  const SCALE = 120; // display scale 0..120%
+  const hex = STATUS_HEX[r.status] ?? "#1C3687";
+  return (
+    <div className="flex items-center gap-2">
+      <div className="relative h-5 flex-1 bg-bg-alt rounded overflow-hidden">
+        <div className="absolute inset-y-0 left-0 rounded" style={{ width: pctW((r.attain / SCALE) * 100), background: hex }} />
+        <div className="absolute inset-y-0 w-[2px] bg-navy" style={{ left: pctW((pace * 100 / SCALE) * 100) }} title={`Pace ${(pace * 100).toFixed(0)}%`} />
+        <div className="absolute inset-0 flex items-center pl-2">
+          <span className="text-[10px] font-bold text-white drop-shadow">{r.target > 0 ? `${r.attain.toFixed(0)}%` : "no target"}</span>
+        </div>
+      </div>
+      <span className={`pill ${PILL[r.status]} flex-shrink-0`}>{r.status}</span>
+    </div>
+  );
+}
+
+/* ---------- small helpers ---------- */
+
+function SegBtn({ active, onClick, label, tone }: { active: boolean; onClick: () => void; label: string; tone: "navy" | "green" | "gold" }) {
+  const bg = { navy: "bg-navy", green: "bg-edgreen", gold: "bg-gold" }[tone];
+  return (
+    <button onClick={onClick} className={`px-2.5 py-1 transition ${active ? `${bg} text-white` : "bg-white text-ink-muted hover:text-navy"}`}>{label}</button>
+  );
+}
+
+function Legend({ color, label, line }: { color: string; label: string; line?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={line ? "w-[2px] h-3 rounded" : "w-3 h-3 rounded-sm"} style={{ background: color }} />
+      {label}
+    </span>
+  );
+}
+
+function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "gold" | "red" }) {
+  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
+  return (
+    <Card>
+      <CardBody className="py-3">
+        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+        <div className={`font-mono text-[20px] font-bold mt-0.5 ${color}`}>{value}</div>
+        {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
+      </CardBody>
+    </Card>
+  );
+}
