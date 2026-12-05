@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 
 // Company base — FY 2026-27 actual brokerage revenue (₹ Cr). Planning anchor
@@ -37,6 +37,14 @@ const SCENARIOS: Record<Stance, { capture: number; costMult: number; years: numb
 };
 const STANCE_ORDER: Stance[] = ["Conservative", "Moderate", "Aggressive"];
 
+// Map a capture % back to the matching strategy (midpoints between the
+// 2% / 4% / 7% defaults) so dragging the slider auto-selects the stance.
+function stanceForCapture(pct: number): Stance {
+  if (pct <= 3) return "Conservative";
+  if (pct <= 5.5) return "Moderate";
+  return "Aggressive";
+}
+
 // World-first product concepts — blue-ocean, India-relevant, built to go viral.
 // Concepts for the product lab; each needs reinsurer backing + IRDAI approval.
 const VIRAL = [
@@ -60,10 +68,16 @@ export default function MarketOpportunityClient() {
   const sc = SCENARIOS[scenario];
   const [capturePct, setCapturePct] = useState(sc.capture);
 
-  // When the strategy changes, reset the slider to that scenario's default capture.
-  useEffect(() => {
-    setCapturePct(SCENARIOS[scenario].capture);
-  }, [scenario]);
+  // Picking a strategy snaps the slider to that strategy's default capture.
+  function pickScenario(k: Stance) {
+    setScenario(k);
+    setCapturePct(SCENARIOS[k].capture);
+  }
+  // Dragging the slider auto-selects the matching strategy (two-way binding).
+  function setCapture(v: number) {
+    setCapturePct(v);
+    setScenario(stanceForCapture(v));
+  }
 
   // Selected segment P&L under the chosen strategy.
   const calc = useMemo(() => {
@@ -111,7 +125,7 @@ export default function MarketOpportunityClient() {
               const s = SCENARIOS[k];
               const active = scenario === k;
               return (
-                <button key={k} onClick={() => setScenario(k)}
+                <button key={k} onClick={() => pickScenario(k)}
                   className={`text-left rounded-xl border p-3.5 transition ${active ? "border-transparent text-white shadow-sm" : "bg-white border-[var(--border)] hover:border-navy"}`}
                   style={active ? { background: s.color } : undefined}>
                   <div className="flex items-center justify-between">
@@ -160,9 +174,9 @@ export default function MarketOpportunityClient() {
                 <span className="font-semibold text-navy">Trend:</span> {seg.trend}
               </div>
               <div className="mt-4">
-                <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-1">Share of pool you capture <span className="text-ink-muted normal-case font-semibold">({scenario} default {sc.capture}%)</span></div>
+                <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-1">Share of pool you capture <span className="text-ink-muted normal-case font-semibold">— drag to auto-pick strategy</span></div>
                 <div className="flex items-center gap-3">
-                  <input type="range" min={1} max={30} value={capturePct} onChange={(e) => setCapturePct(Number(e.target.value))} className="flex-1 accent-navy" />
+                  <input type="range" min={1} max={30} value={capturePct} onChange={(e) => setCapture(Number(e.target.value))} className="flex-1 accent-navy" />
                   <span className="font-mono text-[13px] font-bold text-navy w-12 text-right">{capturePct}%</span>
                 </div>
                 <div className="text-[10.5px] text-ink-subtle mt-1">Addressable premium pool ≈ {Cr(seg.pool)}</div>
@@ -171,12 +185,15 @@ export default function MarketOpportunityClient() {
 
             {/* If we attack this market → revenue & profit */}
             <div className="lg:col-span-2">
-              <div className="text-[12px] font-semibold text-ink-muted mb-2">If we attack <span className="text-navy font-bold">{seg.name}</span> — <span style={{ color: sc.color }} className="font-bold">{scenario}</span> strategy</div>
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-[12px] font-semibold text-ink-muted">P&amp;L impact — attacking <span className="text-navy font-bold">{seg.name}</span></div>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style={{ background: sc.color }}>{scenario} · {capturePct}%</span>
+              </div>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <Tile label="Premium intermediated" value={Cr(calc.premium)} tone="navy" />
-                <Tile label="Brokerage revenue" value={Cr(calc.brokerage)} sub={`${seg.brokPct}% of premium`} tone="green" />
-                <Tile label="Cost to serve" value={Cr(calc.cost)} sub={`${seg.costPct}% ×${sc.costMult.toFixed(2)}`} tone="red" />
-                <Tile label="Profit" value={Cr(calc.profit)} sub={`${calc.margin.toFixed(0)}% margin`} tone="gold" />
+                <Tile label="Premium intermediated" value={Cr(calc.premium)} tone="navy" big />
+                <Tile label="Brokerage revenue" value={Cr(calc.brokerage)} sub={`${seg.brokPct}% of premium`} tone="green" big />
+                <Tile label="Cost to serve" value={Cr(calc.cost)} sub={`${seg.costPct}% ×${sc.costMult.toFixed(2)}`} tone="red" big />
+                <Tile label="Profit" value={Cr(calc.profit)} sub={`${calc.margin.toFixed(0)}% margin`} tone="gold" big />
               </div>
 
               {/* Where the company goes */}
@@ -297,13 +314,13 @@ function Bar({ base, add, color }: { base: number; add: number; color: string })
   );
 }
 
-function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "red" | "gold" }) {
+function Tile({ label, value, sub, tone, big }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "red" | "gold"; big?: boolean }) {
   const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
   return (
     <Card>
-      <CardBody className="py-3">
+      <CardBody className={big ? "py-4" : "py-3"}>
         <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[18px] font-bold mt-0.5 ${color}`}>{value}</div>
+        <div className={`font-mono font-bold mt-0.5 ${color} ${big ? "text-[26px] lg:text-[30px] leading-tight" : "text-[18px]"}`}>{value}</div>
         {sub && <div className="text-[9.5px] text-ink-muted mt-0.5">{sub}</div>}
       </CardBody>
     </Card>
