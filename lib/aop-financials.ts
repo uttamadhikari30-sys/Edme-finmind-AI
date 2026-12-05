@@ -32,6 +32,11 @@ export type Opening = {
   goodwill: number;
   financial_assets_nc: number; // non-current financial assets / investments
   investments_current: number;
+  // Remaining Ind-AS lines
+  acquisition_payable: number; // deferred acquisition consideration (non-current)
+  long_term_provision: number; // non-current provisions
+  other_financial_liability_nc: number; // other non-current financial liabilities
+  mgmt_exception_annual: number; // annual exceptional items (expense)
 };
 
 export type AopInputs = { revenue: number; bhCost: number; overhead: number };
@@ -44,13 +49,14 @@ export const DEFAULT_OPENING: Opening = {
   lease_liability_opening: 0, lease_interest_rate: 9, lease_repayment_annual: 0,
   deferred_tax_annual: 0, deferred_tax_asset_opening: 0,
   dividend_annual: 0, goodwill: 0, financial_assets_nc: 0, investments_current: 0,
+  acquisition_payable: 0, long_term_provision: 0, other_financial_liability_nc: 0, mgmt_exception_annual: 0,
 };
 
 export const OPENING_KEYS: (keyof Opening)[] = Object.keys(DEFAULT_OPENING) as (keyof Opening)[];
 
 export type PL = {
   revenue: number; commission: number; employee: number; other: number; totalExpenses: number;
-  ebitda: number; depreciation: number; financeCost: number; ebit: number;
+  ebitda: number; depreciation: number; financeCost: number; ebit: number; exceptional: number; pbt: number;
   currentTax: number; deferredTax: number; totalTax: number; pat: number;
   ebitdaMargin: number; patMargin: number;
   bhCost: number; overhead: number; vpb: number;
@@ -61,7 +67,7 @@ export type BS = {
   investments: number; receivables: number; cash: number; otherCA: number; totalCA: number;
   totalAssets: number;
   shareCapital: number; reserves: number; totalEquity: number;
-  leaseNonCurrent: number; totalNCL: number;
+  leaseNonCurrent: number; acquisitionPayable: number; longTermProvision: number; otherFinancialLiabilityNC: number; totalNCL: number;
   leaseCurrent: number; payables: number; otherCL: number; vpbProvision: number; totalCL: number;
   totalEquityLiab: number; check: number;
 };
@@ -75,7 +81,7 @@ export type CF = {
 export type MonthRow = {
   label: string;
   revenue: number; commission: number; employee: number; other: number; totalExpenses: number;
-  ebitda: number; depreciation: number; financeCost: number; pbt: number;
+  ebitda: number; depreciation: number; financeCost: number; exceptional: number; pbt: number;
   currentTax: number; deferredTax: number; pat: number; cumPat: number; cash: number;
 };
 
@@ -101,15 +107,17 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
   const ebitda = revenue - totalExpenses;
   const depreciation = o.depreciation_annual;
   const financeCost = (o.lease_liability_opening * o.lease_interest_rate) / 100;
-  const ebit = ebitda - depreciation - financeCost; // profit before tax
-  const currentTax = ebit > 0 ? (ebit * o.tax_rate) / 100 : 0;
+  const ebit = ebitda - depreciation - financeCost; // profit before exceptional items & tax
+  const exceptional = o.mgmt_exception_annual; // exceptional charge (cash)
+  const pbt = ebit - exceptional; // profit before tax
+  const currentTax = pbt > 0 ? (pbt * o.tax_rate) / 100 : 0;
   const deferredTax = o.deferred_tax_annual;
   const totalTax = currentTax + deferredTax;
-  const pat = ebit - totalTax;
+  const pat = pbt - totalTax;
   const dividend = o.dividend_annual;
 
   const pl: PL = {
-    revenue, commission, employee, other, totalExpenses, ebitda, depreciation, financeCost, ebit,
+    revenue, commission, employee, other, totalExpenses, ebitda, depreciation, financeCost, ebit, exceptional, pbt,
     currentTax, deferredTax, totalTax, pat,
     ebitdaMargin: revenue > 0 ? (ebitda / revenue) * 100 : 0,
     patMargin: revenue > 0 ? (pat / revenue) * 100 : 0,
@@ -131,7 +139,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
   const deltaReceivables = receivablesCl - o.receivables;
   const deltaPayables = payablesCl - o.payables;
   const deltaVpb = vpbProvision - 0;
-  const operatingCF = ebit + depreciation + financeCost - deltaReceivables + deltaPayables + deltaVpb - currentTax;
+  const operatingCF = pbt + depreciation + financeCost - deltaReceivables + deltaPayables + deltaVpb - currentTax;
   const investingCF = -o.capex_annual;
   const financingCF = -o.lease_repayment_annual - dividend;
   const netCash = operatingCF + investingCF + financingCF;
@@ -141,7 +149,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
   const totalCA = o.investments_current + receivablesCl + closingCash + o.other_current_assets;
   const totalAssets = totalNCA + totalCA;
   const totalEquity = o.share_capital + reservesCl;
-  const totalNCL = leaseNonCurrent;
+  const totalNCL = leaseNonCurrent + o.acquisition_payable + o.long_term_provision + o.other_financial_liability_nc;
   const totalCL = leaseCurrent + payablesCl + o.other_current_liabilities + vpbProvision;
   const totalEquityLiab = totalEquity + totalNCL + totalCL;
 
@@ -150,13 +158,13 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
     investments: o.investments_current, receivables: receivablesCl, cash: closingCash, otherCA: o.other_current_assets, totalCA,
     totalAssets,
     shareCapital: o.share_capital, reserves: reservesCl, totalEquity,
-    leaseNonCurrent, totalNCL,
+    leaseNonCurrent, acquisitionPayable: o.acquisition_payable, longTermProvision: o.long_term_provision, otherFinancialLiabilityNC: o.other_financial_liability_nc, totalNCL,
     leaseCurrent, payables: payablesCl, otherCL: o.other_current_liabilities, vpbProvision, totalCL,
     totalEquityLiab, check: totalAssets - totalEquityLiab,
   };
 
   const cf: CF = {
-    pbt: ebit, depreciation, financeCost, deltaReceivables, deltaPayables, deltaVpb,
+    pbt, depreciation, financeCost, deltaReceivables, deltaPayables, deltaVpb,
     operatingCF, currentTax, investingCF, leaseRepayment: o.lease_repayment_annual, dividend, financingCF,
     netCash, openingCash: o.cash, closingCash,
   };
@@ -177,7 +185,8 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
     const eb = rev - texp;
     const dep = depreciation / 12;
     const fc = financeCost / 12;
-    const pbtM = eb - dep - fc;
+    const excM = exceptional / 12;
+    const pbtM = eb - dep - fc - excM;
     const ctax = pbtM > 0 ? (pbtM * o.tax_rate) / 100 : 0;
     const dtax = deferredTax / 12;
     const patM = pbtM - ctax - dtax;
@@ -196,14 +205,15 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
     return {
       label: `${mm} ${yr}`,
       revenue: rev, commission: comm, employee: emp, other: oth, totalExpenses: texp,
-      ebitda: eb, depreciation: dep, financeCost: fc, pbt: pbtM,
+      ebitda: eb, depreciation: dep, financeCost: fc, exceptional: excM, pbt: pbtM,
       currentTax: ctax, deferredTax: dtax, pat: patM, cumPat, cash: runCash,
     };
   });
 
   const openingImbalance =
     (o.cash + o.receivables + o.other_current_assets + o.fixed_assets_net + o.goodwill + o.financial_assets_nc + o.investments_current + o.deferred_tax_asset_opening) -
-    (o.payables + o.other_current_liabilities + o.share_capital + o.reserves + o.lease_liability_opening);
+    (o.payables + o.other_current_liabilities + o.share_capital + o.reserves + o.lease_liability_opening +
+      o.acquisition_payable + o.long_term_provision + o.other_financial_liability_nc);
 
   return { pl, bs, cf, monthly, openingImbalance };
 }

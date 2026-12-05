@@ -19,6 +19,9 @@ const OPENING_FIELDS: { key: keyof Opening; label: string; group: "asset" | "lia
   { key: "payables", label: "Payables (Creditors)", group: "liab" },
   { key: "other_current_liabilities", label: "Other current liabilities", group: "liab" },
   { key: "lease_liability_opening", label: "Lease liability", group: "liab" },
+  { key: "acquisition_payable", label: "Acquisition payable", group: "liab" },
+  { key: "long_term_provision", label: "Long-term provision", group: "liab" },
+  { key: "other_financial_liability_nc", label: "Other fin. liab. (non-current)", group: "liab" },
   { key: "share_capital", label: "Share capital", group: "liab" },
   { key: "reserves", label: "Reserves & surplus", group: "liab" },
   { key: "receivable_days", label: "Receivable days (DSO)", group: "assum", suffix: "days" },
@@ -33,6 +36,7 @@ const OPENING_FIELDS: { key: keyof Opening; label: string; group: "asset" | "lia
   { key: "lease_repayment_annual", label: "Lease repayment (annual)", group: "sched" },
   { key: "deferred_tax_annual", label: "Deferred tax (annual)", group: "sched" },
   { key: "dividend_annual", label: "Dividend (annual)", group: "sched" },
+  { key: "mgmt_exception_annual", label: "Exceptional items (annual)", group: "sched" },
 ];
 
 export default function FinancialsClient({
@@ -162,6 +166,8 @@ export default function FinancialsClient({
             ["EBITDA", fin.pl.ebitda, "green", true],
             ["Depreciation", -fin.pl.depreciation, "red"],
             ["EBIT", fin.pl.ebit, "navy", true],
+            ["Exceptional items", -fin.pl.exceptional, "red"],
+            ["PBT", fin.pl.pbt, "navy", true],
             [`Tax`, -fin.pl.totalTax, "red"],
             ["PAT", fin.pl.pat, "purple", true],
           ]} />

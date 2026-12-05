@@ -40,6 +40,8 @@ function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening): 
         { name: "Other income", monthly: Z, indent: true },
         { name: "Depreciation and amortisation", monthly: neg(m.map((x) => x.depreciation)), indent: true },
         { name: "Finance cost (lease liabilities)", monthly: neg(m.map((x) => x.financeCost)), indent: true },
+        { name: "Profit before exceptional items and tax", monthly: m.map((x) => x.ebitda - x.depreciation - x.financeCost), isTotal: true },
+        { name: "Exceptional items", monthly: neg(m.map((x) => x.exceptional)), indent: true },
         { name: "Profit / (Loss) before tax", monthly: m.map((x) => x.pbt), isTotal: true },
       ] },
       { label: "Tax", lines: [
@@ -67,14 +69,18 @@ function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening): 
   const ocaM = Z.map(() => fin.bs.otherCA);
   const oclM = Z.map(() => fin.bs.otherCL);
   const scM = Z.map(() => fin.bs.shareCapital);
+  const acqPayM = Z.map(() => fin.bs.acquisitionPayable);
+  const ltProvM = Z.map(() => fin.bs.longTermProvision);
+  const ofnlM = Z.map(() => fin.bs.otherFinancialLiabilityNC);
 
   if (view === "bs") {
     const totalNCA = add(fixedM, finAssetsM, goodwillM, dtaM);
     const totalCA = add(invM, recvM, cashM, ocaM);
     const totalAssets = add(totalNCA, totalCA);
     const totalEquity = add(scM, resYE);
+    const totalNCL = add(leaseNCM, acqPayM, ltProvM, ofnlM);
     const totalCL = add(leaseCurrM, payM, oclM, vpbProvM);
-    const totalEqLiab = add(totalEquity, leaseNCM, totalCL);
+    const totalEqLiab = add(totalEquity, totalNCL, totalCL);
     const check = Z.map((_, i) => totalAssets[i] - totalEqLiab[i]);
     return [
       { label: "Assets — Non-current", lines: [
@@ -97,8 +103,14 @@ function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening): 
         { name: "(b) Other equity (reserves)", monthly: resYE, indent: true },
         { name: "Total Equity", monthly: totalEquity, isTotal: true },
       ] },
-      { label: "Liabilities", lines: [
+      { label: "Liabilities — Non-current", lines: [
         { name: "Lease liabilities (non-current)", monthly: leaseNCM, indent: true },
+        { name: "Acquisition consideration payable", monthly: acqPayM, indent: true },
+        { name: "Long-term provisions", monthly: ltProvM, indent: true },
+        { name: "Other financial liabilities (non-current)", monthly: ofnlM, indent: true },
+        { name: "Total Non-Current Liabilities", monthly: totalNCL, isTotal: true },
+      ] },
+      { label: "Liabilities — Current", lines: [
         { name: "Lease liabilities (current)", monthly: leaseCurrM, indent: true },
         { name: "Trade and other payables", monthly: payM, indent: true },
         { name: "Other current liabilities", monthly: oclM, indent: true },
