@@ -27,35 +27,21 @@ export default async function MarketToTargetPage() {
     scopeBuId = (myBu as any)?.id ?? null;
   }
 
-  // Verticals + YTD actual revenue (all posted JE) + AOP revenue target (budget_lines)
-  const [{ data: bus }, { data: jelRows }] = await Promise.all([
+  // YTD actual revenue + AOP revenue target per vertical, aggregated server-side
+  // (posted JE + budget lines both exceed the 1000-row API cap).
+  const SENTINEL = "00000000-0000-0000-0000-000000000000";
+  const [{ data: bus }, { data: cmp }] = await Promise.all([
     supabase.from("business_units").select("id, code, name, manager_user_id").eq("org_id", orgId).order("code"),
-    supabase
-      .from("journal_entry_lines")
-      .select(`debit_amount, credit_amount, business_unit_id, chart_of_accounts!inner(account_type), journal_entries!inner(status, org_id)`)
-      .eq("journal_entries.status", "posted")
-      .eq("journal_entries.org_id", orgId),
+    supabase.rpc("fn_aop_vs_actual", { p_org_id: orgId, p_cy_fy: "FY 2026-27" }),
   ]);
 
   const actualByBu = new Map<string, number>();
-  (jelRows ?? []).forEach((row: any) => {
-    const buId: string | null = row.business_unit_id;
-    if (!buId || row.chart_of_accounts?.account_type !== "revenue") return;
-    actualByBu.set(buId, (actualByBu.get(buId) ?? 0) + (Number(row.credit_amount) - Number(row.debit_amount)));
-  });
-
   const targetByBu = new Map<string, number>();
-  const { data: budgets } = await supabase.from("budgets").select("id").eq("org_id", orgId).limit(1);
-  if (budgets?.[0]) {
-    const { data: bl } = await supabase
-      .from("budget_lines")
-      .select(`amount, business_unit_id, chart_of_accounts!inner(account_type)`)
-      .eq("budget_id", budgets[0].id);
-    (bl ?? []).forEach((row: any) => {
-      if (!row.business_unit_id || row.chart_of_accounts?.account_type !== "revenue") return;
-      targetByBu.set(row.business_unit_id, (targetByBu.get(row.business_unit_id) ?? 0) + Number(row.amount));
-    });
-  }
+  (cmp ?? []).forEach((r: any) => {
+    if (!r.business_unit_id || r.business_unit_id === SENTINEL) return;
+    actualByBu.set(r.business_unit_id, Number(r.actual_revenue));
+    targetByBu.set(r.business_unit_id, Number(r.aop_revenue));
+  });
 
   // Months elapsed in the FY (Apr–Mar) → pace
   const now = new Date();
