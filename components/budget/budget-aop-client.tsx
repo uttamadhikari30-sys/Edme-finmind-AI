@@ -515,6 +515,7 @@ function DataLine({
   line: {
     code: string;
     label: string;
+    section?: string;
     fy25Actual: number;
     fy27AOP: number;
     scenarioAmt: number;

@@ -80,7 +80,7 @@ export default function VPBClient({
   const totalEarned = calc.reduce((s, c) => s + c.earned, 0);
   const totalPool = calc.reduce((s, c) => s + c.pool, 0);
   const aboveAOP = calc.filter((c) => c.revPct >= 100).length;
-  const needsAttention = calc.filter((c) => c.tier!.vpb < 50).length;
+  const needsAttention = calc.filter((c) => Number(c.tier!.vpb_pct) < 50).length;
 
   return (
     <div className="space-y-4">

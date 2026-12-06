@@ -2,10 +2,11 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // Skip strict typecheck/lint during build — runtime is fine, hand-written
-  // Supabase types in lib/types.ts will be replaced by `supabase gen types` in v1.1.
+  // TypeScript errors now fail the build (type-check is clean as of the
+  // security+types hardening pass). ESLint stays off during builds for now —
+  // re-enable once the lint backlog is cleared.
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   eslint: {
     ignoreDuringBuilds: true,

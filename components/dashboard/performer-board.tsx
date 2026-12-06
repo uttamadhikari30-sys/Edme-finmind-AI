@@ -6,7 +6,10 @@ export type ScoreRow = {
   bu_name: string;
   actual_revenue: number | string;
   aop_revenue: number | string;
+  actual_expense: number | string;
+  aop_expense: number | string;
   actual_profit: number | string;
+  aop_profit: number | string;
   rev_attainment_pct: number | string;
 };
 
