@@ -267,9 +267,6 @@ export default function MarketOpportunityClient() {
         </CardBody>
       </Card>
 
-      {/* Flagship productised play (adapted from the creator-membership concept) */}
-      <CreatorMembership />
-
       {/* Target segment selector */}
       <Card>
         <CardHeader title="Target a Market — scope & opportunity" tag={{ label: `${SEGMENTS.length} targets`, tone: "navy" }} />
@@ -496,6 +493,18 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
   const st = s.strategy;
   const extra = PLAYBOOK_EXTRA[s.name];
   const pnl = segPnl(s, capturePct, costMult);
+  // Estimated cost required to capture ("trap") the market — split illustratively.
+  const costSplit = [
+    { label: "Distribution & acquisition", amt: pnl.cost * 0.40 },
+    { label: "Technology & platform", amt: pnl.cost * 0.20 },
+    { label: "Servicing & operations", amt: pnl.cost * 0.25 },
+    { label: "Claims & underwriting support", amt: pnl.cost * 0.15 },
+  ];
+  // Where the company lands if we win this market.
+  const newBrokerage = BASE_BROKERAGE_CR + pnl.brokerage;
+  const newProfit = BASE_PROFIT_CR + pnl.profit;
+  const costPctOfBrok = pnl.brokerage > 0 ? (pnl.cost / pnl.brokerage) * 100 : 0;
+  const profitPctOfBrok = Math.max(0, 100 - costPctOfBrok);
   const rows: { icon: string; label: string; value: string }[] = [
     { icon: "🎯", label: "Beachhead — where to start", value: st.beachhead },
     { icon: "📡", label: "Channel — how to distribute", value: st.channel },
@@ -529,17 +538,44 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
             </div>
           )}
 
-          {/* The prize at the current strategy — live economics */}
-          <div className="rounded-xl border border-navy/15 bg-navy/[0.03] p-3.5">
-            <div className="flex items-center justify-between mb-2">
-              <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">The prize at {scenario} · {capturePct}% capture</div>
-              <span className="text-[9.5px] text-ink-subtle">over ~{years} yrs</span>
+          {/* Proper P&L — capturing this market at the current strategy */}
+          <div className="rounded-xl border border-navy/15 bg-white p-3.5">
+            <div className="flex items-center justify-between mb-2.5">
+              <div className="text-[11px] uppercase tracking-wider font-bold text-navy">Profit &amp; Loss — capturing {capturePct}% of {s.name}</div>
+              <span className="text-[9.5px] text-ink-subtle">{scenario} · ~{years} yr ramp</span>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <MiniStat label="Premium" value={Cr(pnl.premium)} tone="navy" />
-              <MiniStat label="Brokerage revenue" value={Cr(pnl.brokerage)} tone="green" />
-              <MiniStat label={`Profit (${pnl.margin.toFixed(0)}%)`} value={Cr(pnl.profit)} tone="gold" />
+            <div className="space-y-1 text-[12px]">
+              <PLLine label="Premium intermediated" value={Cr(pnl.premium)} />
+              <PLLine label={`Brokerage revenue (${s.brokPct}% of premium)`} value={Cr(pnl.brokerage)} strong tone="green" />
+              <div className="pt-2 mt-1 border-t border-[var(--border-2)] text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">Estimated cost to capture the market</div>
+              {costSplit.map((c) => (
+                <PLLine key={c.label} label={c.label} value={`(${Cr(c.amt)})`} indent tone="red" />
+              ))}
+              <PLLine label="Total cost-to-serve" value={`(${Cr(pnl.cost)})`} strong tone="red" border />
+              <PLLine label={`Operating profit (${pnl.margin.toFixed(0)}% margin)`} value={Cr(pnl.profit)} strong tone="gold" border />
             </div>
+            {/* Cost vs profit split of brokerage */}
+            <div className="mt-3">
+              <div className="h-4 w-full rounded overflow-hidden flex bg-[var(--border)]">
+                <div className="h-full bg-edred/80 flex items-center" style={{ width: `${costPctOfBrok}%` }}>
+                  <span className="text-[9px] text-white font-bold pl-1.5 truncate">Cost {Cr(pnl.cost)}</span>
+                </div>
+                <div className="h-full bg-edgreen flex items-center justify-end" style={{ width: `${profitPctOfBrok}%` }}>
+                  <span className="text-[9px] text-white font-bold pr-1.5 truncate">Profit {Cr(pnl.profit)}</span>
+                </div>
+              </div>
+              <div className="text-[9.5px] text-ink-subtle mt-1">Of every ₹100 of brokerage, ₹{costPctOfBrok.toFixed(0)} is cost-to-serve and ₹{profitPctOfBrok.toFixed(0)} is profit.</div>
+            </div>
+          </div>
+
+          {/* Where the company lands — revenue & profit jump */}
+          <div className="rounded-xl border border-edgreen/25 bg-edgreen-50/40 p-3.5">
+            <div className="text-[10px] uppercase tracking-wider font-bold text-edgreen mb-2.5">📈 Where Edme jumps to if we win this market</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <JumpBar label="Brokerage revenue" today={BASE_BROKERAGE_CR} after={newBrokerage} tone="navy" />
+              <JumpBar label="Operating profit" today={BASE_PROFIT_CR} after={newProfit} tone="gold" />
+            </div>
+            <p className="text-[10px] text-ink-subtle mt-2.5 leading-snug">From today&apos;s <b>{Cr(BASE_BROKERAGE_CR)}</b> brokerage and <b>{Cr(BASE_PROFIT_CR)}</b> profit (FY 2026-27 actual). This one market alone takes the company to <b className="text-navy">{Cr(newBrokerage)}</b> revenue and <b className="text-gold">{Cr(newProfit)}</b> profit at {capturePct}% capture.</p>
           </div>
 
           <p className="text-[12.5px] text-ink-muted leading-snug">{s.scope}</p>
@@ -628,99 +664,37 @@ function Bar({ base, add, color }: { base: number; add: number; color: string })
   );
 }
 
-// Flagship productised play — a creator "business membership" that bundles the
-// four risks creators actually face into one subscription, AI-operated. Adapted
-// as a planning concept for Edme's Creator Economy entry.
-const MEMBERSHIP_PILLARS = [
-  { icon: "💰", name: "Income", tone: "green" as const, body: "Daily payout when a hack or wrongful platform suspension stops the creator earning." },
-  { icon: "🪞", name: "Identity", tone: "navy" as const, body: "Deepfake & impersonation monitoring, takedown and rapid response." },
-  { icon: "⚖️", name: "Legal", tone: "purple" as const, body: "Panel lawyers & defence costs for defamation, copyright and endorsement claims." },
-  { icon: "🛡", name: "Scam", tone: "red" as const, body: "Money recovered on phishing, fraud and account-takeover theft." },
-];
-const MEMBERSHIP_FLOW = [
-  { step: "Assess", body: "Score the creator's exposure across the four pillars." },
-  { step: "Manage", body: "Monitor identity, accounts & threats continuously." },
-  { step: "Insure", body: "One membership wraps cover for all four risks." },
-  { step: "Remedy", body: "Takedowns, lawyers & concierge response on an incident." },
-  { step: "Benefit", body: "Fast, mostly auto payouts; people approve claims & legal." },
-];
-
-function CreatorMembership() {
-  const toneCls: Record<string, { ring: string; badge: string; text: string }> = {
-    green: { ring: "border-edgreen/25 bg-edgreen-50/50", badge: "bg-edgreen", text: "text-edgreen" },
-    navy: { ring: "border-navy/25 bg-navy/[0.04]", badge: "bg-navy", text: "text-navy" },
-    purple: { ring: "border-edpurple/25 bg-edpurple/[0.05]", badge: "bg-edpurple", text: "text-edpurple" },
-    red: { ring: "border-edred/25 bg-edred-50/50", badge: "bg-edred", text: "text-edred" },
-  };
+function PLLine({ label, value, strong, indent, tone, border }: { label: string; value: string; strong?: boolean; indent?: boolean; tone?: "green" | "red" | "gold"; border?: boolean }) {
+  const color = tone === "green" ? "text-edgreen" : tone === "red" ? "text-edred" : tone === "gold" ? "text-gold" : "text-ink";
   return (
-    <Card>
-      <CardHeader
-        title="🪐 Flagship Play — Creator Business Membership"
-        tag={{ label: "Hero product", tone: "gold" }}
-        right={<span className="text-[10.5px] text-ink-subtle">one membership · four pillars · AI-operated</span>}
-      />
-      <CardBody>
-        <div className="rounded-xl p-3.5 text-white mb-3" style={{ background: "linear-gradient(135deg, #1C3687, #00875a)" }}>
-          <div className="text-[9.5px] uppercase tracking-wider font-bold text-white/80">The one-line pitch</div>
-          <div className="text-[14px] font-bold leading-snug mt-0.5">One membership that secures a creator's entire business — income, identity, legal and scams — not just a policy.</div>
-        </div>
+    <div className={`flex items-baseline justify-between ${border ? "pt-2 mt-1 border-t border-[var(--border-2)]" : ""}`}>
+      <span className={indent ? "pl-3 text-ink-subtle" : strong ? "font-bold text-ink" : "text-ink-muted"}>{label}</span>
+      <span className={`font-mono ${strong ? "font-bold" : ""} ${color}`}>{value}</span>
+    </div>
+  );
+}
 
-        {/* Four pillars */}
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-2">What the membership covers — 4 pillars</div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {MEMBERSHIP_PILLARS.map((p) => {
-            const t = toneCls[p.tone];
-            return (
-              <div key={p.name} className={`rounded-xl border p-3 ${t.ring}`}>
-                <div className="flex items-center gap-2">
-                  <span className="text-[18px]">{p.icon}</span>
-                  <span className={`text-[13px] font-bold ${t.text}`}>{p.name}</span>
-                </div>
-                <p className="text-[11.5px] text-ink-muted mt-1.5 leading-snug">{p.body}</p>
-              </div>
-            );
-          })}
+function JumpBar({ label, today, after, tone }: { label: string; today: number; after: number; tone: "navy" | "gold" }) {
+  const jump = Math.max(0, after - today);
+  const jumpPct = today > 0 ? (jump / today) * 100 : 0;
+  const todayW = after > 0 ? (today / after) * 100 : 100;
+  const barColor = tone === "navy" ? "#1C3687" : "#D68910";
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-[11px] mb-1">
+        <span className="font-semibold text-ink">{label}</span>
+        <span className="font-mono text-ink-subtle"><b className="text-ink">{Cr(today)}</b> → <b style={{ color: barColor }}>{Cr(after)}</b></span>
+      </div>
+      <div className="h-5 w-full rounded-md overflow-hidden flex bg-[var(--border)]">
+        <div className="h-full flex items-center" style={{ width: `${todayW}%`, background: barColor, opacity: 0.4 }}>
+          <span className="text-[9px] text-white font-bold pl-1.5 truncate">today</span>
         </div>
-
-        {/* Operating flow */}
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mt-4 mb-2">How it works — Assess → Manage → Insure → Remedy → Benefit</div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-          {MEMBERSHIP_FLOW.map((f, i) => (
-            <div key={f.step} className="rounded-xl border border-[var(--border)] p-2.5 bg-white relative">
-              <div className="flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-navy text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
-                <span className="text-[12px] font-bold text-navy">{f.step}</span>
-              </div>
-              <p className="text-[10.5px] text-ink-muted mt-1 leading-snug">{f.body}</p>
-            </div>
-          ))}
+        <div className="h-full flex items-center justify-end" style={{ width: `${100 - todayW}%`, background: barColor }}>
+          <span className="text-[9px] text-white font-bold pr-1.5 truncate">+{Cr(jump)}</span>
         </div>
-
-        {/* Day one + market + AI */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mt-4">
-          <div className="rounded-xl border border-navy/20 bg-navy/[0.03] p-3">
-            <div className="text-[10px] uppercase tracking-wider font-bold text-navy mb-1.5">What a member gets on day one</div>
-            <div className="flex flex-wrap gap-1.5">
-              {["Membership certificate", "24×7 response team", "Panel lawyers", "Monitoring tools", "Member privileges"].map((x) => (
-                <span key={x} className="text-[10.5px] font-semibold text-ink-muted bg-white border border-[var(--border)] rounded-full px-2 py-0.5">{x}</span>
-              ))}
-            </div>
-          </div>
-          <div className="rounded-xl border border-gold/30 bg-gold-50/50 p-3">
-            <div className="text-[10px] uppercase tracking-wider font-bold text-gold mb-1">The market</div>
-            <p className="text-[11.5px] text-ink-muted leading-snug">~20L monetised creators today; target <b className="text-navy">1L members</b>. Extends to founders & freelancers, microdrama producers, creators abroad and creator financial services.</p>
-          </div>
-          <div className="rounded-xl border border-edgreen/30 bg-edgreen-50 p-3">
-            <div className="text-[10px] uppercase tracking-wider font-bold text-edgreen mb-1">AI-operated, human-approved</div>
-            <p className="text-[11.5px] text-ink-muted leading-snug">AI runs onboarding, monitoring, support and claim intake. People approve claims and lead legal responses — low cost-to-serve at scale.</p>
-          </div>
-        </div>
-
-        <p className="text-[10px] text-ink-subtle mt-3 leading-snug">
-          Flagship product concept for the Creator Economy entry — a bundled, subscription membership rather than a single policy. Needs insurer/reinsurer capacity and IRDAI approval; figures are planning estimates.
-        </p>
-      </CardBody>
-    </Card>
+      </div>
+      <div className="text-[10px] font-bold mt-0.5" style={{ color: barColor }}>▲ +{jumpPct.toFixed(0)}% {tone === "navy" ? "revenue" : "profit"}</div>
+    </div>
   );
 }
 
