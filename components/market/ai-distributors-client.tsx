@@ -9,10 +9,11 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
  * illustrative, not a forecast.
  * ========================================================================== */
 
-type Tab = "value" | "model" | "financials" | "specialty";
+type Tab = "value" | "target" | "model" | "financials" | "specialty";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "value", label: "Value for a dealership", icon: "🏪" },
+  { key: "target", label: "Target market", icon: "🎯" },
   { key: "model", label: "Business model", icon: "₹" },
   { key: "financials", label: "Financials", icon: "📈" },
   { key: "specialty", label: "Specialty lines", icon: "🧩" },
@@ -42,6 +43,7 @@ export default function AiDistributorsClient() {
         </div>
 
         {tab === "value" && <ValueTab />}
+        {tab === "target" && <TargetMarketTab />}
         {tab === "model" && <ModelTab />}
         {tab === "financials" && <FinancialsTab />}
         {tab === "specialty" && <SpecialtyTab />}
@@ -259,6 +261,116 @@ function TrajectoryChart() {
         </g>
       ))}
     </svg>
+  );
+}
+
+/* ------------------------------------------------------------ TARGET MKT -- */
+
+// Where the dealer play earns — P&L across the target markets it addresses.
+// Ties to the Financials tab's modeled per-policy case, year 3 (dealers only):
+// income ₹97.1 Cr, cost-to-serve ₹46.7 Cr, operating profit ₹50.4 Cr.
+type TMRow = { market: string; sub: string; income: number; cost: number };
+const TM_ROWS: TMRow[] = [
+  { market: "Four-wheeler motor", sub: "new + renewal, via full/half-stack dealers", income: 48.0, cost: 21.0 },
+  { market: "Two-wheeler motor", sub: "high volume, thin margin, agent-led", income: 22.0, cost: 13.5 },
+  { market: "Value-added services", sub: "₹150 / 4W · ₹75 / 2W on each policy", income: 15.1, cost: 6.2 },
+  { market: "Specialty & embedded", sub: "reinsurer-backed lines sold through the network", income: 12.0, cost: 6.0 },
+];
+
+function TargetMarketTab() {
+  const rows = TM_ROWS.map((r) => ({ ...r, profit: r.income - r.cost, margin: (r.income - r.cost) / r.income }));
+  const tot = rows.reduce((a, r) => ({ income: a.income + r.income, cost: a.cost + r.cost, profit: a.profit + r.profit }), { income: 0, cost: 0, profit: 0 });
+  const totMargin = tot.profit / tot.income;
+  const maxIncome = Math.max(...rows.map((r) => r.income));
+  const cr = (v: number) => `₹${v.toFixed(1)} Cr`;
+  const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
+
+  return (
+    <div>
+      <div className="text-[15px] font-bold text-navy mb-1">Where the dealer play earns — a P&amp;L across its target markets.</div>
+      <p className="text-[11px] text-ink-muted mb-3 leading-snug">Modeled per-policy case, year 3, dealers only. Cost-to-serve is the AI agents, backend service and the broker&apos;s own desk; operating profit is income less that cost.</p>
+
+      {/* KPI strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+        <BigKpi value={cr(tot.income)} label="total income, year 3" sub="across four target markets" tone="navy" />
+        <BigKpi value={cr(tot.cost)} label="cost-to-serve" sub="AI agents + backend + desk" tone="red" />
+        <BigKpi value={cr(tot.profit)} label="operating profit" sub="−₹19.1 Cr without the agents" tone="green" />
+        <BigKpi value={pct(totMargin)} label="operating margin" sub="blended across the book" tone="gold" />
+      </div>
+
+      {/* Graph — income split into cost (red) + profit (green), bars scaled to income */}
+      <div className="rounded-xl border border-[var(--border)] p-3.5 mb-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-ink-muted mb-3">
+          <span className="text-[12.5px] font-bold text-navy mr-1">Income → cost &amp; profit</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edred/80" />Cost-to-serve</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edgreen" />Operating profit</span>
+          <span className="ml-auto text-ink-subtle">bars scale to the largest market&apos;s income</span>
+        </div>
+        <div className="space-y-3">
+          {rows.map((r) => {
+            const w = (r.income / maxIncome) * 100;
+            const costPct = (r.cost / r.income) * 100;
+            return (
+              <div key={r.market}>
+                <div className="flex items-baseline justify-between text-[11.5px] mb-1">
+                  <span className="font-semibold text-ink">{r.market}</span>
+                  <span className="text-ink-subtle">income <b className="text-navy font-mono">{cr(r.income)}</b> · profit <b className="text-edgreen font-mono">{cr(r.profit)}</b> · <b className="text-gold font-mono">{pct(r.margin)}</b></span>
+                </div>
+                <div className="h-6 rounded-md bg-bg-alt/60 overflow-hidden" style={{ width: `${w}%`, minWidth: "40%" }}>
+                  <div className="h-full flex">
+                    <div className="h-full bg-edred/80 flex items-center" style={{ width: `${costPct}%` }}>
+                      <span className="text-[9.5px] text-white font-mono font-bold pl-1.5 truncate">{cr(r.cost)}</span>
+                    </div>
+                    <div className="h-full bg-edgreen flex items-center justify-end" style={{ width: `${100 - costPct}%` }}>
+                      <span className="text-[9.5px] text-white font-mono font-bold pr-1.5 truncate">{cr(r.profit)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* P&L table */}
+      <div className="rounded-xl border border-[var(--border)] overflow-hidden">
+        <table className="w-full text-[12px]">
+          <thead>
+            <tr className="bg-bg-alt/50 text-ink-subtle text-[10px] uppercase tracking-wider">
+              <th className="text-left py-2 px-3.5 font-bold">Target market</th>
+              <th className="text-right py-2 px-3.5 font-bold">Income</th>
+              <th className="text-right py-2 px-3.5 font-bold">Cost-to-serve</th>
+              <th className="text-right py-2 px-3.5 font-bold">Op profit</th>
+              <th className="text-right py-2 px-3.5 font-bold">Margin</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.market} className="border-t border-[var(--border-2)]">
+                <td className="py-2.5 px-3.5">
+                  <div className="font-semibold text-ink">{r.market}</div>
+                  <div className="text-[10px] text-ink-subtle leading-snug">{r.sub}</div>
+                </td>
+                <td className="py-2.5 px-3.5 text-right font-mono text-navy font-semibold">{cr(r.income)}</td>
+                <td className="py-2.5 px-3.5 text-right font-mono text-edred">{cr(r.cost)}</td>
+                <td className="py-2.5 px-3.5 text-right font-mono text-edgreen font-semibold">{cr(r.profit)}</td>
+                <td className="py-2.5 px-3.5 text-right font-mono text-gold font-semibold">{pct(r.margin)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-navy/20 bg-navy/[0.03] font-bold">
+              <td className="py-2.5 px-3.5 text-navy">Total dealer book</td>
+              <td className="py-2.5 px-3.5 text-right font-mono text-navy">{cr(tot.income)}</td>
+              <td className="py-2.5 px-3.5 text-right font-mono text-edred">{cr(tot.cost)}</td>
+              <td className="py-2.5 px-3.5 text-right font-mono text-edgreen">{cr(tot.profit)}</td>
+              <td className="py-2.5 px-3.5 text-right font-mono text-gold">{pct(totMargin)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">Illustrative planning figures, aggressive case. The four markets sum to the modeled year-3 dealer book (₹97.1 Cr income, ₹50.4 Cr operating profit). Specialty &amp; embedded lines each need reinsurer capacity and IRDAI approval.</p>
+    </div>
   );
 }
 

@@ -13,6 +13,7 @@ const NAV: NavItem[] = [
   // 2 · Intelligence
   { id: "market-opportunity", label: "Market Opportunity", href: "/market-opportunity", icon: "🚀", section: "INTELLIGENCE" },
   { id: "distribution-playbook", label: "Distribution Playbook", href: "/market-opportunity/playbook", section: "INTELLIGENCE", sub: true },
+  { id: "product-lab", label: "Product Lab", href: "/market-opportunity/product-lab", section: "INTELLIGENCE", sub: true },
   { id: "insurance-market", label: "Insurance Market", href: "/insurance-market", icon: "🏛", section: "INTELLIGENCE" },
 
   // 3 · MIS
