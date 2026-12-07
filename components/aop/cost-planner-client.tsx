@@ -8,21 +8,24 @@ export type CostLine = {
   category: "hiring" | "direct";
   label: string;
   headcount: number;
-  ctc_annual: number;
+  ctc_fixed: number;
+  ctc_variable: number;
+  ctc_annual: number; // = ctc_fixed + ctc_variable (per head total CTC)
   amount: number;
 };
 
 const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
 
 function blankHiring(): CostLine {
-  return { category: "hiring", label: "", headcount: 1, ctc_annual: 0, amount: 0 };
+  return { category: "hiring", label: "", headcount: 1, ctc_fixed: 0, ctc_variable: 0, ctc_annual: 0, amount: 0 };
 }
 function blankDirect(): CostLine {
-  return { category: "direct", label: "", headcount: 0, ctc_annual: 0, amount: 0 };
+  return { category: "direct", label: "", headcount: 0, ctc_fixed: 0, ctc_variable: 0, ctc_annual: 0, amount: 0 };
 }
 
 export default function CostPlannerClient({
   fiscalYear,
+  businessUnitId,
   verticalName,
   committedBrokerage,
   overheadCost,
@@ -30,6 +33,7 @@ export default function CostPlannerClient({
   initialLines,
 }: {
   fiscalYear: string;
+  businessUnitId?: string;
   verticalName: string;
   committedBrokerage: number;
   overheadCost: number;
@@ -47,7 +51,10 @@ export default function CostPlannerClient({
       ls.map((l, idx) => {
         if (idx !== i) return l;
         const next = { ...l, ...patch };
-        if (next.category === "hiring") next.amount = (next.headcount || 0) * (next.ctc_annual || 0);
+        if (next.category === "hiring") {
+          next.ctc_annual = (next.ctc_fixed || 0) + (next.ctc_variable || 0);
+          next.amount = (next.headcount || 0) * next.ctc_annual;
+        }
         return next;
       })
     );
@@ -79,14 +86,17 @@ export default function CostPlannerClient({
   const [uploading, setUploading] = useState(false);
 
   function downloadTemplate() {
-    const header = "Category,Label,Headcount,CTC,Amount";
+    const header = "Category,Label,Headcount,Fixed,Variable,Amount";
     const sample = [
-      "hiring,Relationship Manager,2,900000,",
-      "hiring,Ops Executive,1,600000,",
-      "direct,Branch rent,,,1200000",
-      "direct,Travel,,,350000",
+      "hiring,Relationship Manager,2,700000,200000,",
+      "hiring,Ops Executive,1,500000,100000,",
+      "direct,Branch rent,,,,1200000",
+      "direct,Travel,,,,350000",
     ].join("\n");
-    downloadText("aop-cost-template.csv", `${header}\n${sample}\n\n# Category: hiring | direct\n# hiring: Amount = Headcount x CTC (leave Amount blank). direct: fill Amount.`);
+    downloadText(
+      "aop-cost-template.csv",
+      `${header}\n${sample}\n\n# Category: hiring | direct\n# hiring: Cost = Headcount x (Fixed + Variable CTC), leave Amount blank. direct: fill Amount.\n# Legacy single-column 'CTC' is still read as Fixed if Fixed/Variable are absent.`
+    );
   }
 
   function handleUpload(file: File) {
@@ -100,9 +110,22 @@ export default function CostPlannerClient({
           const cat = pick(r, "category").toLowerCase();
           if (cat !== "hiring" && cat !== "direct") return;
           const headcount = Number(pick(r, "headcount", "count")) || 0;
-          const ctc = Number(pick(r, "ctc", "ctc_annual", "annual ctc")) || 0;
+          const fixed =
+            Number(pick(r, "fixed", "fixed ctc", "ctc_fixed")) ||
+            Number(pick(r, "ctc", "ctc_annual", "annual ctc")) ||
+            0;
+          const variable = Number(pick(r, "variable", "variable ctc", "ctc_variable")) || 0;
+          const ctc = fixed + variable;
           const amount = cat === "hiring" ? headcount * ctc : Number(pick(r, "amount")) || 0;
-          imported.push({ category: cat, label: pick(r, "label", "head", "cost head"), headcount, ctc_annual: ctc, amount });
+          imported.push({
+            category: cat,
+            label: pick(r, "label", "head", "cost head"),
+            headcount,
+            ctc_fixed: cat === "hiring" ? fixed : 0,
+            ctc_variable: cat === "hiring" ? variable : 0,
+            ctc_annual: ctc,
+            amount,
+          });
         });
         if (!imported.length) { setMsg("⚠ No valid hiring/direct rows found."); return; }
         setLines((ls) => [...ls.filter((l) => l.label || l.amount || l.headcount), ...imported]);
@@ -122,7 +145,7 @@ export default function CostPlannerClient({
     const res = await fetch("/api/aop/save-costs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fiscal_year: fiscalYear, lines }),
+      body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: businessUnitId, lines }),
     });
     const data = await res.json();
     setSaving(false);
@@ -185,10 +208,18 @@ export default function CostPlannerClient({
         />
         <CardBody className="space-y-5">
           {/* Hiring */}
-          <Section title="New Hiring" subtitle="Headcount × annual CTC" total={L(totals.hiring)} onAdd={() => addLine(blankHiring())}>
+          <Section title="New Hiring" subtitle="Headcount × (Fixed + Variable CTC)" total={L(totals.hiring)} onAdd={() => addLine(blankHiring())}>
             <table className="fm-table">
               <thead>
-                <tr><th>Role / Label</th><th className="r">Headcount</th><th className="r">Annual CTC</th><th className="r">Cost</th><th></th></tr>
+                <tr>
+                  <th>Role / Label</th>
+                  <th className="r">Headcount</th>
+                  <th className="r">Fixed CTC</th>
+                  <th className="r">Variable CTC</th>
+                  <th className="r">Total CTC</th>
+                  <th className="r">Cost</th>
+                  <th></th>
+                </tr>
               </thead>
               <tbody>
                 {hiring.map(({ l, i }) => (
@@ -197,13 +228,16 @@ export default function CostPlannerClient({
                       onChange={(e) => update(i, { label: e.target.value })} /></td>
                     <td className="r"><input type="number" className={numInp} value={l.headcount}
                       onChange={(e) => update(i, { headcount: Number(e.target.value) })} /></td>
-                    <td className="r"><input type="number" className={numInp} value={l.ctc_annual}
-                      onChange={(e) => update(i, { ctc_annual: Number(e.target.value) })} /></td>
+                    <td className="r"><input type="number" className={numInp} value={l.ctc_fixed}
+                      onChange={(e) => update(i, { ctc_fixed: Number(e.target.value) })} /></td>
+                    <td className="r"><input type="number" className={numInp} value={l.ctc_variable}
+                      onChange={(e) => update(i, { ctc_variable: Number(e.target.value) })} /></td>
+                    <td className="r font-mono text-ink-muted">{L(l.ctc_annual)}</td>
                     <td className="r font-semibold font-mono text-edred">{L(l.amount)}</td>
                     <td className="r"><RemoveBtn onClick={() => removeLine(i)} /></td>
                   </tr>
                 ))}
-                {hiring.length === 0 && <EmptyRow cols={5} text="No new hires planned." />}
+                {hiring.length === 0 && <EmptyRow cols={7} text="No new hires planned." />}
               </tbody>
             </table>
           </Section>

@@ -93,7 +93,11 @@ export async function POST(req: NextRequest) {
     .filter((l) => l && BH_CATEGORIES.includes(l.category) && (l.label || l.amount || l.headcount))
     .map((l) => {
       const headcount = Number(l.headcount) || 0;
-      const ctc = Number(l.ctc_annual) || 0;
+      // New hires carry Fixed + Variable CTC; total CTC = fixed + variable.
+      // Fall back to a legacy single ctc_annual if fixed/variable are absent.
+      const fixed = Number(l.ctc_fixed) || 0;
+      const variable = Number(l.ctc_variable) || 0;
+      const ctc = fixed + variable || Number(l.ctc_annual) || 0;
       const amount = l.category === "hiring" ? headcount * ctc : Number(l.amount) || 0;
       return {
         org_id: orgId,
@@ -102,6 +106,8 @@ export async function POST(req: NextRequest) {
         category: l.category,
         label: l.label ?? null,
         headcount,
+        ctc_fixed: l.category === "hiring" ? (fixed || ctc) : 0,
+        ctc_variable: l.category === "hiring" ? variable : 0,
         ctc_annual: ctc,
         amount,
         entered_by: "bh",

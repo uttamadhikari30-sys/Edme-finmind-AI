@@ -157,7 +157,7 @@ export default async function AopBuilderPage() {
 
   const { data: costs } = await supabase
     .from("aop_cost_lines")
-    .select("category, label, headcount, ctc_annual, amount")
+    .select("category, label, headcount, ctc_fixed, ctc_variable, ctc_annual, amount")
     .eq("org_id", orgId)
     .eq("business_unit_id", bu.id)
     .eq("fiscal_year", PLAN_FY);
@@ -165,13 +165,21 @@ export default async function AopBuilderPage() {
   // The BH owns hiring + direct; mid/back-office are Finance overhead (not editable here).
   const costLines: CostLine[] = (costs ?? [])
     .filter((c: any) => c.category === "hiring" || c.category === "direct")
-    .map((c: any) => ({
-      category: c.category,
-      label: c.label ?? "",
-      headcount: Number(c.headcount) || 0,
-      ctc_annual: Number(c.ctc_annual) || 0,
-      amount: Number(c.amount) || 0,
-    }));
+    .map((c: any) => {
+      const fixedRaw = Number(c.ctc_fixed) || 0;
+      const variable = Number(c.ctc_variable) || 0;
+      // Legacy rows have only ctc_annual — surface it as Fixed so nothing is lost.
+      const fixed = fixedRaw || variable ? fixedRaw : Number(c.ctc_annual) || 0;
+      return {
+        category: c.category,
+        label: c.label ?? "",
+        headcount: Number(c.headcount) || 0,
+        ctc_fixed: fixed,
+        ctc_variable: variable,
+        ctc_annual: fixed + variable || Number(c.ctc_annual) || 0,
+        amount: Number(c.amount) || 0,
+      };
+    });
   const overheadCost = (costs ?? [])
     .filter((c: any) => c.category === "mid_office" || c.category === "back_office")
     .reduce((s: number, c: any) => s + (Number(c.amount) || 0), 0);
@@ -262,6 +270,7 @@ export default async function AopBuilderPage() {
         </p>
         <CostPlannerClient
           fiscalYear={PLAN_FY}
+          businessUnitId={bu.id}
           verticalName={bu.name}
           committedBrokerage={committedBrokerage}
           overheadCost={overheadCost}
