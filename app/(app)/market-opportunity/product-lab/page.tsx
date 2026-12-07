@@ -11,7 +11,7 @@ export default async function ProductLabPage() {
     <>
       <PageHeader
         title="Product Lab"
-        subtitle="World-first covers built to go viral — each with an underwriter's view and a live premium calculator"
+        subtitle="World-first covers built to go viral — each with how it works, how it reaches people, an underwriter's view and a live premium calculator"
       />
       <ProductLabClient />
       <div className="mt-4">

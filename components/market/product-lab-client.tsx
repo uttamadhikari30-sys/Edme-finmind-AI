@@ -236,7 +236,106 @@ const VIRAL: ViralProduct[] = [
     uw: { perils: "Income gap from a revoked pre-joining job offer", trigger: "Written revocation before the join date, not for misconduct or failed checks", exclusions: "Resignation, revocation for cause / background-check failure, verbal offers", data: "Signed offer letter, official revocation notice", capacity: "Fixed-benefit treaty; waiting period" },
     calc: { siLabel: "Monthly bridge benefit", siUnit: "₹/mo", min: 15000, max: 300000, step: 5000, defaultSI: 50000, baseRatePct: 4, expectedLossRatio: 55, tiers: [{ label: "Established employer", mult: 0.8 }, { label: "Startup", mult: 1.2 }, { label: "Early-stage / unfunded", mult: 1.6 }], periods: [{ label: "3-month bridge", factor: 1 }, { label: "6-month bridge", factor: 1.8 }], payoutLabel: "Monthly bridge paid on revocation", payoutPctOfSI: 100 },
   },
+  {
+    icon: "🤖", name: "Model-Drift Cover", hook: "“Our AI quietly got worse — the fix was already paid for.”",
+    how: "Performance insurance for AI/ML products: if a deployed model's live accuracy drifts below the agreed SLA (continuously monitored), it funds retraining, rollback and remediation costs.",
+    target: "Deep-tech & SME", first: "World-first parametric cover for AI model-accuracy drift.",
+    structure: "Parametric tech cover · monitored accuracy SLA · remediation benefit",
+    steps: [
+      "The team connects a read-only monitoring hook that logs live model accuracy / drift metrics.",
+      "A baseline accuracy and an SLA floor (e.g. −8% drift) are agreed and priced.",
+      "Metrics are sampled continuously against a held-out / feedback signal.",
+      "A sustained breach of the SLA floor (not from a self-pushed bad release) triggers a claim.",
+      "The benefit funds retraining, rollback and remediation up to the sum insured.",
+    ],
+    uw: { perils: "Business loss from degraded ML-model performance in production", trigger: "Sustained accuracy drift below the agreed SLA floor on the monitored metric", exclusions: "Self-inflicted bad deploys, data-contract breaches, unmonitored models, pre-known drift", data: "Model monitoring metrics, baseline evaluation set", capacity: "Specialty tech treaty; per-model & annual caps" },
+    calc: { siLabel: "Remediation sum insured", siUnit: "₹", min: 100000, max: 10000000, step: 100000, defaultSI: 1000000, baseRatePct: 4, expectedLossRatio: 55, tiers: [{ label: "Stable / low-stakes", mult: 0.8 }, { label: "Production SaaS", mult: 1.1 }, { label: "High-stakes (credit/health)", mult: 1.6 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }], payoutLabel: "Remediation funded per valid drift", payoutPctOfSI: 100 },
+  },
+  {
+    icon: "🛵", name: "Charge-Gap Cover", hook: "“No charger for miles — the cab home was on them.”",
+    how: "Parametric EV cover: if public charging on your route / pin-code is down or unavailable beyond a trigger while your battery is low, it pays a tow or alternate-transport benefit.",
+    target: "Mobility & EV", first: "First parametric EV charging-availability cover.",
+    structure: "Parametric mobility · charger-uptime index · alternate-transport benefit",
+    steps: [
+      "EV owner enrols the vehicle and home / work pin-codes and picks a benefit.",
+      "Charger-network uptime for the mapped area is set as the index.",
+      "A low-battery event plus a measured charger outage beyond the trigger fires a claim.",
+      "The benefit funds a tow or alternate transport, auto-credited to UPI.",
+      "A monthly cap on qualifying events controls exposure.",
+    ],
+    uw: { perils: "Stranding cost from unavailable public EV charging", trigger: "Measured charger-network outage beyond threshold at the mapped area during a low-battery event", exclusions: "Home-charging neglect, private chargers, rural no-coverage zones declared at inception", data: "Charging-network status API, vehicle telematics (opt-in)", capacity: "Parametric mobility treaty; monthly event cap" },
+    calc: { siLabel: "Alternate-transport benefit", siUnit: "₹", min: 1000, max: 50000, step: 1000, defaultSI: 8000, baseRatePct: 6, expectedLossRatio: 60, tiers: [{ label: "Metro (dense chargers)", mult: 0.8 }, { label: "Tier-2 city", mult: 1.1 }, { label: "Highway / sparse", mult: 1.6 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }], payoutLabel: "Benefit per qualifying stranding", payoutPctOfSI: 100 },
+  },
+  {
+    icon: "🧊", name: "Cold-Chain Keeper", hook: "“The fridge failed overnight — the spoiled stock was covered by breakfast.”",
+    how: "IoT parametric cover for small pharmacies, clinics and food vendors: if cold-storage temperature breaches the safe band (sensor-verified), it auto-pays for spoiled stock.",
+    target: "SME Embedded / Pharma", first: "First IoT-sensor parametric spoilage cover for micro cold-chains.",
+    structure: "Parametric IoT cover · temperature-band index · spoilage benefit",
+    steps: [
+      "A low-cost IoT temperature sensor is paired to the fridge / cold-room and the stock value set.",
+      "A safe temperature band and breach-duration trigger are agreed and priced.",
+      "The sensor streams temperature; a sustained breach is detected automatically.",
+      "A verified breach auto-pays the spoilage benefit — no surveyor, no claim form.",
+      "Tamper and sensor-disconnect patterns are flagged to control fraud.",
+    ],
+    uw: { perils: "Stock spoilage from a cold-chain temperature excursion", trigger: "Sensor-verified temperature outside the safe band beyond the breach duration", exclusions: "Sensor tampering / disconnection, power self-disconnection, over-stated stock value", data: "IoT temperature telemetry, declared stock value", capacity: "Affinity IoT treaty; per-event & annual caps" },
+    calc: { siLabel: "Stock value insured", siUnit: "₹", min: 10000, max: 1000000, step: 10000, defaultSI: 100000, baseRatePct: 7, expectedLossRatio: 62, tiers: [{ label: "Backup-powered", mult: 0.7 }, { label: "Standard", mult: 1.0 }, { label: "Outage-prone area", mult: 1.5 }], periods: [{ label: "Annual", factor: 1 }, { label: "Summer peak", factor: 0.5 }], payoutLabel: "Spoilage paid per valid breach", payoutPctOfSI: 100 },
+  },
+  {
+    icon: "🤰", name: "NICU Nights", hook: "“Our newborn needed the NICU — one worry was already handled.”",
+    how: "Fixed-benefit parametric cover: if a newborn is admitted to the NICU, it pays a daily cash benefit for lost work and care — on the admission record, no bills to itemise.",
+    target: "Family & Health", first: "First parametric NICU-admission cash benefit in India.",
+    structure: "Fixed-benefit parametric · NICU-admission trigger · per-day cash",
+    steps: [
+      "Parent enrols during pregnancy and selects a daily benefit (a waiting period applies).",
+      "Cover activates for the defined post-birth window.",
+      "A NICU admission of the newborn triggers the claim on the hospital record.",
+      "A per-day cash benefit pays for the admitted days up to the cap.",
+      "The benefit is fixed and disclosed up front — no itemised bills.",
+    ],
+    uw: { perils: "Income loss & care cost from a newborn NICU admission", trigger: "Verified NICU admission of the insured newborn within the cover window", exclusions: "Pre-known complications at inception, elective admissions, outside the window", data: "Hospital admission / NICU record", capacity: "Fixed-benefit health treaty; waiting period + day cap" },
+    calc: { siLabel: "Daily NICU benefit", siUnit: "₹/day", min: 1000, max: 25000, step: 1000, defaultSI: 5000, baseRatePct: 5, expectedLossRatio: 58, tiers: [{ label: "Low-risk pregnancy", mult: 0.8 }, { label: "Standard", mult: 1.0 }, { label: "High-risk / multiples", mult: 1.4 }], periods: [{ label: "Full-term cover", factor: 1 }], payoutLabel: "Cash per NICU day", payoutPctOfSI: 100 },
+  },
+  {
+    icon: "🪪", name: "Gig-Rating Rescue", hook: "“One fake review got me suspended — the income gap didn't.”",
+    how: "Income bridge for gig workers: if a platform wrongly drops your rating or suspends you over a disputed / fraudulent review, it pays a daily benefit while your appeal is heard.",
+    target: "Gig & Platform Workers", first: "World-first income cover for disputed gig-rating suspensions.",
+    structure: "Fixed-benefit income bridge · suspension / appeal trigger",
+    steps: [
+      "Worker links their platform profile (read-only) and sets a daily benefit.",
+      "A baseline rating and active-earning status are recorded.",
+      "A suspension or rating drop tied to a disputed / fraudulent review opens a claim.",
+      "The daily bridge benefit pays while the platform appeal is pending.",
+      "It stops on reinstatement or at the day cap; genuine-cause actions are excluded.",
+    ],
+    uw: { perils: "Income loss from a disputed platform rating drop or suspension", trigger: "Suspension / rating action under a disputed or fraudulent review, with appeal filed", exclusions: "Genuine-cause suspensions, policy violations, fraud by the worker, voluntary breaks", data: "Platform profile status, appeal reference, review metadata", capacity: "Fixed-benefit treaty; day cap + waiting period" },
+    calc: { siLabel: "Daily bridge benefit", siUnit: "₹/day", min: 300, max: 5000, step: 100, defaultSI: 1000, baseRatePct: 6, expectedLossRatio: 60, tiers: [{ label: "Multi-platform", mult: 0.8 }, { label: "Single platform", mult: 1.1 }, { label: "New / low-rating", mult: 1.4 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }], payoutLabel: "Benefit per suspension day", payoutPctOfSI: 100 },
+  },
 ];
+
+/* How each cover reaches people — distribution channel, embedding partner and the
+   viral loop that makes it spread. Keyed by product name. */
+const GTM: Record<string, { reach: string; partner: string; loop: string }> = {
+  "Streak Shield": { reach: "In-app offer inside creator-payout dashboards & MCNs", partner: "Creator platforms, MCNs, payout fintechs", loop: "Protected creators post their “still got paid” moment" },
+  "Scam-Back 24h": { reach: "Embedded at checkout inside UPI / pay apps", partner: "PSPs, pay-apps & bank partners", loop: "Each fast refund becomes a trust story in family groups" },
+  "Rain-or-Refund": { reach: "One-tap add-on at event & travel booking", partner: "Ticketing, wedding & travel platforms", loop: "“Payout before the guests left” screenshots spread" },
+  "Exam Guardian": { reach: "Sold via coaching institutes & edtech at enrolment", partner: "Coaching chains, exam-prep edtech", loop: "Parent WhatsApp groups around exam season" },
+  "Heatwave Halt": { reach: "Employer / platform-sponsored worker enrolment", partner: "Gig platforms, unions, CSR programmes", loop: "Weekly auto-credits seen by peers on the same site" },
+  "Deepfake Defense": { reach: "Bundled with creator tools & talent agencies", partner: "Creator SaaS, talent agencies, brand networks", loop: "Public “insurance fixed it” takedown wins" },
+  "Ghosted Cover": { reach: "Add-on at wedding-vendor & venue booking", partner: "Wedding marketplaces, venues, planners", loop: "Relief stories shared across family networks" },
+  "Pet-Parent Peace": { reach: "Sold via vet clinics, pet apps & QR tags", partner: "Vet chains, pet e-commerce, pet apps", loop: "Reunion stories go viral organically" },
+  "Flight-Delay Dost": { reach: "One-tap add-on at flight booking / OTA", partner: "OTAs, airlines, travel cards", loop: "“Payout landed before I did” posts" },
+  "Brand-Deal Default": { reach: "Inside creator invoicing & deal-management tools", partner: "Creator fintech, influencer platforms", loop: "“Paid when the brand ghosted” testimonials" },
+  "Power-Cut Payout": { reach: "Embedded via DISCOM apps & SME neobanks", partner: "DISCOMs, smart-meter IoT, SME banks", loop: "Shopkeeper word-of-mouth in market clusters" },
+  "Screen-Crack 60s": { reach: "Attached at device checkout, online & in-store", partner: "Device brands, retailers, repair networks", loop: "“Repaired by 1 pm” repair clips" },
+  "Visa-Refusal Refund": { reach: "Sold via study-abroad consultants & edtech", partner: "Overseas-ed consultants, edtech, forex", loop: "Student community & counsellor referrals" },
+  "Offer Rescue": { reach: "Bundled in job portals & campus placement cells", partner: "Job boards, campus placement, upskilling", loop: "Early-career peer & alumni groups" },
+  "Model-Drift Cover": { reach: "Sold via MLOps / cloud marketplaces to AI teams", partner: "MLOps vendors, cloud marketplaces, VCs", loop: "Dev-community case studies & founder networks" },
+  "Charge-Gap Cover": { reach: "Embedded in EV apps & at vehicle purchase", partner: "EV OEMs, charging networks, mobility apps", loop: "EV-owner forums sharing “the cab home was covered”" },
+  "Cold-Chain Keeper": { reach: "Bundled with the IoT sensor via distributors", partner: "IoT sensor makers, pharma & FMCG distributors", loop: "Vendor clusters that saw spoilage paid" },
+  "NICU Nights": { reach: "Sold via maternity hospitals & parenting apps", partner: "Maternity chains, parenting apps, gynae networks", loop: "New-parent communities & hospital referrals" },
+  "Gig-Rating Rescue": { reach: "Platform / union-sponsored worker enrolment", partner: "Gig platforms, driver & rider unions", loop: "Worker groups sharing “bridge paid during appeal”" },
+};
 
 export default function ProductLabClient() {
   const [activeProduct, setActiveProduct] = useState<ViralProduct | null>(null);
@@ -264,6 +363,9 @@ export default function ProductLabClient() {
                   <span className="text-[10.5px] font-bold text-navy group-hover:underline">View details & premium →</span>
                 </div>
                 <div className="text-[10px] text-edgreen font-semibold mt-1 leading-snug">★ {p.first}</div>
+                {GTM[p.name] && (
+                  <div className="text-[10px] text-ink-subtle mt-1 leading-snug">📣 Reach: <span className="text-ink-muted">{GTM[p.name].reach}</span></div>
+                )}
               </button>
             ))}
           </div>
@@ -334,6 +436,21 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
               ))}
             </ol>
           </div>
+
+          {/* How it reaches people — go-to-market */}
+          {GTM[p.name] && (
+            <div className="rounded-xl border border-gold/25 bg-gold/[0.05] p-3.5">
+              <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">How it reaches people — go-to-market</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2">
+                <GtmRow icon="📣" label="Primary channel" value={GTM[p.name].reach} />
+                <GtmRow icon="🤝" label="Embedding partners" value={GTM[p.name].partner} />
+                <GtmRow icon="🔁" label="Viral loop" value={GTM[p.name].loop} />
+              </div>
+              <p className="text-[10px] text-ink-subtle mt-2.5 leading-snug">
+                Edme's edge is distribution: co-design the cover with an insurer under a Design / Run / Service model, then embed it at the exact moment of need through these partners — the parametric payout is the marketing.
+              </p>
+            </div>
+          )}
 
           {/* Underwriter's view */}
           <div className="rounded-xl border border-[var(--border)] p-3.5">
@@ -418,6 +535,18 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
           <div className="text-[10px] text-edgreen font-semibold">★ {p.first}</div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function GtmRow({ icon, label, value }: { icon: string; label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle flex items-center gap-1">
+        <span>{icon}</span>
+        {label}
+      </div>
+      <div className="text-[11.5px] text-ink-muted leading-snug mt-0.5">{value}</div>
     </div>
   );
 }
