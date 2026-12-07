@@ -41,6 +41,18 @@ export default function Header({
 
       <div className="flex-1" />
 
+      <button
+        onClick={() => window.dispatchEvent(new Event("fm:command-open"))}
+        title="Search · ⌘K"
+        className="hidden sm:flex items-center gap-2 pl-2.5 pr-2 py-1.5 rounded-lg border border-[var(--border)] bg-bg-alt text-ink-subtle text-[11.5px] font-medium hover:border-navy hover:text-navy transition"
+      >
+        <span className="text-[13px]">🔎</span>
+        <span>Search…</span>
+        <kbd className="text-[10px] font-semibold text-ink-subtle bg-white border border-[var(--border)] rounded px-1.5 py-0.5">
+          ⌘K
+        </kbd>
+      </button>
+
       <CurrencySelector />
       <UnitSelector />
       <ThemeSwitcher />

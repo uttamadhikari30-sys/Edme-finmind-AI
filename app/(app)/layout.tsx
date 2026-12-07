@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Sidebar from "@/components/shell/sidebar";
 import Header from "@/components/shell/header";
+import CommandPalette from "@/components/shell/command-palette";
 import { OrgProvider } from "@/components/shell/org-context";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main className="ml-[256px] pt-[66px] min-h-screen">
         <div className="p-6 page-in">{children}</div>
       </main>
+      <CommandPalette />
     </OrgProvider>
   );
 }
