@@ -281,6 +281,10 @@ export default async function AopBuilderPage({
         overheadCost={barOverhead}
         decisionNote={(sub?.decision_note as string) ?? null}
         canSubmit={canSubmit}
+        committedBrokerage={committedBrokerage}
+        priorYearBrokerage={lyBrok}
+        ownCost={myCost}
+        growthPct={growthPct}
       />
       <AopBuilderClient
         fiscalYear={PLAN_FY}

@@ -31,7 +31,7 @@ export default async function AopPlaybookPage() {
   if (!PLAYBOOK_ROLES.includes(role)) redirect("/dashboard");
   const orgId = member.org_id;
 
-  const [{ data: bus }, { data: plan }, { data: costs }, { data: subs }] = await Promise.all([
+  const [{ data: bus }, { data: plan }, { data: costs }, { data: subs }, { data: basisPol }] = await Promise.all([
     supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("is_active", true).order("code"),
     supabase
       .from("aop_plan_lines")
@@ -48,7 +48,18 @@ export default async function AopPlaybookPage() {
       .select("business_unit_id, overhead_cost")
       .eq("org_id", orgId)
       .eq("fiscal_year", PLAN_FY),
+    supabase
+      .from("policies")
+      .select("business_unit_id, brokerage_amt")
+      .eq("org_id", orgId)
+      .eq("fiscal_year", BASIS_FY),
   ]);
+
+  // Prior-year (basis) actual brokerage per vertical — anchors the growth / stance read.
+  const priorBrok = new Map<string, number>();
+  (basisPol ?? []).forEach((p: any) => {
+    priorBrok.set(p.business_unit_id, (priorBrok.get(p.business_unit_id) ?? 0) + (Number(p.brokerage_amt) || 0));
+  });
 
   const committed = new Map<string, number>();
   (plan ?? []).forEach((p: any) => {
@@ -78,6 +89,7 @@ export default async function AopPlaybookPage() {
       ownCost: own.get(b.id) ?? 0,
       // prefer Finance-posted overhead from the submission, else mid/back cost lines
       overhead: subOverhead.get(b.id) || overheadLines.get(b.id) || 0,
+      priorBrokerage: priorBrok.get(b.id) ?? 0,
     }))
     .filter((r) => r.committed > 0 || r.ownCost > 0 || r.overhead > 0);
 

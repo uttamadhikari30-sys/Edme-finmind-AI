@@ -9,6 +9,7 @@ export type PlaybookRow = {
   committed: number;
   ownCost: number;
   overhead: number;
+  priorBrokerage: number;
 };
 
 const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
@@ -24,6 +25,13 @@ const PRESETS: { key: string; label: string; d: Drivers; c: string }[] = [
   { key: "mod", label: "Moderate", d: { rev: 6, irdai: 0, cost: 4, overhead: 3 }, c: "#00875a" },
   { key: "aggr", label: "Aggressive", d: { rev: 15, irdai: 1, cost: 8, overhead: 6 }, c: "#ED1B2F" },
 ];
+
+// Growth of the committed plan vs the prior-year actual → the owner's natural stance.
+function growthStance(growthPct: number): { key: string; label: string; c: string } {
+  if (growthPct < 5) return { key: "cons", label: "Conservative", c: "#1C3687" };
+  if (growthPct <= 18) return { key: "mod", label: "Moderate", c: "#00875a" };
+  return { key: "aggr", label: "Aggressive", c: "#ED1B2F" };
+}
 
 function scenarioRow(r: PlaybookRow, d: Drivers) {
   const committed = r.committed * (1 + d.rev / 100) * (1 + d.irdai / 100);
@@ -44,6 +52,8 @@ export default function AopPlaybookClient({
   basisFy: string;
 }) {
   const [d, setD] = useState<Drivers>(ZERO);
+  const [focusCode, setFocusCode] = useState<string>(rows[0]?.code ?? "");
+  const [focusKey, setFocusKey] = useState<string>("base");
 
   const base = useMemo(() => rollup(rows, ZERO), [rows]);
   const scen = useMemo(() => rollup(rows, d), [rows, d]);
@@ -55,6 +65,22 @@ export default function AopPlaybookClient({
 
   const activePreset = PRESETS.find((p) => sameDrivers(p.d, d))?.key ?? null;
   const dirty = !sameDrivers(d, ZERO);
+
+  // ── Owner focus: apply a stance to ONE owner, see their own + company P&L move ──
+  const focusRow = rows.find((r) => r.code === focusCode) ?? null;
+  const focusDrivers = PRESETS.find((p) => p.key === focusKey)?.d ?? ZERO;
+  const ownerBase = focusRow ? scenarioRow(focusRow, ZERO) : null;
+  const ownerScen = focusRow ? scenarioRow(focusRow, focusDrivers) : null;
+  const ownerGrowth =
+    focusRow && focusRow.priorBrokerage > 0
+      ? ((focusRow.committed - focusRow.priorBrokerage) / focusRow.priorBrokerage) * 100
+      : null;
+  const ownerNatural = growthStance(ownerGrowth ?? 0);
+  // Company estimated with just this owner moved to the chosen stance (others at base).
+  const companyFocusEstimated =
+    ownerBase && ownerScen ? base.estimated - ownerBase.estimated + ownerScen.estimated : base.estimated;
+  const companyFocusDelta = companyFocusEstimated - base.estimated;
+  const ownerProfitDelta = ownerBase && ownerScen ? ownerScen.estimated - ownerBase.estimated : 0;
 
   return (
     <div className="space-y-4">
@@ -175,6 +201,119 @@ export default function AopPlaybookClient({
         </CardBody>
       </Card>
 
+      {/* Owner focus — per-owner stance → own + company P&L */}
+      {focusRow && ownerBase && ownerScen && (
+        <Card>
+          <CardHeader
+            title="Owner focus — stance impact"
+            tag={{ label: "one owner → own & company P&L", tone: "purple" }}
+          />
+          <CardBody className="space-y-4">
+            <div className="flex flex-wrap items-end gap-4">
+              <div>
+                <label className="block text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-1">
+                  Business owner
+                </label>
+                <select
+                  value={focusCode}
+                  onChange={(e) => setFocusCode(e.target.value)}
+                  className="rounded-lg border-2 border-[var(--border)] bg-card px-3 py-2 text-[13px] font-semibold text-ink min-w-[220px]"
+                >
+                  {rows.map((r) => (
+                    <option key={r.code} value={r.code}>
+                      {r.code} · {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="text-[12px] text-ink-subtle">
+                Plan growth vs {basisFy}:{" "}
+                {ownerGrowth === null ? (
+                  <span className="font-semibold text-ink">new vertical — no prior year</span>
+                ) : (
+                  <span className="font-mono font-bold" style={{ color: ownerNatural.c }}>
+                    {signed(ownerGrowth)}
+                  </span>
+                )}
+                {ownerGrowth !== null && (
+                  <>
+                    {" "}
+                    · natural stance{" "}
+                    <span className="font-bold" style={{ color: ownerNatural.c }}>
+                      {ownerNatural.label}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Stance chips for this owner */}
+            <div className="flex gap-2 flex-wrap">
+              {PRESETS.map((p) => (
+                <button
+                  key={p.key}
+                  onClick={() => setFocusKey(p.key)}
+                  className={`px-3.5 py-1.5 rounded-lg text-[12px] font-bold border-2 transition ${
+                    focusKey === p.key ? "text-white" : "bg-card text-ink-subtle hover:text-ink"
+                  }`}
+                  style={
+                    focusKey === p.key
+                      ? { background: p.c, borderColor: p.c }
+                      : { borderColor: "var(--border)" }
+                  }
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Owner's own P&L */}
+              <div className="rounded-xl border-2 border-[var(--border)] p-4">
+                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-3">
+                  {focusRow.name} — own P&amp;L
+                </div>
+                <FocusLine label="Committed brokerage" base={ownerBase.committed} scen={ownerScen.committed} />
+                <FocusLine label="BH cost (hiring + direct)" base={ownerBase.ownCost} scen={ownerScen.ownCost} invert />
+                <FocusLine label="Mid & support overhead" base={ownerBase.overhead} scen={ownerScen.overhead} invert />
+                <div className="mt-2 pt-2 border-t border-[var(--border)]">
+                  <FocusLine label="Estimated profit" base={ownerBase.estimated} scen={ownerScen.estimated} strong />
+                </div>
+                <div className={`mt-2 text-[12px] font-bold ${ownerProfitDelta >= 0 ? "text-edgreen" : "text-edred"}`}>
+                  {ownerProfitDelta >= 0 ? "+" : ""}
+                  {L(ownerProfitDelta)} vs this owner&apos;s base plan
+                </div>
+              </div>
+
+              {/* Company P&L with only this owner moved */}
+              <div className="rounded-xl border-2 border-navy/20 bg-navy/5 p-4">
+                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-3">
+                  Company P&amp;L — only {focusRow.name} on {PRESETS.find((p) => p.key === focusKey)?.label}
+                </div>
+                <FocusLine label="Company est. profit (base)" base={base.estimated} scen={base.estimated} muted />
+                <FocusLine label="Company est. profit (now)" base={base.estimated} scen={companyFocusEstimated} strong />
+                <div className="mt-3">
+                  <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Impact on company</div>
+                  <div className={`font-mono text-[26px] font-bold leading-none mt-1 ${companyFocusDelta >= 0 ? "text-edgreen" : "text-edred"}`}>
+                    {companyFocusDelta >= 0 ? "+" : ""}
+                    {Lc(companyFocusDelta)}
+                  </div>
+                  <div className="text-[11px] text-ink-subtle mt-1">
+                    {base.estimated !== 0 ? signed((companyFocusDelta / Math.abs(base.estimated)) * 100) : "+0.0%"} of
+                    company profit · {L(companyFocusDelta)}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p className="text-[11px] text-ink-muted">
+              Moves <span className="font-semibold text-ink">{focusRow.name}</span> to the selected stance while every
+              other owner stays on base plan — so you see exactly how one owner&apos;s call ripples into the company P&amp;L.
+              The company-wide sliders above are independent of this focus.
+            </p>
+          </CardBody>
+        </Card>
+      )}
+
       <p className="text-[11px] text-ink-muted">
         Live what-if for the AOP review meeting — move any driver and every vertical and the company profit re-compute instantly.
         Base plan = the saved AOP ({planFy}); margins are on committed brokerage. Nothing here is saved; it's a presentation tool for Finance &amp; CFO.
@@ -241,6 +380,41 @@ function Slider({
         <span>0</span>
         <span>+{max}%</span>
       </div>
+    </div>
+  );
+}
+
+function FocusLine({
+  label,
+  base,
+  scen,
+  invert,
+  strong,
+  muted,
+}: {
+  label: string;
+  base: number;
+  scen: number;
+  invert?: boolean;
+  strong?: boolean;
+  muted?: boolean;
+}) {
+  const delta = scen - base;
+  const favorable = invert ? delta <= 0 : delta >= 0;
+  return (
+    <div className="flex items-center justify-between py-1">
+      <span className={`text-[12px] ${strong ? "font-bold text-ink" : "text-ink-subtle"}`}>{label}</span>
+      <span className="flex items-center gap-2">
+        <span className={`font-mono text-[13px] ${strong ? "font-bold text-navy" : muted ? "text-ink-muted" : "text-ink"}`}>
+          {L(scen)}
+        </span>
+        {delta !== 0 && !muted && (
+          <span className={`font-mono text-[11px] font-semibold ${favorable ? "text-edgreen" : "text-edred"}`}>
+            ({delta >= 0 ? "+" : ""}
+            {L(delta)})
+          </span>
+        )}
+      </span>
     </div>
   );
 }

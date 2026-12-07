@@ -11,11 +11,24 @@ export type SubmissionStatus =
   | "changes_requested";
 
 const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
 const STANCE_STYLE: Record<string, { label: string; c: string; bg: string }> = {
   conservative: { label: "Conservative", c: "#1C3687", bg: "rgba(28,54,135,0.08)" },
   moderate: { label: "Moderate", c: "#00875a", bg: "rgba(0,135,90,0.08)" },
   aggressive: { label: "Aggressive", c: "#ED1B2F", bg: "rgba(237,27,47,0.08)" },
+};
+
+// Growth of committed brokerage vs prior-year actual → stance (mirrors lib/aop/economics).
+function stanceFromGrowth(growthPct: number): "conservative" | "moderate" | "aggressive" {
+  if (growthPct < 5) return "conservative";
+  if (growthPct <= 18) return "moderate";
+  return "aggressive";
+}
+const STANCE_RATIONALE: Record<string, string> = {
+  conservative: "Plan brokerage is roughly flat to the prior year (growth < 5%) — a safe, protect-the-book target.",
+  moderate: "Plan brokerage grows 5–18% over the prior year — a balanced, defensible stretch.",
+  aggressive: "Plan brokerage grows > 18% over the prior year — an ambitious target that needs a clear pipeline to back it.",
 };
 
 const STATE: Record<SubmissionStatus, { label: string; tone: string; bg: string; desc: string }> = {
@@ -36,6 +49,10 @@ export default function AopSubmitBar({
   overheadCost,
   decisionNote,
   canSubmit,
+  committedBrokerage,
+  priorYearBrokerage,
+  ownCost,
+  growthPct,
 }: {
   fiscalYear: string;
   businessUnitId: string;
@@ -46,6 +63,10 @@ export default function AopSubmitBar({
   overheadCost: number;
   decisionNote: string | null;
   canSubmit: boolean;
+  committedBrokerage: number;
+  priorYearBrokerage: number;
+  ownCost: number;
+  growthPct: number;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -111,6 +132,55 @@ export default function AopSubmitBar({
           />
         </div>
       )}
+
+      {/* Post-submit analysis: what they've taken vs prior-year actual → stance verdict */}
+      {status !== "draft" && (() => {
+        const verdict = (stance as "conservative" | "moderate" | "aggressive" | null) ?? stanceFromGrowth(growthPct);
+        const vs = STANCE_STYLE[verdict];
+        const revDelta = committedBrokerage - priorYearBrokerage;
+        const hasPrior = priorYearBrokerage > 0;
+        return (
+          <div className="mt-3 pt-3 border-t" style={{ borderColor: `${st.tone}22` }}>
+            <div className="flex items-center gap-2 mb-2.5">
+              <span className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">
+                Plan vs prior-year actual — stance read
+              </span>
+              {vs && (
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md"
+                  style={{ background: vs.bg, color: vs.c, border: `1px solid ${vs.c}44` }}>
+                  {vs.label}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <Snap label="Revenue taken (plan)" value={L(committedBrokerage)} sub="committed brokerage" />
+              <Snap
+                label="Prior-year actual"
+                value={hasPrior ? L(priorYearBrokerage) : "—"}
+                sub={hasPrior ? "brokerage earned" : "new vertical — no prior year"}
+              />
+              <Snap label="Cost taken" value={L(ownCost)} sub="hiring + direct (own)" />
+              <div>
+                <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Growth vs prior year</div>
+                <div className="font-mono text-[16px] font-bold mt-0.5" style={{ color: vs?.c ?? "#1C3687" }}>
+                  {hasPrior ? signed(growthPct) : "n/a"}
+                </div>
+                <div className="text-[9.5px] text-ink-muted mt-0.5">
+                  {hasPrior ? `${revDelta >= 0 ? "+" : ""}${L(revDelta)} vs last year` : "no basis to compare"}
+                </div>
+              </div>
+            </div>
+            {vs && (
+              <div className="mt-2.5 text-[12px] rounded-lg px-3 py-2" style={{ background: vs.bg, color: vs.c, border: `1px solid ${vs.c}33` }}>
+                <b>{vs.label} plan.</b>{" "}
+                {hasPrior
+                  ? STANCE_RATIONALE[verdict]
+                  : "No prior-year book to benchmark against — treated as Conservative until a growth baseline exists."}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {status === "changes_requested" && decisionNote && (
         <div className="mt-3 text-[12px] text-edred bg-card/60 rounded-lg px-3 py-2 border border-edred/20">
