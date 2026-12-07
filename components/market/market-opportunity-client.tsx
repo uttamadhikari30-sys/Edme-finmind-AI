@@ -8,7 +8,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 const BASE_BROKERAGE_CR = 28.97; // ≈ ₹2896.5 L YTD actual
 const BASE_PROFIT_CR = 9.89; //   ≈ ₹988.8 L EBITDA
 
-type Stance = "Conservative" | "Moderate" | "Aggressive";
+export type Stance = "Conservative" | "Moderate" | "Aggressive";
 
 type Strategy = {
   beachhead: string; // where to start
@@ -20,7 +20,7 @@ type Strategy = {
   moves: string[]; // first 3 concrete moves
   kpis: string[]; // what to measure
 };
-type Segment = {
+export type Segment = {
   name: string; scope: string; pool: number; brokPct: number; costPct: number;
   stance: Stance; trend: string; white?: boolean; strategy: Strategy;
 };
@@ -28,7 +28,7 @@ type Segment = {
 // Target segments — illustrative addressable pools (₹ Cr), typical broker
 // economics and the market trend. Figures are planning estimates, not advice.
 // white:true = white-space in India (not yet meaningfully targeted by insurers).
-const SEGMENTS: Segment[] = [
+export const SEGMENTS: Segment[] = [
   { name: "Creator Economy", scope: "Income, legal, identity & scam cover for monetised creators, founders & freelancers.", pool: 2500, brokPct: 12, costPct: 45, stance: "Aggressive", trend: "~20L monetised creators; BCG sees 2–2.5M by 2025. Membership-wrapped covers, day-one onboarding.",
     strategy: { beachhead: "Mid-tier creators (10k–500k followers) on 1–2 platforms where monetisation is active.", channel: "Embed at the creator-tool / MCN / payout-platform layer; day-one opt-in at onboarding.", product: "Membership-wrapped bundle: income protection + cyber/scam + gadget + legal/takedown.", pricing: "Low monthly subscription scaling with insured income; annual loyalty discount.", partners: "Creator agencies (MCNs), payout fintechs, gear retailers, platform partner programs.", moat: "Own the embedded placement + claims-experience data rivals can't see.", moves: ["Sign one MCN / payout platform as an anchor distribution partner.", "Launch the income-protection hero SKU; attach gadget + cyber as add-ons.", "Seed reunion/payout stories for organic creator-to-creator referral."], kpis: ["Attach rate at onboarding", "Blended brokerage %", "12-month retention"] } },
   { name: "Gig & Platform Workers", scope: "Accident & micro-health for delivery, mobility and platform fleets.", pool: 1800, brokPct: 10, costPct: 40, stance: "Moderate", trend: "High volume / low ticket; embedded at worker onboarding, paid per active week.",

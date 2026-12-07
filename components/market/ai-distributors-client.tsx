@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { SEGMENTS, type Segment } from "@/components/market/market-opportunity-client";
 
 /* ============================================================================
  * AI for Distributors — dealer playbook (value · business model · financials)
@@ -9,9 +10,10 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
  * illustrative, not a forecast.
  * ========================================================================== */
 
-type Tab = "value" | "target" | "model" | "financials" | "specialty";
+type Tab = "opportunities" | "value" | "target" | "model" | "financials" | "specialty";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
+  { key: "opportunities", label: "Market opportunities", icon: "🗺️" },
   { key: "value", label: "Value for a dealership", icon: "🏪" },
   { key: "target", label: "Target market", icon: "🎯" },
   { key: "model", label: "Business model", icon: "₹" },
@@ -20,13 +22,13 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 ];
 
 export default function AiDistributorsClient() {
-  const [tab, setTab] = useState<Tab>("value");
+  const [tab, setTab] = useState<Tab>("opportunities");
   return (
     <Card>
       <CardHeader
-        title="🚀 Distribution & Specialty Playbook"
-        tag={{ label: "Value · Model · Financials · Specialty", tone: "navy" }}
-        right={<span className="text-[10.5px] text-ink-subtle">more renewals · new income · less desk work</span>}
+        title="🚀 Go-to-Market Playbook"
+        tag={{ label: "Opportunities · Value · Model · Financials · Specialty", tone: "navy" }}
+        right={<span className="text-[10.5px] text-ink-subtle">which markets to hit · what each costs · the P&amp;L</span>}
       />
       <CardBody>
         {/* Tab bar */}
@@ -42,6 +44,7 @@ export default function AiDistributorsClient() {
           })}
         </div>
 
+        {tab === "opportunities" && <MarketOpportunitiesTab />}
         {tab === "value" && <ValueTab />}
         {tab === "target" && <TargetMarketTab />}
         {tab === "model" && <ModelTab />}
@@ -49,6 +52,154 @@ export default function AiDistributorsClient() {
         {tab === "specialty" && <SpecialtyTab />}
       </CardBody>
     </Card>
+  );
+}
+
+/* -------------------------------------------------- MARKET OPPORTUNITIES --- */
+
+// Target capture of each market's addressable pool, by ambition.
+const CAPTURE: { key: string; label: string; share: number }[] = [
+  { key: "cons", label: "Conservative · 2%", share: 0.02 },
+  { key: "base", label: "Base · 4%", share: 0.04 },
+  { key: "aggr", label: "Aggressive · 8%", share: 0.08 },
+];
+
+type OppRow = {
+  seg: Segment; revenue: number; cost: number; profit: number; margin: number;
+  costToHit: number; paybackMo: number; roi: number;
+};
+
+// P&L + cost-to-hit for one market at a chosen capture share. All ₹ Cr.
+function oppEconomics(seg: Segment, share: number): OppRow {
+  const revenue = (seg.pool * share * seg.brokPct) / 100; // captured brokerage
+  const cost = (revenue * seg.costPct) / 100; // cost-to-serve
+  const profit = revenue - cost;
+  const margin = revenue > 0 ? profit / revenue : 0;
+  // Cost required to hit the market = a fixed build/entry cost + a go-to-market
+  // load (~30% of steady-state captured revenue to stand up partners & integration).
+  // White-space markets carry a heavier build (no existing rails).
+  const fixedBuild = seg.white ? 1.5 : 0.8;
+  const costToHit = fixedBuild + 0.3 * revenue;
+  const paybackMo = profit > 0 ? costToHit / (profit / 12) : Infinity;
+  const roi = costToHit > 0 ? profit / costToHit : 0; // year-3 operating profit per ₹ of entry cost
+  return { seg, revenue, cost, profit, margin, costToHit, paybackMo, roi };
+}
+
+function MarketOpportunitiesTab() {
+  const [captureKey, setCaptureKey] = useState("base");
+  const [whiteOnly, setWhiteOnly] = useState(false);
+  const share = CAPTURE.find((c) => c.key === captureKey)?.share ?? 0.04;
+
+  const { rows, tot } = useMemo(() => {
+    const all = SEGMENTS.filter((s) => (whiteOnly ? s.white : true)).map((s) => oppEconomics(s, share));
+    all.sort((a, b) => a.paybackMo - b.paybackMo); // fastest to pay back first
+    const tot = all.reduce(
+      (a, r) => ({
+        pool: a.pool + r.seg.pool, revenue: a.revenue + r.revenue, cost: a.cost + r.cost,
+        profit: a.profit + r.profit, costToHit: a.costToHit + r.costToHit,
+      }),
+      { pool: 0, revenue: 0, cost: 0, profit: 0, costToHit: 0 }
+    );
+    return { rows: all, tot };
+  }, [share, whiteOnly]);
+
+  const totMargin = tot.revenue > 0 ? tot.profit / tot.revenue : 0;
+  const totPayback = tot.profit > 0 ? tot.costToHit / (tot.profit / 12) : 0;
+  const cr = (v: number) => `₹${v.toFixed(1)} Cr`;
+  const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
+  const mo = (v: number) => (isFinite(v) ? `${v.toFixed(1)} mo` : "—");
+
+  return (
+    <div>
+      <div className="text-[15px] font-bold text-navy mb-1">Every market we can hit — the P&amp;L and what it costs to get in.</div>
+      <p className="text-[11px] text-ink-muted mb-3 leading-snug">
+        Each market&apos;s captured brokerage, cost-to-serve and operating profit at a target share of its addressable pool, plus the <b>cost required to hit the market</b> (build + go-to-market) and how fast that pays back. Ranked fastest-payback first. Illustrative planning figures.
+      </p>
+
+      {/* Controls */}
+      <div className="flex flex-wrap items-center gap-3 mb-3">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Capture</span>
+          <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] font-semibold">
+            {CAPTURE.map((c) => (
+              <button key={c.key} onClick={() => setCaptureKey(c.key)}
+                className={`px-2.5 py-1 transition ${captureKey === c.key ? "bg-navy text-white" : "bg-card text-ink-muted hover:text-navy"}`}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted cursor-pointer">
+          <input type="checkbox" checked={whiteOnly} onChange={(e) => setWhiteOnly(e.target.checked)} className="accent-navy" />
+          White-space only
+        </label>
+      </div>
+
+      {/* KPI strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+        <BigKpi value={cr(tot.revenue)} label="captured brokerage" sub={`${rows.length} markets @ ${pct(share)} of pool`} tone="navy" />
+        <BigKpi value={cr(tot.cost)} label="cost-to-serve" sub="service + desk + AI" tone="red" />
+        <BigKpi value={cr(tot.profit)} label="operating profit" sub={`${pct(totMargin)} blended margin`} tone="green" />
+        <BigKpi value={cr(tot.costToHit)} label="cost to hit all markets" sub="build + go-to-market" tone="gold" />
+        <BigKpi value={mo(totPayback)} label="blended payback" sub="on the entry cost" tone="navy" />
+      </div>
+
+      {/* P&L table */}
+      <div className="rounded-xl border border-[var(--border)] overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-[12px]">
+            <thead>
+              <tr className="bg-bg-alt/50 text-ink-subtle text-[10px] uppercase tracking-wider">
+                <th className="text-left py-2 px-3 font-bold">Market opportunity</th>
+                <th className="text-right py-2 px-3 font-bold">Pool</th>
+                <th className="text-right py-2 px-3 font-bold">Revenue</th>
+                <th className="text-right py-2 px-3 font-bold">Cost-to-serve</th>
+                <th className="text-right py-2 px-3 font-bold">Op profit</th>
+                <th className="text-right py-2 px-3 font-bold">Margin</th>
+                <th className="text-right py-2 px-3 font-bold">Cost to hit</th>
+                <th className="text-right py-2 px-3 font-bold">Payback</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.seg.name} className="border-t border-[var(--border-2)] hover:bg-navy/[0.025]">
+                  <td className="py-2.5 px-3">
+                    <div className="flex items-center gap-1.5">
+                      {i < 3 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-edgreen/15 text-edgreen">#{i + 1} to profit</span>}
+                      <span className="font-semibold text-ink">{r.seg.name}</span>
+                      {r.seg.white && <span className="text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
+                    </div>
+                    <div className="text-[10px] text-ink-subtle leading-snug">{r.seg.stance} · brok {r.seg.brokPct}% · serve {r.seg.costPct}%</div>
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono text-ink-subtle">{cr(r.seg.pool)}</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-navy font-semibold">{cr(r.revenue)}</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-edred">{cr(r.cost)}</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-edgreen font-semibold">{cr(r.profit)}</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-gold">{pct(r.margin)}</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-ink font-semibold">{cr(r.costToHit)}</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-navy">{mo(r.paybackMo)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-navy/20 bg-navy/[0.03] font-bold">
+                <td className="py-2.5 px-3 text-navy">{rows.length} markets</td>
+                <td className="py-2.5 px-3 text-right font-mono text-ink-subtle">{cr(tot.pool)}</td>
+                <td className="py-2.5 px-3 text-right font-mono text-navy">{cr(tot.revenue)}</td>
+                <td className="py-2.5 px-3 text-right font-mono text-edred">{cr(tot.cost)}</td>
+                <td className="py-2.5 px-3 text-right font-mono text-edgreen">{cr(tot.profit)}</td>
+                <td className="py-2.5 px-3 text-right font-mono text-gold">{pct(totMargin)}</td>
+                <td className="py-2.5 px-3 text-right font-mono text-ink">{cr(tot.costToHit)}</td>
+                <td className="py-2.5 px-3 text-right font-mono text-navy">{mo(totPayback)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">
+        Pool = addressable premium pool (₹ Cr). Revenue = pool × capture × brokerage %. Cost-to-serve = revenue × the market&apos;s cost ratio. Cost to hit = a fixed build ({`white-space ₹1.5 Cr, else ₹0.8 Cr`}) + 30% of captured revenue for go-to-market; payback = cost to hit ÷ monthly operating profit. Illustrative — each market and specialty line needs insurer/reinsurer capacity and IRDAI approval.
+      </p>
+    </div>
   );
 }
 

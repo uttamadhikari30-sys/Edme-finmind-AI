@@ -16,7 +16,7 @@ type Page = { label: string; href: string; group: string; kw?: string };
 const PAGES: Page[] = [
   { label: "Dashboard", href: "/dashboard", group: "Overview", kw: "home kpi" },
   { label: "Market Opportunity", href: "/market-opportunity", group: "Intelligence", kw: "tam segments markets" },
-  { label: "Distribution Playbook", href: "/market-opportunity/playbook", group: "Intelligence", kw: "dealer specialty target" },
+  { label: "Go-to-Market Playbook", href: "/market-opportunity/playbook", group: "Intelligence", kw: "dealer specialty target market opportunity cost to hit distribution" },
   { label: "Product Lab", href: "/market-opportunity/product-lab", group: "Intelligence", kw: "viral world first products" },
   { label: "Insurance Market", href: "/insurance-market", group: "Intelligence", kw: "news irdai regulator global" },
   { label: "P&L Statement", href: "/pl", group: "MIS", kw: "pnl profit loss" },

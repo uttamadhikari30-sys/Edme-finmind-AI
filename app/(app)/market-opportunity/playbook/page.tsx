@@ -10,8 +10,8 @@ export default async function DistributionPlaybookPage() {
   return (
     <>
       <PageHeader
-        title="Distribution & Specialty Playbook"
-        subtitle="More renewals. New income. Less desk work. — value, business model, three-year financials & specialty lines"
+        title="Go-to-Market Playbook"
+        subtitle="Which markets to hit, what each costs to get in, and the P&L — opportunities, distribution value, business model, financials & specialty lines"
       />
       <AiDistributorsClient />
       <div className="mt-4">
