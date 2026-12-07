@@ -95,6 +95,60 @@
 [data-mode="dark"] .fm-table tbody tr { border-bottom:1px solid rgba(255,255,255,0.06); }
 [data-mode="dark"] .fm-table tbody tr:hover { background:rgba(255,255,255,0.035); }
 
+/* ── Liquid Glass — frosted translucent surfaces (light + dark, accent-aware)
+   Cards/chrome sample the page behind them (aurora + accent) and blur it, with a
+   hairline edge and a top light-line for the signature "liquid glass" read. ─── */
+:root {
+  --glass-bg: rgba(255,255,255,0.58);
+  --glass-brd: rgba(255,255,255,0.65);
+  --glass-hi: rgba(255,255,255,0.85);
+  --glass-shadow: 0 10px 34px rgba(28,54,135,0.10), 0 2px 10px rgba(28,54,135,0.06);
+  --glass-blur: 16px;
+  /* Accent-aware background aurora tints */
+  --aurora-1: rgb(var(--navy-3-rgb) / 0.13);
+  --aurora-2: rgb(var(--red-rgb) / 0.07);
+  --aurora-3: rgb(var(--navy-rgb) / 0.09);
+}
+[data-mode="dark"] {
+  --glass-bg: rgba(24,32,54,0.52);
+  --glass-brd: rgba(255,255,255,0.10);
+  --glass-hi: rgba(255,255,255,0.16);
+  --glass-shadow: 0 16px 44px rgba(0,0,0,0.5), 0 2px 12px rgba(0,0,0,0.35);
+  --aurora-1: rgb(var(--navy-3-rgb) / 0.20);
+  --aurora-2: rgb(var(--red-rgb) / 0.10);
+  --aurora-3: rgb(var(--navy-3-rgb) / 0.12);
+}
+.fm-glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  border: 1px solid var(--glass-brd);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
+}
+.fm-glass-hover { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.fm-glass-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 50px rgba(28,54,135,0.16), inset 0 1px 0 var(--glass-hi);
+  border-color: rgb(var(--navy-3-rgb) / 0.35);
+}
+/* Opaque fallback where backdrop-filter is unsupported */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .fm-glass { background: rgb(var(--surface-rgb)); }
+}
+
+/* Premium accent-aware background aurora — gives the glass something to refract */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1000px 620px at 8% -12%, var(--aurora-1), transparent 55%),
+    radial-gradient(900px 600px at 98% -6%, var(--aurora-2), transparent 55%),
+    radial-gradient(1200px 820px at 50% 118%, var(--aurora-3), transparent 60%);
+}
+
 * { -webkit-tap-highlight-color: transparent; }
 
 html, body {
