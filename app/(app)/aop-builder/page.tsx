@@ -64,10 +64,14 @@ export default async function AopBuilderPage() {
 
   const { data: saved } = await supabase
     .from("aop_plan_lines")
-    .select("client_id, product_line_id, planned_premium, brokerage_pct, conversion_pct, basis")
+    .select("client_id, product_line_id, planned_premium, brokerage_pct, conversion_pct, basis, ytd_actual, estimate_4mo, irdai_pct")
     .eq("org_id", orgId)
     .eq("business_unit_id", bu.id)
     .eq("fiscal_year", PLAN_FY);
+
+  // Current-year run-rate defaults: 8 months (Apr..Nov) booked, 4 months (Dec..Mar)
+  // still to come. The full-year estimate (ytd + 4-mo) is the real planning basis.
+  const ytdDefault = (prem: number) => Math.round((prem * 8) / 12 / 1000) * 1000;
 
   // Master data: all product lines (for the add-client dropdown) and this
   // vertical's client names (to label saved lines that have no prior policy).
@@ -102,15 +106,20 @@ export default async function AopBuilderPage() {
   (pols ?? []).forEach((p: any) => {
     const key = `${p.client_id}|${p.product_line_id}`;
     const s = savedMap.get(key);
+    const curBooks = Number(p.premium);
+    const ytd = s ? Number(s.ytd_actual) : ytdDefault(curBooks);
     lineMap.set(key, {
       client_id: p.client_id,
       product_line_id: p.product_line_id,
       client: p.clients?.name ?? clientName.get(p.client_id) ?? "—",
       product: p.product_lines?.code ?? productCode.get(p.product_line_id) ?? "—",
       basis: p.basis === "new" ? "new" : "renewal",
-      last_year_premium: Number(p.premium),
-      planned_premium: s ? Number(s.planned_premium) : Math.round((Number(p.premium) * 1.1) / 10000) * 10000,
+      last_year_premium: curBooks,
+      ytd_actual: ytd,
+      estimate_4mo: s ? Number(s.estimate_4mo) : Math.max(0, curBooks - ytd),
+      planned_premium: s ? Number(s.planned_premium) : Math.round((curBooks * 1.1) / 10000) * 10000,
       brokerage_pct: s ? Number(s.brokerage_pct) : Number(p.brokerage_pct),
+      irdai_pct: s ? Number(s.irdai_pct) : 0,
       conversion_pct: s ? Number(s.conversion_pct) : p.basis === "new" ? 70 : 100,
       included: true,
     });
@@ -125,18 +134,24 @@ export default async function AopBuilderPage() {
       product: productCode.get(s.product_line_id) ?? "—",
       basis: s.basis === "new" ? "new" : "renewal",
       last_year_premium: 0,
+      ytd_actual: Number(s.ytd_actual) || 0,
+      estimate_4mo: Number(s.estimate_4mo) || 0,
       planned_premium: Number(s.planned_premium),
       brokerage_pct: Number(s.brokerage_pct),
+      irdai_pct: Number(s.irdai_pct) || 0,
       conversion_pct: Number(s.conversion_pct),
       included: true,
     });
   });
   const lines: PlanLine[] = [...lineMap.values()];
 
+  // Effective brokerage rate after the IRDAI consultation-paper adjustment.
+  const effBrok = (l: PlanLine) => l.brokerage_pct * (1 + l.irdai_pct / 100);
+
   // Committed brokerage from the saved plan (renewal always counts; new counts only ≥ 60%).
   const committedBrokerage = lines.reduce((sum, l) => {
     const counts = l.basis === "renewal" || l.conversion_pct >= CONV_THRESHOLD;
-    return counts ? sum + (l.planned_premium * l.brokerage_pct) / 100 : sum;
+    return counts ? sum + (l.planned_premium * effBrok(l)) / 100 : sum;
   }, 0);
 
   const { data: costs } = await supabase
@@ -172,9 +187,9 @@ export default async function AopBuilderPage() {
   const plannedPremium = lines.reduce((s, l) => s + (l.included ? l.planned_premium : 0), 0);
   const pipelineBrok = lines.reduce((s, l) => {
     const counts = l.basis === "renewal" || l.conversion_pct >= CONV_THRESHOLD;
-    return !counts && l.included ? s + (l.planned_premium * l.brokerage_pct) / 100 : s;
+    return !counts && l.included ? s + (l.planned_premium * effBrok(l)) / 100 : s;
   }, 0);
-  const lyBrok = lines.reduce((s, l) => s + (l.last_year_premium * l.brokerage_pct) / 100, 0);
+  const lyBrok = lines.reduce((s, l) => s + (l.last_year_premium * effBrok(l)) / 100, 0);
   const growthPct = lyBrok > 0 ? ((committedBrokerage - lyBrok) / lyBrok) * 100 : 0;
   const myCost = costLines.reduce((s, c) => s + c.amount, 0);
   const Lk = (v: number) => +(v / 1e5).toFixed(1);

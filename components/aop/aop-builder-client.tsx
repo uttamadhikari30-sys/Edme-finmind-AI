@@ -11,8 +11,11 @@ export type PlanLine = {
   product: string;
   basis: "renewal" | "new";
   last_year_premium: number;
+  ytd_actual: number;    // current FY books booked Apr..Nov
+  estimate_4mo: number;  // estimated books for Dec..Mar
   planned_premium: number;
   brokerage_pct: number;
+  irdai_pct: number;     // signed brokerage-rate adjustment per IRDAI consultation paper
   conversion_pct: number;
   included: boolean;
 };
@@ -21,6 +24,8 @@ export type ProductOpt = { id: string; code: string; name: string; brokerage_pct
 
 const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
 const CONV_THRESHOLD = 60; // 60% fixed, per your AOP rule
+// Effective brokerage rate after the IRDAI consultation-paper adjustment.
+const effBrok = (l: PlanLine) => l.brokerage_pct * (1 + (l.irdai_pct || 0) / 100);
 
 export default function AopBuilderClient({
   fiscalYear,
@@ -48,6 +53,7 @@ export default function AopBuilderClient({
     productId: products[0]?.id ?? "",
     premium: 500000,
     brokerage_pct: products[0]?.brokerage_pct ?? 11,
+    irdai_pct: 0,
     conversion_pct: 70,
     basis: "new" as "new" | "renewal",
   });
@@ -62,18 +68,19 @@ export default function AopBuilderClient({
   }
 
   const totals = useMemo(() => {
-    let lyBrok = 0, plPrem = 0, committedBrok = 0, pipelineBrok = 0;
+    let lyBrok = 0, plPrem = 0, committedBrok = 0, pipelineBrok = 0, fyEstimate = 0;
     lines.forEach((l) => {
-      lyBrok += (l.last_year_premium * l.brokerage_pct) / 100;
+      lyBrok += (l.last_year_premium * effBrok(l)) / 100;
+      fyEstimate += (l.ytd_actual || 0) + (l.estimate_4mo || 0);
       if (!l.included) return;
       plPrem += l.planned_premium;
-      const brok = (l.planned_premium * l.brokerage_pct) / 100;
+      const brok = (l.planned_premium * effBrok(l)) / 100;
       const counts = l.basis === "renewal" || l.conversion_pct >= CONV_THRESHOLD;
       if (counts) committedBrok += brok;
       else pipelineBrok += brok;
     });
     const growth = lyBrok > 0 ? ((committedBrok - lyBrok) / lyBrok) * 100 : 0;
-    return { lyBrok, plPrem, committedBrok, pipelineBrok, growth };
+    return { lyBrok, plPrem, committedBrok, pipelineBrok, growth, fyEstimate };
   }, [lines]);
 
   async function addClient() {
@@ -102,8 +109,11 @@ export default function AopBuilderClient({
         product: prod.code,
         basis: nc.basis,
         last_year_premium: 0,
+        ytd_actual: 0,
+        estimate_4mo: 0,
         planned_premium: Number(nc.premium) || 0,
         brokerage_pct: Number(nc.brokerage_pct) || 0,
+        irdai_pct: Number(nc.irdai_pct) || 0,
         conversion_pct: Number(nc.conversion_pct) || 0,
         included: true,
       },
@@ -119,11 +129,11 @@ export default function AopBuilderClient({
   const [uploading, setUploading] = useState(false);
 
   function downloadTemplate() {
-    const header = "Client,Product,Basis,Premium,Brokerage%,Conversion%";
+    const header = "Client,Product,Basis,Premium,Brokerage%,IRDAI%,Conversion%";
     const sample = [
-      "Reliance Industries,FIRE,renewal,4500000,11.5,100",
-      "Tata Motors,MOTOR,renewal,3800000,15,100",
-      "New Prospect Pvt Ltd,GMC,new,1200000,10,65",
+      "Reliance Industries,FIRE,renewal,4500000,11.5,0,100",
+      "Tata Motors,MOTOR,renewal,3800000,15,-2,100",
+      "New Prospect Pvt Ltd,GMC,new,1200000,10,0,65",
     ].join("\n");
     const codes = products.map((p) => p.code).join(" | ");
     downloadText("aop-revenue-template.csv", `${header}\n${sample}\n\n# Product codes: ${codes}\n# Basis: new | renewal`);
@@ -168,8 +178,11 @@ export default function AopBuilderClient({
           product: prod.code,
           basis,
           last_year_premium: 0,
+          ytd_actual: 0,
+          estimate_4mo: 0,
           planned_premium: Number(pick(r, "premium")) || 0,
           brokerage_pct: Number(pick(r, "brokerage%", "brokerage", "brok%")) || prod.brokerage_pct,
+          irdai_pct: Number(pick(r, "irdai%", "irdai", "irdai_pct")) || 0,
           conversion_pct: Number(pick(r, "conversion%", "conversion", "conv%")) || (basis === "new" ? 70 : 100),
           included: true,
         });
@@ -204,7 +217,8 @@ export default function AopBuilderClient({
   return (
     <div className="space-y-4">
       {/* Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <Metric label={`${basisYear} FY Estimate`} value={L(totals.fyEstimate)} tone="navy" sub="YTD actual + 4-mo est." />
         <Metric label="Planned Premium" value={L(totals.plPrem)} tone="navy" />
         <Metric label={`Committed Brokerage (${fiscalYear})`} value={L(totals.committedBrok)} tone="green" />
         <Metric label="Pipeline (< 60%, excluded)" value={L(totals.pipelineBrok)} tone="gold" />
@@ -274,7 +288,7 @@ export default function AopBuilderClient({
 
         {showAdd && (
           <div className="px-4 py-3 border-b border-[var(--border)] bg-navy/[0.02]">
-            <div className="grid grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+            <div className="grid grid-cols-2 lg:grid-cols-7 gap-2.5 items-end">
               <Field label="Client name" className="lg:col-span-2">
                 <input
                   className="w-full rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12px] focus:border-navy outline-none"
@@ -313,6 +327,11 @@ export default function AopBuilderClient({
                 <input type="number" step="0.5" className="w-full rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
                   value={nc.brokerage_pct} onChange={(e) => setNc((v) => ({ ...v, brokerage_pct: Number(e.target.value) }))} />
               </Field>
+              <Field label="IRDAI %">
+                <input type="number" step="0.5" title="IRDAI consultation-paper adjustment to brokerage rate (signed)"
+                  className="w-full rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
+                  value={nc.irdai_pct} onChange={(e) => setNc((v) => ({ ...v, irdai_pct: Number(e.target.value) }))} />
+              </Field>
             </div>
             <div className="flex items-center gap-3 mt-2.5">
               <button onClick={addClient} disabled={adding}
@@ -336,9 +355,14 @@ export default function AopBuilderClient({
                 <th>Client</th>
                 <th>Product</th>
                 <th>Basis</th>
-                <th className="r">LY Premium</th>
+                <th className="r" title="Basis-year books (full year)">Prev-Yr Books</th>
+                <th className="r" title="Current FY booked Apr–Nov">YTD (Apr–Nov)</th>
+                <th className="r" title="Estimated books Dec–Mar">+4-mo Est.</th>
+                <th className="r" title="Full-year current estimate = YTD + 4-mo">FY Est.</th>
                 <th className="r">Planned Premium</th>
                 <th className="r">Brok %</th>
+                <th className="r" title="IRDAI consultation-paper adjustment (signed)">IRDAI %</th>
+                <th className="r" title="Effective brokerage rate after IRDAI">Eff %</th>
                 <th className="r">Conv %</th>
                 <th className="r">Brokerage</th>
                 <th>Incl.</th>
@@ -347,8 +371,11 @@ export default function AopBuilderClient({
             </thead>
             <tbody>
               {lines.map((l, i) => {
-                const brok = (l.planned_premium * l.brokerage_pct) / 100;
+                const eff = effBrok(l);
+                const brok = (l.planned_premium * eff) / 100;
+                const fyEst = (l.ytd_actual || 0) + (l.estimate_4mo || 0);
                 const counts = l.basis === "renewal" || l.conversion_pct >= CONV_THRESHOLD;
+                const sm = "w-20 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
                 return (
                   <tr key={`${l.client_id}|${l.product_line_id}`} className={l.included ? "" : "opacity-40"}>
                     <td className="font-semibold">{l.client}</td>
@@ -360,6 +387,15 @@ export default function AopBuilderClient({
                     </td>
                     <td className="r text-ink-subtle">{L(l.last_year_premium)}</td>
                     <td className="r">
+                      <input type="number" className={sm} value={l.ytd_actual}
+                        onChange={(e) => update(i, { ytd_actual: Number(e.target.value) })} />
+                    </td>
+                    <td className="r">
+                      <input type="number" className={sm} value={l.estimate_4mo}
+                        onChange={(e) => update(i, { estimate_4mo: Number(e.target.value) })} />
+                    </td>
+                    <td className="r font-semibold text-navy">{L(fyEst)}</td>
+                    <td className="r">
                       <input type="number" className={inp} value={l.planned_premium}
                         onChange={(e) => update(i, { planned_premium: Number(e.target.value) })} />
                     </td>
@@ -368,6 +404,17 @@ export default function AopBuilderClient({
                         className="w-16 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
                         value={l.brokerage_pct}
                         onChange={(e) => update(i, { brokerage_pct: Number(e.target.value) })} />
+                    </td>
+                    <td className="r">
+                      <input type="number" step="0.5"
+                        className={`w-16 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
+                          l.irdai_pct ? "border-edpurple/50 bg-edpurple-50/40" : "border-[var(--border)] bg-white"
+                        }`}
+                        value={l.irdai_pct}
+                        onChange={(e) => update(i, { irdai_pct: Number(e.target.value) })} />
+                    </td>
+                    <td className={`r font-mono text-[11.5px] ${l.irdai_pct ? "text-edpurple font-semibold" : "text-ink-subtle"}`}>
+                      {eff.toFixed(2)}%
                     </td>
                     <td className="r">
                       <input type="number"
@@ -394,7 +441,7 @@ export default function AopBuilderClient({
               })}
               {lines.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="text-center text-ink-subtle py-6">
+                  <td colSpan={15} className="text-center text-ink-subtle py-6">
                     No clients yet — use “+ Add client” to start your plan.
                   </td>
                 </tr>
@@ -412,8 +459,10 @@ export default function AopBuilderClient({
         </div>
       )}
       <p className="text-[11px] text-ink-muted">
-        Clients come from your master list. Add new clients with “+ Add client” (they’re saved to the master and show in Customer List),
-        edit Planned Premium and Brokerage % inline, then Save. Renewal brokerage always counts; new business counts only when conversion ≥ {CONV_THRESHOLD}%.
+        For each client: <b>YTD (Apr–Nov)</b> actual books + <b>4-mo estimate</b> give the current-year <b>FY estimate</b> — your planning basis.
+        Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brok %</b>, and the <b>IRDAI %</b> consultation-paper adjustment (signed — e.g. −2 trims
+        the effective rate); brokerage is computed on the <b>effective</b> rate. Renewal brokerage always counts; new business counts only when
+        conversion ≥ {CONV_THRESHOLD}%. Add new clients with “+ Add client” (saved to the master list), then Save.
       </p>
     </div>
   );
@@ -428,13 +477,14 @@ function Field({ label, className, children }: { label: string; className?: stri
   );
 }
 
-function Metric({ label, value, tone }: { label: string; value: string; tone: "navy" | "green" | "gold" | "red" }) {
+function Metric({ label, value, tone, sub }: { label: string; value: string; tone: "navy" | "green" | "gold" | "red"; sub?: string }) {
   const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
   return (
     <Card>
       <CardBody className="py-3">
         <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
         <div className={`font-mono text-[19px] font-bold mt-0.5 ${color}`}>{value}</div>
+        {sub && <div className="text-[9.5px] text-ink-muted mt-0.5">{sub}</div>}
       </CardBody>
     </Card>
   );

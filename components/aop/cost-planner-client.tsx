@@ -65,10 +65,14 @@ export default function CostPlannerClient({
     return { hiring, direct, heads, myCost: hiring + direct };
   }, [lines]);
 
-  // Full P&L only once Finance has frozen overhead; otherwise provisional (own cost only).
-  const fullCost = totals.myCost + (overheadFrozen ? overheadCost : 0);
-  const aopProfit = committedBrokerage - fullCost;
-  const margin = committedBrokerage > 0 ? (aopProfit / committedBrokerage) * 100 : 0;
+  // Two-tier profit:
+  //  • Operating Profit  = committed brokerage − the BH's own cost (hiring + direct)
+  //  • Estimated Profit  = Operating Profit − mid & support (Finance overhead)
+  // Estimated Profit only firms up once Finance has frozen the overhead number.
+  const operatingProfit = committedBrokerage - totals.myCost;
+  const opMargin = committedBrokerage > 0 ? (operatingProfit / committedBrokerage) * 100 : 0;
+  const estimatedProfit = operatingProfit - (overheadFrozen ? overheadCost : 0);
+  const estMargin = committedBrokerage > 0 ? (estimatedProfit / committedBrokerage) * 100 : 0;
 
   // ---- CSV upload (Cost plan) --------------------------------------------
   const fileRef = useRef<HTMLInputElement>(null);
@@ -133,18 +137,28 @@ export default function CostPlannerClient({
 
   return (
     <div className="space-y-4">
-      {/* Combined AOP P&L */}
+      {/* Two-tier AOP P&L: operating (BH-owned) then estimated (after Finance overhead) */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Metric label="Committed Brokerage" value={L(committedBrokerage)} tone="green" />
         <Metric label="My Cost (hiring + direct)" value={L(totals.myCost)} tone="red" />
         <Metric
-          label="Allocated Overhead"
-          value={overheadFrozen ? L(overheadCost) : "Pending"}
-          tone={overheadFrozen ? "gold" : "gold"}
-          sub={overheadFrozen ? "frozen by Finance" : "awaiting Finance freeze"}
+          label="Operating Profit"
+          value={L(operatingProfit)}
+          tone={operatingProfit >= 0 ? "navy" : "red"}
+          sub={`${opMargin.toFixed(1)}% · before mid & support`}
         />
-        <Metric label={overheadFrozen ? "AOP Profit" : "Profit (provisional)"} value={L(aopProfit)} tone={aopProfit >= 0 ? "navy" : "red"} />
-        <Metric label="Margin" value={`${margin.toFixed(1)}%`} tone={margin >= 0 ? "navy" : "red"} />
+        <Metric
+          label="Mid & Support (overhead)"
+          value={overheadFrozen ? L(overheadCost) : "Pending"}
+          tone="gold"
+          sub={overheadFrozen ? "frozen by Finance" : "awaiting Finance update"}
+        />
+        <Metric
+          label={overheadFrozen ? "Estimated Profit" : "Est. Profit (provisional)"}
+          value={L(estimatedProfit)}
+          tone={estimatedProfit >= 0 ? "navy" : "red"}
+          sub={overheadFrozen ? `${estMargin.toFixed(1)}% · after mid & support` : "updates when Finance posts overhead"}
+        />
       </div>
 
       <Card>
@@ -221,8 +235,9 @@ export default function CostPlannerClient({
         }`}>{msg}</div>
       )}
       <p className="text-[11px] text-ink-muted">
-        You enter your vertical's own costs — new hiring (count × CTC) and direct costs (rent, travel, etc.).
-        Mid-office and back-office overhead is set and frozen by Finance; your full AOP Profit appears once Finance freezes it.
+        You enter your vertical's own costs — new hiring (count × CTC) and direct costs (rent, travel, etc.). Those give your
+        <b> Operating Profit</b> (committed brokerage − own cost). <b>Mid-office &amp; support</b> overhead is set and frozen by Finance;
+        your <b>Estimated Profit</b> (after mid &amp; support) firms up once Finance posts it.
       </p>
     </div>
   );

@@ -94,8 +94,11 @@ export async function POST(req: NextRequest) {
       product_line_id: l.product_line_id ?? null,
       basis: l.basis === "new" ? "new" : "renewal",
       last_year_premium: Number(l.last_year_premium) || 0,
+      ytd_actual: Number(l.ytd_actual) || 0,
+      estimate_4mo: Number(l.estimate_4mo) || 0,
       planned_premium: Number(l.planned_premium) || 0,
       brokerage_pct: Number(l.brokerage_pct) || 0,
+      irdai_pct: Number(l.irdai_pct) || 0,
       conversion_pct: Number(l.conversion_pct) || 100,
       included: true,
     }));
@@ -107,7 +110,11 @@ export async function POST(req: NextRequest) {
 
   const plannedBrokerage = rows
     .filter((r) => r.basis === "renewal" || r.conversion_pct >= 60)
-    .reduce((s, r) => s + (r.planned_premium * r.brokerage_pct) / 100, 0);
+    .reduce((s, r) => {
+      // IRDAI consultation paper adjusts the effective brokerage rate.
+      const effPct = r.brokerage_pct * (1 + r.irdai_pct / 100);
+      return s + (r.planned_premium * effPct) / 100;
+    }, 0);
 
   await logAudit(supabase, {
     orgId,
