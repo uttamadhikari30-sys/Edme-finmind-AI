@@ -43,6 +43,26 @@ export default async function AopApprovalsPage() {
     .eq("org_id", orgId)
     .eq("fiscal_year", PLAN_FY);
 
+  const { data: cyc } = await supabase
+    .from("aop_cycles")
+    .select("opens_on, due_on, active")
+    .eq("org_id", orgId)
+    .eq("fiscal_year", PLAN_FY)
+    .maybeSingle();
+  let cycle: { opensOn: string; dueOn: string; daysLeft: number; daysPending: number } | null = null;
+  if (cyc && (cyc as any).active) {
+    const now = new Date();
+    const dayMs = 86400000;
+    const opens = new Date((cyc as any).opens_on + "T00:00:00Z");
+    const due = new Date((cyc as any).due_on + "T00:00:00Z");
+    cycle = {
+      opensOn: (cyc as any).opens_on,
+      dueOn: (cyc as any).due_on,
+      daysLeft: Math.ceil((due.getTime() - now.getTime()) / dayMs),
+      daysPending: Math.max(0, Math.floor((now.getTime() - opens.getTime()) / dayMs)),
+    };
+  }
+
   const byBu = new Map<string, any>();
   (subs ?? []).forEach((s: any) => byBu.set(s.business_unit_id, s));
 
@@ -75,6 +95,7 @@ export default async function AopApprovalsPage() {
         rows={rows}
         isFinance={isFinance}
         isBoard={isBoard}
+        cycle={cycle}
       />
     </>
   );

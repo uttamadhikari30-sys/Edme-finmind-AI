@@ -1,0 +1,63 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * POST /api/aop/cycle
+ * Body: { fiscal_year, action: "open" | "close", days? }
+ *
+ * Opens (or closes) the AOP submission window for an org + FY. The daily
+ * reminder cron reads this to compute days pending / left. Finance / CFO / CEO.
+ */
+const ADMIN_ROLES = ["owner", "cfo", "ceo", "finance"];
+
+export async function POST(req: NextRequest) {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
+  const { data: member } = await supabase
+    .from("org_members").select("org_id, role").eq("user_id", user.id).limit(1).maybeSingle();
+  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  const orgId = (member as any).org_id as string;
+  const role = ((member as any).role as string)?.toLowerCase();
+  if (!ADMIN_ROLES.includes(role)) {
+    return NextResponse.json({ error: "Only Finance / CFO / CEO can manage the AOP cycle." }, { status: 403 });
+  }
+
+  const body = (await req.json()) as { fiscal_year?: string; action?: string; days?: number };
+  const fy = body.fiscal_year?.trim();
+  const action = body.action;
+  if (!fy) return NextResponse.json({ error: "fiscal_year required" }, { status: 400 });
+
+  if (action === "close") {
+    const { error } = await supabase
+      .from("aop_cycles").update({ active: false })
+      .eq("org_id", orgId).eq("fiscal_year", fy);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    await logAudit(supabase, { orgId, user, role, action: "aop.cycle_close", entity: "aop_cycles", summary: `Closed AOP cycle ${fy}`, metadata: { fiscal_year: fy } });
+    return NextResponse.json({ ok: true, active: false });
+  }
+
+  // open (or re-open) — window of `days` (default 10)
+  const days = Math.max(1, Math.min(60, Number(body.days) || 10));
+  const opens = new Date();
+  const due = new Date(opens.getTime() + days * 86400000);
+  const row = {
+    org_id: orgId,
+    fiscal_year: fy,
+    opens_on: opens.toISOString().slice(0, 10),
+    due_on: due.toISOString().slice(0, 10),
+    active: true,
+    created_by: user.id,
+  };
+  const { error } = await supabase
+    .from("aop_cycles").upsert(row, { onConflict: "org_id,fiscal_year" });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await logAudit(supabase, { orgId, user, role, action: "aop.cycle_open", entity: "aop_cycles", summary: `Opened AOP cycle ${fy} (${days}-day window)`, metadata: { fiscal_year: fy, days, due_on: row.due_on } });
+  return NextResponse.json({ ok: true, active: true, opens_on: row.opens_on, due_on: row.due_on });
+}

@@ -44,20 +44,25 @@ const STANCE_PILL: Record<string, string> = {
   aggressive: "bg-edred/10 text-edred",
 };
 
+export type Cycle = { opensOn: string; dueOn: string; daysLeft: number; daysPending: number };
+
 export default function AopApprovalsClient({
   fiscalYear,
   rows,
   isFinance,
   isBoard,
+  cycle,
 }: {
   fiscalYear: string;
   rows: ApprovalRow[];
   isFinance: boolean;
   isBoard: boolean;
+  cycle: Cycle | null;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [okMsg, setOkMsg] = useState<string | null>(null);
   const [ohDraft, setOhDraft] = useState<Record<string, number>>({});
 
   const totals = useMemo(() => {
@@ -77,9 +82,10 @@ export default function AopApprovalsClient({
     return { ...t, approved, submittedPlus };
   }, [rows]);
 
-  async function post(url: string, body: any, key: string) {
+  async function post(url: string, body: any, key: string, okText?: string) {
     setBusy(key);
     setMsg(null);
+    setOkMsg(null);
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -88,7 +94,18 @@ export default function AopApprovalsClient({
     const data = await res.json();
     setBusy(null);
     if (!res.ok) { setMsg(`⚠ ${data.error}`); return; }
+    if (okText) setOkMsg(data.note ? `✓ ${data.note}` : `✓ ${okText}`);
     router.refresh();
+  }
+
+  function startCycle() {
+    post("/api/aop/cycle", { fiscal_year: fiscalYear, action: "open", days: 10 }, "cycle", "AOP cycle opened (10-day window).");
+  }
+  function closeCycle() {
+    post("/api/aop/cycle", { fiscal_year: fiscalYear, action: "close" }, "cycle", "AOP cycle closed.");
+  }
+  function remind(r: ApprovalRow) {
+    post("/api/aop/send-reminder", { fiscal_year: fiscalYear, business_unit_id: r.bu_id }, `rem-${r.bu_id}`, "Reminder queued.");
   }
 
   function financePost(r: ApprovalRow) {
@@ -104,9 +121,52 @@ export default function AopApprovalsClient({
   }
 
   const totalVerticals = rows.length;
+  const pendingCount = rows.filter((r) => ["not_submitted", "draft", "changes_requested"].includes(r.status)).length;
+
+  const overdue = !!cycle && cycle.daysLeft < 0;
+  const cycleTone = !cycle ? "#64748b" : overdue ? "#ED1B2F" : cycle.daysLeft <= 3 ? "#b45309" : "#00875a";
 
   return (
     <div className="space-y-4">
+      {/* Submission cycle / reminder control */}
+      <div className="rounded-2xl border p-4 flex items-center gap-3 flex-wrap" style={{ background: `${cycleTone}0f`, borderColor: `${cycleTone}33` }}>
+        <span className="text-[22px]">⏱️</span>
+        <div className="flex-1 min-w-[220px]">
+          {cycle ? (
+            <>
+              <div className="text-[13px] font-bold" style={{ color: cycleTone }}>
+                {overdue
+                  ? `AOP window closed ${Math.abs(cycle.daysLeft)} day(s) ago — ${pendingCount} vertical(s) still pending`
+                  : `Day ${cycle.daysPending} of the window · ${cycle.daysLeft} day(s) left · ${pendingCount} of ${totalVerticals} pending`}
+              </div>
+              <div className="text-[11px] text-ink-muted mt-0.5">
+                Opened {cycle.opensOn} · due {cycle.dueOn}. Daily 9:00 AM reminders escalate to the reporting manager, then Finance/CFO/FC, then CEO/Strategy.
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-[13px] font-bold text-ink">No AOP submission cycle open.</div>
+              <div className="text-[11px] text-ink-muted mt-0.5">Open a 10-day window to start the daily reminder &amp; escalation pipeline.</div>
+            </>
+          )}
+        </div>
+        {isFinance && (
+          cycle ? (
+            <button onClick={closeCycle} disabled={busy === "cycle"}
+              className="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-white text-ink-muted text-[12px] font-semibold hover:border-edred hover:text-edred disabled:opacity-60">
+              {busy === "cycle" ? "…" : "Close cycle"}
+            </button>
+          ) : (
+            <button onClick={startCycle} disabled={busy === "cycle"}
+              className="px-4 py-2 rounded-lg bg-navy text-white text-[12px] font-semibold hover:opacity-90 disabled:opacity-60 shadow-soft">
+              {busy === "cycle" ? "…" : "Start AOP cycle"}
+            </button>
+          )
+        )}
+      </div>
+
+      {okMsg && <div className="text-[12.5px] font-semibold rounded-lg px-4 py-2.5 bg-edgreen-50 text-edgreen border border-edgreen/20">{okMsg}</div>}
+
       {/* Company rollup */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Tile label="In review / approved" value={`${totals.submittedPlus} / ${totalVerticals}`} sub="verticals submitted" tone="navy" />
@@ -195,7 +255,13 @@ export default function AopApprovalsClient({
                             </button>
                           )}
                           {r.status === "approved" && <span className="text-[11px] text-edgreen font-semibold">✓ Signed off</span>}
-                          {waiting && !canFinance && <span className="text-[11px] text-ink-subtle">Awaiting BH</span>}
+                          {waiting && isFinance && (
+                            <button onClick={() => remind(r)} disabled={busy === `rem-${r.bu_id}`}
+                              className="px-2.5 py-1 rounded-md border border-navy/30 text-navy text-[11px] font-semibold hover:bg-navy/5 disabled:opacity-60">
+                              {busy === `rem-${r.bu_id}` ? "…" : "📧 Remind"}
+                            </button>
+                          )}
+                          {waiting && !isFinance && <span className="text-[11px] text-ink-subtle">Awaiting BH</span>}
                         </div>
                       </td>
                     </tr>
