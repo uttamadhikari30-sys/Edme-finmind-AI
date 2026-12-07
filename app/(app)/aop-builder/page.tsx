@@ -4,6 +4,7 @@ import PageHeader from "@/components/ui/page-header";
 import AopBuilderClient, { type PlanLine } from "@/components/aop/aop-builder-client";
 import CostPlannerClient, { type CostLine } from "@/components/aop/cost-planner-client";
 import AopSubmitBar, { type SubmissionStatus } from "@/components/aop/aop-submit-bar";
+import VerticalSwitcher from "@/components/aop/vertical-switcher";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 
 const CONV_THRESHOLD = 60;
@@ -13,7 +14,11 @@ export const dynamic = "force-dynamic";
 const PLAN_FY = "FY 2027-28";
 const BASIS_FY = "FY 2026-27";
 
-export default async function AopBuilderPage() {
+export default async function AopBuilderPage({
+  searchParams,
+}: {
+  searchParams?: { bu?: string };
+}) {
   await requireUser();
   const supabase = createClient();
 
@@ -28,9 +33,15 @@ export default async function AopBuilderPage() {
     .single()) as { data: { org_id: string; role: string } | null };
   if (!member) return null;
   const orgId = member.org_id;
-  const role = member.role;
+  const role = (member.role || "").toLowerCase();
+
+  // Business Heads edit only their own vertical. Everyone else (Admin,
+  // Finance, CEO, CFO, FC, Strategy) sees every vertical and can switch
+  // between them; only Admin (owner) and Finance may edit — the rest view.
+  const canEdit = ["bh", "owner", "finance"].includes(role);
 
   let bu: { id: string; code: string; name: string } | null = null;
+  let allVerticals: { id: string; code: string; name: string }[] = [];
   if (role === "bh" && user) {
     const { data } = await supabase
       .from("business_units")
@@ -45,15 +56,20 @@ export default async function AopBuilderPage() {
       .select("id, code, name")
       .eq("org_id", orgId)
       .eq("is_active", true)
-      .order("code")
-      .limit(1)
-      .maybeSingle();
-    bu = data as any;
+      .order("code");
+    allVerticals = (data as any[]) ?? [];
+    bu = allVerticals.find((v) => v.id === searchParams?.bu) ?? allVerticals[0] ?? null;
   }
 
   if (!bu) {
     return <PageHeader title="AOP Builder" subtitle="No vertical assigned to you yet." />;
   }
+
+  // Split a 4-month lump into Dec/Jan/Feb/Mar (used as a default for carried lines).
+  const splitFour = (t: number) => {
+    const q = Math.round((t || 0) / 4);
+    return { est_dec: q, est_jan: q, est_feb: q, est_mar: (t || 0) - 3 * q };
+  };
 
   const { data: pols } = await supabase
     .from("policies")
@@ -65,7 +81,7 @@ export default async function AopBuilderPage() {
 
   const { data: saved } = await supabase
     .from("aop_plan_lines")
-    .select("client_id, product_line_id, planned_premium, brokerage_pct, conversion_pct, basis, ytd_actual, estimate_4mo, irdai_pct")
+    .select("client_id, product_line_id, planned_premium, brokerage_pct, conversion_pct, basis, ytd_actual, est_dec, est_jan, est_feb, est_mar, estimate_4mo, irdai_pct")
     .eq("org_id", orgId)
     .eq("business_unit_id", bu.id)
     .eq("fiscal_year", PLAN_FY);
@@ -109,6 +125,9 @@ export default async function AopBuilderPage() {
     const s = savedMap.get(key);
     const curBooks = Number(p.premium);
     const ytd = s ? Number(s.ytd_actual) : ytdDefault(curBooks);
+    const months = s
+      ? { est_dec: Number(s.est_dec) || 0, est_jan: Number(s.est_jan) || 0, est_feb: Number(s.est_feb) || 0, est_mar: Number(s.est_mar) || 0 }
+      : splitFour(Math.max(0, curBooks - ytd));
     lineMap.set(key, {
       client_id: p.client_id,
       product_line_id: p.product_line_id,
@@ -117,7 +136,8 @@ export default async function AopBuilderPage() {
       basis: p.basis === "new" ? "new" : "renewal",
       last_year_premium: curBooks,
       ytd_actual: ytd,
-      estimate_4mo: s ? Number(s.estimate_4mo) : Math.max(0, curBooks - ytd),
+      ...months,
+      estimate_4mo: months.est_dec + months.est_jan + months.est_feb + months.est_mar,
       planned_premium: s ? Number(s.planned_premium) : Math.round((curBooks * 1.1) / 10000) * 10000,
       brokerage_pct: s ? Number(s.brokerage_pct) : Number(p.brokerage_pct),
       irdai_pct: s ? Number(s.irdai_pct) : 0,
@@ -136,6 +156,10 @@ export default async function AopBuilderPage() {
       basis: s.basis === "new" ? "new" : "renewal",
       last_year_premium: 0,
       ytd_actual: Number(s.ytd_actual) || 0,
+      est_dec: Number(s.est_dec) || 0,
+      est_jan: Number(s.est_jan) || 0,
+      est_feb: Number(s.est_feb) || 0,
+      est_mar: Number(s.est_mar) || 0,
       estimate_4mo: Number(s.estimate_4mo) || 0,
       planned_premium: Number(s.planned_premium),
       brokerage_pct: Number(s.brokerage_pct),
@@ -202,7 +226,7 @@ export default async function AopBuilderPage() {
     .maybeSingle();
   const sub = submission as any;
   const subStatus = (sub?.status ?? "draft") as SubmissionStatus;
-  const canSubmit = ["bh", "owner", "cfo", "ceo"].includes(role);
+  const canSubmit = canEdit;
 
   // ---- AI advisor context (plan summary) ---------------------------------
   const plannedPremium = lines.reduce((s, l) => s + (l.included ? l.planned_premium : 0), 0);
@@ -244,6 +268,9 @@ export default async function AopBuilderPage() {
         title="AOP Builder"
         subtitle={`${bu.name} · Next year (${PLAN_FY}) · carried forward from ${BASIS_FY} actuals`}
       />
+      {allVerticals.length > 0 && (
+        <VerticalSwitcher verticals={allVerticals} current={bu.id} canEdit={canEdit} />
+      )}
       <AopSubmitBar
         fiscalYear={PLAN_FY}
         businessUnitId={bu.id}
@@ -261,6 +288,8 @@ export default async function AopBuilderPage() {
         verticalName={bu.name}
         initialLines={lines}
         products={products}
+        canEdit={canEdit}
+        businessUnitId={bu.id}
       />
 
       <div className="mt-8">
@@ -276,6 +305,7 @@ export default async function AopBuilderPage() {
           overheadCost={overheadCost}
           overheadFrozen={overheadFrozen}
           initialLines={costLines}
+          canEdit={canEdit}
         />
       </div>
 

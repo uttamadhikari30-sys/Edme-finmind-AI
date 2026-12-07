@@ -49,8 +49,10 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     buId = (myBu as any)?.id ?? null;
     if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
-  } else if (!["owner", "cfo", "ceo"].includes(role)) {
-    return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+  } else if (!["owner", "finance"].includes(role)) {
+    // Admin (owner) and Finance may enter/adjust any vertical's plan.
+    // CEO / CFO / FC / Strategy can view every vertical but not edit.
+    return NextResponse.json({ error: "You have view-only access to this vertical's plan." }, { status: 403 });
   }
   if (!buId) return NextResponse.json({ error: "business_unit_id required" }, { status: 400 });
 
@@ -111,7 +113,13 @@ export async function POST(req: NextRequest) {
       basis: l.basis === "new" ? "new" : "renewal",
       last_year_premium: Number(l.last_year_premium) || 0,
       ytd_actual: Number(l.ytd_actual) || 0,
-      estimate_4mo: Number(l.estimate_4mo) || 0,
+      est_dec: Number(l.est_dec) || 0,
+      est_jan: Number(l.est_jan) || 0,
+      est_feb: Number(l.est_feb) || 0,
+      est_mar: Number(l.est_mar) || 0,
+      estimate_4mo:
+        (Number(l.est_dec) || 0) + (Number(l.est_jan) || 0) + (Number(l.est_feb) || 0) + (Number(l.est_mar) || 0) ||
+        Number(l.estimate_4mo) || 0,
       planned_premium: Number(l.planned_premium) || 0,
       brokerage_pct: Number(l.brokerage_pct) || 0,
       irdai_pct: Number(l.irdai_pct) || 0,

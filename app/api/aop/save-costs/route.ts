@@ -48,8 +48,8 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     buId = (myBu as any)?.id ?? null;
     if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
-  } else if (!["owner", "cfo", "ceo"].includes(role)) {
-    return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+  } else if (!["owner", "finance"].includes(role)) {
+    return NextResponse.json({ error: "You have view-only access to this vertical's plan." }, { status: 403 });
   }
   if (!buId) return NextResponse.json({ error: "business_unit_id required" }, { status: 400 });
 

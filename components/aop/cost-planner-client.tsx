@@ -31,6 +31,7 @@ export default function CostPlannerClient({
   overheadCost,
   overheadFrozen,
   initialLines,
+  canEdit = true,
 }: {
   fiscalYear: string;
   businessUnitId?: string;
@@ -39,6 +40,7 @@ export default function CostPlannerClient({
   overheadCost: number;
   overheadFrozen: boolean;
   initialLines: CostLine[];
+  canEdit?: boolean;
 }) {
   const [lines, setLines] = useState<CostLine[]>(
     initialLines.length ? initialLines : [blankHiring()]
@@ -189,26 +191,30 @@ export default function CostPlannerClient({
           title={`${verticalName} — My Cost Plan (${fiscalYear})`}
           tag={{ label: `${totals.heads} new hires`, tone: "navy" }}
           right={
-            <div className="flex items-center gap-2">
-              <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }} />
-              <button onClick={downloadTemplate}
-                className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-ink-muted text-[12px] font-semibold hover:bg-bg-alt"
-                title="Download CSV template">⬇ Template</button>
-              <button onClick={() => fileRef.current?.click()} disabled={uploading}
-                className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5 disabled:opacity-60">
-                {uploading ? "Importing…" : "⬆ Upload CSV"}
-              </button>
-              <button onClick={save} disabled={saving}
-                className="px-4 py-1.5 rounded-lg bg-edred text-white text-[12px] font-semibold hover:bg-edred-600 disabled:opacity-60">
-                {saving ? "Saving…" : "Save cost plan"}
-              </button>
-            </div>
+            canEdit ? (
+              <div className="flex items-center gap-2">
+                <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }} />
+                <button onClick={downloadTemplate}
+                  className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-ink-muted text-[12px] font-semibold hover:bg-bg-alt"
+                  title="Download CSV template">⬇ Template</button>
+                <button onClick={() => fileRef.current?.click()} disabled={uploading}
+                  className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5 disabled:opacity-60">
+                  {uploading ? "Importing…" : "⬆ Upload CSV"}
+                </button>
+                <button onClick={save} disabled={saving}
+                  className="px-4 py-1.5 rounded-lg bg-edred text-white text-[12px] font-semibold hover:bg-edred-600 disabled:opacity-60">
+                  {saving ? "Saving…" : "Save cost plan"}
+                </button>
+              </div>
+            ) : (
+              <span className="pill pill-navy">View only</span>
+            )
           }
         />
         <CardBody className="space-y-5">
           {/* Hiring */}
-          <Section title="New Hiring" subtitle="Headcount × (Fixed + Variable CTC)" total={L(totals.hiring)} onAdd={() => addLine(blankHiring())}>
+          <Section title="New Hiring" subtitle="Headcount × (Fixed + Variable CTC)" total={L(totals.hiring)} onAdd={() => addLine(blankHiring())} canAdd={canEdit}>
             <table className="fm-table">
               <thead>
                 <tr>
@@ -224,17 +230,17 @@ export default function CostPlannerClient({
               <tbody>
                 {hiring.map(({ l, i }) => (
                   <tr key={i}>
-                    <td><input className={inp} placeholder="e.g. Relationship Manager" value={l.label}
+                    <td><input className={inp} placeholder="e.g. Relationship Manager" value={l.label} disabled={!canEdit}
                       onChange={(e) => update(i, { label: e.target.value })} /></td>
-                    <td className="r"><input type="number" className={numInp} value={l.headcount}
+                    <td className="r"><input type="number" className={numInp} value={l.headcount} disabled={!canEdit}
                       onChange={(e) => update(i, { headcount: Number(e.target.value) })} /></td>
-                    <td className="r"><input type="number" className={numInp} value={l.ctc_fixed}
+                    <td className="r"><input type="number" className={numInp} value={l.ctc_fixed} disabled={!canEdit}
                       onChange={(e) => update(i, { ctc_fixed: Number(e.target.value) })} /></td>
-                    <td className="r"><input type="number" className={numInp} value={l.ctc_variable}
+                    <td className="r"><input type="number" className={numInp} value={l.ctc_variable} disabled={!canEdit}
                       onChange={(e) => update(i, { ctc_variable: Number(e.target.value) })} /></td>
                     <td className="r font-mono text-ink-muted">{L(l.ctc_annual)}</td>
                     <td className="r font-semibold font-mono text-edred">{L(l.amount)}</td>
-                    <td className="r"><RemoveBtn onClick={() => removeLine(i)} /></td>
+                    <td className="r">{canEdit && <RemoveBtn onClick={() => removeLine(i)} />}</td>
                   </tr>
                 ))}
                 {hiring.length === 0 && <EmptyRow cols={7} text="No new hires planned." />}
@@ -243,17 +249,17 @@ export default function CostPlannerClient({
           </Section>
 
           {/* Direct costs */}
-          <Section title="Direct Costs" subtitle="Rent, travel, utilities and other costs for your vertical" total={L(totals.direct)} onAdd={() => addLine(blankDirect())}>
+          <Section title="Direct Costs" subtitle="Rent, travel, utilities and other costs for your vertical" total={L(totals.direct)} onAdd={() => addLine(blankDirect())} canAdd={canEdit}>
             <table className="fm-table">
               <thead><tr><th>Cost Head</th><th className="r">Annual Amount</th><th></th></tr></thead>
               <tbody>
                 {direct.map(({ l, i }) => (
                   <tr key={i}>
-                    <td><input className={inp} placeholder="e.g. Branch rent, Travel" value={l.label}
+                    <td><input className={inp} placeholder="e.g. Branch rent, Travel" value={l.label} disabled={!canEdit}
                       onChange={(e) => update(i, { label: e.target.value })} /></td>
-                    <td className="r"><input type="number" className={numInp} value={l.amount}
+                    <td className="r"><input type="number" className={numInp} value={l.amount} disabled={!canEdit}
                       onChange={(e) => update(i, { amount: Number(e.target.value) })} /></td>
-                    <td className="r"><RemoveBtn onClick={() => removeLine(i)} /></td>
+                    <td className="r">{canEdit && <RemoveBtn onClick={() => removeLine(i)} />}</td>
                   </tr>
                 ))}
                 {direct.length === 0 && <EmptyRow cols={3} text="No direct costs yet." />}
@@ -277,8 +283,8 @@ export default function CostPlannerClient({
   );
 }
 
-function Section({ title, subtitle, total, onAdd, children }: {
-  title: string; subtitle: string; total: string; onAdd: () => void; children: React.ReactNode;
+function Section({ title, subtitle, total, onAdd, canAdd = true, children }: {
+  title: string; subtitle: string; total: string; onAdd: () => void; canAdd?: boolean; children: React.ReactNode;
 }) {
   return (
     <div>
@@ -289,7 +295,9 @@ function Section({ title, subtitle, total, onAdd, children }: {
         </div>
         <div className="flex items-center gap-3">
           <div className="text-[12px] font-mono font-semibold text-ink">{total}</div>
-          <button onClick={onAdd} className="px-2.5 py-1 rounded-md border border-navy/30 text-navy text-[11px] font-semibold hover:bg-navy/5">+ Add</button>
+          {canAdd && (
+            <button onClick={onAdd} className="px-2.5 py-1 rounded-md border border-navy/30 text-navy text-[11px] font-semibold hover:bg-navy/5">+ Add</button>
+          )}
         </div>
       </div>
       {children}

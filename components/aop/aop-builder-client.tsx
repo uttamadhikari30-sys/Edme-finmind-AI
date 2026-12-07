@@ -12,13 +12,20 @@ export type PlanLine = {
   basis: "renewal" | "new";
   last_year_premium: number;
   ytd_actual: number;    // current FY books booked Apr..Nov
-  estimate_4mo: number;  // estimated books for Dec..Mar
+  est_dec: number;       // estimated books Dec
+  est_jan: number;       // estimated books Jan
+  est_feb: number;       // estimated books Feb
+  est_mar: number;       // estimated books Mar
+  estimate_4mo: number;  // = est_dec + est_jan + est_feb + est_mar (derived)
   planned_premium: number;
   brokerage_pct: number;
   irdai_pct: number;     // signed brokerage-rate adjustment per IRDAI consultation paper
   conversion_pct: number;
   included: boolean;
 };
+
+const fourMo = (l: Partial<PlanLine>) =>
+  (Number(l.est_dec) || 0) + (Number(l.est_jan) || 0) + (Number(l.est_feb) || 0) + (Number(l.est_mar) || 0);
 
 export type ProductOpt = { id: string; code: string; name: string; brokerage_pct: number };
 
@@ -33,12 +40,16 @@ export default function AopBuilderClient({
   verticalName,
   initialLines,
   products,
+  canEdit = true,
+  businessUnitId,
 }: {
   fiscalYear: string;
   basisYear: string;
   verticalName: string;
   initialLines: PlanLine[];
   products: ProductOpt[];
+  canEdit?: boolean;
+  businessUnitId?: string;
 }) {
   const [lines, setLines] = useState<PlanLine[]>(initialLines);
   const [saving, setSaving] = useState(false);
@@ -59,7 +70,14 @@ export default function AopBuilderClient({
   });
 
   function update(i: number, patch: Partial<PlanLine>) {
-    setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
+    setLines((ls) =>
+      ls.map((l, idx) => {
+        if (idx !== i) return l;
+        const next = { ...l, ...patch };
+        next.estimate_4mo = fourMo(next);
+        return next;
+      })
+    );
     setMsg(null);
   }
   function removeLine(i: number) {
@@ -110,6 +128,7 @@ export default function AopBuilderClient({
         basis: nc.basis,
         last_year_premium: 0,
         ytd_actual: 0,
+        est_dec: 0, est_jan: 0, est_feb: 0, est_mar: 0,
         estimate_4mo: 0,
         planned_premium: Number(nc.premium) || 0,
         brokerage_pct: Number(nc.brokerage_pct) || 0,
@@ -179,6 +198,7 @@ export default function AopBuilderClient({
           basis,
           last_year_premium: 0,
           ytd_actual: 0,
+          est_dec: 0, est_jan: 0, est_feb: 0, est_mar: 0,
           estimate_4mo: 0,
           planned_premium: Number(pick(r, "premium")) || 0,
           brokerage_pct: Number(pick(r, "brokerage%", "brokerage", "brok%")) || prod.brokerage_pct,
@@ -205,7 +225,7 @@ export default function AopBuilderClient({
     const res = await fetch("/api/aop/save-plan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fiscal_year: fiscalYear, lines }),
+      body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: businessUnitId, lines }),
     });
     const data = await res.json();
     setSaving(false);
@@ -252,37 +272,41 @@ export default function AopBuilderClient({
           title={`${verticalName} — Client Plan`}
           tag={{ label: `${lines.length} lines`, tone: "navy" }}
           right={
-            <div className="flex items-center gap-2">
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".csv,text/csv"
-                className="hidden"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }}
-              />
-              <button onClick={downloadTemplate}
-                className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-ink-muted text-[12px] font-semibold hover:bg-bg-alt"
-                title="Download CSV template">
-                ⬇ Template
-              </button>
-              <button onClick={() => fileRef.current?.click()} disabled={uploading}
-                className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5 disabled:opacity-60">
-                {uploading ? "Importing…" : "⬆ Upload CSV"}
-              </button>
-              <button
-                onClick={() => { setShowAdd((s) => !s); setAddMsg(null); }}
-                className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5"
-              >
-                {showAdd ? "Close" : "+ Add client"}
-              </button>
-              <button
-                onClick={save}
-                disabled={saving}
-                className="px-4 py-1.5 rounded-lg bg-edred text-white text-[12px] font-semibold hover:bg-edred-600 disabled:opacity-60"
-              >
-                {saving ? "Saving…" : "Save AOP plan"}
-              </button>
-            </div>
+            canEdit ? (
+              <div className="flex items-center gap-2">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }}
+                />
+                <button onClick={downloadTemplate}
+                  className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-ink-muted text-[12px] font-semibold hover:bg-bg-alt"
+                  title="Download CSV template">
+                  ⬇ Template
+                </button>
+                <button onClick={() => fileRef.current?.click()} disabled={uploading}
+                  className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5 disabled:opacity-60">
+                  {uploading ? "Importing…" : "⬆ Upload CSV"}
+                </button>
+                <button
+                  onClick={() => { setShowAdd((s) => !s); setAddMsg(null); }}
+                  className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5"
+                >
+                  {showAdd ? "Close" : "+ Add client"}
+                </button>
+                <button
+                  onClick={save}
+                  disabled={saving}
+                  className="px-4 py-1.5 rounded-lg bg-edred text-white text-[12px] font-semibold hover:bg-edred-600 disabled:opacity-60"
+                >
+                  {saving ? "Saving…" : "Save AOP plan"}
+                </button>
+              </div>
+            ) : (
+              <span className="pill pill-navy">View only</span>
+            )
           }
         />
 
@@ -357,8 +381,11 @@ export default function AopBuilderClient({
                 <th>Basis</th>
                 <th className="r" title="Basis-year books (full year)">Prev-Yr Books</th>
                 <th className="r" title="Current FY booked Apr–Nov">YTD (Apr–Nov)</th>
-                <th className="r" title="Estimated books Dec–Mar">+4-mo Est.</th>
-                <th className="r" title="Full-year current estimate = YTD + 4-mo">FY Est.</th>
+                <th className="r" title="Estimated books December">Dec</th>
+                <th className="r" title="Estimated books January">Jan</th>
+                <th className="r" title="Estimated books February">Feb</th>
+                <th className="r" title="Estimated books March">Mar</th>
+                <th className="r" title="Full-year current estimate = YTD + Dec–Mar">FY Est.</th>
                 <th className="r">Planned Premium</th>
                 <th className="r">Brok %</th>
                 <th className="r" title="IRDAI consultation-paper adjustment (signed)">IRDAI %</th>
@@ -373,9 +400,9 @@ export default function AopBuilderClient({
               {lines.map((l, i) => {
                 const eff = effBrok(l);
                 const brok = (l.planned_premium * eff) / 100;
-                const fyEst = (l.ytd_actual || 0) + (l.estimate_4mo || 0);
+                const fyEst = (l.ytd_actual || 0) + fourMo(l);
                 const counts = l.basis === "renewal" || l.conversion_pct >= CONV_THRESHOLD;
-                const sm = "w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
+                const sm = `w-16 rounded-md border border-[var(--border)] bg-card px-1.5 py-1 text-[12px] text-right font-mono focus:border-navy outline-none${canEdit ? "" : " opacity-60"}`;
                 return (
                   <tr key={`${l.client_id}|${l.product_line_id}`} className={l.included ? "" : "opacity-40"}>
                     <td className="font-semibold">{l.client}</td>
@@ -387,26 +414,38 @@ export default function AopBuilderClient({
                     </td>
                     <td className="r text-ink-subtle">{L(l.last_year_premium)}</td>
                     <td className="r">
-                      <input type="number" className={sm} value={l.ytd_actual}
+                      <input type="number" className={sm} value={l.ytd_actual} disabled={!canEdit}
                         onChange={(e) => update(i, { ytd_actual: Number(e.target.value) })} />
                     </td>
                     <td className="r">
-                      <input type="number" className={sm} value={l.estimate_4mo}
-                        onChange={(e) => update(i, { estimate_4mo: Number(e.target.value) })} />
+                      <input type="number" className={sm} value={l.est_dec} disabled={!canEdit}
+                        onChange={(e) => update(i, { est_dec: Number(e.target.value) })} />
+                    </td>
+                    <td className="r">
+                      <input type="number" className={sm} value={l.est_jan} disabled={!canEdit}
+                        onChange={(e) => update(i, { est_jan: Number(e.target.value) })} />
+                    </td>
+                    <td className="r">
+                      <input type="number" className={sm} value={l.est_feb} disabled={!canEdit}
+                        onChange={(e) => update(i, { est_feb: Number(e.target.value) })} />
+                    </td>
+                    <td className="r">
+                      <input type="number" className={sm} value={l.est_mar} disabled={!canEdit}
+                        onChange={(e) => update(i, { est_mar: Number(e.target.value) })} />
                     </td>
                     <td className="r font-semibold text-navy">{L(fyEst)}</td>
                     <td className="r">
-                      <input type="number" className={inp} value={l.planned_premium}
+                      <input type="number" className={inp} value={l.planned_premium} disabled={!canEdit}
                         onChange={(e) => update(i, { planned_premium: Number(e.target.value) })} />
                     </td>
                     <td className="r">
-                      <input type="number" step="0.5"
+                      <input type="number" step="0.5" disabled={!canEdit}
                         className="w-16 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
                         value={l.brokerage_pct}
                         onChange={(e) => update(i, { brokerage_pct: Number(e.target.value) })} />
                     </td>
                     <td className="r">
-                      <input type="number" step="0.5"
+                      <input type="number" step="0.5" disabled={!canEdit}
                         className={`w-16 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
                           l.irdai_pct ? "border-edpurple/50 bg-edpurple-50/40" : "border-[var(--border)] bg-card"
                         }`}
@@ -423,25 +462,27 @@ export default function AopBuilderClient({
                         }`}
                         value={l.conversion_pct}
                         onChange={(e) => update(i, { conversion_pct: Number(e.target.value) })}
-                        disabled={l.basis === "renewal"} />
+                        disabled={!canEdit || l.basis === "renewal"} />
                     </td>
                     <td className={`r font-semibold ${counts ? "text-edgreen" : "text-ink-subtle line-through"}`}>
                       {L(brok)}
                     </td>
                     <td>
-                      <input type="checkbox" checked={l.included}
+                      <input type="checkbox" checked={l.included} disabled={!canEdit}
                         onChange={(e) => update(i, { included: e.target.checked })}
                         className="w-4 h-4 accent-navy" />
                     </td>
                     <td className="r">
-                      <button onClick={() => removeLine(i)} className="text-ink-subtle hover:text-edred text-[14px] leading-none px-1" title="Remove">×</button>
+                      {canEdit && (
+                        <button onClick={() => removeLine(i)} className="text-ink-subtle hover:text-edred text-[14px] leading-none px-1" title="Remove">×</button>
+                      )}
                     </td>
                   </tr>
                 );
               })}
               {lines.length === 0 && (
                 <tr>
-                  <td colSpan={15} className="text-center text-ink-subtle py-6">
+                  <td colSpan={18} className="text-center text-ink-subtle py-6">
                     No clients yet — use “+ Add client” to start your plan.
                   </td>
                 </tr>
@@ -459,7 +500,7 @@ export default function AopBuilderClient({
         </div>
       )}
       <p className="text-[11px] text-ink-muted">
-        For each client: <b>YTD (Apr–Nov)</b> actual books + <b>4-mo estimate</b> give the current-year <b>FY estimate</b> — your planning basis.
+        For each client: <b>YTD (Apr–Nov)</b> actual books + the <b>Dec / Jan / Feb / Mar</b> monthly estimates give the current-year <b>FY estimate</b> — your planning basis.
         Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brok %</b>, and the <b>IRDAI %</b> consultation-paper adjustment (signed — e.g. −2 trims
         the effective rate); brokerage is computed on the <b>effective</b> rate. Renewal brokerage always counts; new business counts only when
         conversion ≥ {CONV_THRESHOLD}%. Add new clients with “+ Add client” (saved to the master list), then Save.
