@@ -1,6 +1,7 @@
 import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import InsuranceMarketClient from "@/components/market/insurance-market-client";
+import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { getInsuranceNews } from "@/lib/insurance-news";
 
 // Revalidate the page hourly so auto-published news stays fresh.
@@ -97,6 +98,21 @@ export default async function InsuranceMarketPage() {
             </div>
           </CardBody>
         </Card>
+      </div>
+
+      {/* AI read of the live market — what it means for Edme's book */}
+      <div className="mt-4">
+        <AIInsightsCard
+          page="insurance-market"
+          density="wide"
+          title="🤖 FINMIND Market Intelligence"
+          context={{
+            org: "Edme Insurance Brokers Limited",
+            focus: "India & global non-life insurance — growth lines, penetration gap, IRDAI conduct & solvency, reinsurance capacity",
+            edme_position: positions.map((p) => `${p.l}: Edme ${p.edme} vs market ${p.mkt}`).join("; "),
+            news_live: news.live,
+          }}
+        />
       </div>
     </>
   );

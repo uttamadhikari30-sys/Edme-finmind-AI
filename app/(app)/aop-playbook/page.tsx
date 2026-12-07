@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import AopPlaybookClient, { type PlaybookRow } from "@/components/aop/aop-playbook-client";
+import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { AOP_CONV_THRESHOLD } from "@/lib/aop/economics";
 
 export const dynamic = "force-dynamic";
@@ -100,6 +101,25 @@ export default async function AopPlaybookPage() {
         subtitle={`${PLAN_FY} · live what-if for the AOP meeting — change one driver, see company profit move (Finance / CFO)`}
       />
       <AopPlaybookClient rows={rows} planFy={PLAN_FY} basisFy={BASIS_FY} />
+
+      {/* AI read of the plan — stance, margin and concentration risk for the AOP meeting */}
+      <div className="mt-4">
+        <AIInsightsCard
+          page="aop-playbook"
+          density="wide"
+          title="🤖 FINMIND AOP Advisor"
+          context={{
+            org: "Edme Insurance Brokers Limited",
+            plan_fy: PLAN_FY,
+            basis_fy: BASIS_FY,
+            committed_brokerage_lakh: Number((rows.reduce((s, r) => s + r.committed, 0) / 1e5).toFixed(1)),
+            prior_year_brokerage_lakh: Number((rows.reduce((s, r) => s + r.priorBrokerage, 0) / 1e5).toFixed(1)),
+            own_cost_lakh: Number((rows.reduce((s, r) => s + r.ownCost, 0) / 1e5).toFixed(1)),
+            overhead_lakh: Number((rows.reduce((s, r) => s + r.overhead, 0) / 1e5).toFixed(1)),
+            verticals: rows.length,
+          }}
+        />
+      </div>
     </>
   );
 }

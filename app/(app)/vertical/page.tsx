@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import VerticalMatrixClient from "@/components/vertical/vertical-matrix-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import BehindTargetAdvisor from "@/components/ai/behind-target-advisor";
 
 export const dynamic = "force-dynamic";
 
@@ -132,6 +133,16 @@ export default async function VerticalPage() {
         verticals={shownVerticals}
         currentPeriodLabel={currentPeriod?.period_label ?? "—"}
       />
+
+      {/* Behind-target strategy advisor — flags shortfalls vs AOP and shows how to recover */}
+      <div className="mt-4">
+        <BehindTargetAdvisor
+          verticals={shownVerticals.map((v) => ({ code: v.code, name: v.name, revenue: v.revenue, revAOP: v.revAOP }))}
+          period={currentPeriod?.period_label ?? "FY 2026-27"}
+          scoped={!!scopeBuId}
+        />
+      </div>
+
       <div className="mt-4">
         <AIInsightsCard
           page="vertical"

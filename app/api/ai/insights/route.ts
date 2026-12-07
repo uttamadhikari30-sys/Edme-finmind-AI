@@ -106,6 +106,35 @@ const FALLBACK_INSIGHTS: Record<string, any[]> = {
     { icon: "🛡", tone: "protective", title: "Client concentration", body: "No single client should exceed 15% of your vertical's brokerage. Spread the book to de-risk." },
     { icon: "💰", tone: "info", title: "Cost-to-income", body: "Keep your own cost (hiring + direct) under 45% of committed brokerage so overhead still leaves a healthy margin." },
   ],
+  "behind-target": [
+    { icon: "⚠️", tone: "warn", title: "Close the gap on renewals first", body: "Pull forward every renewal due in the next 60 days — renewal brokerage is the fastest, highest-certainty way to recover the shortfall." },
+    { icon: "🎯", tone: "opportunity", title: "Convert pipeline above 60%", body: "Push near-closure new-business deals past the 60% conversion mark so they count — focus the team on the 3 largest by brokerage." },
+    { icon: "💰", tone: "cash", title: "Cross-sell the top 10 accounts", body: "Add one new line (health, cyber, D&O) to your biggest clients — fastest incremental brokerage with no acquisition cost." },
+    { icon: "🛡", tone: "protective", title: "Protect the base", body: "Don't chase the gap by discounting — a lost renewal costs more than a delayed new deal. Lock the existing book first." },
+    { icon: "📊", tone: "info", title: "Re-phase the back half", body: "Rebuild the monthly plan at the higher run-rate needed, and review it weekly against actuals so the gap can't widen unseen." },
+  ],
+  "insurance-market": [
+    { icon: "🎯", tone: "opportunity", title: "Ride the health & cyber wave", body: "Non-life is health-led at +13% and cyber is the fastest-growing global line — tilt new business toward both." },
+    { icon: "⚠️", tone: "warn", title: "Low penetration, high headroom", body: "India is at 3.7% of GDP vs ~6.8% global — under-penetration is the structural growth tailwind; chase first-time buyers." },
+    { icon: "🛡", tone: "protective", title: "Track IRDAI conduct norms", body: "Solvency (150%) and fair-value conduct rules are tightening. Keep product and disclosure practices audit-ready." },
+    { icon: "📊", tone: "info", title: "Reinsurance capacity is ample", body: "Record RI capital (US$630bn+) keeps capacity soft — a good window to place specialty and parametric programmes." },
+  ],
+  "aop-playbook": [
+    { icon: "🎯", tone: "opportunity", title: "Reward the aggressive growers", body: "Owners planning >18% growth carry the upside — make sure their pipeline and hiring back the stance before you bank it." },
+    { icon: "⚠️", tone: "warn", title: "Stress-test the conservative base", body: "Conservative verticals (<5% growth) are safe but dilute the company target — probe for pull-forward or cross-sell upside." },
+    { icon: "💰", tone: "cash", title: "Guard the margin", body: "Keep blended own-cost under ~35% of committed brokerage so a cost or revenue slip doesn't erase company operating profit." },
+    { icon: "📊", tone: "info", title: "Watch concentration", body: "No single owner should drive an outsized share of company profit — a shortfall there puts the whole AOP at risk." },
+  ],
+  "product-lab": [
+    { icon: "🎯", tone: "opportunity", title: "Lead with a parametric hero", body: "An instant, no-claim-form payout (UPI scam, flight delay, weather) is the viral wedge — launch one hero SKU first." },
+    { icon: "🛡", tone: "protective", title: "Capacity before launch", body: "Every concept needs reinsurer capacity and IRDAI product approval — line those up before you build distribution." },
+    { icon: "💰", tone: "cash", title: "Own the embedded placement", body: "Embed at the point of need (checkout, booking, payout) — it's the lowest-acquisition-cost channel and a defensible moat." },
+  ],
+  "distribution-playbook": [
+    { icon: "🎯", tone: "opportunity", title: "Hit the fastest-payback markets first", body: "Rank markets by payback on the cost-to-hit — Distributor-AI, SME embedded and EV/solar recover entry cost quickest." },
+    { icon: "💰", tone: "cash", title: "Per-policy pricing wins", body: "The per-policy model modeled the best year-3 operating profit — default to it for the dealer play." },
+    { icon: "⚠️", tone: "warn", title: "Caps favour tech-led distribution", body: "IRDAI commission caps crush high-cost channels — lowest cost-to-serve per policy is the durable edge." },
+  ],
 };
 
 export async function POST(req: NextRequest) {
