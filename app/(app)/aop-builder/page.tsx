@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import AopBuilderClient, { type PlanLine } from "@/components/aop/aop-builder-client";
 import CostPlannerClient, { type CostLine } from "@/components/aop/cost-planner-client";
+import AopSubmitBar, { type SubmissionStatus } from "@/components/aop/aop-submit-bar";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 
 const CONV_THRESHOLD = 60;
@@ -183,6 +184,18 @@ export default async function AopBuilderPage() {
     .maybeSingle();
   const overheadFrozen = !!(oh as any)?.frozen;
 
+  // Per-vertical submission lifecycle (submit → Finance → CEO/CFO).
+  const { data: submission } = await supabase
+    .from("aop_submissions")
+    .select("status, stance, operating_profit, estimated_profit, overhead_cost, decision_note")
+    .eq("org_id", orgId)
+    .eq("business_unit_id", bu.id)
+    .eq("fiscal_year", PLAN_FY)
+    .maybeSingle();
+  const sub = submission as any;
+  const subStatus = (sub?.status ?? "draft") as SubmissionStatus;
+  const canSubmit = ["bh", "owner", "cfo", "ceo"].includes(role);
+
   // ---- AI advisor context (plan summary) ---------------------------------
   const plannedPremium = lines.reduce((s, l) => s + (l.included ? l.planned_premium : 0), 0);
   const pipelineBrok = lines.reduce((s, l) => {
@@ -210,11 +223,29 @@ export default async function AopBuilderPage() {
     conversion_threshold_pct: CONV_THRESHOLD,
   };
 
+  // Submit-bar economics: live while draft, snapshot once submitted.
+  const liveOperating = committedBrokerage - myCost;
+  const barOperating = subStatus === "draft" ? liveOperating : Number(sub?.operating_profit) || liveOperating;
+  const barOverhead = Number(sub?.overhead_cost) || 0;
+  const barEstimated =
+    subStatus === "draft" ? liveOperating : Number(sub?.estimated_profit) || barOperating;
+
   return (
     <>
       <PageHeader
         title="AOP Builder"
         subtitle={`${bu.name} · Next year (${PLAN_FY}) · carried forward from ${BASIS_FY} actuals`}
+      />
+      <AopSubmitBar
+        fiscalYear={PLAN_FY}
+        businessUnitId={bu.id}
+        status={subStatus}
+        stance={(sub?.stance as string) ?? null}
+        operatingProfit={barOperating}
+        estimatedProfit={barEstimated}
+        overheadCost={barOverhead}
+        decisionNote={(sub?.decision_note as string) ?? null}
+        canSubmit={canSubmit}
       />
       <AopBuilderClient
         fiscalYear={PLAN_FY}

@@ -1,0 +1,233 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+
+export type ApprovalStatus =
+  | "not_submitted"
+  | "draft"
+  | "submitted"
+  | "finance_updated"
+  | "approved"
+  | "changes_requested";
+
+export type ApprovalRow = {
+  bu_id: string;
+  code: string;
+  name: string;
+  status: ApprovalStatus;
+  stance: string | null;
+  committed_brokerage: number;
+  own_cost: number;
+  operating_profit: number;
+  overhead_cost: number;
+  estimated_profit: number;
+  growth_pct: number;
+  submitted_at: string | null;
+};
+
+const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+
+const STATUS_PILL: Record<ApprovalStatus, { label: string; cls: string }> = {
+  not_submitted: { label: "Not submitted", cls: "bg-ink-subtle/10 text-ink-subtle" },
+  draft: { label: "Draft", cls: "bg-ink-subtle/10 text-ink-subtle" },
+  submitted: { label: "Submitted", cls: "bg-gold/15 text-[#b45309]" },
+  finance_updated: { label: "With CEO/CFO", cls: "bg-navy/10 text-navy" },
+  approved: { label: "Approved", cls: "bg-edgreen/15 text-edgreen" },
+  changes_requested: { label: "Changes requested", cls: "bg-edred/10 text-edred" },
+};
+
+const STANCE_PILL: Record<string, string> = {
+  conservative: "bg-navy/10 text-navy",
+  moderate: "bg-edgreen/15 text-edgreen",
+  aggressive: "bg-edred/10 text-edred",
+};
+
+export default function AopApprovalsClient({
+  fiscalYear,
+  rows,
+  isFinance,
+  isBoard,
+}: {
+  fiscalYear: string;
+  rows: ApprovalRow[];
+  isFinance: boolean;
+  isBoard: boolean;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [ohDraft, setOhDraft] = useState<Record<string, number>>({});
+
+  const totals = useMemo(() => {
+    const t = { committed: 0, overhead: 0, estimated: 0, operating: 0 };
+    let approved = 0, submittedPlus = 0;
+    rows.forEach((r) => {
+      const inPlay = r.status !== "not_submitted" && r.status !== "draft" && r.status !== "changes_requested";
+      if (inPlay) {
+        t.committed += r.committed_brokerage;
+        t.overhead += r.overhead_cost;
+        t.operating += r.operating_profit;
+        t.estimated += r.estimated_profit;
+        submittedPlus++;
+      }
+      if (r.status === "approved") approved++;
+    });
+    return { ...t, approved, submittedPlus };
+  }, [rows]);
+
+  async function post(url: string, body: any, key: string) {
+    setBusy(key);
+    setMsg(null);
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    setBusy(null);
+    if (!res.ok) { setMsg(`⚠ ${data.error}`); return; }
+    router.refresh();
+  }
+
+  function financePost(r: ApprovalRow) {
+    const overhead = ohDraft[r.bu_id] ?? r.overhead_cost;
+    post("/api/aop/finance-update", { fiscal_year: fiscalYear, business_unit_id: r.bu_id, overhead_cost: overhead }, `fin-${r.bu_id}`);
+  }
+  function decide(r: ApprovalRow, action: "approve" | "request_changes") {
+    let note: string | null = null;
+    if (action === "request_changes") {
+      note = window.prompt("Note to the Business Head (optional):") ?? "";
+    }
+    post("/api/aop/approve", { fiscal_year: fiscalYear, business_unit_id: r.bu_id, action, note }, `dec-${r.bu_id}`);
+  }
+
+  const totalVerticals = rows.length;
+
+  return (
+    <div className="space-y-4">
+      {/* Company rollup */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Tile label="In review / approved" value={`${totals.submittedPlus} / ${totalVerticals}`} sub="verticals submitted" tone="navy" />
+        <Tile label="Committed Brokerage" value={L(totals.committed)} sub="submitted verticals" tone="green" />
+        <Tile label="Mid & Support (posted)" value={L(totals.overhead)} sub="by Finance" tone="gold" />
+        <Tile label="Estimated Profit" value={L(totals.estimated)} sub={`${totals.approved} approved`} tone={totals.estimated >= 0 ? "navy" : "red"} />
+      </div>
+
+      <Card>
+        <CardHeader
+          title="Vertical sign-off"
+          tag={{ label: `${totalVerticals} verticals`, tone: "navy" }}
+        />
+        <CardBody className="p-0">
+          <div className="overflow-x-auto">
+            <table className="fm-table">
+              <thead>
+                <tr>
+                  <th>Vertical</th>
+                  <th>Status</th>
+                  <th>Stance</th>
+                  <th className="r">Committed</th>
+                  <th className="r">Operating Profit</th>
+                  <th className="r">Mid &amp; Support</th>
+                  <th className="r">Est. Profit</th>
+                  <th className="r">Growth</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const pill = STATUS_PILL[r.status];
+                  const canFinance = isFinance && (r.status === "submitted" || r.status === "finance_updated");
+                  const canApprove = isBoard && r.status === "finance_updated";
+                  const canSendBack = isBoard && (r.status === "submitted" || r.status === "finance_updated");
+                  const waiting = r.status === "not_submitted" || r.status === "draft" || r.status === "changes_requested";
+                  return (
+                    <tr key={r.bu_id}>
+                      <td className="font-semibold whitespace-nowrap">
+                        <span className="pill pill-navy">{r.code}</span> {r.name}
+                      </td>
+                      <td><span className={`pill ${pill.cls}`}>{pill.label}</span></td>
+                      <td>
+                        {r.stance ? <span className={`pill ${STANCE_PILL[r.stance] ?? ""}`}>{r.stance}</span> : <span className="text-ink-subtle">—</span>}
+                      </td>
+                      <td className="r font-mono text-edgreen font-semibold">{r.committed_brokerage ? L(r.committed_brokerage) : "—"}</td>
+                      <td className="r font-mono">{r.status === "not_submitted" ? "—" : L(r.operating_profit)}</td>
+                      <td className="r font-mono">
+                        {canFinance ? (
+                          <input
+                            type="number"
+                            className="w-24 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
+                            value={ohDraft[r.bu_id] ?? r.overhead_cost}
+                            onChange={(e) => setOhDraft((d) => ({ ...d, [r.bu_id]: Number(e.target.value) }))}
+                          />
+                        ) : r.overhead_cost ? (
+                          L(r.overhead_cost)
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className={`r font-mono font-semibold ${r.estimated_profit >= 0 ? "text-navy" : "text-edred"}`}>
+                        {r.status === "submitted" || r.status === "not_submitted" ? "—" : L(r.estimated_profit)}
+                      </td>
+                      <td className={`r font-mono ${r.growth_pct >= 0 ? "text-edgreen" : "text-edred"}`}>
+                        {r.status === "not_submitted" ? "—" : `${r.growth_pct >= 0 ? "+" : ""}${r.growth_pct.toFixed(1)}%`}
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {canFinance && (
+                            <button onClick={() => financePost(r)} disabled={busy === `fin-${r.bu_id}`}
+                              className="px-2.5 py-1 rounded-md bg-navy text-white text-[11px] font-semibold hover:opacity-90 disabled:opacity-60">
+                              {busy === `fin-${r.bu_id}` ? "…" : r.status === "finance_updated" ? "Update cost" : "Post cost"}
+                            </button>
+                          )}
+                          {canApprove && (
+                            <button onClick={() => decide(r, "approve")} disabled={busy === `dec-${r.bu_id}`}
+                              className="px-2.5 py-1 rounded-md bg-edgreen text-white text-[11px] font-semibold hover:brightness-110 disabled:opacity-60">
+                              {busy === `dec-${r.bu_id}` ? "…" : "Approve"}
+                            </button>
+                          )}
+                          {canSendBack && (
+                            <button onClick={() => decide(r, "request_changes")} disabled={busy === `dec-${r.bu_id}`}
+                              className="px-2.5 py-1 rounded-md border border-edred/40 text-edred text-[11px] font-semibold hover:bg-edred-50">
+                              Changes
+                            </button>
+                          )}
+                          {r.status === "approved" && <span className="text-[11px] text-edgreen font-semibold">✓ Signed off</span>}
+                          {waiting && !canFinance && <span className="text-[11px] text-ink-subtle">Awaiting BH</span>}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {rows.length === 0 && (
+                  <tr><td colSpan={9} className="text-center text-ink-subtle py-6">No verticals.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardBody>
+      </Card>
+
+      {msg && <div className="text-[12.5px] font-semibold rounded-lg px-4 py-2.5 bg-edred-50 text-edred border border-edred/20">{msg}</div>}
+      <p className="text-[11px] text-ink-muted">
+        Flow per vertical: the Business Head <b>submits</b> → Finance posts <b>mid &amp; support</b> cost (Est. Profit updates) →
+        CEO/CFO <b>approve</b> or <b>request changes</b> (which unlocks the BH to edit and resubmit). Approve needs Finance's cost posted first.
+      </p>
+    </div>
+  );
+}
+
+function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "gold" | "red" }) {
+  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
+  return (
+    <Card>
+      <CardBody className="py-3">
+        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+        <div className={`font-mono text-[20px] font-bold mt-0.5 ${color}`}>{value}</div>
+        {sub && <div className="text-[9.5px] text-ink-muted mt-0.5">{sub}</div>}
+      </CardBody>
+    </Card>
+  );
+}

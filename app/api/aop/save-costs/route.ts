@@ -53,6 +53,22 @@ export async function POST(req: NextRequest) {
   }
   if (!buId) return NextResponse.json({ error: "business_unit_id required" }, { status: 400 });
 
+  // Block edits while this vertical's plan is in review or approved.
+  const { data: subRow } = await supabase
+    .from("aop_submissions")
+    .select("status")
+    .eq("org_id", orgId)
+    .eq("business_unit_id", buId)
+    .eq("fiscal_year", fy)
+    .maybeSingle();
+  const subStatus = (subRow as any)?.status as string | undefined;
+  if (subStatus && ["submitted", "finance_updated", "approved"].includes(subStatus)) {
+    return NextResponse.json(
+      { error: `Plan is ${subStatus.replace("_", " ")} and locked — ask the board to request changes to edit.` },
+      { status: 409 }
+    );
+  }
+
   // Guard against a frozen AOP
   const { data: ver } = await supabase
     .from("aop_versions")

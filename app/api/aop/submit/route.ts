@@ -1,0 +1,118 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
+import { computeVerticalEconomics, priorFiscalYear } from "@/lib/aop/economics";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * POST /api/aop/submit
+ * Body: { fiscal_year, business_unit_id? }
+ *
+ * A Business Head submits their vertical's AOP for review. Economics are
+ * recomputed server-side from the saved plan + cost lines (never trusted from
+ * the client), the stance is locked in, and the plan becomes read-only until
+ * the board requests changes.
+ */
+export async function POST(req: NextRequest) {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
+  const { data: member } = await supabase
+    .from("org_members")
+    .select("org_id, role")
+    .eq("user_id", user.id)
+    .limit(1)
+    .maybeSingle();
+  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  const orgId = (member as any).org_id as string;
+  const role = ((member as any).role as string)?.toLowerCase();
+
+  const body = (await req.json()) as { fiscal_year?: string; business_unit_id?: string };
+  const fy = body.fiscal_year?.trim();
+  if (!fy) return NextResponse.json({ error: "fiscal_year required" }, { status: 400 });
+
+  // Resolve the vertical: BHs submit their own; owner/board may pass one.
+  let buId = body.business_unit_id ?? null;
+  if (role === "bh") {
+    const { data: myBu } = await supabase
+      .from("business_units")
+      .select("id")
+      .eq("org_id", orgId)
+      .eq("manager_user_id", user.id)
+      .maybeSingle();
+    buId = (myBu as any)?.id ?? null;
+    if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
+  }
+  if (!buId) return NextResponse.json({ error: "business_unit_id required" }, { status: 400 });
+
+  // Don't re-submit something already in review / approved.
+  const { data: existing } = await supabase
+    .from("aop_submissions")
+    .select("id, status")
+    .eq("org_id", orgId)
+    .eq("business_unit_id", buId)
+    .eq("fiscal_year", fy)
+    .maybeSingle();
+  const curStatus = (existing as any)?.status as string | undefined;
+  if (curStatus && ["submitted", "finance_updated", "approved"].includes(curStatus)) {
+    return NextResponse.json(
+      { error: `This vertical's plan is already ${curStatus.replace("_", " ")}.` },
+      { status: 409 }
+    );
+  }
+
+  const econ = await computeVerticalEconomics(supabase, orgId, buId, fy, priorFiscalYear(fy));
+  if (econ.planLines === 0) {
+    return NextResponse.json({ error: "Save at least one client line before submitting." }, { status: 400 });
+  }
+
+  const now = new Date().toISOString();
+  const row = {
+    org_id: orgId,
+    business_unit_id: buId,
+    fiscal_year: fy,
+    status: "submitted",
+    stance: econ.stance,
+    committed_brokerage: econ.committedBrokerage,
+    own_cost: econ.ownCost,
+    operating_profit: econ.operatingProfit,
+    overhead_cost: 0,
+    estimated_profit: econ.operatingProfit,
+    growth_pct: econ.growthPct,
+    submitted_by: user.id,
+    submitted_at: now,
+    finance_by: null,
+    finance_at: null,
+    decided_by: null,
+    decided_at: null,
+    decision_note: null,
+    updated_at: now,
+  };
+
+  const { error } = await supabase
+    .from("aop_submissions")
+    .upsert(row, { onConflict: "org_id,business_unit_id,fiscal_year" });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await logAudit(supabase, {
+    orgId,
+    user,
+    role,
+    action: "aop.submit",
+    entity: "aop_submissions",
+    summary: `Submitted AOP plan (${econ.stance}) for review — ${fy}`,
+    metadata: {
+      fiscal_year: fy,
+      business_unit_id: buId,
+      stance: econ.stance,
+      operating_profit: econ.operatingProfit,
+    },
+  });
+
+  return NextResponse.json({ ok: true, status: "submitted", stance: econ.stance });
+}

@@ -35,6 +35,7 @@ const NAV: NavItem[] = [
   // 5 · Planning
   { id: "aop-builder", label: "AOP / Budget", href: "/aop-builder", icon: "🏗️", section: "PLANNING" },
   { id: "aop-board", label: "AOP Board", href: "/aop-board", icon: "🧑‍⚖️", section: "PLANNING" },
+  { id: "aop-approvals", label: "AOP Approvals", href: "/aop-approvals", icon: "✅", section: "PLANNING" },
   { id: "aop-costs", label: "AOP Cost (Finance)", href: "/aop-costs", icon: "🏦", section: "PLANNING" },
   { id: "aop-comparison", label: "AOP Comparison", href: "/aop-comparison", icon: "⚖️", section: "PLANNING" },
   { id: "financial", label: "Financial", icon: "📁", section: "PLANNING", heading: true },

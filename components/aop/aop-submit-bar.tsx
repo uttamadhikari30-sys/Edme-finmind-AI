@@ -1,0 +1,133 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+export type SubmissionStatus =
+  | "draft"
+  | "submitted"
+  | "finance_updated"
+  | "approved"
+  | "changes_requested";
+
+const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+
+const STANCE_STYLE: Record<string, { label: string; c: string; bg: string }> = {
+  conservative: { label: "Conservative", c: "#1C3687", bg: "rgba(28,54,135,0.08)" },
+  moderate: { label: "Moderate", c: "#00875a", bg: "rgba(0,135,90,0.08)" },
+  aggressive: { label: "Aggressive", c: "#ED1B2F", bg: "rgba(237,27,47,0.08)" },
+};
+
+const STATE: Record<SubmissionStatus, { label: string; tone: string; bg: string; desc: string }> = {
+  draft: { label: "Draft", tone: "#64748b", bg: "rgba(100,116,139,0.08)", desc: "Not submitted yet — build your plan, then submit for review." },
+  submitted: { label: "Submitted", tone: "#b45309", bg: "rgba(180,83,9,0.09)", desc: "With Finance for the mid & support cost update." },
+  finance_updated: { label: "With CEO / CFO", tone: "#1C3687", bg: "rgba(28,54,135,0.08)", desc: "Finance posted overhead — awaiting board sign-off." },
+  approved: { label: "Approved", tone: "#00875a", bg: "rgba(0,135,90,0.09)", desc: "Board-approved. This plan is locked." },
+  changes_requested: { label: "Changes requested", tone: "#ED1B2F", bg: "rgba(237,27,47,0.09)", desc: "The board sent this back — edit and resubmit." },
+};
+
+export default function AopSubmitBar({
+  fiscalYear,
+  businessUnitId,
+  status,
+  stance,
+  operatingProfit,
+  estimatedProfit,
+  overheadCost,
+  decisionNote,
+  canSubmit,
+}: {
+  fiscalYear: string;
+  businessUnitId: string;
+  status: SubmissionStatus;
+  stance: string | null;
+  operatingProfit: number;
+  estimatedProfit: number;
+  overheadCost: number;
+  decisionNote: string | null;
+  canSubmit: boolean;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const st = STATE[status] ?? STATE.draft;
+  const canAct = canSubmit && (status === "draft" || status === "changes_requested");
+  const locked = status === "submitted" || status === "finance_updated" || status === "approved";
+
+  async function submit() {
+    setBusy(true);
+    setMsg(null);
+    const res = await fetch("/api/aop/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: businessUnitId }),
+    });
+    const data = await res.json();
+    setBusy(false);
+    if (!res.ok) { setMsg(`⚠ ${data.error}`); return; }
+    router.refresh();
+  }
+
+  const stance_ = stance ? STANCE_STYLE[stance] : null;
+
+  return (
+    <div className="rounded-2xl border p-4 mb-4" style={{ background: st.bg, borderColor: `${st.tone}33` }}>
+      <div className="flex items-center gap-3 flex-wrap">
+        <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md text-white" style={{ background: st.tone }}>
+          {st.label}
+        </span>
+        {stance_ && (
+          <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md"
+            style={{ background: stance_.bg, color: stance_.c, border: `1px solid ${stance_.c}44` }}>
+            {stance_.label} plan
+          </span>
+        )}
+        <span className="text-[12px] text-ink-muted flex-1 min-w-[200px]">{st.desc}</span>
+
+        {canAct ? (
+          <button onClick={submit} disabled={busy}
+            className="px-4 py-2 rounded-lg bg-edred text-white text-[12.5px] font-semibold hover:bg-edred-600 disabled:opacity-60 shadow-soft">
+            {busy ? "Submitting…" : status === "changes_requested" ? "Resubmit for review" : "Submit for review"}
+          </button>
+        ) : locked ? (
+          <span className="text-[11px] text-ink-subtle">🔒 Locked for review</span>
+        ) : null}
+      </div>
+
+      {/* Snapshot economics once submitted */}
+      {status !== "draft" && (
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mt-3 pt-3 border-t" style={{ borderColor: `${st.tone}22` }}>
+          <Snap label="Operating Profit" value={L(operatingProfit)} sub="brokerage − own cost" />
+          <Snap
+            label="Mid & Support (Finance)"
+            value={status === "submitted" ? "Pending" : L(overheadCost)}
+            sub={status === "submitted" ? "awaiting Finance" : "posted by Finance"}
+          />
+          <Snap
+            label="Estimated Profit"
+            value={status === "submitted" ? "—" : L(estimatedProfit)}
+            sub="after mid & support"
+          />
+        </div>
+      )}
+
+      {status === "changes_requested" && decisionNote && (
+        <div className="mt-3 text-[12px] text-edred bg-white/60 rounded-lg px-3 py-2 border border-edred/20">
+          <b>Board note:</b> {decisionNote}
+        </div>
+      )}
+      {msg && <div className="mt-2 text-[12px] font-semibold text-edred">{msg}</div>}
+    </div>
+  );
+}
+
+function Snap({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <div>
+      <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+      <div className="font-mono text-[16px] font-bold text-navy mt-0.5">{value}</div>
+      <div className="text-[9.5px] text-ink-muted mt-0.5">{sub}</div>
+    </div>
+  );
+}
