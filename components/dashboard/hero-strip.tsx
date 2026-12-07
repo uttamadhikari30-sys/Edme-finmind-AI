@@ -57,7 +57,7 @@ export default function HeroStrip({
       <div className="relative z-10 px-8 py-7 flex items-center gap-8 flex-wrap">
         <div className="flex-1 min-w-[280px]">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold tracking-wide text-white/75 backdrop-blur-sm">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-card/[0.06] px-2.5 py-1 text-[10px] font-bold tracking-wide text-white/75 backdrop-blur-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-[#00d4a8]" style={{ animation: "blink 1.6s infinite" }} />
               LIVE
             </span>
@@ -99,7 +99,7 @@ export default function HeroStrip({
 
 function HeroStat({ label, value, accent }: { label: string; value: string; accent: string }) {
   return (
-    <div className="relative bg-white/[0.07] backdrop-blur rounded-xl pl-5 pr-5 py-3.5 border border-white/10 min-w-[144px] overflow-hidden">
+    <div className="relative bg-card/[0.07] backdrop-blur rounded-xl pl-5 pr-5 py-3.5 border border-white/10 min-w-[144px] overflow-hidden">
       <span className="absolute left-0 top-0 bottom-0 w-[3px] rounded-r" style={{ background: accent, opacity: 0.85 }} />
       <div className="text-[10px] uppercase tracking-[1.5px] font-bold text-white/55">{label}</div>
       <div

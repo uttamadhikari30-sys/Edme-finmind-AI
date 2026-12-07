@@ -40,7 +40,7 @@ export default function ForcePasswordChangeForm({ userEmail }: { userEmail: stri
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[var(--bg)] p-6">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-card border border-[var(--border)] p-9 animate-fade-up">
+      <div className="w-full max-w-md bg-card rounded-2xl shadow-card border border-[var(--border)] p-9 animate-fade-up">
         <div className="text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -70,7 +70,7 @@ export default function ForcePasswordChangeForm({ userEmail }: { userEmail: stri
                 required
                 minLength={8}
                 autoComplete="new-password"
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 pr-10 text-sm focus:border-navy focus:bg-white outline-none"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 pr-10 text-sm focus:border-navy focus:bg-card outline-none"
                 placeholder="At least 8 characters"
                 autoFocus
               />
@@ -99,7 +99,7 @@ export default function ForcePasswordChangeForm({ userEmail }: { userEmail: stri
               required
               minLength={8}
               autoComplete="new-password"
-              className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-white outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-card outline-none"
               placeholder="Re-enter password"
             />
           </div>

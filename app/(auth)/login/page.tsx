@@ -118,7 +118,7 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-11 pr-3 py-3 text-sm text-ink focus:border-navy focus:bg-white focus:ring-4 focus:ring-navy/10 outline-none transition"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-11 pr-3 py-3 text-sm text-ink focus:border-navy focus:bg-card focus:ring-4 focus:ring-navy/10 outline-none transition"
                 placeholder="you@edmeinsurance.com"
               />
             </div>
@@ -133,7 +133,7 @@ export default function LoginPage() {
                 onClick={() => { setMode(m); setOtpSent(false); setOtpCode(""); setError(null); setInfo(null); }}
                 className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[11.5px] font-semibold transition ${
                   mode === m
-                    ? "bg-white text-navy shadow-[0_2px_8px_rgba(28,54,135,0.10)]"
+                    ? "bg-card text-navy shadow-[0_2px_8px_rgba(28,54,135,0.10)]"
                     : "text-ink-subtle hover:text-navy"
                 }`}
               >
@@ -166,7 +166,7 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   autoComplete="current-password"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-11 pr-11 py-3 text-sm text-ink focus:border-navy focus:bg-white focus:ring-4 focus:ring-navy/10 outline-none transition"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-11 pr-11 py-3 text-sm text-ink focus:border-navy focus:bg-card focus:ring-4 focus:ring-navy/10 outline-none transition"
                   placeholder="Enter your password"
                 />
                 <button
@@ -200,7 +200,7 @@ export default function LoginPage() {
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
                   required
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-11 pr-3 py-3 text-sm tracking-[4px] font-mono text-ink focus:border-navy focus:bg-white focus:ring-4 focus:ring-navy/10 outline-none transition"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-11 pr-3 py-3 text-sm tracking-[4px] font-mono text-ink focus:border-navy focus:bg-card focus:ring-4 focus:ring-navy/10 outline-none transition"
                   placeholder="Enter 6-digit code"
                 />
               </div>
@@ -258,7 +258,7 @@ export default function LoginPage() {
             type="button"
             onClick={signInWithMicrosoft}
             disabled={ssoLoading}
-            className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-[var(--border)] bg-white py-3 text-[13.5px] font-semibold text-ink hover:border-navy hover:bg-navy/[0.02] transition disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-[var(--border)] bg-card py-3 text-[13.5px] font-semibold text-ink hover:border-navy hover:bg-navy/[0.02] transition disabled:opacity-60"
           >
             <MicrosoftIcon />
             {ssoLoading ? "Redirecting to Microsoft…" : "Continue with Microsoft 365"}

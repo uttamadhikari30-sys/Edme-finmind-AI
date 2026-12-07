@@ -78,7 +78,7 @@ export default async function AopFinancialsPage() {
         subtitle={`${PLAN_FY} · auto-generated P&L, Balance Sheet & Cash Flow from the AOP + opening balances`}
       />
       {!aopFrozen ? (
-        <div className="bg-white rounded-[14px] border border-[var(--border)] p-6 text-[13px] text-ink-muted">
+        <div className="bg-card rounded-[14px] border border-[var(--border)] p-6 text-[13px] text-ink-muted">
           No committed AOP brokerage yet for {PLAN_FY}. Build and save the AOP in <strong>AOP Builder</strong> first — then the financials
           generate automatically from those numbers plus the opening balances below.
         </div>

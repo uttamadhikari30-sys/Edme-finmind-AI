@@ -211,7 +211,7 @@ function StatementSection({ sec, view }: { sec: Section; view: string }) {
         const fyTotal = mode === "last" ? ln.monthly[ln.monthly.length - 1] : mode === "first" ? ln.monthly[0] : sum(ln.monthly);
         return (
           <tr key={ln.name} className={ln.isTotal ? "bg-navy-50/40 font-bold border-y border-navy/15" : ""}>
-            <td className={`sticky left-0 z-10 ${ln.isTotal ? "bg-navy-50 text-navy" : `bg-white text-ink-muted ${ln.indent ? "pl-5" : ""}`}`}>
+            <td className={`sticky left-0 z-10 ${ln.isTotal ? "bg-navy-50 text-navy" : `bg-card text-ink-muted ${ln.indent ? "pl-5" : ""}`}`}>
               {ln.name}
             </td>
             {ln.monthly.map((v, i) => (

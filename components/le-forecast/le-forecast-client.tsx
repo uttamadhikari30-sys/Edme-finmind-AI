@@ -373,7 +373,7 @@ export default function LEForecastClient({
                   }, 0);
                   return (
                     <tr key={acc.code}>
-                      <td className="sticky left-0 bg-white z-10 text-ink-muted">{acc.name}</td>
+                      <td className="sticky left-0 bg-card z-10 text-ink-muted">{acc.name}</td>
                       {periods.map((p) => {
                         const isFuture = p.end_date > today;
                         const value = isFuture ? projectAccount(acc.byPeriod) : (acc.byPeriod[p.id] ?? 0);
@@ -453,7 +453,7 @@ function KpiTile({
   deltaTone?: "green" | "red";
 }) {
   return (
-    <div className="bg-white rounded-[14px] p-6 border border-[var(--border)] shadow-soft relative overflow-hidden hover:-translate-y-0.5 hover:shadow-card transition-all">
+    <div className="bg-card rounded-[14px] p-6 border border-[var(--border)] shadow-soft relative overflow-hidden hover:-translate-y-0.5 hover:shadow-card transition-all">
       <div className={`kpi-accent ${accent}`} />
       {emoji && (
         <div className="absolute right-5 top-1/2 -translate-y-1/2 text-[60px] opacity-[0.06] pointer-events-none leading-none select-none">

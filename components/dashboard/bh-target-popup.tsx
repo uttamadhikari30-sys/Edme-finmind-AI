@@ -62,7 +62,7 @@ export default function BhTargetPopup({
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={() => setOpen(false)}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg bg-white rounded-2xl shadow-deep border border-[var(--border)] overflow-hidden animate-fade-up"
+        className="w-full max-w-lg bg-card rounded-2xl shadow-deep border border-[var(--border)] overflow-hidden animate-fade-up"
       >
         <div
           className="px-6 py-5 text-white relative"

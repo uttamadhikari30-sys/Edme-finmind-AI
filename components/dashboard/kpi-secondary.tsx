@@ -13,7 +13,7 @@ export default function KpiSecondary({ kpis }: { kpis: SecondaryKpi[] }) {
       {kpis.map((k, i) => (
         <div
           key={i}
-          className="bg-white rounded-[14px] p-4 border border-[var(--border)] shadow-soft relative overflow-hidden hover:-translate-y-0.5 hover:shadow-card transition-all"
+          className="bg-card rounded-[14px] p-4 border border-[var(--border)] shadow-soft relative overflow-hidden hover:-translate-y-0.5 hover:shadow-card transition-all"
         >
           <div className={cn("kpi-accent", k.tone)} />
           <div className="text-[10px] font-bold uppercase tracking-[1px] text-ink-subtle mb-1.5">

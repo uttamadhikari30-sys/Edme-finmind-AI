@@ -177,7 +177,7 @@ export default function InsuranceMarketClient({
     <div className="space-y-4">
       {/* Region switch */}
       <div className="flex items-center gap-2">
-        <div className="inline-flex rounded-xl border border-[var(--border)] bg-white p-1 shadow-soft">
+        <div className="inline-flex rounded-xl border border-[var(--border)] bg-card p-1 shadow-soft">
           <SegBtn active={region === "India"} onClick={() => setRegion("India")} label="🇮🇳 India" />
           <SegBtn active={region === "Global"} onClick={() => setRegion("Global")} label="🌍 Global" />
         </div>

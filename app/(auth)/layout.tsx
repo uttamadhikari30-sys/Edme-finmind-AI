@@ -14,7 +14,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       {/* ── Centered login card ─────────────────────────────────────── */}
       <div
-        className="relative z-10 w-full max-w-[1040px] rounded-[26px] overflow-hidden flex flex-col lg:flex-row bg-white"
+        className="relative z-10 w-full max-w-[1040px] rounded-[26px] overflow-hidden flex flex-col lg:flex-row bg-card"
         style={{ boxShadow: "0 44px 110px -24px rgba(5,13,36,0.70)" }}
       >
         {/* Left brand side */}
@@ -31,7 +31,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               style={{ height: "32px", width: "auto", maxWidth: "180px", objectFit: "contain", filter: "brightness(0) invert(1)" }}
             />
             <div className="mt-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-semibold tracking-wide text-white/80 backdrop-blur-sm">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-card/5 px-3 py-1 text-[10px] font-semibold tracking-wide text-white/80 backdrop-blur-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#00d4a8]" style={{ animation: "blink 1.6s infinite" }} />
                 Enterprise Finance Intelligence
               </div>
@@ -55,7 +55,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
 
         {/* Right form side */}
-        <div className="lg:w-[54%] bg-white flex items-center justify-center px-6 py-9 sm:px-10 lg:px-12">
+        <div className="lg:w-[54%] bg-card flex items-center justify-center px-6 py-9 sm:px-10 lg:px-12">
           <div className="w-full max-w-[400px]">{children}</div>
         </div>
       </div>

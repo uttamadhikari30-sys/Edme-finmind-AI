@@ -406,7 +406,7 @@ export default function MayaPanel({ open, onClose }: { open: boolean; onClose: (
       <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" />
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md bg-white shadow-deep flex flex-col h-screen animate-fade-up"
+        className="relative w-full max-w-md bg-card shadow-deep flex flex-col h-screen animate-fade-up"
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--border)] bg-gradient-to-br from-navy to-navy-800 text-white">
@@ -430,7 +430,7 @@ export default function MayaPanel({ open, onClose }: { open: boolean; onClose: (
                       ? "bg-edred animate-blink"
                       : state === "thinking"
                       ? "bg-edpurple animate-blink"
-                      : "bg-white/40"
+                      : "bg-card/40"
                   }`}
                 />
                 {state === "listening-wake"
@@ -450,7 +450,7 @@ export default function MayaPanel({ open, onClose }: { open: boolean; onClose: (
           </div>
 
           {/* Wake-word toggle */}
-          <div className="mt-3 flex items-center justify-between rounded-lg bg-white/10 px-3 py-2">
+          <div className="mt-3 flex items-center justify-between rounded-lg bg-card/10 px-3 py-2">
             <div className="flex items-center gap-2">
               <span className="text-[15px]">👂</span>
               <div>
@@ -463,11 +463,11 @@ export default function MayaPanel({ open, onClose }: { open: boolean; onClose: (
             <button
               onClick={() => (wakeEnabled ? stopWakeListening() : startWakeListening())}
               className={`relative w-11 h-6 rounded-full transition ${
-                wakeEnabled ? "bg-edgreen" : "bg-white/20"
+                wakeEnabled ? "bg-edgreen" : "bg-card/20"
               }`}
             >
               <span
-                className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition ${
+                className={`absolute top-0.5 w-5 h-5 rounded-full bg-card transition ${
                   wakeEnabled ? "left-[22px]" : "left-0.5"
                 }`}
               />
@@ -475,7 +475,7 @@ export default function MayaPanel({ open, onClose }: { open: boolean; onClose: (
           </div>
 
           {/* Language picker */}
-          <div className="mt-2.5 flex gap-1.5 p-0.5 rounded-lg bg-white/10">
+          <div className="mt-2.5 flex gap-1.5 p-0.5 rounded-lg bg-card/10">
             {(Object.keys(LANG_LABELS) as Lang[]).map((l) => (
               <button
                 key={l}
@@ -487,7 +487,7 @@ export default function MayaPanel({ open, onClose }: { open: boolean; onClose: (
                   }
                 }}
                 className={`flex-1 py-1.5 rounded-md text-[11.5px] font-semibold transition ${
-                  lang === l ? "bg-white text-navy" : "text-white/70 hover:text-white"
+                  lang === l ? "bg-card text-navy" : "text-white/70 hover:text-white"
                 }`}
               >
                 {LANG_LABELS[l].flag} {LANG_LABELS[l].name}
@@ -511,7 +511,7 @@ export default function MayaPanel({ open, onClose }: { open: boolean; onClose: (
                 className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-[13px] leading-relaxed ${
                   m.role === "user"
                     ? "bg-navy text-white rounded-br-sm"
-                    : "bg-white border border-[var(--border)] text-ink rounded-bl-sm shadow-soft"
+                    : "bg-card border border-[var(--border)] text-ink rounded-bl-sm shadow-soft"
                 }`}
               >
                 {m.text}
@@ -545,7 +545,7 @@ export default function MayaPanel({ open, onClose }: { open: boolean; onClose: (
         )}
 
         {/* Input */}
-        <div className="p-3 border-t border-[var(--border)] bg-white flex items-center gap-2">
+        <div className="p-3 border-t border-[var(--border)] bg-card flex items-center gap-2">
           <button
             onClick={triggerSingleListen}
             className={`w-10 h-10 rounded-full flex items-center justify-center text-[18px] flex-shrink-0 transition ${
@@ -571,7 +571,7 @@ export default function MayaPanel({ open, onClose }: { open: boolean; onClose: (
                 ? "लिहा किंवा म्हणा 'Hey Maya…'"
                 : "ടൈപ്പ് ചെയ്യൂ അല്ലെങ്കിൽ 'Hey Maya…' എന്ന് പറയൂ"
             }
-            className="flex-1 rounded-full border border-[var(--border)] bg-bg-alt px-4 py-2 text-sm focus:border-navy focus:bg-white outline-none"
+            className="flex-1 rounded-full border border-[var(--border)] bg-bg-alt px-4 py-2 text-sm focus:border-navy focus:bg-card outline-none"
           />
           <button
             onClick={() => handleSend()}

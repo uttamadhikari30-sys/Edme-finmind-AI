@@ -200,7 +200,7 @@ export default function AllocationRulesClient({
                 onClick={() => setPurpose(p)}
                 className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 transition ${
                   purpose === p
-                    ? `border-${info.tone === "gold" ? "gold" : "navy"} bg-white shadow-soft`
+                    ? `border-${info.tone === "gold" ? "gold" : "navy"} bg-card shadow-soft`
                     : "border-[var(--border)] bg-bg-alt hover:border-navy/40"
                 }`}
               >
@@ -336,7 +336,7 @@ export default function AllocationRulesClient({
                           value={weights[b.id] ?? ""}
                           onChange={(e) => setWeight(b.id, parseFloat(e.target.value))}
                           placeholder={form.method === "percent" ? "%" : "value"}
-                          className="mt-1 w-full rounded border border-[var(--border)] bg-white px-2 py-1 text-[12px] focus:border-navy outline-none"
+                          className="mt-1 w-full rounded border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none"
                         />
                       </div>
                     ))}
@@ -461,7 +461,7 @@ export default function AllocationRulesClient({
   );
 }
 
-const inpCls = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm focus:border-navy focus:bg-white outline-none";
+const inpCls = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm focus:border-navy focus:bg-card outline-none";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

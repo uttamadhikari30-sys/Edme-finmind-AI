@@ -83,7 +83,7 @@ export default function FinancialsClient({
     setMsg(res.ok ? "✓ Opening balances saved" : `⚠ ${data.error}`);
   }
 
-  const numInp = "w-32 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:bg-paper";
+  const numInp = "w-32 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:bg-paper";
   const assets = OPENING_FIELDS.filter((f) => f.group === "asset");
   const liabs = OPENING_FIELDS.filter((f) => f.group === "liab");
   const assums = OPENING_FIELDS.filter((f) => f.group === "assum");
@@ -109,7 +109,7 @@ export default function FinancialsClient({
           <div className="flex items-center gap-1.5">
             <input type="number" value={achievement}
               onChange={(e) => setAchievement(Math.max(0, Math.min(200, Number(e.target.value) || 0)))}
-              className="w-20 rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12.5px] text-right font-mono focus:border-navy outline-none" />
+              className="w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-right font-mono focus:border-navy outline-none" />
             <span className="text-[12px] text-ink-muted">% custom</span>
           </div>
           <span className="ml-auto text-[11px] text-ink-muted">

@@ -302,7 +302,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
       <div
-        className="bg-white rounded-[16px] shadow-deep w-full max-w-3xl my-6 overflow-hidden"
+        className="bg-card rounded-[16px] shadow-deep w-full max-w-3xl my-6 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -371,7 +371,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
                   <div className="flex flex-wrap gap-1.5">
                     {c.tiers.map((t, i) => (
                       <button key={t.label} onClick={() => setTierIdx(i)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${i === tierIdx ? "bg-navy text-white border-navy" : "bg-white text-ink-muted border-[var(--border)] hover:border-navy"}`}>
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${i === tierIdx ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy"}`}>
                         {t.label}
                       </button>
                     ))}
@@ -383,7 +383,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
                     <div className="flex flex-wrap gap-1.5">
                       {c.periods.map((pd, i) => (
                         <button key={pd.label} onClick={() => setPeriodIdx(i)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${i === periodIdx ? "bg-navy text-white border-navy" : "bg-white text-ink-muted border-[var(--border)] hover:border-navy"}`}>
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${i === periodIdx ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy"}`}>
                           {pd.label}
                         </button>
                       ))}
@@ -393,7 +393,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
               </div>
 
               {/* Output */}
-              <div className="rounded-lg bg-white border border-[var(--border)] p-3.5">
+              <div className="rounded-lg bg-card border border-[var(--border)] p-3.5">
                 <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Indicative annual premium</div>
                 <div className="font-mono text-[30px] font-bold text-navy leading-tight">{INR(quote.gross)}</div>
                 <div className="text-[10px] text-ink-subtle mb-2">incl. 18% GST · {quote.tier.label}{c.periods.length > 1 ? ` · ${quote.period.label}` : ""}</div>

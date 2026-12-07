@@ -68,7 +68,7 @@ export default function MoMDetailedPL({
   const patAOP = ebitdaAOP > 0 ? ebitdaAOP * 0.75 : ebitdaAOP;
 
   return (
-    <div className="bg-white rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
+    <div className="bg-card rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)]">
         <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">
           Month-on-Month Detailed P&amp;L
@@ -279,7 +279,7 @@ function DetailRow({
   const colorClass = tone === "green" ? "text-edgreen" : "text-edred";
   return (
     <tr>
-      <td className="sticky left-0 bg-white z-10 text-ink-muted">{label}</td>
+      <td className="sticky left-0 bg-card z-10 text-ink-muted">{label}</td>
       {periods.map((p) => {
         const v = valueFn(p.id);
         const isFuture = p.end_date > today;

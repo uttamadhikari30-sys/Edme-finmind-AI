@@ -237,7 +237,7 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
             const on = key === p.key;
             return (
               <button key={p.key} onClick={() => pick(p)}
-                className={`text-left rounded-xl border p-3 transition ${on ? "text-white border-transparent shadow-sm" : "bg-white border-[var(--border)] hover:border-navy"}`}
+                className={`text-left rounded-xl border p-3 transition ${on ? "text-white border-transparent shadow-sm" : "bg-card border-[var(--border)] hover:border-navy"}`}
                 style={on ? { background: p.color } : undefined}>
                 <div className="flex items-center gap-1.5">
                   <span className="text-[15px]">{p.icon}</span>
@@ -305,7 +305,7 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
 function PlayTile({ label, value, sub, tone, big }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "red" | "gold"; big?: boolean }) {
   const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-white p-3">
+    <div className="rounded-xl border border-[var(--border)] bg-card p-3">
       <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
       <div className={`font-mono font-bold mt-0.5 ${color} ${big ? "text-[24px]" : "text-[18px]"}`}>{value}</div>
       {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
@@ -327,7 +327,7 @@ function TargetBar({ r, maxVal, pace }: { r: MTTRow; maxVal: number; pace: numbe
       {r.target > 0 && <div className="absolute inset-y-0 w-[2px] bg-edred" style={{ left: pctW(paceLeft) }} title={`Pace target ${(pace * 100).toFixed(0)}%`} />}
       {/* value label */}
       <div className="absolute inset-y-0 right-1 flex items-center">
-        <span className="text-[10px] font-mono font-bold text-navy bg-white/70 rounded px-1">{L(r.actual)}{r.target > 0 ? ` · ${r.attain.toFixed(0)}%` : ""}</span>
+        <span className="text-[10px] font-mono font-bold text-navy bg-card/70 rounded px-1">{L(r.actual)}{r.target > 0 ? ` · ${r.attain.toFixed(0)}%` : ""}</span>
       </div>
     </div>
   );
@@ -370,7 +370,7 @@ function AttainBar({ r, pace }: { r: MTTRow; pace: number }) {
 function SegBtn({ active, onClick, label, tone }: { active: boolean; onClick: () => void; label: string; tone: "navy" | "green" | "gold" }) {
   const bg = { navy: "bg-navy", green: "bg-edgreen", gold: "bg-gold" }[tone];
   return (
-    <button onClick={onClick} className={`px-2.5 py-1 transition ${active ? `${bg} text-white` : "bg-white text-ink-muted hover:text-navy"}`}>{label}</button>
+    <button onClick={onClick} className={`px-2.5 py-1 transition ${active ? `${bg} text-white` : "bg-card text-ink-muted hover:text-navy"}`}>{label}</button>
   );
 }
 

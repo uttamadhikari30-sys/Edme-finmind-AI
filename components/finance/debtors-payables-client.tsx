@@ -256,11 +256,11 @@ function DPTable({ title, rows, out, onEdit, onDelete, onAdd, tone }: {
 function EntryModal({ form, setForm, save, busy }: { form: DP; setForm: (f: DP | null) => void; save: (r: DP) => void; busy: boolean }) {
   const f = form;
   const set = (p: Partial<DP>) => setForm({ ...f, ...p });
-  const inp = "w-full rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-[12.5px] focus:border-navy outline-none";
+  const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-1.5 text-[12.5px] focus:border-navy outline-none";
   const lbl = "text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-1";
   return (
     <div className="fixed inset-0 z-[9000] bg-navy/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => { if (e.target === e.currentTarget) setForm(null); }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6">
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-lg p-6">
         <div className="text-[15px] font-bold text-navy mb-4">{f.id ? "Edit" : "Add"} {f.kind === "payable" ? "Payable" : "Receivable"}</div>
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2"><div className={lbl}>Party</div><input className={inp} value={f.party} onChange={(e) => set({ party: e.target.value })} placeholder="Client / insurer / vendor" /></div>

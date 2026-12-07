@@ -464,7 +464,7 @@ export default function UsersClient({
                       temp password manually below.
                     </div>
                   ) : null}
-                  <div className="space-y-2.5 bg-white border border-edgreen/30 rounded-lg p-3 font-mono text-[12px]">
+                  <div className="space-y-2.5 bg-card border border-edgreen/30 rounded-lg p-3 font-mono text-[12px]">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] uppercase tracking-wider text-ink-subtle w-24">Email</span>
                       <code className="flex-1">{directSuccess.email}</code>
@@ -536,7 +536,7 @@ export default function UsersClient({
                     Backup link (valid until accepted)
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 text-[11px] bg-white border border-edgreen/30 rounded px-2 py-1.5 font-mono break-all">
+                    <code className="flex-1 text-[11px] bg-card border border-edgreen/30 rounded px-2 py-1.5 font-mono break-all">
                       {success.link}
                     </code>
                     <button
@@ -662,7 +662,7 @@ export default function UsersClient({
                       <select
                         value={m.role}
                         onChange={(e) => changeRole(m, e.target.value)}
-                        className="rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[11.5px] focus:border-navy outline-none"
+                        className="rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[11.5px] focus:border-navy outline-none"
                       >
                         {ROLES.map((r) => (
                           <option key={r.id} value={r.id}>{r.label}</option>
@@ -708,7 +708,7 @@ export default function UsersClient({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-2xl shadow-deep border border-[var(--border)] max-h-[90vh] overflow-y-auto animate-fade-up"
+            className="w-full max-w-md bg-card rounded-2xl shadow-deep border border-[var(--border)] max-h-[90vh] overflow-y-auto animate-fade-up"
           >
             <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between bg-gradient-to-br from-navy to-navy-800 text-white rounded-t-2xl">
               <div>
@@ -794,7 +794,7 @@ export default function UsersClient({
                 </div>
                 {resetResult && (
                   <div className="mt-2 text-[11.5px] text-edgreen font-semibold">
-                    ✓ Password set to <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-edgreen/30">{resetResult}</code> — share it with the user.
+                    ✓ Password set to <code className="font-mono bg-card px-1.5 py-0.5 rounded border border-edgreen/30">{resetResult}</code> — share it with the user.
                   </div>
                 )}
                 <div className="mt-2 text-[10.5px] text-ink-muted leading-relaxed">
@@ -810,7 +810,7 @@ export default function UsersClient({
 }
 
 const inpCls =
-  "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm focus:border-navy focus:bg-white outline-none";
+  "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm focus:border-navy focus:bg-card outline-none";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

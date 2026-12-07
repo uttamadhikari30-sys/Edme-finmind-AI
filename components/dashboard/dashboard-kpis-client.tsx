@@ -78,7 +78,7 @@ export default function DashboardKpisClient({ kpis }: { kpis: DashKpi[] }) {
                 <div
                   className={cn(
                     "w-9 h-9 rounded-xl flex items-center justify-center text-[18px] mb-3 shadow-sm",
-                    "bg-white/70 border border-[var(--border)]"
+                    "bg-card/70 border border-[var(--border)]"
                   )}
                 >
                   {k.emoji}

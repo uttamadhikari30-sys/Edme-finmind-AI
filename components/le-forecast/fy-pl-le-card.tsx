@@ -18,7 +18,7 @@ export default function FYPLLeCard({ lines, fyLabel }: { lines: Line[]; fyLabel:
   const tableRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="bg-white rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
+    <div className="bg-card rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)]">
         <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">📋 Full Year P&amp;L — LE vs AOP</h3>
         <span className="pill pill-green">{fyLabel}</span>

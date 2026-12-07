@@ -153,7 +153,7 @@ export default function AopApprovalsClient({
         {isFinance && (
           cycle ? (
             <button onClick={closeCycle} disabled={busy === "cycle"}
-              className="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-white text-ink-muted text-[12px] font-semibold hover:border-edred hover:text-edred disabled:opacity-60">
+              className="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-card text-ink-muted text-[12px] font-semibold hover:border-edred hover:text-edred disabled:opacity-60">
               {busy === "cycle" ? "…" : "Close cycle"}
             </button>
           ) : (
@@ -218,7 +218,7 @@ export default function AopApprovalsClient({
                         {canFinance ? (
                           <input
                             type="number"
-                            className="w-24 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
+                            className="w-24 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
                             value={ohDraft[r.bu_id] ?? r.overhead_cost}
                             onChange={(e) => setOhDraft((d) => ({ ...d, [r.bu_id]: Number(e.target.value) }))}
                           />

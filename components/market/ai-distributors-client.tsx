@@ -35,7 +35,7 @@ export default function AiDistributorsClient() {
             const on = tab === t.key;
             return (
               <button key={t.key} onClick={() => setTab(t.key)}
-                className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition inline-flex items-center gap-1.5 ${on ? "bg-navy text-white border-navy" : "bg-white text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"}`}>
+                className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition inline-flex items-center gap-1.5 ${on ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"}`}>
                 <span>{t.icon}</span>{t.label}
               </button>
             );
@@ -199,7 +199,7 @@ function FinancialsTab() {
         <span className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Pricing</span>
         <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] font-semibold">
           {(Object.keys(PRICING_KPI) as Pricing[]).map((p) => (
-            <button key={p} onClick={() => setPricing(p)} className={`px-2.5 py-1 transition ${pricing === p ? "bg-navy text-white" : "bg-white text-ink-muted hover:text-navy"}`}>{PRICING_KPI[p].label}</button>
+            <button key={p} onClick={() => setPricing(p)} className={`px-2.5 py-1 transition ${pricing === p ? "bg-navy text-white" : "bg-card text-ink-muted hover:text-navy"}`}>{PRICING_KPI[p].label}</button>
           ))}
         </div>
       </div>

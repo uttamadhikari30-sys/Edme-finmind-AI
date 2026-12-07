@@ -168,8 +168,8 @@ export default function PLStatementClient({
               onClick={() => setScope(s.id)}
               className={`px-5 py-3 rounded-xl border-2 transition text-left ${
                 scope === s.id
-                  ? "border-navy bg-white shadow-soft"
-                  : "border-[var(--border)] bg-white hover:border-navy/40"
+                  ? "border-navy bg-card shadow-soft"
+                  : "border-[var(--border)] bg-card hover:border-navy/40"
               }`}
             >
               <div className={`text-[14px] font-bold ${scope === s.id ? "text-navy" : "text-ink"}`}>
@@ -182,7 +182,7 @@ export default function PLStatementClient({
 
         <div className="flex-1" />
 
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-[var(--border)] bg-white">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-[var(--border)] bg-card">
           <span className="text-[10px] uppercase tracking-wider text-ink-subtle font-bold">Vertical</span>
           <select
             value={vertical}

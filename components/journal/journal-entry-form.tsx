@@ -266,8 +266,8 @@ export default function JournalEntryForm({
   );
 }
 
-const inp = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm focus:border-navy focus:bg-white outline-none";
-const inpSm = "w-full rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12px] focus:border-navy outline-none";
+const inp = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm focus:border-navy focus:bg-card outline-none";
+const inpSm = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] focus:border-navy outline-none";
 
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (

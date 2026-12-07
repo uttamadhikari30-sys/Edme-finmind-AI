@@ -26,19 +26,19 @@ export default function ExportButtons({
     <div ref={internalRef} className="flex items-center gap-1.5">
       <button
         onClick={() => exportTableToExcel(reportName, getTable())}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-white text-[11.5px] font-semibold text-ink-muted hover:border-edgreen hover:text-edgreen"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-edgreen hover:text-edgreen"
       >
         📊 Excel
       </button>
       <button
         onClick={() => exportTableToCSV(reportName, getTable())}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-white text-[11.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy"
       >
         📄 CSV
       </button>
       <button
         onClick={() => exportTableToPDF(reportName, getTable())}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-white text-[11.5px] font-semibold text-ink-muted hover:border-edred hover:text-edred"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-edred hover:text-edred"
       >
         📑 PDF
       </button>

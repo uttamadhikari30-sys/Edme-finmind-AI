@@ -26,7 +26,7 @@ export default function LERevenueChart({ data, periodLabel }: { data: Row[]; per
   const currentIdx = data.findIndex((d) => d.isFuture);
 
   return (
-    <div className="bg-white rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
+    <div className="bg-card rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)]">
         <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">
           📊 Revenue vs AOP vs Prior Year — Full Year

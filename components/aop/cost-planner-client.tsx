@@ -129,8 +129,8 @@ export default function CostPlannerClient({
     setMsg(res.ok ? `✓ Saved — my cost ${L(data.total_cost)}` : `⚠ ${data.error}`);
   }
 
-  const inp = "w-full rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] focus:border-navy outline-none";
-  const numInp = "w-20 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
+  const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none";
+  const numInp = "w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
 
   const hiring = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === "hiring");
   const direct = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === "direct");

@@ -24,7 +24,7 @@ export default function PeriodSelector({
     <select
       value={active}
       onChange={(e) => setPeriod(e.target.value)}
-      className="rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm focus:border-navy outline-none"
+      className="rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-sm focus:border-navy outline-none"
     >
       {periods.map((p) => (
         <option key={p.id} value={p.id}>

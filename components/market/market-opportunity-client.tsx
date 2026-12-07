@@ -204,7 +204,7 @@ export default function MarketOpportunityClient() {
               const active = scenario === k;
               return (
                 <button key={k} onClick={() => pickScenario(k)}
-                  className={`text-left rounded-xl border p-3.5 transition ${active ? "border-transparent text-white shadow-sm" : "bg-white border-[var(--border)] hover:border-navy"}`}
+                  className={`text-left rounded-xl border p-3.5 transition ${active ? "border-transparent text-white shadow-sm" : "bg-card border-[var(--border)] hover:border-navy"}`}
                   style={active ? { background: s.color } : undefined}>
                   <div className="flex items-center justify-between">
                     <span className={`text-[13px] font-bold ${active ? "text-white" : "text-navy"}`}>{k}</span>
@@ -275,7 +275,7 @@ export default function MarketOpportunityClient() {
             {SEGMENTS.map((s, i) => (
               <button key={s.name} onClick={() => setIdx(i)}
                 className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold transition border inline-flex items-center gap-1.5 ${
-                  i === idx ? "bg-navy text-white border-navy" : "bg-white text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"
+                  i === idx ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"
                 }`}>
                 {s.white && <span className={`w-1.5 h-1.5 rounded-full ${i === idx ? "bg-gold" : "bg-edgreen"}`} title="Untapped in India" />}
                 {s.name}
@@ -360,8 +360,8 @@ export default function MarketOpportunityClient() {
           tag={{ label: `${rows.length} shown`, tone: "navy" }}
           right={
             <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] font-semibold">
-              <button onClick={() => setOnlyWhite(false)} className={`px-2.5 py-1 transition ${!onlyWhite ? "bg-navy text-white" : "bg-white text-ink-muted hover:text-navy"}`}>All</button>
-              <button onClick={() => setOnlyWhite(true)} className={`px-2.5 py-1 transition ${onlyWhite ? "bg-edgreen text-white" : "bg-white text-ink-muted hover:text-edgreen"}`}>Untapped only</button>
+              <button onClick={() => setOnlyWhite(false)} className={`px-2.5 py-1 transition ${!onlyWhite ? "bg-navy text-white" : "bg-card text-ink-muted hover:text-navy"}`}>All</button>
+              <button onClick={() => setOnlyWhite(true)} className={`px-2.5 py-1 transition ${onlyWhite ? "bg-edgreen text-white" : "bg-card text-ink-muted hover:text-edgreen"}`}>Untapped only</button>
             </div>
           }
         />
@@ -415,7 +415,7 @@ export default function MarketOpportunityClient() {
                             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
                               <div className="lg:col-span-1">
                                 <p className="text-[11.5px] text-ink-muted leading-snug">{s.scope}</p>
-                                <div className="mt-2 text-[11px] text-ink-muted bg-white rounded-lg border border-[var(--border)] px-2.5 py-1.5 leading-snug">
+                                <div className="mt-2 text-[11px] text-ink-muted bg-card rounded-lg border border-[var(--border)] px-2.5 py-1.5 leading-snug">
                                   <span className="font-semibold text-navy">Trend:</span> {s.trend}
                                 </div>
                                 <div className="mt-2 flex gap-2">
@@ -514,7 +514,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
   ];
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
-      <div className="bg-white rounded-[16px] shadow-deep w-full max-w-2xl my-6 overflow-hidden" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-card rounded-[16px] shadow-deep w-full max-w-2xl my-6 overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-[var(--border)] flex items-start gap-3" style={{ background: "linear-gradient(135deg, rgba(28,54,135,0.06), rgba(0,135,90,0.06))" }}>
           <span className="text-[22px] leading-none">🎯</span>
           <div className="flex-1">
@@ -539,7 +539,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
           )}
 
           {/* Proper P&L — capturing this market at the current strategy */}
-          <div className="rounded-xl border border-navy/15 bg-white p-3.5">
+          <div className="rounded-xl border border-navy/15 bg-card p-3.5">
             <div className="flex items-center justify-between mb-2.5">
               <div className="text-[11px] uppercase tracking-wider font-bold text-navy">Profit &amp; Loss — capturing {capturePct}% of {s.name}</div>
               <span className="text-[9.5px] text-ink-subtle">{scenario} · ~{years} yr ramp</span>
@@ -701,7 +701,7 @@ function JumpBar({ label, today, after, tone }: { label: string; today: number; 
 function MiniStat({ label, value, tone }: { label: string; value: string; tone: "navy" | "green" | "red" | "gold" }) {
   const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
   return (
-    <div className="rounded-lg bg-white border border-[var(--border)] px-2.5 py-2">
+    <div className="rounded-lg bg-card border border-[var(--border)] px-2.5 py-2">
       <div className="text-[9px] uppercase tracking-wider font-bold text-ink-subtle leading-tight">{label}</div>
       <div className={`font-mono font-bold text-[15px] mt-0.5 ${color}`}>{value}</div>
     </div>

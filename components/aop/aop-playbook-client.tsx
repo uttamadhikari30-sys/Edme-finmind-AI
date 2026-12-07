@@ -93,7 +93,7 @@ export default function AopPlaybookClient({
               key={p.key}
               onClick={() => setD(p.d)}
               className={`px-3.5 py-1.5 rounded-lg text-[12px] font-bold border-2 transition ${
-                activePreset === p.key ? "border-white bg-white text-navy" : "border-white/20 text-white/70 hover:border-white/50 hover:text-white"
+                activePreset === p.key ? "border-white bg-card text-navy" : "border-white/20 text-white/70 hover:border-white/50 hover:text-white"
               }`}
             >
               {p.label}

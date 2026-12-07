@@ -186,7 +186,7 @@ function Chip({ active, onClick, label, color }: { active: boolean; onClick: () 
     <button
       onClick={onClick}
       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
-        active ? "text-white border-transparent" : "bg-white text-ink-muted border-[var(--border)] hover:border-navy"
+        active ? "text-white border-transparent" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy"
       }`}
       style={active ? { background: color || "#1C3687" } : undefined}
     >

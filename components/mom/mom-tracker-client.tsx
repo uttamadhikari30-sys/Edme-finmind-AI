@@ -113,7 +113,7 @@ export default function MoMTrackerClient({
                   ? "bg-edgreen-50 text-edgreen border-edgreen/30 hover:border-edgreen"
                   : r.isCurrent
                   ? "bg-navy text-white border-navy"
-                  : "bg-white text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"
+                  : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"
               }`}
             >
               {r.shortLabel}
@@ -126,7 +126,7 @@ export default function MoMTrackerClient({
             className={`ml-auto px-4 py-1.5 rounded-full text-[12px] font-semibold border-2 transition ${
               selectedMonth === "all"
                 ? "bg-navy text-white border-navy"
-                : "bg-white text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"
+                : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"
             }`}
           >
             All Months
@@ -144,7 +144,7 @@ export default function MoMTrackerClient({
             value={vertical}
             onChange={(e) => setVertical(e.target.value)}
             disabled={lockVertical}
-            className="flex-1 max-w-md rounded-lg border border-[var(--border)] bg-bg-alt px-3 py-2 text-[12px] font-semibold text-navy focus:border-navy focus:bg-white outline-none disabled:opacity-80 disabled:cursor-not-allowed"
+            className="flex-1 max-w-md rounded-lg border border-[var(--border)] bg-bg-alt px-3 py-2 text-[12px] font-semibold text-navy focus:border-navy focus:bg-card outline-none disabled:opacity-80 disabled:cursor-not-allowed"
           >
             {!lockVertical && <option value="">Company — Consolidated</option>}
             {bus.map((b) => (

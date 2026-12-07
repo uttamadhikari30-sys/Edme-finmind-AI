@@ -31,7 +31,7 @@ export default function Header({
   const fyLabel = `FY ${fyStart}-${String(fyStart + 1).slice(2)}`;
 
   return (
-    <header className="fixed left-[256px] right-0 top-0 h-[66px] bg-white/95 backdrop-blur-md border-b border-[var(--border)] z-[90] flex items-center px-5 gap-3 shadow-[0_1px_10px_rgba(28,54,135,0.05)]">
+    <header className="fixed left-[256px] right-0 top-0 h-[66px] bg-card/95 backdrop-blur-md border-b border-[var(--border)] z-[90] flex items-center px-5 gap-3 shadow-[0_1px_10px_rgba(28,54,135,0.05)]">
       <div className="min-w-[160px] max-w-[280px] flex-shrink-0">
         <div className="font-serif text-[19px] font-bold text-navy leading-tight truncate">{title}</div>
         <div className="text-[10px] text-ink-subtle truncate">
@@ -48,7 +48,7 @@ export default function Header({
       >
         <span className="text-[13px]">🔎</span>
         <span>Search…</span>
-        <kbd className="text-[10px] font-semibold text-ink-subtle bg-white border border-[var(--border)] rounded px-1.5 py-0.5">
+        <kbd className="text-[10px] font-semibold text-ink-subtle bg-card border border-[var(--border)] rounded px-1.5 py-0.5">
           ⌘K
         </kbd>
       </button>

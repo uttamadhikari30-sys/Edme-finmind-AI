@@ -113,7 +113,7 @@ export default function AopSubmitBar({
       )}
 
       {status === "changes_requested" && decisionNote && (
-        <div className="mt-3 text-[12px] text-edred bg-white/60 rounded-lg px-3 py-2 border border-edred/20">
+        <div className="mt-3 text-[12px] text-edred bg-card/60 rounded-lg px-3 py-2 border border-edred/20">
           <b>Board note:</b> {decisionNote}
         </div>
       )}

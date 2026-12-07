@@ -47,7 +47,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-card border border-[var(--border)] p-8 mt-12">
+    <div className="max-w-xl mx-auto bg-card rounded-2xl shadow-card border border-[var(--border)] p-8 mt-12">
       <h1 className="font-serif text-2xl font-bold text-navy">Welcome to FINMIND AI</h1>
       <p className="text-sm text-ink-muted mt-1">
         Set up your organization to get started. We&apos;ll seed your fiscal periods, chart of
@@ -63,7 +63,7 @@ export default function OnboardingPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-white outline-none"
+            className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-card outline-none"
           />
         </div>
         <div>
@@ -72,7 +72,7 @@ export default function OnboardingPage() {
             value={slug}
             onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
             required
-            className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-white outline-none"
+            className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-card outline-none"
           />
         </div>
 

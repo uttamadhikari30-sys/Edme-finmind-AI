@@ -89,7 +89,7 @@ export default function AopStatementTable({
                       >
                         <td
                           className={`sticky left-0 z-10 ${
-                            r.is_total ? "bg-navy-50 text-navy" : "bg-white text-ink-muted pl-4"
+                            r.is_total ? "bg-navy-50 text-navy" : "bg-card text-ink-muted pl-4"
                           }`}
                         >
                           {r.line_item}

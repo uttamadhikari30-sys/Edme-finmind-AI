@@ -365,7 +365,7 @@ export default function LedgerUploadClient({
                     ? info.tone === "navy"
                       ? "border-navy bg-navy-50/40 shadow-soft"
                       : "border-gold bg-gold-50 shadow-soft"
-                    : "border-[var(--border)] bg-white hover:border-navy/40"
+                    : "border-[var(--border)] bg-card hover:border-navy/40"
                 }`}
               >
                 <div className="flex items-center gap-2 mb-1">
@@ -394,7 +394,7 @@ export default function LedgerUploadClient({
                 <select
                   value={periodId}
                   onChange={(e) => setPeriodId(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-white outline-none"
+                  className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-card outline-none"
                 >
                   {periods.map((p) => (
                     <option key={p.id} value={p.id} disabled={p.status === "closed"}>
@@ -482,7 +482,7 @@ export default function LedgerUploadClient({
             <div className="text-[13px] text-ink-muted mt-1.5">{success.detail}</div>
             <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
               {success.counts.map((c, i) => (
-                <div key={i} className="rounded-lg bg-white border border-edgreen/20 px-3 py-2.5">
+                <div key={i} className="rounded-lg bg-card border border-edgreen/20 px-3 py-2.5">
                   <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{c.left}</div>
                   <div className="font-mono text-[16px] font-bold text-navy mt-1">{c.right}</div>
                 </div>
@@ -492,13 +492,13 @@ export default function LedgerUploadClient({
               <Link href="/dashboard" className="px-4 py-2 rounded-lg bg-navy text-white text-[12.5px] font-semibold hover:bg-navy-800">
                 View Dashboard →
               </Link>
-              <Link href="/pl" className="px-4 py-2 rounded-lg border border-[var(--border)] bg-white text-[12.5px] font-semibold text-ink hover:border-navy hover:text-navy">
+              <Link href="/pl" className="px-4 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink hover:border-navy hover:text-navy">
                 P&L Statement
               </Link>
-              <Link href="/vertical" className="px-4 py-2 rounded-lg border border-[var(--border)] bg-white text-[12.5px] font-semibold text-ink hover:border-navy hover:text-navy">
+              <Link href="/vertical" className="px-4 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink hover:border-navy hover:text-navy">
                 Vertical Performance
               </Link>
-              <Link href="/mom" className="px-4 py-2 rounded-lg border border-[var(--border)] bg-white text-[12.5px] font-semibold text-ink hover:border-navy hover:text-navy">
+              <Link href="/mom" className="px-4 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink hover:border-navy hover:text-navy">
                 MoM P&L
               </Link>
             </div>

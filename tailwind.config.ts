@@ -50,13 +50,18 @@ const config: Config = {
           50: "#e0f7fa",
         },
         bg: {
-          DEFAULT: "#f0f3fb",
-          alt: "#e8edf7",
+          DEFAULT: "rgb(var(--bg-rgb) / <alpha-value>)",
+          alt: "rgb(var(--bg-2-rgb) / <alpha-value>)",
         },
         ink: {
-          DEFAULT: "#11192d",
-          muted: "#3a4d70",
-          subtle: "#7888aa",
+          DEFAULT: "rgb(var(--text-rgb) / <alpha-value>)",
+          muted: "rgb(var(--text-2-rgb) / <alpha-value>)",
+          subtle: "rgb(var(--text-3-rgb) / <alpha-value>)",
+        },
+        // Surface token — swaps with light/dark mode (replaces literal bg-white)
+        card: {
+          DEFAULT: "rgb(var(--surface-rgb) / <alpha-value>)",
+          alt: "rgb(var(--surface-2-rgb) / <alpha-value>)",
         },
       },
       borderRadius: {

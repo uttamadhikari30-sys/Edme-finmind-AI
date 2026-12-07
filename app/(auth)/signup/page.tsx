@@ -47,7 +47,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-card border border-[var(--border)] p-8 animate-fade-up">
+    <div className="bg-card rounded-2xl shadow-card border border-[var(--border)] p-8 animate-fade-up">
       <div className="lg:hidden mb-6">
         <div className="text-2xl font-serif font-bold text-navy">
           FINMIND <span style={{ color: "#ED1B2F" }}>AI</span>
@@ -65,7 +65,7 @@ export default function SignupPage() {
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             required
-            className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-navy focus:bg-white transition"
+            className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-navy focus:bg-card transition"
             placeholder="Praveen Ladia"
           />
         </div>
@@ -77,7 +77,7 @@ export default function SignupPage() {
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
-            className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-navy focus:bg-white transition"
+            className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-navy focus:bg-card transition"
             placeholder="you@edmebrokers.com"
           />
         </div>
@@ -90,7 +90,7 @@ export default function SignupPage() {
             required
             minLength={8}
             autoComplete="new-password"
-            className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-navy focus:bg-white transition"
+            className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-navy focus:bg-card transition"
             placeholder="At least 8 characters"
           />
         </div>

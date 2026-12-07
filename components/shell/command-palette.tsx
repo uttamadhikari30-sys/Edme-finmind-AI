@@ -240,7 +240,7 @@ export default function CommandPalette() {
       onClick={close}
     >
       <div
-        className="w-full max-w-xl bg-white rounded-2xl shadow-deep border border-[var(--border)] overflow-hidden animate-fade-up"
+        className="w-full max-w-xl bg-card rounded-2xl shadow-deep border border-[var(--border)] overflow-hidden animate-fade-up"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search input */}

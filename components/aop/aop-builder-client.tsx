@@ -212,7 +212,7 @@ export default function AopBuilderClient({
     setMsg(res.ok ? `✓ Saved ${data.lines} lines — committed brokerage ${L(data.planned_brokerage)}` : `⚠ ${data.error}`);
   }
 
-  const inp = "w-24 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
+  const inp = "w-24 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
 
   return (
     <div className="space-y-4">
@@ -291,7 +291,7 @@ export default function AopBuilderClient({
             <div className="grid grid-cols-2 lg:grid-cols-7 gap-2.5 items-end">
               <Field label="Client name" className="lg:col-span-2">
                 <input
-                  className="w-full rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12px] focus:border-navy outline-none"
+                  className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] focus:border-navy outline-none"
                   placeholder="New or existing client"
                   value={nc.name}
                   onChange={(e) => setNc((v) => ({ ...v, name: e.target.value }))}
@@ -299,7 +299,7 @@ export default function AopBuilderClient({
               </Field>
               <Field label="Product">
                 <select
-                  className="w-full rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12px] focus:border-navy outline-none"
+                  className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] focus:border-navy outline-none"
                   value={nc.productId}
                   onChange={(e) => {
                     const p = products.find((x) => x.id === e.target.value);
@@ -311,7 +311,7 @@ export default function AopBuilderClient({
               </Field>
               <Field label="Basis">
                 <select
-                  className="w-full rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12px] focus:border-navy outline-none"
+                  className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] focus:border-navy outline-none"
                   value={nc.basis}
                   onChange={(e) => setNc((v) => ({ ...v, basis: e.target.value as "new" | "renewal" }))}
                 >
@@ -320,16 +320,16 @@ export default function AopBuilderClient({
                 </select>
               </Field>
               <Field label="Premium">
-                <input type="number" className="w-full rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
+                <input type="number" className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
                   value={nc.premium} onChange={(e) => setNc((v) => ({ ...v, premium: Number(e.target.value) }))} />
               </Field>
               <Field label="Brok %">
-                <input type="number" step="0.5" className="w-full rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
+                <input type="number" step="0.5" className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
                   value={nc.brokerage_pct} onChange={(e) => setNc((v) => ({ ...v, brokerage_pct: Number(e.target.value) }))} />
               </Field>
               <Field label="IRDAI %">
                 <input type="number" step="0.5" title="IRDAI consultation-paper adjustment to brokerage rate (signed)"
-                  className="w-full rounded-md border border-[var(--border)] bg-white px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
+                  className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
                   value={nc.irdai_pct} onChange={(e) => setNc((v) => ({ ...v, irdai_pct: Number(e.target.value) }))} />
               </Field>
             </div>
@@ -375,7 +375,7 @@ export default function AopBuilderClient({
                 const brok = (l.planned_premium * eff) / 100;
                 const fyEst = (l.ytd_actual || 0) + (l.estimate_4mo || 0);
                 const counts = l.basis === "renewal" || l.conversion_pct >= CONV_THRESHOLD;
-                const sm = "w-20 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
+                const sm = "w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
                 return (
                   <tr key={`${l.client_id}|${l.product_line_id}`} className={l.included ? "" : "opacity-40"}>
                     <td className="font-semibold">{l.client}</td>
@@ -401,14 +401,14 @@ export default function AopBuilderClient({
                     </td>
                     <td className="r">
                       <input type="number" step="0.5"
-                        className="w-16 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
+                        className="w-16 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
                         value={l.brokerage_pct}
                         onChange={(e) => update(i, { brokerage_pct: Number(e.target.value) })} />
                     </td>
                     <td className="r">
                       <input type="number" step="0.5"
                         className={`w-16 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
-                          l.irdai_pct ? "border-edpurple/50 bg-edpurple-50/40" : "border-[var(--border)] bg-white"
+                          l.irdai_pct ? "border-edpurple/50 bg-edpurple-50/40" : "border-[var(--border)] bg-card"
                         }`}
                         value={l.irdai_pct}
                         onChange={(e) => update(i, { irdai_pct: Number(e.target.value) })} />
@@ -419,7 +419,7 @@ export default function AopBuilderClient({
                     <td className="r">
                       <input type="number"
                         className={`w-16 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
-                          l.basis === "new" && !counts ? "border-edred bg-edred-50" : "border-[var(--border)] bg-white"
+                          l.basis === "new" && !counts ? "border-edred bg-edred-50" : "border-[var(--border)] bg-card"
                         }`}
                         value={l.conversion_pct}
                         onChange={(e) => update(i, { conversion_pct: Number(e.target.value) })}

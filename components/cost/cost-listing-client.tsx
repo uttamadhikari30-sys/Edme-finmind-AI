@@ -196,7 +196,7 @@ export default function CostListingClient({
                             <select
                               value={cat}
                               onChange={(e) => setCategory(a.id, e.target.value)}
-                              className="rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[11.5px] focus:border-navy outline-none"
+                              className="rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[11.5px] focus:border-navy outline-none"
                             >
                               {Object.entries(CATEGORY_LABEL).map(([k, v]) => (
                                 <option key={k} value={k}>{v}</option>
@@ -305,7 +305,7 @@ function Tile({
   sub?: string;
 }) {
   return (
-    <div className="bg-white rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden">
+    <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden">
       <div className={`kpi-accent ${tone}`} />
       {emoji && (
         <div className="absolute right-3 bottom-3 text-[44px] opacity-[0.07] pointer-events-none leading-none select-none">

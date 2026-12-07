@@ -28,7 +28,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-card border border-[var(--border)] p-9 animate-fade-up">
+    <div className="bg-card rounded-2xl shadow-card border border-[var(--border)] p-9 animate-fade-up">
       <div className="text-center">
         <Image
           src="/edme-logo.png"
@@ -74,7 +74,7 @@ function Input({ label, value, onChange, type = "text" }: { label: string; value
         value={value}
         onChange={(e) => onChange(e.target.value)}
         required
-        className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-white outline-none"
+        className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-card outline-none"
       />
     </div>
   );

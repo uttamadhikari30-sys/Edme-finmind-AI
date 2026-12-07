@@ -272,7 +272,7 @@ function KpiTile({
   tone: "navy" | "green" | "red" | "gold" | "purple";
 }) {
   return (
-    <div className="bg-white rounded-[14px] p-6 border border-[var(--border)] shadow-soft relative overflow-hidden text-center">
+    <div className="bg-card rounded-[14px] p-6 border border-[var(--border)] shadow-soft relative overflow-hidden text-center">
       <div className={`kpi-accent ${tone}`} />
       <div className="text-[11px] font-bold uppercase tracking-[1px] text-ink-subtle mb-3">{label}</div>
       <div

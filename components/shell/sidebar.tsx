@@ -115,7 +115,7 @@ export default function Sidebar({ userName, userRole }: { userName: string; user
         </div>
         <div className="min-w-0">
           <div className="text-[12.5px] font-semibold text-white truncate">{userName || "User"}</div>
-          <div className="text-[9.5px] text-white/40 bg-white/10 px-1.5 py-0.5 rounded inline-block mt-0.5 uppercase tracking-wider">
+          <div className="text-[9.5px] text-white/40 bg-card/10 px-1.5 py-0.5 rounded inline-block mt-0.5 uppercase tracking-wider">
             {userRole || "Member"}
           </div>
         </div>
@@ -149,7 +149,7 @@ export default function Sidebar({ userName, userRole }: { userName: string; user
                   )}
                 >
                   {item.sub ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-white/30 flex-shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-card/30 flex-shrink-0" />
                   ) : (
                     <span className="w-4 text-center text-[14px]">{item.icon}</span>
                   )}

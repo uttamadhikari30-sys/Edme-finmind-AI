@@ -42,7 +42,7 @@ export default function CurrencySelector() {
         <span className="text-ink-subtle">▾</span>
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 w-44 rounded-lg border border-[var(--border)] bg-white shadow-card z-50 overflow-hidden">
+        <div className="absolute right-0 top-full mt-1 w-44 rounded-lg border border-[var(--border)] bg-card shadow-card z-50 overflow-hidden">
           {CURRENCIES.map((c) => (
             <button
               key={c.code}

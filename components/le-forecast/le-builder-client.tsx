@@ -79,7 +79,7 @@ export default function LeBuilderClient({
     setMsg(res.ok ? `✓ Saved — future LE revenue ${L(data.le_future_revenue)}` : `⚠ ${data.error}`);
   }
 
-  const numInp = "w-20 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
+  const numInp = "w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
 
   return (
     <div className="space-y-4">
@@ -147,11 +147,11 @@ export default function LeBuilderClient({
                     <td><span className="pill pill-gold">LE</span></td>
                     <td className="r"><input type="number" className={numInp} value={e.premium}
                       onChange={(ev) => update(mo.label, { premium: Number(ev.target.value) })} /></td>
-                    <td className="r"><input type="number" step="0.5" className="w-14 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
+                    <td className="r"><input type="number" step="0.5" className="w-14 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
                       value={e.brokerage_pct} onChange={(ev) => update(mo.label, { brokerage_pct: Number(ev.target.value) })} /></td>
                     <td className="r"><input type="number" className={numInp} value={e.pipeline}
                       onChange={(ev) => update(mo.label, { pipeline: Number(ev.target.value) })} /></td>
-                    <td className="r"><input type="number" className="w-14 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
+                    <td className="r"><input type="number" className="w-14 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
                       value={e.conversion_pct} onChange={(ev) => update(mo.label, { conversion_pct: Number(ev.target.value) })} /></td>
                     <td className="r font-semibold text-edgreen">{L(rev)}</td>
                     <td className="r text-ink-subtle">{L(avgExpense)}</td>

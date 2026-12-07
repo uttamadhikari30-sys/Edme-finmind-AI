@@ -22,7 +22,7 @@ export default function AuthHero() {
         .ahf-node { animation: ahf-glow 2.4s ease-in-out infinite; }
       `}</style>
 
-      <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3 py-1 mb-3.5 text-[10px] font-bold tracking-[1.5px] uppercase text-white/70 backdrop-blur-sm">
+      <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-card/[0.05] px-3 py-1 mb-3.5 text-[10px] font-bold tracking-[1.5px] uppercase text-white/70 backdrop-blur-sm">
         The FINMIND Rhythm · Monthly MIS · Annual AOP
       </div>
 

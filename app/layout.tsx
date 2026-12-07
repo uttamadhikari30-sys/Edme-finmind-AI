@@ -36,12 +36,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${dmSans.variable} ${cormorant.variable} ${jetbrains.variable}`}
     >
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem('fm-theme');if(t&&t!=='original')document.documentElement.setAttribute('data-theme',t);}catch(e){}`,
+            __html: `try{var d=document.documentElement;var t=localStorage.getItem('fm-theme');if(t&&t!=='original')d.setAttribute('data-theme',t);var m=localStorage.getItem('fm-mode')||'light';if(m==='system'){m=window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';}if(m==='dark')d.setAttribute('data-mode','dark');}catch(e){}`,
           }}
         />
       </head>

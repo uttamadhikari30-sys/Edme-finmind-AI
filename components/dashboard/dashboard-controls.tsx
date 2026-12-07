@@ -44,7 +44,7 @@ export default function DashboardControls({
               onClick={() => setDrill(d)}
               className={cn(
                 "px-3.5 py-1.5 rounded-md text-[11.5px] font-semibold uppercase transition",
-                drill === d ? "bg-white text-navy" : "text-white/65 hover:text-white"
+                drill === d ? "bg-card text-navy" : "text-white/65 hover:text-white"
               )}
             >
               {d === "ftm" ? "FTM" : d === "ytd" ? "YTD" : "📅 MoM Drill ↓"}
@@ -54,7 +54,7 @@ export default function DashboardControls({
         <div className="px-3 py-1.5 rounded-lg bg-navy-50/60 text-[11.5px] text-navy font-semibold">
           For the Month · {periodLabel}
         </div>
-        <div className="flex items-center gap-2 px-3 py-1 rounded-lg border border-[var(--border)] bg-white">
+        <div className="flex items-center gap-2 px-3 py-1 rounded-lg border border-[var(--border)] bg-card">
           <span className="text-[10px] uppercase tracking-wider text-ink-subtle font-bold">View</span>
           <select
             value={vertical}
@@ -79,7 +79,7 @@ export default function DashboardControls({
               "px-3.5 py-1.5 rounded-lg text-[11.5px] font-semibold uppercase transition",
               view === v
                 ? "bg-navy text-white shadow-soft"
-                : "bg-white border border-[var(--border)] text-ink-muted hover:border-navy hover:text-navy"
+                : "bg-card border border-[var(--border)] text-ink-muted hover:border-navy hover:text-navy"
             )}
           >
             vs {v.toUpperCase()}

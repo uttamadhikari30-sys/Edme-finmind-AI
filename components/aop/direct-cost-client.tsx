@@ -83,8 +83,8 @@ export default function DirectCostClient({
     else setMsg(`⚠ ${data.error}`);
   }
 
-  const inp = "w-full rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] focus:border-navy outline-none disabled:bg-paper disabled:text-ink-subtle";
-  const numInp = "w-28 rounded-md border border-[var(--border)] bg-white px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:bg-paper disabled:text-ink-subtle";
+  const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none disabled:bg-paper disabled:text-ink-subtle";
+  const numInp = "w-28 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:bg-paper disabled:text-ink-subtle";
 
   const mid = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === "mid_office");
   const back = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === "back_office");
@@ -116,7 +116,7 @@ export default function DirectCostClient({
       <div className="flex items-center gap-3">
         <label className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Vertical</label>
         <select value={selId} onChange={(e) => { setSelId(e.target.value); setMsg(null); }}
-          className="rounded-lg border border-[var(--border)] bg-white px-3 py-1.5 text-[13px] font-semibold text-navy focus:border-navy outline-none">
+          className="rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[13px] font-semibold text-navy focus:border-navy outline-none">
           {verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select>
       </div>

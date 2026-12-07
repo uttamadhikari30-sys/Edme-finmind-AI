@@ -24,7 +24,7 @@ export default function KpiMain({ kpis }: { kpis: MainKpi[] }) {
 
 function Card({ kpi }: { kpi: MainKpi }) {
   return (
-    <div className="bg-white rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden hover:-translate-y-0.5 hover:shadow-card transition-all">
+    <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden hover:-translate-y-0.5 hover:shadow-card transition-all">
       <div className={cn("kpi-accent", kpi.tone)} />
       {kpi.emoji && (
         <div className="absolute right-3 bottom-3 text-[44px] opacity-[0.07] pointer-events-none leading-none select-none">
