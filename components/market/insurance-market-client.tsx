@@ -172,22 +172,68 @@ export default function InsuranceMarketClient({
   const news = region === "India" ? india : global;
   const stats = region === "India" ? INDIA_STATS : GLOBAL_STATS;
   const regulators = region === "India" ? INDIA_REGULATORS : GLOBAL_REGULATORS;
+  const heroStats = [stats[0], stats[1], stats[3], stats[5]];
+  const accents = ["navy", "green", "gold", "red"] as const;
 
   return (
     <div className="space-y-4">
-      {/* Region switch */}
-      <div className="flex items-center gap-2">
-        <div className="inline-flex rounded-xl border border-[var(--border)] bg-card p-1 shadow-soft">
-          <SegBtn active={region === "India"} onClick={() => setRegion("India")} label="🇮🇳 India" />
-          <SegBtn active={region === "Global"} onClick={() => setRegion("Global")} label="🌍 Global" />
+      {/* ── Market Pulse hero ─────────────────────────────────────────── */}
+      <div className="relative rounded-2xl p-5 text-white shadow-card overflow-hidden"
+        style={{ background: "linear-gradient(135deg, #050d24 0%, #0c1e50 55%, var(--navy) 100%)" }}>
+        {/* soft glow */}
+        <div className="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full"
+          style={{ background: "radial-gradient(circle, rgba(237,27,47,0.18), transparent 60%)" }} />
+        <div className="pointer-events-none absolute -bottom-20 left-10 w-72 h-72 rounded-full"
+          style={{ background: "radial-gradient(circle, rgba(42,76,192,0.22), transparent 60%)" }} />
+
+        <div className="relative flex items-start gap-4 flex-wrap">
+          <div className="flex-1 min-w-[220px]">
+            <div className="flex items-center gap-2 text-[10px] uppercase tracking-[2px] font-bold text-white/55">
+              <span className="relative flex h-2 w-2">
+                <span className={`absolute inline-flex h-full w-full rounded-full ${live ? "bg-edgreen" : "bg-white/40"} ${live ? "animate-ping" : ""} opacity-75`} />
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${live ? "bg-edgreen" : "bg-white/40"}`} />
+              </span>
+              Live market intelligence
+            </div>
+            <h2 className="font-serif text-[26px] font-bold leading-tight mt-1">
+              Insurance Market — {region === "India" ? "India 🇮🇳" : "Global 🌍"}
+            </h2>
+            <div className="text-[11.5px] text-white/60 mt-1">
+              {live ? "Live feed" : "Feed offline"} · auto-refreshes hourly{mounted ? ` · updated ${relTime(fetchedAt)}` : ""}
+            </div>
+          </div>
+
+          {/* Region toggle (glass) */}
+          <div className="inline-flex rounded-xl bg-white/10 border border-white/15 p-1 backdrop-blur-sm">
+            {(["India", "Global"] as const).map((r) => (
+              <button key={r} onClick={() => setRegion(r)}
+                className={`px-4 py-1.5 rounded-lg text-[12.5px] font-bold transition ${region === r ? "bg-card text-navy shadow-soft" : "text-white/70 hover:text-white"}`}>
+                {r === "India" ? "🇮🇳 India" : "🌍 Global"}
+              </button>
+            ))}
+          </div>
         </div>
-        <span className="text-[11px] text-ink-subtle ml-auto">
-          {live ? "Live feed" : "Feed offline"} · auto-refreshes hourly
-          {mounted ? ` · updated ${relTime(fetchedAt)}` : ""}
-        </span>
+
+        {/* Headline KPIs */}
+        <div className="relative grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
+          {heroStats.map((s) => (
+            <div key={s.label} className="rounded-xl bg-white/[0.06] border border-white/10 p-3 backdrop-blur-sm">
+              <div className="text-[9.5px] uppercase tracking-wider font-bold text-white/45">{s.label}</div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-mono text-[24px] font-extrabold leading-none text-gold tabular-nums">{s.value}</span>
+                {s.trend && (
+                  <span className={`text-[11px] font-bold ${s.trend === "up" ? "text-edgreen" : s.trend === "down" ? "text-[#ff8a93]" : "text-white/50"}`}>
+                    {s.trend === "up" ? "▲" : s.trend === "down" ? "▼" : "•"}
+                  </span>
+                )}
+              </div>
+              <div className="text-[10px] text-white/55 mt-1 leading-snug">{s.sub}</div>
+            </div>
+          ))}
+        </div>
       </div>
 
-      {/* Industry at a glance */}
+      {/* Industry at a glance — full stat grid with accent stripes */}
       <Card>
         <CardHeader
           title={region === "India" ? "🇮🇳 Insurance Industry — India" : "🌍 Insurance Industry — Global"}
@@ -195,25 +241,26 @@ export default function InsuranceMarketClient({
         />
         <CardBody>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {stats.map((s) => (
+            {stats.map((s, i) => (
               <div
                 key={s.label}
-                className="rounded-xl border border-[var(--border)] p-3 bg-gradient-to-br from-white to-bg-alt/40"
+                className="relative rounded-xl border border-[var(--border)] p-3.5 pt-4 bg-card overflow-hidden hover:shadow-soft transition"
               >
+                <div className={`kpi-accent ${accents[i % accents.length]}`} />
                 <div className="text-[10px] font-bold uppercase tracking-wider text-ink-subtle">{s.label}</div>
-                <div className="mt-1 flex items-baseline gap-1.5">
-                  <span className="text-[22px] font-extrabold text-navy leading-none tabular-nums">{s.value}</span>
+                <div className="mt-1.5 flex items-baseline gap-1.5">
+                  <span className="font-mono text-[23px] font-extrabold text-navy leading-none tabular-nums">{s.value}</span>
                   {s.trend && (
                     <span
-                      className={`text-[11px] font-bold ${
-                        s.trend === "up" ? "text-edgreen" : s.trend === "down" ? "text-edred" : "text-ink-subtle"
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                        s.trend === "up" ? "bg-edgreen/12 text-edgreen" : s.trend === "down" ? "bg-edred/12 text-edred" : "bg-ink/10 text-ink-subtle"
                       }`}
                     >
-                      {s.trend === "up" ? "▲" : s.trend === "down" ? "▼" : "•"}
+                      {s.trend === "up" ? "▲ up" : s.trend === "down" ? "▼ down" : "• flat"}
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-ink-muted mt-1 leading-snug">{s.sub}</div>
+                <div className="text-[11px] text-ink-muted mt-1.5 leading-snug">{s.sub}</div>
               </div>
             ))}
           </div>
@@ -228,7 +275,12 @@ export default function InsuranceMarketClient({
         <CardHeader
           title={`📰 ${region} Insurance News`}
           tag={{ label: live ? "Auto-published" : "Unavailable", tone: live ? "green" : "red" }}
-          right={<span className="text-[10.5px] text-ink-subtle">Google News · hourly</span>}
+          right={
+            <span className="text-[10.5px] text-ink-subtle inline-flex items-center gap-1.5">
+              {live && <span className="maya-dot" style={{ background: "#ED1B2F" }} />}
+              <span className="font-semibold">{live ? "LIVE" : "OFFLINE"}</span> · Google News · hourly
+            </span>
+          }
         />
         <CardBody>
           {news.length === 0 ? (
@@ -283,19 +335,6 @@ export default function InsuranceMarketClient({
         </CardBody>
       </Card>
     </div>
-  );
-}
-
-function SegBtn({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`px-4 py-1.5 rounded-lg text-[12.5px] font-bold transition ${
-        active ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
-      }`}
-    >
-      {label}
-    </button>
   );
 }
 
