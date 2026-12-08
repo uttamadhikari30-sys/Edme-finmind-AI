@@ -5,63 +5,76 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { SEGMENTS, type Segment, type Stance } from "@/components/market/market-opportunity-client";
 
 /* ============================================================================
- * AI for Distributors — dealer playbook (value · business model · financials)
- * plus specialty lines. Planning figures adapted from the dealer business plan;
- * illustrative, not a forecast.
+ * Go-to-Market Playbook — the new businesses Edme is building across the group.
+ * One Edme Platform, three legal entities, three go-to-market motions.
+ * A single capture scenario (Conservative / Moderate / Aggressive) drives every
+ * tab, so the headline % is the same everywhere. Illustrative, not a forecast.
  * ========================================================================== */
 
-type Tab = "opportunities" | "value" | "target" | "model" | "financials" | "specialty";
+type Tab = "opportunities" | "value" | "target" | "model" | "financials";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "opportunities", label: "Market opportunities", icon: "🗺️" },
   { key: "value", label: "Why these markets", icon: "🧭" },
   { key: "target", label: "Target market", icon: "🎯" },
-  { key: "model", label: "Business model", icon: "₹" },
+  { key: "model", label: "Business model", icon: "✨" },
   { key: "financials", label: "Financials", icon: "📈" },
-  { key: "specialty", label: "Specialty lines", icon: "🧩" },
 ];
 
-export default function AiDistributorsClient() {
-  const [tab, setTab] = useState<Tab>("opportunities");
-  return (
-    <Card>
-      <CardHeader
-        title="🚀 Go-to-Market Playbook"
-        tag={{ label: "Opportunities · Value · Model · Financials · Specialty", tone: "navy" }}
-        right={<span className="text-[10.5px] text-ink-subtle">which markets to hit · what each costs · the P&amp;L</span>}
-      />
-      <CardBody>
-        {/* Tab bar */}
-        <div className="flex flex-wrap gap-2 mb-4">
-          {TABS.map((t) => {
-            const on = tab === t.key;
-            return (
-              <button key={t.key} onClick={() => setTab(t.key)}
-                className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition inline-flex items-center gap-1.5 ${on ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"}`}>
-                <span>{t.icon}</span>{t.label}
-              </button>
-            );
-          })}
-        </div>
+/* --------------------------------------------------- entities & attribution */
 
-        {tab === "opportunities" && <MarketOpportunitiesTab />}
-        {tab === "value" && <ValueTab />}
-        {tab === "target" && <TargetMarketTab />}
-        {tab === "model" && <ModelTab />}
-        {tab === "financials" && <FinancialsTab />}
-        {tab === "specialty" && <SpecialtyTab />}
-      </CardBody>
-    </Card>
-  );
-}
+type CompanyKey = "EIBL" | "ESPL" | "EGCL";
+const COMPANIES: { key: CompanyKey; name: string; blurb: string }[] = [
+  { key: "EIBL", name: "Edme Insurance Brokers Limited", blurb: "Retail & SME embedded broking" },
+  { key: "ESPL", name: "Edme Services Private Limited", blurb: "Affinity, groups & aggregator distribution" },
+  { key: "EGCL", name: "Edme Global Capital IFSC Private Limited", blurb: "Reinsurer-backed specialty & global programmes" },
+];
 
-/* -------------------------------------------------- MARKET OPPORTUNITIES --- */
+// How Edme reaches each market — three go-to-market motions, keyed by segment name.
+const MOTION_OF: Record<string, "embedded" | "aggregator" | "programme"> = {
+  "Creator Economy": "embedded", "Gig & Platform Workers": "embedded", "EV & Rooftop Solar": "embedded",
+  "SME Embedded": "embedded", "Cyber & UPI Scam": "embedded", "Pet & Companion Animal": "embedded",
+  "Women & Femtech Health": "embedded", "Study-Abroad & Edtech": "embedded", "Cold Chain & Perishables": "embedded",
+  "Senior & Elder Care": "aggregator", "Climate & Parametric Agri": "aggregator", "Migrant & Blue-Collar": "aggregator",
+  "Mental Health & Wellness": "aggregator", "Distributor-AI": "aggregator",
+  "Specialty / Parametric": "programme", "Drone & Commercial UAV": "programme", "Space & NewSpace": "programme",
+  "Green Hydrogen & BESS": "programme", "Esports & Gaming": "programme", "Semiconductor & Deep-Tech Fabs": "programme",
+};
+const motionOf = (name: string): "embedded" | "aggregator" | "programme" => MOTION_OF[name] ?? "embedded";
 
-// Target capture of each market's addressable pool, by ambition.
-const CAPTURE: { key: string; label: string; share: number }[] = [
-  { key: "cons", label: "Conservative · 4%", share: 0.04 },
-  { key: "mod", label: "Moderate · 7%", share: 0.07 },
-  { key: "aggr", label: "Aggressive · 10%", share: 0.1 },
+// Each motion runs under one group entity — embedded in EIBL, aggregator in ESPL,
+// reinsurer-backed programmes in EGCL. So company follows the motion.
+const MOTION_COMPANY: Record<"embedded" | "aggregator" | "programme", CompanyKey> = {
+  embedded: "EIBL", aggregator: "ESPL", programme: "EGCL",
+};
+const companyOf = (name: string): CompanyKey => MOTION_COMPANY[motionOf(name)];
+
+// Business owner (the P&L desk that owns the line) within each entity.
+const OWNER_OF: Record<string, string> = {
+  // EIBL
+  "Creator Economy": "Consumer & Creator Desk", "Women & Femtech Health": "Consumer & Creator Desk",
+  "Pet & Companion Animal": "Consumer & Creator Desk", "Study-Abroad & Edtech": "Consumer & Creator Desk",
+  "Gig & Platform Workers": "Mobility & Energy Desk", "EV & Rooftop Solar": "Mobility & Energy Desk",
+  "SME Embedded": "SME & Digital Desk", "Cyber & UPI Scam": "SME & Digital Desk", "Cold Chain & Perishables": "SME & Digital Desk",
+  // ESPL
+  "Senior & Elder Care": "Affinity & Care Desk", "Mental Health & Wellness": "Affinity & Care Desk",
+  "Climate & Parametric Agri": "Rural & Workforce Desk", "Migrant & Blue-Collar": "Rural & Workforce Desk",
+  "Distributor-AI": "Distribution-AI Desk",
+  // EGCL
+  "Specialty / Parametric": "Specialty & Parametric Desk", "Drone & Commercial UAV": "Specialty & Parametric Desk",
+  "Green Hydrogen & BESS": "Deep-Tech & Energy Desk", "Semiconductor & Deep-Tech Fabs": "Deep-Tech & Energy Desk",
+  "Space & NewSpace": "Deep-Tech & Energy Desk", "Esports & Gaming": "Emerging Risks Desk",
+};
+const ownerOf = (name: string): string => OWNER_OF[name] ?? "Edme Desk";
+
+/* ------------------------------------------------------------ capture model */
+
+// Target capture of each market's addressable pool, by ambition. One scenario is
+// chosen at the top and drives every tab, so the headline % is identical throughout.
+const CAPTURE: { key: string; label: string; short: string; share: number }[] = [
+  { key: "cons", label: "Conservative · 4%", short: "Conservative", share: 0.04 },
+  { key: "mod", label: "Moderate · 7%", short: "Moderate", share: 0.07 },
+  { key: "aggr", label: "Aggressive · 10%", short: "Aggressive", share: 0.1 },
 ];
 
 type OppRow = {
@@ -75,30 +88,157 @@ function oppEconomics(seg: Segment, share: number): OppRow {
   const cost = (revenue * seg.costPct) / 100; // cost-to-serve
   const profit = revenue - cost;
   const margin = revenue > 0 ? profit / revenue : 0;
-  // Cost required to hit the market = a fixed build/entry cost + a go-to-market
-  // load (~30% of steady-state captured revenue to stand up partners & integration).
-  // White-space markets carry a heavier build (no existing rails).
   const fixedBuild = seg.white ? 1.5 : 0.8;
   const costToHit = fixedBuild + 0.3 * revenue;
   const paybackMo = profit > 0 ? costToHit / (profit / 12) : Infinity;
-  const roi = costToHit > 0 ? profit / costToHit : 0; // year-3 operating profit per ₹ of entry cost
+  const roi = costToHit > 0 ? profit / costToHit : 0;
   return { seg, revenue, cost, profit, margin, costToHit, paybackMo, roi };
 }
 
-// Modeled steady-state capture used across the narrative tabs (Moderate ambition).
-const MODELED_SHARE = 0.07;
+type TabProps = { segs: Segment[]; share: number; scenarioLabel: string };
 
-function MarketOpportunitiesTab() {
+/* ---------------------------------------------------------------- shell --- */
+
+export default function AiDistributorsClient() {
+  const [tab, setTab] = useState<Tab>("opportunities");
+  const [companyKey, setCompanyKey] = useState<"ALL" | CompanyKey>("ALL");
+  const [ownerKey, setOwnerKey] = useState<string>("ALL");
   const [captureKey, setCaptureKey] = useState("mod");
-  const [customPct, setCustomPct] = useState(""); // manual capture %, overrides preset when set
-  const [whiteOnly, setWhiteOnly] = useState(false);
+  const [customPct, setCustomPct] = useState("");
+
   const customShare = customPct !== "" && !isNaN(Number(customPct)) ? Number(customPct) / 100 : null;
   const share = customShare ?? (CAPTURE.find((c) => c.key === captureKey)?.share ?? 0.07);
+  const scenarioLabel = customShare !== null ? "Custom" : (CAPTURE.find((c) => c.key === captureKey)?.short ?? "Moderate");
+
+  // Owners available under the selected company.
+  const ownerOptions = useMemo(() => {
+    const names = SEGMENTS.filter((s) => companyKey === "ALL" || companyOf(s.name) === companyKey).map((s) => ownerOf(s.name));
+    return Array.from(new Set(names));
+  }, [companyKey]);
+
+  // Markets in scope after the Company + Business-owner filters.
+  const segs = useMemo(
+    () =>
+      SEGMENTS.filter(
+        (s) =>
+          (companyKey === "ALL" || companyOf(s.name) === companyKey) &&
+          (ownerKey === "ALL" || ownerOf(s.name) === ownerKey)
+      ),
+    [companyKey, ownerKey]
+  );
+
+  const company = COMPANIES.find((c) => c.key === companyKey);
+  const scopeName = companyKey === "ALL" ? "Edme Platform" : company!.name;
+  const scopeSub =
+    companyKey === "ALL"
+      ? `All three Edme entities · ${segs.length} new-business markets`
+      : `${company!.key} · ${company!.blurb} · ${segs.length} markets`;
+
+  const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
+
+  return (
+    <Card>
+      <CardHeader
+        title="🚀 Go-to-Market Playbook"
+        tag={{ label: "Opportunities · Value · Model · Financials", tone: "navy" }}
+        right={<span className="text-[10.5px] text-ink-subtle">which markets to hit · what each costs · the P&amp;L</span>}
+      />
+      <CardBody>
+        {/* Scope banner — the Edme Platform umbrella + current entity */}
+        <div className="rounded-xl border border-navy/25 bg-gradient-to-r from-navy/[0.06] via-card to-edgreen/[0.06] px-4 py-3 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex items-center gap-2.5">
+            <span className="text-[22px] leading-none">🏢</span>
+            <div>
+              <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">Showing</div>
+              <div className="text-[16px] font-extrabold text-navy leading-tight">{scopeName}</div>
+              <div className="text-[10.5px] text-ink-muted leading-tight">
+                {scopeSub}
+                {ownerKey !== "ALL" && <> · <b className="text-navy">{ownerKey}</b></>}
+              </div>
+            </div>
+          </div>
+          <div className="ml-auto flex items-center gap-2 rounded-lg bg-edgreen/10 border border-edgreen/25 px-3 py-1.5">
+            <span className="text-[9.5px] uppercase tracking-wider font-bold text-edgreen">Capture scenario</span>
+            <span className="text-[13px] font-extrabold text-edgreen font-mono">{scenarioLabel} · {pct(share)}</span>
+          </div>
+        </div>
+
+        {/* Controls — Company · Business owner · Capture scenario */}
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3 mb-4">
+          <SelectCtl
+            label="Company"
+            value={companyKey}
+            onChange={(v) => { setCompanyKey(v as "ALL" | CompanyKey); setOwnerKey("ALL"); }}
+            options={[{ v: "ALL", l: "Edme Platform · all entities" }, ...COMPANIES.map((c) => ({ v: c.key, l: `${c.key} · ${c.name}` }))]}
+          />
+          <SelectCtl
+            label="Business owner"
+            value={ownerKey}
+            onChange={setOwnerKey}
+            options={[{ v: "ALL", l: "All owners" }, ...ownerOptions.map((o) => ({ v: o, l: o }))]}
+          />
+          <div>
+            <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-1">Capture ambition</div>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] font-semibold">
+                {CAPTURE.map((c) => (
+                  <button key={c.key} onClick={() => { setCaptureKey(c.key); setCustomPct(""); }}
+                    className={`px-2.5 py-1.5 transition ${customShare === null && captureKey === c.key ? "bg-navy text-white" : "bg-card text-ink-muted hover:text-navy"}`}>
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              <div className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${customShare !== null ? "border-navy bg-navy/[0.06]" : "border-[var(--border)]"}`}>
+                <input
+                  type="number" min={0} max={100} step={0.5} value={customPct}
+                  onChange={(e) => setCustomPct(e.target.value)}
+                  placeholder="manual"
+                  className="w-[56px] bg-transparent outline-none text-navy placeholder:text-ink-subtle placeholder:font-normal"
+                />
+                <span className="text-ink-subtle">%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Tab bar */}
+        <div className="flex flex-wrap gap-2 mb-4">
+          {TABS.map((t) => {
+            const on = tab === t.key;
+            return (
+              <button key={t.key} onClick={() => setTab(t.key)}
+                className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition inline-flex items-center gap-1.5 ${on ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"}`}>
+                <span>{t.icon}</span>{t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {segs.length === 0 ? (
+          <div className="rounded-xl border border-[var(--border)] bg-bg-alt/40 px-4 py-10 text-center text-[12px] text-ink-muted">
+            No markets in scope for this selection. Reset the Company or Business-owner filter.
+          </div>
+        ) : (
+          <>
+            {tab === "opportunities" && <MarketOpportunitiesTab segs={segs} share={share} scenarioLabel={scenarioLabel} />}
+            {tab === "value" && <ValueTab segs={segs} share={share} scenarioLabel={scenarioLabel} />}
+            {tab === "target" && <TargetMarketTab segs={segs} share={share} scenarioLabel={scenarioLabel} />}
+            {tab === "model" && <ModelTab segs={segs} share={share} scenarioLabel={scenarioLabel} />}
+            {tab === "financials" && <FinancialsTab segs={segs} share={share} scenarioLabel={scenarioLabel} />}
+          </>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+/* -------------------------------------------------- MARKET OPPORTUNITIES --- */
+
+function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
+  const [whiteOnly, setWhiteOnly] = useState(false);
 
   const { rows, tot } = useMemo(() => {
-    const all = SEGMENTS.filter((s) => (whiteOnly ? s.white : true)).map((s) => oppEconomics(s, share));
-    // Stable order by addressable pool (market size) so switching capture never
-    // reshuffles the rows; payback ranking is shown as a badge instead.
+    const all = segs.filter((s) => (whiteOnly ? s.white : true)).map((s) => oppEconomics(s, share));
     all.sort((a, b) => b.seg.pool - a.seg.pool);
     const paybackRank = new Map(
       [...all].sort((a, b) => a.paybackMo - b.paybackMo).map((r, i) => [r.seg.name, i])
@@ -112,7 +252,7 @@ function MarketOpportunitiesTab() {
       { pool: 0, revenue: 0, cost: 0, profit: 0, costToHit: 0 }
     );
     return { rows: all, tot };
-  }, [share, whiteOnly]);
+  }, [segs, share, whiteOnly]);
 
   const totMargin = tot.revenue > 0 ? tot.profit / tot.revenue : 0;
   const totPayback = tot.profit > 0 ? tot.costToHit / (tot.profit / 12) : 0;
@@ -124,31 +264,10 @@ function MarketOpportunitiesTab() {
     <div>
       <div className="text-[15px] font-bold text-navy mb-1">Every market we can hit — the P&amp;L and what it costs to get in.</div>
       <p className="text-[11px] text-ink-muted mb-3 leading-snug">
-        Each market&apos;s captured brokerage, cost-to-serve and operating profit at a target share of its addressable pool, plus the <b>cost required to hit the market</b> (build + go-to-market) and how fast that pays back. Ranked fastest-payback first. Illustrative planning figures.
+        Each market&apos;s captured brokerage, cost-to-serve and operating profit at the <b>{scenarioLabel} · {pct(share)}</b> capture of its addressable pool, plus the <b>cost required to hit the market</b> (build + go-to-market) and how fast that pays back. Ranked fastest-payback first. Illustrative planning figures.
       </p>
 
-      {/* Controls */}
       <div className="flex flex-wrap items-center gap-3 mb-3">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Capture</span>
-          <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] font-semibold">
-            {CAPTURE.map((c) => (
-              <button key={c.key} onClick={() => { setCaptureKey(c.key); setCustomPct(""); }}
-                className={`px-2.5 py-1 transition ${customShare === null && captureKey === c.key ? "bg-navy text-white" : "bg-card text-ink-muted hover:text-navy"}`}>
-                {c.label}
-              </button>
-            ))}
-          </div>
-          <div className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${customShare !== null ? "border-navy bg-navy/[0.06]" : "border-[var(--border)]"}`}>
-            <input
-              type="number" min={0} max={100} step={0.5} value={customPct}
-              onChange={(e) => setCustomPct(e.target.value)}
-              placeholder="manual"
-              className="w-[56px] bg-transparent outline-none text-navy placeholder:text-ink-subtle placeholder:font-normal"
-            />
-            <span className="text-ink-subtle">%</span>
-          </div>
-        </div>
         <label className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted cursor-pointer">
           <input type="checkbox" checked={whiteOnly} onChange={(e) => setWhiteOnly(e.target.checked)} className="accent-navy" />
           White-space only
@@ -189,7 +308,7 @@ function MarketOpportunitiesTab() {
                       <span className="font-semibold text-ink">{r.seg.name}</span>
                       {r.seg.white && <span className="text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
                     </div>
-                    <div className="text-[10px] text-ink-subtle leading-snug">{r.seg.stance} · brok {r.seg.brokPct}% · serve {r.seg.costPct}%</div>
+                    <div className="text-[10px] text-ink-subtle leading-snug">{companyOf(r.seg.name)} · {ownerOf(r.seg.name)} · brok {r.seg.brokPct}%</div>
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono text-ink-subtle">{cr(r.seg.pool)}</td>
                   <td className="py-2.5 px-3 text-right font-mono text-navy font-semibold">{cr(r.revenue)}</td>
@@ -217,7 +336,7 @@ function MarketOpportunitiesTab() {
         </div>
       </div>
       <p className="text-[10px] text-ink-subtle mt-2 leading-snug">
-        Pool = addressable premium pool (₹ Cr). Revenue = pool × capture × brokerage %. Cost-to-serve = revenue × the market&apos;s cost ratio. Cost to hit = a fixed build ({`white-space ₹1.5 Cr, else ₹0.8 Cr`}) + 30% of captured revenue for go-to-market; payback = cost to hit ÷ monthly operating profit. Illustrative — each market and specialty line needs insurer/reinsurer capacity and IRDAI approval.
+        Pool = addressable premium pool (₹ Cr). Revenue = pool × capture × brokerage %. Cost-to-serve = revenue × the market&apos;s cost ratio. Cost to hit = a fixed build ({`white-space ₹1.5 Cr, else ₹0.8 Cr`}) + 30% of captured revenue for go-to-market; payback = cost to hit ÷ monthly operating profit. Illustrative — each market needs insurer/reinsurer capacity and IRDAI approval.
       </p>
     </div>
   );
@@ -225,23 +344,23 @@ function MarketOpportunitiesTab() {
 
 /* ---------------------------------------------------------------- VALUE --- */
 
-function ValueTab() {
+function ValueTab({ segs, share, scenarioLabel }: TabProps) {
   const cr = (v: number) => `₹${v.toFixed(0)} Cr`;
   const cr1 = (v: number) => `₹${v.toFixed(1)} Cr`;
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
 
-  const rows = SEGMENTS.map((s) => oppEconomics(s, MODELED_SHARE));
+  const rows = segs.map((s) => oppEconomics(s, share));
   const pool = rows.reduce((a, r) => a + r.seg.pool, 0);
   const revenue = rows.reduce((a, r) => a + r.revenue, 0);
   const cost = rows.reduce((a, r) => a + r.cost, 0);
   const profit = revenue - cost;
   const margin = revenue > 0 ? profit / revenue : 0;
-  const whiteCount = SEGMENTS.filter((s) => s.white).length;
+  const whiteCount = segs.filter((s) => s.white).length;
   const whiteProfit = rows.filter((r) => r.seg.white).reduce((a, r) => a + r.profit, 0);
 
   const cards = [
-    { label: "Addressable pool", value: `₹${(pool / 1000).toFixed(1)}k Cr`, sub: `premium across ${SEGMENTS.length} markets we can enter`, tone: "navy" as const },
-    { label: "Captured brokerage", value: cr(revenue), sub: `at a modeled ${pct(MODELED_SHARE)} capture of each pool`, tone: "green" as const },
+    { label: "Addressable pool", value: `₹${(pool / 1000).toFixed(1)}k Cr`, sub: `premium across ${segs.length} markets we can enter`, tone: "navy" as const },
+    { label: "Captured brokerage", value: cr(revenue), sub: `at the ${scenarioLabel} ${pct(share)} capture of each pool`, tone: "green" as const },
     { label: "Operating profit", value: cr(profit), sub: `${pct(margin)} blended margin after cost-to-serve`, tone: "gold" as const },
     { label: "White-space markets", value: String(whiteCount), sub: `~${cr(whiteProfit)} profit no insurer targets yet`, tone: "red" as const },
   ];
@@ -260,7 +379,7 @@ function ValueTab() {
       </div>
 
       <div className="mt-3 text-[11.5px] text-ink-muted bg-navy/[0.04] rounded-lg px-3 py-2.5 leading-relaxed">
-        Across <b>{SEGMENTS.length} new markets</b> — from the creator economy and gig workers to EV &amp; solar, SME-embedded, cyber, parametric agri and white-space lines like space, green hydrogen and migrant cover — the addressable premium pool is <b className="text-navy">₹{(pool / 1000).toFixed(1)}k Cr</b>. Capturing a modest <b>{pct(MODELED_SHARE)}</b> is <b className="text-edgreen">{cr1(revenue)}</b> of brokerage and <b className="text-edgreen">{cr1(profit)}</b> of operating profit at a <b>{pct(margin)}</b> blended margin. The edge is distribution — embed at the point of need, co-design with reinsurers, and keep cost-to-serve low with AI.
+        Across <b>{segs.length} new markets</b> — from the creator economy and gig workers to EV &amp; solar, SME-embedded, cyber, parametric agri and white-space lines like space, green hydrogen and migrant cover — the addressable premium pool is <b className="text-navy">₹{(pool / 1000).toFixed(1)}k Cr</b>. Capturing the <b>{scenarioLabel} {pct(share)}</b> is <b className="text-edgreen">{cr1(revenue)}</b> of brokerage and <b className="text-edgreen">{cr1(profit)}</b> of operating profit at a <b>{pct(margin)}</b> blended margin. The edge is distribution — embed at the point of need, co-design with reinsurers, and keep cost-to-serve low with AI.
       </div>
 
       <div className="mt-4 rounded-xl border border-[var(--border)] overflow-hidden">
@@ -279,41 +398,78 @@ function ValueTab() {
           </tbody>
         </table>
       </div>
-      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">Illustrative planning figures at a modeled {pct(MODELED_SHARE)} capture; each market needs insurer/reinsurer capacity and IRDAI approval. The full P&amp;L across every market is in the Target market tab.</p>
+      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">Illustrative planning figures at the {scenarioLabel} {pct(share)} capture; each market needs insurer/reinsurer capacity and IRDAI approval. The full P&amp;L across every market is in the Target market tab.</p>
     </div>
   );
 }
 
 /* ---------------------------------------------------------------- MODEL --- */
 
-// How Edme reaches each market — three go-to-market motions, each a cluster of
-// segments with a shared channel and revenue model. Keyed by segment name.
-const MOTION_OF: Record<string, "embedded" | "aggregator" | "programme"> = {
-  "Creator Economy": "embedded", "Gig & Platform Workers": "embedded", "EV & Rooftop Solar": "embedded",
-  "SME Embedded": "embedded", "Cyber & UPI Scam": "embedded", "Pet & Companion Animal": "embedded",
-  "Women & Femtech Health": "embedded", "Study-Abroad & Edtech": "embedded", "Cold Chain & Perishables": "embedded",
-  "Senior & Elder Care": "aggregator", "Climate & Parametric Agri": "aggregator", "Migrant & Blue-Collar": "aggregator",
-  "Mental Health & Wellness": "aggregator", "Distributor-AI": "aggregator",
-  "Specialty / Parametric": "programme", "Drone & Commercial UAV": "programme", "Space & NewSpace": "programme",
-  "Green Hydrogen & BESS": "programme", "Esports & Gaming": "programme",
-};
 const MOTIONS: { key: "embedded" | "aggregator" | "programme"; name: string; note: string; how: string; featured?: boolean }[] = [
   { key: "embedded", name: "Embedded", note: "sold at the point of need, inside a partner's checkout, app or dashboard", how: "Edme earns brokerage on each policy placed in-journey; the partner takes a revenue-share, servicing is API-automated.", featured: true },
   { key: "aggregator", name: "Aggregator-led", note: "distributed through employers, FPOs, unions, platforms & Edme's own AI distribution", how: "A sponsor (employer / FPO / platform) co-funds a base tier; Edme earns brokerage at volume with a low cost-to-serve.", },
   { key: "programme", name: "Programme / specialty", note: "reinsurer-backed programmes placed direct to sponsors & enterprises", how: "Edme designs the programme and places capacity with reinsurers, earning placement brokerage on large sums insured.", },
 ];
 
-function ModelTab() {
+// The operating model behind every new line.
+const DRS = [
+  { icon: "✏️", t: "Design", body: "Write the cover with a reinsurer around what the customer wants fixed." },
+  { icon: "🛒", t: "Run", body: "Issue at the point of need, inside a brand&apos;s own journey." },
+  { icon: "🔧", t: "Service", body: "Repair, replace or pay out with AI-led claims. No claim form." },
+];
+
+// The new businesses Edme is building — premium, outcome-sold products.
+type NewBiz = { icon: string; t: string; body: string; co: CompanyKey };
+const NB_FEATURED: NewBiz[] = [
+  { icon: "🏍️", t: "Two-wheeler accidental damage", body: "Fixed-price, cashless repair in place of own-damage cover. Sold with the vehicle.", co: "EIBL" },
+  { icon: "✈️", t: "Trip & shipment protection", body: "Built into the booking. Pays automatically on delay, cancellation or loss.", co: "EGCL" },
+];
+const NB_GRID: NewBiz[] = [
+  { icon: "🔆", t: "Rooftop solar", body: "Damage and output shortfall", co: "EIBL" },
+  { icon: "🔋", t: "EV batteries", body: "After the maker&apos;s warranty", co: "EIBL" },
+  { icon: "🏠", t: "Home contents", body: "Monthly, with the lease", co: "EIBL" },
+  { icon: "🐾", t: "Pet care", body: "Vet bills in a subscription", co: "EIBL" },
+  { icon: "🎥", t: "Creator equipment", body: "Through the membership", co: "EIBL" },
+  { icon: "🛵", t: "Gig workers", body: "Cover per day worked", co: "ESPL" },
+  { icon: "🧑‍🌾", t: "Parametric agri", body: "Rainfall & yield auto-payout", co: "ESPL" },
+  { icon: "👵", t: "Elder & home care", body: "OPD-led, subscription wrap", co: "ESPL" },
+  { icon: "🛰️", t: "Space & NewSpace", body: "Launch, in-orbit & payload", co: "EGCL" },
+  { icon: "💧", t: "Green hydrogen & BESS", body: "Build & business-interruption", co: "EGCL" },
+  { icon: "🚁", t: "Drone & UAV", body: "Hull, payload & liability", co: "EGCL" },
+  { icon: "🏭", t: "Semiconductor fabs", body: "Equipment-breakdown & BI", co: "EGCL" },
+];
+
+function ModelTab({ segs, share, scenarioLabel }: TabProps) {
   const cr = (v: number) => `₹${v.toFixed(1)} Cr`;
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
-  const eco = SEGMENTS.map((s) => ({ seg: s, ...oppEconomics(s, MODELED_SHARE) }));
+  const eco = segs.map((s) => ({ seg: s, ...oppEconomics(s, share) }));
+  const scopeCos = new Set(segs.map((s) => companyOf(s.name)));
+  const motionsShown = MOTIONS.filter((m) => eco.some((e) => motionOf(e.seg.name) === m.key));
+  const featured = NB_FEATURED.filter((p) => scopeCos.has(p.co));
+  const grid = NB_GRID.filter((p) => scopeCos.has(p.co));
 
   return (
     <div>
-      <div className="text-[15px] font-bold text-navy mb-3">One broker, three go-to-market motions — how each market is reached and earns.</div>
+      <div className="text-[15px] font-bold text-navy mb-0.5">The new businesses Edme is building — and how each one earns.</div>
+      <p className="text-[11px] text-ink-muted mb-4 leading-snug">Outcome-sold cover, co-designed with reinsurers and distributed where the need arises. Economics at the <b>{scenarioLabel} · {pct(share)}</b> capture.</p>
+
+      {/* Operating model — Design / Run / Service */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+        {DRS.map((d, i) => (
+          <div key={d.t} className="relative rounded-2xl border border-navy/20 p-4 bg-gradient-to-br from-navy/[0.05] to-transparent overflow-hidden">
+            <span className="absolute -right-2 -top-3 text-[64px] font-black text-navy/[0.06] leading-none select-none">{i + 1}</span>
+            <div className="text-[22px] leading-none">{d.icon}</div>
+            <div className="text-[14px] font-extrabold text-navy mt-1.5">{d.t}</div>
+            <div className="text-[11px] text-ink-muted leading-snug mt-1" dangerouslySetInnerHTML={{ __html: d.body }} />
+          </div>
+        ))}
+      </div>
+
+      {/* Three motions */}
+      <div className="text-[12.5px] font-bold text-navy mb-2">One group, three go-to-market motions — each run under its own entity.</div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        {MOTIONS.map((m) => {
-          const grp = eco.filter((e) => MOTION_OF[e.seg.name] === m.key);
+        {motionsShown.map((m) => {
+          const grp = eco.filter((e) => motionOf(e.seg.name) === m.key);
           const income = grp.reduce((a, e) => a + e.revenue, 0);
           const cost = grp.reduce((a, e) => a + e.cost, 0);
           const profit = income - cost;
@@ -321,9 +477,10 @@ function ModelTab() {
           const brok = grp.length ? grp.reduce((a, e) => a + e.seg.brokPct, 0) / grp.length : 0;
           const topMarkets = [...grp].sort((a, b) => b.revenue - a.revenue).slice(0, 5);
           return (
-            <div key={m.key} className={`rounded-xl border p-3.5 ${m.featured ? "border-navy/40 bg-navy/[0.03]" : "border-[var(--border)]"}`}>
+            <div key={m.key} className={`rounded-2xl border p-4 ${m.featured ? "border-navy/40 bg-gradient-to-br from-navy/[0.06] to-edgreen/[0.04]" : "border-[var(--border)] bg-gradient-to-br from-white to-bg-alt/40"}`}>
               <div className="flex items-center gap-2">
-                <span className="text-[14px] font-bold text-navy">{m.name}</span>
+                <span className="text-[14px] font-extrabold text-navy">{m.name}</span>
+                <span className="text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-navy/10 text-navy">{MOTION_COMPANY[m.key]}</span>
                 {m.featured && <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-navy text-white">Biggest</span>}
                 <span className="ml-auto text-[10px] font-mono text-ink-subtle">{grp.length} markets · ~{brok.toFixed(1)}% brok</span>
               </div>
@@ -349,8 +506,55 @@ function ModelTab() {
           );
         })}
       </div>
+
+      {/* New-business catalogue */}
+      {(featured.length > 0 || grid.length > 0) && (
+        <div className="mt-5">
+          <div className="text-[12.5px] font-bold text-navy mb-2">New-business catalogue — sell the outcome, insurance sits behind it.</div>
+          {featured.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+              {featured.map((p) => (
+                <div key={p.t} className="rounded-2xl p-4 text-white relative overflow-hidden" style={{ background: "linear-gradient(135deg, #1C3687, #2a4ba0 55%, #0f7a5a)" }}>
+                  <span className="absolute right-3 top-3 text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/15">{p.co}</span>
+                  <div className="text-[20px]">{p.icon}</div>
+                  <div className="text-[13px] font-extrabold mt-1">{p.t}</div>
+                  <div className="text-[10.5px] text-white/85 mt-0.5 leading-snug" dangerouslySetInnerHTML={{ __html: p.body }} />
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+            {grid.map((p) => (
+              <div key={p.t} className="rounded-xl border border-[var(--border)] p-2.5 hover:border-navy hover:shadow-sm transition bg-card">
+                <div className="flex items-center justify-between">
+                  <span className="text-[15px]">{p.icon}</span>
+                  <span className="text-[8px] font-bold uppercase tracking-wider text-ink-subtle">{p.co}</span>
+                </div>
+                <div className="text-[11px] font-bold text-navy mt-1 leading-tight">{p.t}</div>
+                <div className="text-[9.5px] text-ink-muted mt-0.5 leading-snug" dangerouslySetInnerHTML={{ __html: p.body }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* How a rupee splits */}
+      <div className="mt-5 rounded-2xl border border-[var(--border)] p-4 bg-gradient-to-br from-white to-bg-alt/40">
+        <div className="text-[12px] font-bold text-navy mb-2">How ₹100 of a programme&apos;s price splits</div>
+        <div className="h-4 w-full rounded overflow-hidden flex">
+          <div className="h-full bg-gold" style={{ width: "20%" }} title="Brand / platform ₹20" />
+          <div className="h-full bg-[#7888aa]" style={{ width: "62%" }} title="Risk cover & service ₹62" />
+          <div className="h-full bg-ink" style={{ width: "18%" }} title="Edme as programme manager ₹18" />
+        </div>
+        <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-1 text-[11px]">
+          <SplitRow color="#D68910" label="Brand or platform" v="₹20" />
+          <SplitRow color="#7888aa" label="Risk cover and service" v="₹62" />
+          <SplitRow color="#1a2233" label="Edme as programme manager" v="₹18" />
+        </div>
+      </div>
+
       <div className="mt-3 rounded-xl border border-[var(--border)] bg-bg-alt/40 p-3 text-[11px] text-ink-muted leading-relaxed">
-        <b className="text-navy">The same across all three:</b> Edme keeps a brokerage share on every policy placed, co-designs cover with insurers/reinsurers, and keeps cost-to-serve low with AI-led onboarding, servicing and claims intake. The mix of motions — embedded at the point of need, sponsored through aggregators, and reinsurer-backed programmes — is what lets one broker address {SEGMENTS.length} very different markets. Illustrative, modeled at a {pct(MODELED_SHARE)} capture.
+        <b className="text-navy">The same across all three:</b> Edme keeps a brokerage share on every policy placed, co-designs cover with insurers/reinsurers, and keeps cost-to-serve low with AI-led onboarding, servicing and claims intake. The mix of motions — embedded at the point of need, sponsored through aggregators, and reinsurer-backed programmes — is what lets one platform address {SEGMENTS.length} very different markets across three entities. Illustrative, modeled at the {scenarioLabel} {pct(share)} capture.
       </div>
     </div>
   );
@@ -358,33 +562,32 @@ function ModelTab() {
 
 /* ----------------------------------------------------------- FINANCIALS --- */
 
-// Portfolio capture-ramp: brokerage income & operating profit as Edme ramps its
-// capture of the markets' pools from a toehold today to the aggressive case by FY30.
-const RAMP: { label: string; share: number }[] = [
-  { label: "Today", share: 0.015 },
-  { label: "FY28", share: 0.04 },
-  { label: "FY29", share: 0.07 },
-  { label: "FY30", share: 0.10 },
-];
-
-function FinancialsTab() {
+function FinancialsTab({ segs, share, scenarioLabel }: TabProps) {
   const cr = (v: number) => `₹${v.toFixed(1)} Cr`;
   const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
-  const series = RAMP.map(({ label, share }) => {
-    const income = SEGMENTS.reduce((a, s) => a + oppEconomics(s, share).revenue, 0);
-    const profit = SEGMENTS.reduce((a, s) => a + oppEconomics(s, share).profit, 0);
-    return { label, income, profit, share };
+
+  // Ramp from today's toehold to the selected scenario as the target.
+  const ramp: { label: string; share: number }[] = [
+    { label: "Today", share: 0.015 },
+    { label: "Year 1", share: Math.max(0.015, +(share * 0.45).toFixed(4)) },
+    { label: "Year 2", share: Math.max(0.015, +(share * 0.75).toFixed(4)) },
+    { label: `Target · ${scenarioLabel}`, share },
+  ];
+  const series = ramp.map(({ label, share: sh }) => {
+    const income = segs.reduce((a, s) => a + oppEconomics(s, sh).revenue, 0);
+    const profit = segs.reduce((a, s) => a + oppEconomics(s, sh).profit, 0);
+    return { label, income, profit, share: sh };
   });
   const first = series[0], last = series[series.length - 1];
 
   return (
     <div>
-      <div className="text-[15px] font-bold text-navy mb-1">From a toehold today to {cr(last.income)} of brokerage income and {cr(last.profit)} operating profit by FY30.</div>
-      <p className="text-[11px] text-ink-muted mb-3 leading-snug">As Edme ramps capture of these markets&apos; pools from {pct(first.share)} today to the aggressive {pct(last.share)} case by FY30. Illustrative planning figures across all {SEGMENTS.length} markets.</p>
+      <div className="text-[15px] font-bold text-navy mb-1">From a toehold today to {cr(last.income)} of brokerage income and {cr(last.profit)} operating profit at target.</div>
+      <p className="text-[11px] text-ink-muted mb-3 leading-snug">As Edme ramps capture of these markets&apos; pools from {pct(first.share)} today to the <b>{scenarioLabel} {pct(last.share)}</b> target. Illustrative planning figures across {segs.length} markets in scope.</p>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-4">
-        <BigKpi value={cr(last.income)} label="brokerage income by FY30" sub={`at ${pct(last.share)} capture of the pools`} tone="navy" />
-        <BigKpi value={cr(last.profit)} label="operating profit by FY30" sub="after cost-to-serve, before entry cost" tone="green" />
+        <BigKpi value={cr(last.income)} label="brokerage income at target" sub={`at ${pct(last.share)} capture of the pools`} tone="navy" />
+        <BigKpi value={cr(last.profit)} label="operating profit at target" sub="after cost-to-serve, before entry cost" tone="green" />
         <BigKpi value={cr(first.income)} label="income at today's toehold" sub={`just ${pct(first.share)} capture today`} tone="gold" />
       </div>
 
@@ -392,11 +595,11 @@ function FinancialsTab() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-ink-muted mb-1">
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edred" />Income (₹ Cr)</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-[2px] bg-ink" />Operating profit</span>
-          <span className="ml-auto text-ink-subtle">capture ramp across all markets — modeled</span>
+          <span className="ml-auto text-ink-subtle">capture ramp to the {scenarioLabel} target — modeled</span>
         </div>
         <TrajectoryChart cats={series.map((s) => s.label)} income={series.map((s) => s.income)} profit={series.map((s) => s.profit)} />
       </div>
-      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">Income and operating profit scale with the capture share across all {SEGMENTS.length} markets; the ramp assumes {series.map((s) => `${s.label} ${pct(s.share)}`).join(" · ")}. Operating profit is before one-time market-entry costs (see the Market opportunities tab). Illustrative planning figures.</p>
+      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">Income and operating profit scale with the capture share across the {segs.length} markets in scope; the ramp assumes {series.map((s) => `${s.label} ${pct(s.share)}`).join(" · ")}. Operating profit is before one-time market-entry costs (see the Market opportunities tab). Illustrative planning figures.</p>
     </div>
   );
 }
@@ -415,7 +618,6 @@ function TrajectoryChart({ cats, income, profit }: { cats: string[]; income: num
   const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ maxHeight: 280 }}>
-      {/* zero line */}
       <line x1={padL} x2={W - padR} y1={zeroY} y2={zeroY} stroke="var(--border)" strokeWidth="1" />
       {income.map((v, i) => {
         const x = padL + bw * i + bw / 2 - barW / 2;
@@ -429,7 +631,6 @@ function TrajectoryChart({ cats, income, profit }: { cats: string[]; income: num
           </g>
         );
       })}
-      {/* profit line */}
       <path d={linePath} fill="none" stroke="#111" strokeWidth="2" />
       {pts.map((p, i) => (
         <g key={i}>
@@ -443,38 +644,34 @@ function TrajectoryChart({ cats, income, profit }: { cats: string[]; income: num
 
 /* ------------------------------------------------------------ TARGET MKT -- */
 
-// Where Edme earns across the new markets — a P&L over every market opportunity
-// at the modeled capture share, grouped by ambition (stance).
 const STANCE_ORDER: Stance[] = ["Aggressive", "Moderate", "Conservative"];
 
-function TargetMarketTab() {
+function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
   const cr = (v: number) => `₹${v.toFixed(1)} Cr`;
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
 
-  const rows = SEGMENTS.map((s) => {
-    const e = oppEconomics(s, MODELED_SHARE);
+  const rows = segs.map((s) => {
+    const e = oppEconomics(s, share);
     return { market: s.name, sub: s.scope, stance: s.stance, white: !!s.white, income: e.revenue, cost: e.cost, profit: e.profit, margin: e.margin };
   }).sort((a, b) => b.income - a.income);
 
   const tot = rows.reduce((a, r) => ({ income: a.income + r.income, cost: a.cost + r.cost, profit: a.profit + r.profit }), { income: 0, cost: 0, profit: 0 });
   const totMargin = tot.income > 0 ? tot.profit / tot.income : 0;
   const top = rows.slice(0, 10);
-  const maxIncome = Math.max(...top.map((r) => r.income));
+  const maxIncome = Math.max(...top.map((r) => r.income), 1);
 
   return (
     <div>
       <div className="text-[15px] font-bold text-navy mb-1">Where Edme earns — a P&amp;L across every target market.</div>
-      <p className="text-[11px] text-ink-muted mb-3 leading-snug">Modeled at a {pct(MODELED_SHARE)} capture of each market&apos;s addressable pool. Cost-to-serve is distribution, servicing and AI; operating profit is income less that cost. Illustrative planning figures.</p>
+      <p className="text-[11px] text-ink-muted mb-3 leading-snug">Modeled at the {scenarioLabel} {pct(share)} capture of each market&apos;s addressable pool. Cost-to-serve is distribution, servicing and AI; operating profit is income less that cost. Illustrative planning figures.</p>
 
-      {/* KPI strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <BigKpi value={cr(tot.income)} label="total brokerage income" sub={`across ${rows.length} target markets`} tone="navy" />
         <BigKpi value={cr(tot.cost)} label="cost-to-serve" sub="distribution + servicing + AI" tone="red" />
-        <BigKpi value={cr(tot.profit)} label="operating profit" sub={`at a modeled ${pct(MODELED_SHARE)} capture`} tone="green" />
+        <BigKpi value={cr(tot.profit)} label="operating profit" sub={`at the ${scenarioLabel} ${pct(share)} capture`} tone="green" />
         <BigKpi value={pct(totMargin)} label="operating margin" sub="blended across the book" tone="gold" />
       </div>
 
-      {/* Graph — income split into cost (red) + profit (green), bars scaled to income */}
       <div className="rounded-xl border border-[var(--border)] p-3.5 mb-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-ink-muted mb-3">
           <span className="text-[12.5px] font-bold text-navy mr-1">Income → cost &amp; profit</span>
@@ -485,7 +682,7 @@ function TargetMarketTab() {
         <div className="space-y-3">
           {top.map((r) => {
             const w = (r.income / maxIncome) * 100;
-            const costPct = (r.cost / r.income) * 100;
+            const costPct = r.income > 0 ? (r.cost / r.income) * 100 : 0;
             return (
               <div key={r.market}>
                 <div className="flex items-baseline justify-between text-[11.5px] mb-1">
@@ -508,7 +705,6 @@ function TargetMarketTab() {
         </div>
       </div>
 
-      {/* P&L table — grouped by ambition (stance) */}
       <div className="rounded-xl border border-[var(--border)] overflow-hidden">
         <table className="w-full text-[12px]">
           <thead>
@@ -540,7 +736,7 @@ function TargetMarketTab() {
           </tfoot>
         </table>
       </div>
-      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">Illustrative planning figures at a modeled {pct(MODELED_SHARE)} capture; grouped by ambition (stance). Each market needs insurer/reinsurer capacity and IRDAI approval. Use the Market opportunities tab to flex the capture share and see entry cost &amp; payback.</p>
+      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">Illustrative planning figures at the {scenarioLabel} {pct(share)} capture; grouped by ambition (stance). Each market needs insurer/reinsurer capacity and IRDAI approval. Use the Market opportunities tab to see entry cost &amp; payback.</p>
     </div>
   );
 }
@@ -577,93 +773,24 @@ function GroupRows({ stance, grp, cr, pct }: { stance: Stance; grp: TMGroupRow[]
   );
 }
 
-/* -------------------------------------------------------------- SPECIALTY - */
+/* ---------------------------------------------------------------- bits --- */
 
-const DRS = [
-  { icon: "✏️", t: "Design", body: "Write the cover with a reinsurer around what the customer wants fixed." },
-  { icon: "🛒", t: "Run", body: "Issue at checkout, inside a brand's own journey." },
-  { icon: "🔧", t: "Service", body: "Repair, replace or pay out. No claim form." },
-];
-const SPEC_FEATURED = [
-  { icon: "🏍️", t: "Two-wheeler accidental damage", body: "Fixed-price, cashless repair in place of own-damage cover. Sold with the vehicle." },
-  { icon: "✈️", t: "Trip protection", body: "Built into the booking. Pays automatically on delay or cancellation." },
-];
-const SPEC_GRID = [
-  { icon: "🔆", t: "Rooftop solar", body: "Damage and output shortfall" },
-  { icon: "🏠", t: "Home contents", body: "Monthly, with the lease" },
-  { icon: "🔋", t: "EV batteries", body: "After the maker's warranty" },
-  { icon: "🧰", t: "Appliances", body: "Repair plans at checkout" },
-  { icon: "🐾", t: "Pet care", body: "Vet bills in a subscription" },
-  { icon: "🛵", t: "Gig workers", body: "Cover per day worked" },
-  { icon: "🎥", t: "Creator equipment", body: "Through the membership" },
-  { icon: "🎪", t: "Events", body: "Cancellation and weather" },
-  { icon: "🏬", t: "Shop & stock cover", body: "Small businesses, via POS / supplier" },
-  { icon: "📦", t: "Shipment cover", body: "Per consignment, for online sellers" },
-];
-
-function SpecialtyTab() {
+function SelectCtl({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { v: string; l: string }[] }) {
   return (
     <div>
-      <div className="text-[9.5px] uppercase tracking-wider font-bold text-edpurple">Part 3 · Specialty lines · co-created with reinsurers</div>
-      <div className="text-[15px] font-bold text-navy mt-0.5 mb-3">Sell the outcome. Insurance sits behind it.</div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-3">
-        {/* Design / Run / Service */}
-        <div className="lg:col-span-2 space-y-2.5">
-          {DRS.map((d) => (
-            <div key={d.t} className="rounded-xl border border-[var(--border)] p-3 flex items-start gap-2.5">
-              <span className="text-[18px] leading-none">{d.icon}</span>
-              <div>
-                <div className="text-[13px] font-bold text-navy">{d.t}</div>
-                <div className="text-[11px] text-ink-muted leading-snug mt-0.5">{d.body}</div>
-              </div>
-            </div>
-          ))}
-          {/* ₹100 split */}
-          <div className="rounded-xl border border-[var(--border)] p-3">
-            <div className="text-[11px] font-bold text-navy mb-2">₹100 of a program's price</div>
-            <div className="h-4 w-full rounded overflow-hidden flex">
-              <div className="h-full bg-gold" style={{ width: "20%" }} title="Brand / platform ₹20" />
-              <div className="h-full bg-[#7888aa]" style={{ width: "62%" }} title="Risk cover & service ₹62" />
-              <div className="h-full bg-ink" style={{ width: "18%" }} title="Program manager ₹18" />
-            </div>
-            <div className="mt-2 space-y-1 text-[11px]">
-              <SplitRow color="#D68910" label="Brand or platform" v="₹20" />
-              <SplitRow color="#7888aa" label="Risk cover and service" v="₹62" />
-              <SplitRow color="#1a2233" label="Program manager" v="₹18" />
-            </div>
-          </div>
-        </div>
-
-        {/* Product grid */}
-        <div className="lg:col-span-3">
-          <div className="text-[12.5px] font-bold text-navy mb-2">One model. Many products.</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
-            {SPEC_FEATURED.map((p) => (
-              <div key={p.t} className="rounded-xl p-3 text-white" style={{ background: "linear-gradient(135deg, #4b3b66, #3a2f52)" }}>
-                <div className="text-[16px]">{p.icon}</div>
-                <div className="text-[12.5px] font-bold mt-1">{p.t}</div>
-                <div className="text-[10.5px] text-white/85 mt-0.5 leading-snug">{p.body}</div>
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-            {SPEC_GRID.map((p) => (
-              <div key={p.t} className="rounded-xl border border-[var(--border)] p-2.5 hover:border-edpurple transition">
-                <div className="text-[15px]">{p.icon}</div>
-                <div className="text-[11px] font-bold text-navy mt-1 leading-tight">{p.t}</div>
-                <div className="text-[9.5px] text-ink-muted mt-0.5 leading-snug">{p.body}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <p className="text-[10px] text-ink-subtle mt-3 leading-snug">Illustrative. Specialty lines distributed through embedded partners, aggregators and Edme&apos;s AI-led distribution, and to membership members; each needs reinsurer capacity and IRDAI approval. Benchmark: embedded-program carriers raising seed capital in 2026.</p>
+      <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-1">{label}</div>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="min-w-[200px] rounded-lg border border-[var(--border)] bg-card text-ink text-[12px] font-semibold px-2.5 py-1.5 outline-none focus:border-navy transition"
+      >
+        {options.map((o) => (
+          <option key={o.v} value={o.v}>{o.l}</option>
+        ))}
+      </select>
     </div>
   );
 }
-
-/* ---------------------------------------------------------------- bits --- */
 
 function toneText(tone: "navy" | "green" | "gold" | "red") {
   return { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
