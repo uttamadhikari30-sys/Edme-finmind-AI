@@ -36,7 +36,7 @@ export default async function PLPage() {
   }
 
   // All periods + accounts
-  const [{ data: periods }, { data: accounts }, { data: bus }] = await Promise.all([
+  const [{ data: periods }, { data: accounts }, { data: bus }, { data: companiesList }] = await Promise.all([
     supabase
       .from("fiscal_periods")
       .select("id, period_label, start_date, end_date, status")
@@ -49,9 +49,15 @@ export default async function PLPage() {
       .order("account_code"),
     supabase
       .from("business_units")
-      .select("id, code, name")
+      .select("id, code, name, company_id")
       .eq("org_id", orgId)
       .order("code"),
+    supabase
+      .from("companies")
+      .select("id, name, short_code, is_active, sort_order")
+      .eq("org_id", orgId)
+      .eq("is_active", true)
+      .order("sort_order"),
   ]);
 
   // All posted JE lines
@@ -116,6 +122,7 @@ export default async function PLPage() {
         periods={periods ?? []}
         accounts={accounts ?? []}
         bus={scopeBuId ? (bus ?? []).filter((b: any) => b.id === scopeBuId) : bus ?? []}
+        companies={(companiesList as any[]) ?? []}
         actualByAccount={byAccount}
         budgetByAccount={budgetByAccount}
       />

@@ -47,10 +47,17 @@ export default async function DashboardPage({
 
   const { data: verticalsList } = await supabase
     .from("business_units")
-    .select("id, code, name")
+    .select("id, code, name, company_id")
     .eq("org_id", orgId)
     .eq("is_active", true)
     .order("code");
+
+  const { data: companiesList } = await supabase
+    .from("companies")
+    .select("id, name, short_code, is_active, sort_order")
+    .eq("org_id", orgId)
+    .eq("is_active", true)
+    .order("sort_order");
 
   const displayName =
     (membership.full_name as string | null) ||
@@ -353,6 +360,7 @@ export default async function DashboardPage({
             ? ((verticalsList as any[]) ?? []).filter((v) => v.id === scopeBU!.id)
             : (verticalsList as any[]) ?? []
         }
+        companies={(companiesList as any[]) ?? []}
         lockVertical={bhLocked}
         selectedVertical={scopeBU?.id ?? ""}
       />

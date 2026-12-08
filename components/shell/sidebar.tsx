@@ -55,6 +55,7 @@ const NAV: NavItem[] = [
   // 7 · Admin
   { id: "users", label: "User Roles", href: "/users", icon: "👤", section: "ADMIN" },
   { id: "business-units", label: "Business Vertical", href: "/business-units", icon: "🏢", section: "ADMIN" },
+  { id: "audit", label: "Audit Trail", href: "/audit", icon: "📜", section: "ADMIN" },
   { id: "settings", label: "Settings", href: "/settings", icon: "⚙️", section: "ADMIN" },
 ];
 
@@ -104,7 +105,7 @@ export default function Sidebar({ userName, userRole }: { userName: string; user
           FINMIND <span style={{ color: "#ED1B2F" }}>AI</span>
         </div>
         <div className="text-[9px] tracking-[2px] uppercase text-white/30 mt-1">
-          Edme MIS Platform · v1.0
+          Edme Platform MIS · v1.0
         </div>
       </div>
 

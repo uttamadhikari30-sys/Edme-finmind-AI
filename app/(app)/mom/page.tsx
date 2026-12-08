@@ -105,9 +105,16 @@ export default async function MoMPLPage() {
 
   const { data: bus } = await supabase
     .from("business_units")
-    .select("id, code, name")
+    .select("id, code, name, company_id")
     .eq("org_id", orgId)
     .order("code");
+
+  const { data: companiesList } = await supabase
+    .from("companies")
+    .select("id, name, short_code, is_active, sort_order")
+    .eq("org_id", orgId)
+    .eq("is_active", true)
+    .order("sort_order");
 
   const mArr = (monthly as any[]) ?? [];
   const momRev = mArr.reduce((s, m) => s + (Number(m.revenue) || 0), 0);
@@ -140,6 +147,7 @@ export default async function MoMPLPage() {
         monthly={(monthly as any[]) ?? []}
         monthlyBudget={monthlyBudget}
         bus={scopeBuId ? (bus ?? []).filter((b: any) => b.id === scopeBuId) : bus ?? []}
+        companies={(companiesList as any[]) ?? []}
         lockVertical={!!scopeBuId}
         revenueByAccount={revenueByAccount}
         expenseByAccount={expenseByAccount}

@@ -4,10 +4,11 @@ import { useMemo, useRef, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs, compactLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
+import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
-type BU = { id: string; code: string; name: string };
+type BU = { id: string; code: string; name: string; company_id?: string | null };
 type AmountByPeriod = Record<string, Record<string, number>>;
 
 type Scope = "ftm" | "ytd" | "fy";
@@ -24,12 +25,14 @@ export default function PLStatementClient({
   periods,
   accounts,
   bus,
+  companies = [],
   actualByAccount,
   budgetByAccount,
 }: {
   periods: Period[];
   accounts: Account[];
   bus: BU[];
+  companies?: FilterCompany[];
   actualByAccount: AmountByPeriod;
   budgetByAccount: AmountByPeriod;
 }) {
@@ -40,6 +43,7 @@ export default function PLStatementClient({
 
   const [scope, setScope] = useState<Scope>("ftm");
   const [vertical, setVertical] = useState<string>("");
+  const [company, setCompany] = useState<string>("");
   const tableRef = useRef<HTMLDivElement>(null);
 
   const periodIdsInScope = useMemo(() => {
@@ -182,21 +186,16 @@ export default function PLStatementClient({
 
         <div className="flex-1" />
 
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-[var(--border)] bg-card">
-          <span className="text-[10px] uppercase tracking-wider text-ink-subtle font-bold">Vertical</span>
-          <select
-            value={vertical}
-            onChange={(e) => setVertical(e.target.value)}
-            className="text-[12px] font-semibold text-navy bg-transparent outline-none cursor-pointer"
-          >
-            <option value="">Company — Consolidated</option>
-            {bus.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.code} · {b.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <CompanyVerticalFilter
+          companies={companies}
+          verticals={bus}
+          value={vertical}
+          company={company}
+          onChange={setVertical}
+          onCompanyChange={setCompany}
+          consolidatedLabel="Consolidated"
+          compact
+        />
 
         <ExportButtons reportName={`P&L Statement · ${scopeLabel}`} containerRef={tableRef} />
       </div>

@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import MoMTrendChart from "@/components/mom/mom-trend-chart";
 import MoMDetailedPL from "@/components/mom/mom-detailed-pl";
+import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
 type Monthly = {
@@ -14,7 +15,7 @@ type Monthly = {
   expense: number;
   net_income: number;
 };
-type BU = { id: string; code: string; name: string };
+type BU = { id: string; code: string; name: string; company_id?: string | null };
 type Bucket = Record<string, Record<string, number>>;
 
 const VPB_POOL_PCT = 4.2 / 100; // 4.2% of revenue → VPB pool
@@ -32,6 +33,7 @@ export default function MoMTrackerClient({
   monthly,
   monthlyBudget,
   bus,
+  companies = [],
   revenueByAccount,
   expenseByAccount,
   aopByAccount,
@@ -41,6 +43,7 @@ export default function MoMTrackerClient({
   monthly: Monthly[];
   monthlyBudget: Record<string, number>;
   bus: BU[];
+  companies?: FilterCompany[];
   revenueByAccount: Bucket;
   expenseByAccount: Bucket;
   aopByAccount: Bucket;
@@ -50,6 +53,7 @@ export default function MoMTrackerClient({
   const today = new Date().toISOString().slice(0, 10);
   const [selectedMonth, setSelectedMonth] = useState<string | "all">("all");
   const [vertical, setVertical] = useState<string>(lockVertical && bus[0] ? bus[0].id : "");
+  const [company, setCompany] = useState<string>("");
 
   const monthlyByPeriod = new Map<string, Monthly>();
   monthly.forEach((m) => monthlyByPeriod.set(m.period_id, m));
@@ -137,20 +141,16 @@ export default function MoMTrackerClient({
       {/* Vertical selector */}
       <Card>
         <CardBody className="py-3 flex items-center gap-3 flex-wrap">
-          <span className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
-            Vertical
-          </span>
-          <select
+          <CompanyVerticalFilter
+            companies={companies}
+            verticals={bus}
             value={vertical}
-            onChange={(e) => setVertical(e.target.value)}
+            company={company}
+            onChange={setVertical}
+            onCompanyChange={setCompany}
+            consolidatedLabel="Consolidated"
             disabled={lockVertical}
-            className="flex-1 max-w-md rounded-lg border border-[var(--border)] bg-bg-alt px-3 py-2 text-[12px] font-semibold text-navy focus:border-navy focus:bg-card outline-none disabled:opacity-80 disabled:cursor-not-allowed"
-          >
-            {!lockVertical && <option value="">Company — Consolidated</option>}
-            {bus.map((b) => (
-              <option key={b.id} value={b.id}>{b.code} · {b.name}</option>
-            ))}
-          </select>
+          />
         </CardBody>
       </Card>
 

@@ -4,17 +4,20 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import ExportButtons from "@/components/ui/export-buttons";
+import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
 
 type Drill = "ftm" | "ytd" | "mom";
 
 export default function DashboardControls({
   periodLabel,
   verticals = [],
+  companies = [],
   lockVertical = false,
   selectedVertical = "",
 }: {
   periodLabel: string;
-  verticals?: { id: string; code: string; name: string }[];
+  verticals?: FilterVertical[];
+  companies?: FilterCompany[];
   lockVertical?: boolean;
   selectedVertical?: string;
 }) {
@@ -23,6 +26,9 @@ export default function DashboardControls({
   const [view, setView] = useState<"actual" | "aop" | "py" | "le">("aop");
   const [vertical, setVertical] = useState(
     selectedVertical || (lockVertical && verticals[0] ? verticals[0].id : "")
+  );
+  const [company, setCompany] = useState<string>(
+    verticals.find((v) => v.id === (selectedVertical || ""))?.company_id ?? ""
   );
 
   function pickVertical(v: string) {
@@ -54,22 +60,16 @@ export default function DashboardControls({
         <div className="px-3 py-1.5 rounded-lg bg-navy-50/60 text-[11.5px] text-navy font-semibold">
           For the Month · {periodLabel}
         </div>
-        <div className="flex items-center gap-2 px-3 py-1 rounded-lg border border-[var(--border)] bg-card">
-          <span className="text-[10px] uppercase tracking-wider text-ink-subtle font-bold">View</span>
-          <select
-            value={vertical}
-            onChange={(e) => pickVertical(e.target.value)}
-            disabled={lockVertical}
-            className="text-[12px] font-semibold text-navy bg-transparent outline-none cursor-pointer max-w-[200px] disabled:cursor-not-allowed"
-          >
-            {!lockVertical && <option value="">Company — Consolidated</option>}
-            {verticals.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.code} · {v.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <CompanyVerticalFilter
+          companies={companies}
+          verticals={verticals}
+          value={vertical}
+          company={company}
+          onChange={pickVertical}
+          onCompanyChange={setCompany}
+          consolidatedLabel="Consolidated"
+          disabled={lockVertical}
+        />
         <div className="flex-1" />
         {(["aop", "py", "le"] as const).map((v) => (
           <button
