@@ -8,6 +8,7 @@ export type DeckData = {
   planFy: string;
   basisFy: string;
   status: string;
+  scenario?: { key: string; label: string; brokUplift: number; costAdj: number; offPlan: boolean };
   totals: { brokerage: number; cost: number; profit: number; margin: number; lyBrokerage: number; growth: number; verticals: number };
   verticals: { name: string; brokerage: number; cost: number; profit: number; margin: number; growth: number }[];
   pl: { revenue: number; ebitda: number; ebitdaMargin: number; depreciation: number; ebit: number; tax: number; pat: number; patMargin: number };
@@ -34,6 +35,10 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
       p.company = deck.org;
       const W = 13.33;
       const money = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+      const sc = deck.scenario;
+      const scenarioNote = sc?.offPlan
+        ? `${sc.label} scenario · brokerage ${sc.brokUplift >= 0 ? "+" : ""}${sc.brokUplift}% · cost ${sc.costAdj >= 0 ? "+" : ""}${sc.costAdj}%`
+        : "";
 
       // ── Slide 1: Cover ──
       const s1 = p.addSlide();
@@ -42,6 +47,10 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
       s1.addText("ANNUAL OPERATING PLAN", { x: 0.8, y: 2.1, w: 11.7, h: 0.6, fontSize: 34, bold: true, color: "FFFFFF", fontFace: "Arial" });
       s1.addText(`${deck.planFy}  ·  Board Approval Pack`, { x: 0.8, y: 2.95, w: 11.7, h: 0.5, fontSize: 20, color: "D7DEF5" });
       s1.addText(deck.org, { x: 0.8, y: 3.5, w: 11.7, h: 0.5, fontSize: 16, color: "AAB6E0" });
+      if (scenarioNote) {
+        s1.addShape(p.ShapeType.roundRect, { x: 0.8, y: 4.15, w: 7.6, h: 0.55, fill: { color: "2A47A0" }, line: { color: "5E7AD6", width: 1 }, rectRadius: 0.08 });
+        s1.addText(scenarioNote, { x: 1.0, y: 4.18, w: 7.2, h: 0.5, fontSize: 13, bold: true, color: "FFFFFF", valign: "middle" });
+      }
       s1.addText(`Status: ${deck.status.toUpperCase()}`, { x: 0.8, y: 5.25, w: 6, h: 0.4, fontSize: 12, bold: true, color: deck.status === "approved" ? "7CF0C0" : "FFD98A" });
       s1.addText(`Generated ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · FINMIND AI`, { x: 7.0, y: 5.25, w: 5.5, h: 0.4, fontSize: 11, color: "8EA0D6", align: "right" });
 
@@ -63,6 +72,10 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
         s2.addText(t[0].toUpperCase(), { x: x + 0.25, y: y + 0.22, w: 3.2, h: 0.4, fontSize: 11, bold: true, color: MUT });
         s2.addText(t[1], { x: x + 0.25, y: y + 0.6, w: 3.2, h: 0.7, fontSize: 26, bold: true, color: t[2] });
       });
+      if (scenarioNote) {
+        s2.addText(`Figures reflect the ${scenarioNote}. Baseline committed plan is shown in the AOP Board.`,
+          { x: 0.8, y: 6.5, w: 11.7, h: 0.4, fontSize: 11, italic: true, color: MUT });
+      }
 
       // ── Slide 3: AOP by Vertical ──
       const s3 = p.addSlide();
@@ -146,7 +159,8 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
         s6.addText(role, { x, y: 5.3, w: 3.3, h: 0.4, fontSize: 12, color: "AAB6E0" });
       });
 
-      await p.writeFile({ fileName: `AOP-Board-Pack-${deck.planFy.replace(/\s/g, "")}.pptx` });
+      const scnTag = sc?.offPlan ? `-${sc.label}` : "";
+      await p.writeFile({ fileName: `AOP-Board-Pack-${deck.planFy.replace(/\s/g, "")}${scnTag}.pptx` });
     } finally {
       setBusy(false);
     }
@@ -157,8 +171,18 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
       <Card>
         <CardBody className="py-4 flex items-center justify-between flex-wrap gap-3">
           <div>
-            <div className="text-[13.5px] font-bold text-navy">Board-approval deck · {deck.planFy}</div>
-            <div className="text-[11.5px] text-ink-muted">6 slides — cover, executive summary, AOP by vertical, P&L, balance sheet &amp; cash flow, approval. Downloads as an editable PowerPoint.</div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="text-[13.5px] font-bold text-navy">Board-approval deck · {deck.planFy}</div>
+              {deck.scenario?.offPlan && (
+                <span className="px-2 py-0.5 rounded-full bg-navy/10 text-navy text-[10.5px] font-bold uppercase tracking-wider">
+                  {deck.scenario.label} · brok {deck.scenario.brokUplift >= 0 ? "+" : ""}{deck.scenario.brokUplift}% · cost {deck.scenario.costAdj >= 0 ? "+" : ""}{deck.scenario.costAdj}%
+                </span>
+              )}
+            </div>
+            <div className="text-[11.5px] text-ink-muted">
+              6 slides — cover, executive summary, AOP by vertical, P&amp;L, balance sheet &amp; cash flow, approval. Downloads as an editable PowerPoint.
+              {deck.scenario?.offPlan ? " Figures reflect the scenario carried over from the AOP Presentation." : ""}
+            </div>
           </div>
           <button onClick={downloadPPT} disabled={busy}
             className="px-5 py-2 rounded-lg bg-edred text-white text-[13px] font-semibold hover:bg-edred-600 disabled:opacity-60">

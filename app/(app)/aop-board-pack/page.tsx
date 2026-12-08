@@ -11,9 +11,29 @@ const PLAN_FY = "FY 2027-28";
 const BASIS_FY = "FY 2026-27";
 const CONV = 60;
 
-export default async function BoardPackPage() {
+const SCN_MULT: Record<string, { mult: number; label: string }> = {
+  cons: { mult: 0.92, label: "Conservative" },
+  base: { mult: 1.0, label: "Base" },
+  aggr: { mult: 1.12, label: "Aggressive" },
+};
+const clamp = (v: number, lo: number, hi: number) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0);
+
+export default async function BoardPackPage({
+  searchParams,
+}: {
+  searchParams?: { scenario?: string; brokUplift?: string; costAdj?: string };
+}) {
   await requireUser();
   const supabase = createClient();
+
+  // Scenario / lever state carried over from the AOP Presentation (defaults = committed plan).
+  const scnKey = SCN_MULT[searchParams?.scenario ?? ""] ? (searchParams!.scenario as string) : "base";
+  const scn = SCN_MULT[scnKey];
+  const brokUplift = clamp(Number(searchParams?.brokUplift ?? 0), -20, 30);
+  const costAdj = clamp(Number(searchParams?.costAdj ?? 0), -20, 20);
+  const BF = scn.mult * (1 + brokUplift / 100); // brokerage factor
+  const CF = 1 + costAdj / 100; // cost factor
+  const offPlan = scnKey !== "base" || brokUplift !== 0 || costAdj !== 0;
 
   const { data: { user } } = await supabase.auth.getUser();
   const { data: member } = (await supabase
@@ -48,8 +68,8 @@ export default async function BoardPackPage() {
   (basisPol ?? []).forEach((p: any) => ly.set(p.business_unit_id, (ly.get(p.business_unit_id) ?? 0) + (Number(p.brokerage_amt) || 0)));
 
   const verticals = (bus ?? []).map((b: any) => {
-    const cb = brok.get(b.id) ?? 0;
-    const cost = (bhC.get(b.id) ?? 0) + (ovh.get(b.id) ?? 0);
+    const cb = (brok.get(b.id) ?? 0) * BF;
+    const cost = ((bhC.get(b.id) ?? 0) + (ovh.get(b.id) ?? 0)) * CF;
     const profit = cb - cost;
     const lyb = ly.get(b.id) ?? 0;
     return {
@@ -76,6 +96,8 @@ export default async function BoardPackPage() {
     const amt = Number(c.amount) || 0;
     if (c.category === "mid_office" || c.category === "back_office") overhead += amt; else bhCost += amt;
   });
+  bhCost *= CF;
+  overhead *= CF;
   const fin = computeFinancials({ revenue: tot.brokerage, bhCost, overhead }, opening);
 
   const deck: DeckData = {
@@ -83,6 +105,7 @@ export default async function BoardPackPage() {
     planFy: PLAN_FY,
     basisFy: BASIS_FY,
     status: ((ver as any)?.status as string) || "draft",
+    scenario: { key: scnKey, label: scn.label, brokUplift, costAdj, offPlan },
     totals,
     verticals,
     pl: { revenue: fin.pl.revenue, ebitda: fin.pl.ebitda, ebitdaMargin: fin.pl.ebitdaMargin, depreciation: fin.pl.depreciation, ebit: fin.pl.ebit, tax: fin.pl.totalTax, pat: fin.pl.pat, patMargin: fin.pl.patMargin },
@@ -93,7 +116,7 @@ export default async function BoardPackPage() {
 
   return (
     <>
-      <PageHeader title="Board Pack" subtitle={`${PLAN_FY} · one-click board-approval deck from the AOP & financials`} />
+      <PageHeader title="Board Pack" subtitle={offPlan ? `${PLAN_FY} · ${scn.label} scenario (brokerage ${brokUplift >= 0 ? "+" : ""}${brokUplift}%, cost ${costAdj >= 0 ? "+" : ""}${costAdj}%)` : `${PLAN_FY} · one-click board-approval deck from the AOP & financials`} />
       <BoardPackClient deck={deck} />
     </>
   );

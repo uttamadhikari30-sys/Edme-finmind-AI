@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 /* ============================================================================
@@ -92,6 +93,11 @@ export default function AopPresentationClient({
             className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy disabled:opacity-40 transition">
             Reset to plan
           </button>
+          <Link
+            href={`/aop-board-pack?scenario=${scenario}&brokUplift=${brokUplift}&costAdj=${costAdj}`}
+            className="px-3 py-1.5 rounded-lg bg-edred text-white text-[11.5px] font-semibold hover:bg-edred-600 transition inline-flex items-center gap-1.5">
+            ⬇ Export board pack
+          </Link>
         </div>
       </div>
 
