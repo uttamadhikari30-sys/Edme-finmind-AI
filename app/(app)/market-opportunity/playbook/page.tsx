@@ -11,7 +11,7 @@ export default async function DistributionPlaybookPage() {
     <>
       <PageHeader
         title="Go-to-Market Playbook"
-        subtitle="Which markets to hit, what each costs to get in, and the P&L — opportunities, distribution value, business model, financials & specialty lines"
+        subtitle="Which markets to hit, what each costs to get in, and the P&L — opportunities, why these markets, target market, business model, financials & specialty lines"
       />
       <AiDistributorsClient />
       <div className="mt-4">
@@ -21,9 +21,9 @@ export default async function DistributionPlaybookPage() {
           title="🤖 FINMIND Distribution Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
-            focus: "AI-led dealer distribution + specialty lines — value to a dealership, pricing model (share of premium / per policy / subscription), three-year financials and specialty pipeline",
+            focus: "entering 19 new insurance markets (creator economy, gig, EV & solar, SME-embedded, cyber, parametric agri, specialty & white-space lines) via three go-to-market motions — embedded, aggregator-led and reinsurer-backed programmes",
             regulatory: "IRDAI commission-cap proposals push cost-efficient, tech-led distribution",
-            note: "Planning figures from the dealer business plan; illustrative, not a forecast.",
+            note: "Planning figures modeled at a ~7% capture of each market's pool; illustrative, not a forecast.",
           }}
         />
       </div>

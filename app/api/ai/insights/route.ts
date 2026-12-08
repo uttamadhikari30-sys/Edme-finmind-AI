@@ -132,8 +132,9 @@ const FALLBACK_INSIGHTS: Record<string, any[]> = {
   ],
   "distribution-playbook": [
     { icon: "🎯", tone: "opportunity", title: "Hit the fastest-payback markets first", body: "Rank markets by payback on the cost-to-hit — Distributor-AI, SME embedded and EV/solar recover entry cost quickest." },
-    { icon: "💰", tone: "cash", title: "Per-policy pricing wins", body: "The per-policy model modeled the best year-3 operating profit — default to it for the dealer play." },
+    { icon: "💰", tone: "cash", title: "Embedded is the biggest motion", body: "Point-of-need embedded placement carries the most markets and income — lead with it, then layer aggregator-led and programme lines." },
     { icon: "⚠️", tone: "warn", title: "Caps favour tech-led distribution", body: "IRDAI commission caps crush high-cost channels — lowest cost-to-serve per policy is the durable edge." },
+    { icon: "🛡", tone: "protective", title: "Programme lines need capacity first", body: "Specialty and white-space lines (space, green hydrogen, drone) each need reinsurer capacity and IRDAI approval before distribution." },
   ],
 };
 
