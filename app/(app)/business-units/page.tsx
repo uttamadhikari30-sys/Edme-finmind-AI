@@ -19,13 +19,19 @@ export default async function BusinessUnitsPage() {
   const isAdmin = ["owner", "cfo"].includes(membership.role);
   const orgId = membership.org_id;
 
-  const [{ data: bus }, { data: members }] = await Promise.all([
+  const [{ data: bus }, { data: members }, { data: companies }] = await Promise.all([
     supabase
       .from("business_units")
-      .select("id, code, name, description, manager_user_id, is_active")
+      .select("id, code, name, description, manager_user_id, is_active, company_id")
       .eq("org_id", orgId)
       .order("code"),
     supabase.from("v_org_members_with_email").select("user_id, full_name, email, role"),
+    supabase
+      .from("companies")
+      .select("id, name, short_code, is_active")
+      .eq("org_id", orgId)
+      .eq("is_active", true)
+      .order("sort_order"),
   ]);
 
   return (
@@ -43,6 +49,7 @@ export default async function BusinessUnitsPage() {
         isAdmin={isAdmin}
         verticals={(bus as any[]) ?? []}
         members={(members as any[]) ?? []}
+        companies={(companies as any[]) ?? []}
       />
     </>
   );

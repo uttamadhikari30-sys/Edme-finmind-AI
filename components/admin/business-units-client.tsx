@@ -12,6 +12,7 @@ type Vertical = {
   description: string | null;
   manager_user_id: string | null;
   is_active: boolean;
+  company_id: string | null;
 };
 
 type Member = {
@@ -21,26 +22,37 @@ type Member = {
   role: string;
 };
 
+type Company = {
+  id: string;
+  name: string;
+  short_code: string | null;
+  is_active: boolean;
+};
+
 export default function BusinessUnitsClient({
   orgId,
   isAdmin,
   verticals,
   members,
+  companies,
 }: {
   orgId: string;
   isAdmin: boolean;
   verticals: Vertical[];
   members: Member[];
+  companies: Company[];
 }) {
   const router = useRouter();
   const supabase = createClient();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Vertical | null>(null);
+  const defaultCompanyId = companies[0]?.id ?? "";
   const [form, setForm] = useState({
     code: "",
     name: "",
     description: "",
     manager_user_id: "",
+    company_id: defaultCompanyId,
     is_active: true,
   });
   const [busy, setBusy] = useState(false);
@@ -48,7 +60,7 @@ export default function BusinessUnitsClient({
 
   function startCreate() {
     setEditing(null);
-    setForm({ code: nextCode(), name: "", description: "", manager_user_id: "", is_active: true });
+    setForm({ code: nextCode(), name: "", description: "", manager_user_id: "", company_id: defaultCompanyId, is_active: true });
     setShowForm(true);
     setErr(null);
   }
@@ -60,6 +72,7 @@ export default function BusinessUnitsClient({
       name: v.name,
       description: v.description ?? "",
       manager_user_id: v.manager_user_id ?? "",
+      company_id: v.company_id ?? defaultCompanyId,
       is_active: v.is_active,
     });
     setShowForm(true);
@@ -90,6 +103,7 @@ export default function BusinessUnitsClient({
       name: form.name.trim(),
       description: form.description.trim() || null,
       manager_user_id: form.manager_user_id || null,
+      company_id: form.company_id || null,
       is_active: form.is_active,
     };
 
@@ -163,7 +177,7 @@ export default function BusinessUnitsClient({
         />
         {showForm && isAdmin && (
           <CardBody className="border-b border-[var(--border-2)]">
-            <form onSubmit={save} className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+            <form onSubmit={save} className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
               <Field label="Code">
                 <input
                   value={form.code}
@@ -204,6 +218,20 @@ export default function BusinessUnitsClient({
                   ))}
                 </select>
               </Field>
+              <Field label="Company">
+                <select
+                  value={form.company_id}
+                  onChange={(e) => setForm({ ...form, company_id: e.target.value })}
+                  className={inp}
+                >
+                  <option value="">— None —</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.short_code ? `${c.short_code} · ${c.name}` : c.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
               <button
                 type="submit"
                 disabled={busy}
@@ -212,7 +240,7 @@ export default function BusinessUnitsClient({
                 {busy ? "Saving…" : editing ? "Update" : "Create"}
               </button>
               {err && (
-                <div className="md:col-span-5 text-[11.5px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
+                <div className="md:col-span-6 text-[11.5px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
                   {err}
                 </div>
               )}
@@ -227,6 +255,7 @@ export default function BusinessUnitsClient({
                   <th>Code</th>
                   <th>Vertical / BH Name</th>
                   <th>Description</th>
+                  <th>Company</th>
                   <th>Manager</th>
                   <th>Status</th>
                   {isAdmin && <th colSpan={3}>Actions</th>}
@@ -235,6 +264,7 @@ export default function BusinessUnitsClient({
               <tbody>
                 {verticals.map((v) => {
                   const manager = members.find((m) => m.user_id === v.manager_user_id);
+                  const company = companies.find((c) => c.id === v.company_id);
                   return (
                     <tr key={v.id}>
                       <td>
@@ -242,6 +272,13 @@ export default function BusinessUnitsClient({
                       </td>
                       <td className="font-semibold">{v.name}</td>
                       <td className="text-ink-muted text-[11.5px]">{v.description ?? "—"}</td>
+                      <td className="text-ink-muted text-[11.5px]">
+                        {company ? (
+                          <span className="pill pill-navy">{company.short_code ?? company.name}</span>
+                        ) : (
+                          <span className="text-ink-subtle">—</span>
+                        )}
+                      </td>
                       <td className="text-ink-muted">
                         {manager ? (
                           <span>
