@@ -5,11 +5,13 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 import TierRulesEditor, { type Tier as DbTier } from "@/components/vpb/tier-rules-editor";
+import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 
 type Vertical = {
   id: string;
   code: string;
   name: string;
+  company_id?: string | null;
   headName: string;
   revenue: number;
   expense: number;
@@ -21,12 +23,14 @@ type Tab = "calculator" | "mom" | "tier-rules" | "fy-projection";
 const VPB_POOL_PCT = 4.2 / 100;
 
 export default function VPBClient({
-  verticals,
+  verticals: allVerticals,
+  companies = [],
   orgId,
   tiers,
   canEditTiers,
 }: {
   verticals: Vertical[];
+  companies?: FilterCompany[];
   orgId: string;
   tiers: DbTier[];
   canEditTiers: boolean;
@@ -34,6 +38,9 @@ export default function VPBClient({
   const currency = useCurrency();
   const tableRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>("calculator");
+  const [company, setCompany] = useState<string>("");
+
+  const verticals = company ? allVerticals.filter((v) => v.company_id === company) : allVerticals;
 
   const activeTiers = (tiers ?? []).filter((t) => t.is_active).sort((a, b) => a.priority - b.priority);
 
@@ -84,6 +91,16 @@ export default function VPBClient({
 
   return (
     <div className="space-y-4">
+      {companies.length > 0 && (
+        <CompanyVerticalFilter
+          companies={companies}
+          verticals={allVerticals}
+          company={company}
+          onCompanyChange={setCompany}
+          showVertical={false}
+        />
+      )}
+
       {/* 3 KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <KpiTile

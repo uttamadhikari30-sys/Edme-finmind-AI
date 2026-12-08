@@ -1,14 +1,16 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
+import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 
 type Vertical = {
   id: string;
   code: string;
   name: string;
+  company_id?: string | null;
   headName: string;
   hc: number;
   revenue: number;
@@ -31,14 +33,19 @@ function statusFromPct(pct: number) {
 }
 
 export default function VerticalMatrixClient({
-  verticals,
+  verticals: allVerticals,
+  companies = [],
   currentPeriodLabel,
 }: {
   verticals: Vertical[];
+  companies?: FilterCompany[];
   currentPeriodLabel: string;
 }) {
   const currency = useCurrency();
   const tableRef = useRef<HTMLDivElement>(null);
+  const [company, setCompany] = useState<string>("");
+
+  const verticals = company ? allVerticals.filter((v) => v.company_id === company) : allVerticals;
 
   const totalRev = verticals.reduce((s, v) => s + v.revenue, 0);
   const totalRevAOP = verticals.reduce((s, v) => s + v.revAOP, 0);
@@ -50,6 +57,16 @@ export default function VerticalMatrixClient({
 
   return (
     <div className="space-y-4">
+      {companies.length > 0 && (
+        <CompanyVerticalFilter
+          companies={companies}
+          verticals={allVerticals}
+          company={company}
+          onCompanyChange={setCompany}
+          showVertical={false}
+        />
+      )}
+
       {/* Top KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <KpiTile

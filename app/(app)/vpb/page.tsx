@@ -19,10 +19,10 @@ export default async function VPBPage() {
   const orgId = membership.org_id;
   const canEditTiers = ["owner", "cfo"].includes(membership.role);
 
-  const [{ data: bus }, { data: members }, { data: budgets }, { data: tiers }] = await Promise.all([
+  const [{ data: bus }, { data: members }, { data: budgets }, { data: tiers }, { data: companiesList }] = await Promise.all([
     supabase
       .from("business_units")
-      .select("id, code, name, manager_user_id")
+      .select("id, code, name, manager_user_id, company_id")
       .eq("org_id", orgId)
       .order("code"),
     supabase
@@ -34,6 +34,12 @@ export default async function VPBPage() {
       .select("id, label, min_pct, max_pct, vpb_pct, tone, priority, is_active")
       .eq("org_id", orgId)
       .order("priority"),
+    supabase
+      .from("companies")
+      .select("id, name, short_code, is_active, sort_order")
+      .eq("org_id", orgId)
+      .eq("is_active", true)
+      .order("sort_order"),
   ]);
 
   // Aggregate revenue / expense per BU from posted JEs
@@ -81,6 +87,7 @@ export default async function VPBPage() {
       id: b.id,
       code: b.code,
       name: b.name,
+      company_id: b.company_id ?? null,
       headName: manager?.full_name ?? `${b.name} Lead`,
       ...v,
     };
@@ -94,6 +101,7 @@ export default async function VPBPage() {
       />
       <VPBClient
         verticals={verticals}
+        companies={(companiesList as any[]) ?? []}
         orgId={orgId}
         tiers={(tiers as any[]) ?? []}
         canEditTiers={canEditTiers}

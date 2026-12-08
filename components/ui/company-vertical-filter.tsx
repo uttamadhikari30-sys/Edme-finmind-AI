@@ -18,23 +18,25 @@ export type FilterVertical = { id: string; code: string; name: string; company_i
 export default function CompanyVerticalFilter({
   companies,
   verticals,
-  value,
+  value = "",
   company,
   onChange,
   onCompanyChange,
   consolidatedLabel = "All verticals",
   disabled = false,
   compact = false,
+  showVertical = true,
 }: {
   companies: FilterCompany[];
   verticals: FilterVertical[];
-  value: string; // selected vertical id, "" = all
+  value?: string; // selected vertical id, "" = all
   company: string; // selected company id, "" = Edme Platform (all)
-  onChange: (verticalId: string) => void;
+  onChange?: (verticalId: string) => void;
   onCompanyChange: (companyId: string) => void;
   consolidatedLabel?: string;
   disabled?: boolean;
   compact?: boolean;
+  showVertical?: boolean;
 }) {
   const shownVerticals = useMemo(
     () => verticals.filter((v) => !company || v.company_id === company),
@@ -47,7 +49,7 @@ export default function CompanyVerticalFilter({
   function pickCompany(next: string) {
     onCompanyChange(next);
     // If the currently selected vertical no longer belongs to this company, reset it.
-    if (value) {
+    if (value && onChange) {
       const stillValid = verticals.some((v) => v.id === value && (!next || v.company_id === next));
       if (!stillValid) onChange("");
     }
@@ -82,17 +84,19 @@ export default function CompanyVerticalFilter({
       </div>
 
       {/* Vertical dropdown */}
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card">
-        <span className="text-[10px] uppercase tracking-wider text-ink-subtle font-bold">Vertical</span>
-        <select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className={sel}>
-          <option value="">{consolidatedLabel}</option>
-          {shownVerticals.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.code} · {v.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      {showVertical && (
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card">
+          <span className="text-[10px] uppercase tracking-wider text-ink-subtle font-bold">Vertical</span>
+          <select value={value} onChange={(e) => onChange?.(e.target.value)} disabled={disabled} className={sel}>
+            <option value="">{consolidatedLabel}</option>
+            {shownVerticals.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.code} · {v.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </div>
   );
 }

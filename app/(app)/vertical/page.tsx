@@ -35,15 +35,21 @@ export default async function VerticalPage() {
     scopeBuId = (myBu as any)?.id ?? null;
   }
 
-  const [{ data: bus }, { data: members }] = await Promise.all([
+  const [{ data: bus }, { data: members }, { data: companiesList }] = await Promise.all([
     supabase
       .from("business_units")
-      .select("id, code, name, manager_user_id")
+      .select("id, code, name, manager_user_id, company_id")
       .eq("org_id", orgId)
       .order("code"),
     supabase
       .from("v_org_members_with_email")
       .select("user_id, full_name, email, role"),
+    supabase
+      .from("companies")
+      .select("id, name, short_code, is_active, sort_order")
+      .eq("org_id", orgId)
+      .eq("is_active", true)
+      .order("sort_order"),
   ]);
 
   // Posted JE lines bucketed by BU + account_type
@@ -111,6 +117,7 @@ export default async function VerticalPage() {
       id: b.id,
       code: b.code,
       name: b.name,
+      company_id: b.company_id ?? null,
       headName: manager?.full_name ?? `${b.name} Lead`,
       hc: 0, // headcount per vertical — placeholder until we track it
       ...v,
@@ -131,6 +138,7 @@ export default async function VerticalPage() {
       />
       <VerticalMatrixClient
         verticals={shownVerticals}
+        companies={(companiesList as any[]) ?? []}
         currentPeriodLabel={currentPeriod?.period_label ?? "—"}
       />
 
