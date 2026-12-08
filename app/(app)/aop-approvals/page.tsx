@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import AopApprovalsClient, { type ApprovalRow } from "@/components/aop/aop-approvals-client";
+import { fetchAopDetails } from "@/lib/aop-details";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,8 @@ export default async function AopApprovalsPage() {
     };
   }
 
+  const details = await fetchAopDetails(supabase, orgId, PLAN_FY);
+
   const byBu = new Map<string, any>();
   (subs ?? []).forEach((s: any) => byBu.set(s.business_unit_id, s));
 
@@ -93,6 +96,7 @@ export default async function AopApprovalsPage() {
       <AopApprovalsClient
         fiscalYear={PLAN_FY}
         rows={rows}
+        details={details}
         isFinance={isFinance}
         isBoard={isBoard}
         cycle={cycle}

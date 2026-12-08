@@ -2,9 +2,11 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Card, CardBody } from "@/components/ui/card";
 import FreezeControl from "@/components/aop/freeze-control";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import AopBoardTable from "@/components/aop/aop-board-table";
+import { fetchAopDetails } from "@/lib/aop-details";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +58,8 @@ export default async function AopBoardPage() {
     .select("business_unit_id, brokerage_amt")
     .eq("org_id", orgId)
     .eq("fiscal_year", BASIS_FY);
+
+  const details = await fetchAopDetails(supabase, orgId, PLAN_FY);
 
   const { data: ver } = await supabase
     .from("aop_versions")
@@ -128,55 +132,7 @@ export default async function AopBoardPage() {
         <Stat label="Margin" value={`${totMargin.toFixed(1)}%`} tone={totMargin >= 0 ? "navy" : "red"} />
       </div>
 
-      <Card>
-        <CardHeader title="AOP by Vertical" tag={{ label: `${rows.length} verticals`, tone: "navy" }} />
-        <CardBody className="p-0">
-          <table className="fm-table">
-            <thead>
-              <tr>
-                <th>Vertical</th>
-                <th className="r">Committed Brokerage</th>
-                <th className="r">BH Cost</th>
-                <th className="r">Overhead</th>
-                <th className="r">AOP Profit</th>
-                <th className="r">Margin</th>
-                <th className="r">Growth vs {BASIS_FY}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="font-semibold">{r.name}</td>
-                  <td className="r font-semibold text-edgreen">{L(r.cb)}</td>
-                  <td className="r text-ink-subtle">{L(r.pc)}</td>
-                  <td className="r text-ink-subtle">{L(r.dc)}</td>
-                  <td className={`r font-semibold ${r.profit >= 0 ? "text-navy" : "text-edred"}`}>{L(r.profit)}</td>
-                  <td className="r">{r.margin.toFixed(1)}%</td>
-                  <td className={`r font-semibold ${r.growth >= 0 ? "text-edgreen" : "text-edred"}`}>
-                    {r.growth >= 0 ? "+" : ""}{r.growth.toFixed(1)}%
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
-                <tr><td colSpan={7} className="text-center text-ink-subtle py-6">No AOP data yet.</td></tr>
-              )}
-            </tbody>
-            {rows.length > 0 && (
-              <tfoot>
-                <tr className="font-bold border-t-2 border-[var(--border)]">
-                  <td>Company Total</td>
-                  <td className="r text-edgreen">{L(tot.cb)}</td>
-                  <td className="r">{L(tot.pc)}</td>
-                  <td className="r">{L(tot.dc)}</td>
-                  <td className={`r ${tot.profit >= 0 ? "text-navy" : "text-edred"}`}>{L(tot.profit)}</td>
-                  <td className="r">{totMargin.toFixed(1)}%</td>
-                  <td className="r"></td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </CardBody>
-      </Card>
+      <AopBoardTable rows={rows} details={details} basisFy={BASIS_FY} />
 
       <div className="mt-4">
         <AIInsightsCard

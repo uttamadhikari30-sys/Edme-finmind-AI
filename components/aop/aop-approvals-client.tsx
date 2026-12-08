@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
+import type { AopDetail } from "@/lib/aop-details";
 
 export type ApprovalStatus =
   | "not_submitted"
@@ -49,12 +51,14 @@ export type Cycle = { opensOn: string; dueOn: string; daysLeft: number; daysPend
 export default function AopApprovalsClient({
   fiscalYear,
   rows,
+  details = {},
   isFinance,
   isBoard,
   cycle,
 }: {
   fiscalYear: string;
   rows: ApprovalRow[];
+  details?: Record<string, AopDetail>;
   isFinance: boolean;
   isBoard: boolean;
   cycle: Cycle | null;
@@ -64,6 +68,8 @@ export default function AopApprovalsClient({
   const [msg, setMsg] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [ohDraft, setOhDraft] = useState<Record<string, number>>({});
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openRow = rows.find((r) => r.bu_id === openId) ?? null;
 
   const totals = useMemo(() => {
     const t = { committed: 0, overhead: 0, estimated: 0, operating: 0 };
@@ -206,7 +212,15 @@ export default function AopApprovalsClient({
                   return (
                     <tr key={r.bu_id}>
                       <td className="font-semibold whitespace-nowrap">
-                        <span className="pill pill-navy">{r.code}</span> {r.name}
+                        <button
+                          type="button"
+                          onClick={() => setOpenId(r.bu_id)}
+                          className="inline-flex items-center gap-1.5 text-left hover:underline underline-offset-2"
+                          title="View customer, cost & P&L detail"
+                        >
+                          <span className="pill pill-navy">{r.code}</span>
+                          <span className="text-navy">{r.name}</span>
+                        </button>
                       </td>
                       <td><span className={`pill ${pill.cls}`}>{pill.label}</span></td>
                       <td>
@@ -280,10 +294,20 @@ export default function AopApprovalsClient({
       <p className="text-[11px] text-ink-muted">
         Flow per vertical: the Business Head <b>submits</b> → Finance posts <b>mid &amp; support</b> cost (Est. Profit updates) →
         CEO/CFO <b>approve</b> or <b>request changes</b> (which unlocks the BH to edit and resubmit). Approve needs Finance's cost posted first.
+        Click any vertical name for its customer, cost &amp; P&amp;L detail.
       </p>
+
+      <AopVerticalDetail
+        title={openRow ? `${openRow.code} · ${openRow.name}` : ""}
+        subtitle="AOP Approvals · FY 2027-28"
+        detail={openId ? details[openId] ?? EMPTY : null}
+        onClose={() => setOpenId(null)}
+      />
     </div>
   );
 }
+
+const EMPTY: AopDetail = { customers: [], costs: [], brokerage: 0, ownCost: 0, overhead: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "gold" | "red" }) {
   const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
