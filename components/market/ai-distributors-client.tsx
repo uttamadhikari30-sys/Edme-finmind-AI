@@ -59,9 +59,9 @@ export default function AiDistributorsClient() {
 
 // Target capture of each market's addressable pool, by ambition.
 const CAPTURE: { key: string; label: string; share: number }[] = [
-  { key: "cons", label: "Conservative · 2%", share: 0.02 },
-  { key: "base", label: "Base · 4%", share: 0.04 },
-  { key: "aggr", label: "Aggressive · 8%", share: 0.08 },
+  { key: "cons", label: "Conservative · 4%", share: 0.04 },
+  { key: "mod", label: "Moderate · 7%", share: 0.07 },
+  { key: "aggr", label: "Aggressive · 10%", share: 0.1 },
 ];
 
 type OppRow = {
@@ -86,13 +86,21 @@ function oppEconomics(seg: Segment, share: number): OppRow {
 }
 
 function MarketOpportunitiesTab() {
-  const [captureKey, setCaptureKey] = useState("base");
+  const [captureKey, setCaptureKey] = useState("mod");
+  const [customPct, setCustomPct] = useState(""); // manual capture %, overrides preset when set
   const [whiteOnly, setWhiteOnly] = useState(false);
-  const share = CAPTURE.find((c) => c.key === captureKey)?.share ?? 0.04;
+  const customShare = customPct !== "" && !isNaN(Number(customPct)) ? Number(customPct) / 100 : null;
+  const share = customShare ?? (CAPTURE.find((c) => c.key === captureKey)?.share ?? 0.07);
 
   const { rows, tot } = useMemo(() => {
     const all = SEGMENTS.filter((s) => (whiteOnly ? s.white : true)).map((s) => oppEconomics(s, share));
-    all.sort((a, b) => a.paybackMo - b.paybackMo); // fastest to pay back first
+    // Stable order by addressable pool (market size) so switching capture never
+    // reshuffles the rows; payback ranking is shown as a badge instead.
+    all.sort((a, b) => b.seg.pool - a.seg.pool);
+    const paybackRank = new Map(
+      [...all].sort((a, b) => a.paybackMo - b.paybackMo).map((r, i) => [r.seg.name, i])
+    );
+    all.forEach((r) => ((r as any).rank = paybackRank.get(r.seg.name) ?? 99));
     const tot = all.reduce(
       (a, r) => ({
         pool: a.pool + r.seg.pool, revenue: a.revenue + r.revenue, cost: a.cost + r.cost,
@@ -122,11 +130,20 @@ function MarketOpportunitiesTab() {
           <span className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Capture</span>
           <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] font-semibold">
             {CAPTURE.map((c) => (
-              <button key={c.key} onClick={() => setCaptureKey(c.key)}
-                className={`px-2.5 py-1 transition ${captureKey === c.key ? "bg-navy text-white" : "bg-card text-ink-muted hover:text-navy"}`}>
+              <button key={c.key} onClick={() => { setCaptureKey(c.key); setCustomPct(""); }}
+                className={`px-2.5 py-1 transition ${customShare === null && captureKey === c.key ? "bg-navy text-white" : "bg-card text-ink-muted hover:text-navy"}`}>
                 {c.label}
               </button>
             ))}
+          </div>
+          <div className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${customShare !== null ? "border-navy bg-navy/[0.06]" : "border-[var(--border)]"}`}>
+            <input
+              type="number" min={0} max={100} step={0.5} value={customPct}
+              onChange={(e) => setCustomPct(e.target.value)}
+              placeholder="manual"
+              className="w-[56px] bg-transparent outline-none text-navy placeholder:text-ink-subtle placeholder:font-normal"
+            />
+            <span className="text-ink-subtle">%</span>
           </div>
         </div>
         <label className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted cursor-pointer">
@@ -161,11 +178,11 @@ function MarketOpportunitiesTab() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
+              {rows.map((r) => (
                 <tr key={r.seg.name} className="border-t border-[var(--border-2)] hover:bg-navy/[0.025]">
                   <td className="py-2.5 px-3">
                     <div className="flex items-center gap-1.5">
-                      {i < 3 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-edgreen/15 text-edgreen">#{i + 1} to profit</span>}
+                      {(r as any).rank < 3 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-edgreen/15 text-edgreen">#{(r as any).rank + 1} to profit</span>}
                       <span className="font-semibold text-ink">{r.seg.name}</span>
                       {r.seg.white && <span className="text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
                     </div>

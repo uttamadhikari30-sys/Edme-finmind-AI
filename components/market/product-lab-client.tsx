@@ -311,6 +311,66 @@ const VIRAL: ViralProduct[] = [
     uw: { perils: "Income loss from a disputed platform rating drop or suspension", trigger: "Suspension / rating action under a disputed or fraudulent review, with appeal filed", exclusions: "Genuine-cause suspensions, policy violations, fraud by the worker, voluntary breaks", data: "Platform profile status, appeal reference, review metadata", capacity: "Fixed-benefit treaty; day cap + waiting period" },
     calc: { siLabel: "Daily bridge benefit", siUnit: "₹/day", min: 300, max: 5000, step: 100, defaultSI: 1000, baseRatePct: 6, expectedLossRatio: 60, tiers: [{ label: "Multi-platform", mult: 0.8 }, { label: "Single platform", mult: 1.1 }, { label: "New / low-rating", mult: 1.4 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }], payoutLabel: "Benefit per suspension day", payoutPctOfSI: 100 },
   },
+  {
+    icon: "🌫️", name: "AQI Shield", hook: "“The air turned toxic — the purifier and the clinic were already paid for.”",
+    how: "Parametric air-quality cover: if your city's AQI stays in the hazardous band beyond a trigger number of days, it auto-pays toward air purifiers, medication and, at extremes, relocation for respiratory-vulnerable members.",
+    target: "Senior & Elder Care / Family", first: "First consumer parametric cover indexed to sustained hazardous air quality.",
+    structure: "Parametric health-shield · city AQI index · tiered day trigger",
+    steps: [
+      "Family enrols vulnerable members and sets a benefit and home pin-code.",
+      "A hazardous-AQI threshold (e.g. AQI > 400) and a day-count trigger are set for the season.",
+      "The city AQI index is read daily from the reference monitoring grid.",
+      "Once hazardous days cross the trigger, the benefit auto-credits — no claim form.",
+      "A seasonal cap limits aggregate payouts; station outages fall back to the grid.",
+    ],
+    uw: { perils: "Health & protection costs from sustained hazardous air quality", trigger: "City AQI above the hazardous threshold for the agreed number of days", exclusions: "Opted-out AC-only households, days below threshold, station-outage days (grid fallback)", data: "CPCB / licensed AQI monitoring grid", capacity: "Aggregate-capped parametric treaty; seasonal day limit" },
+    calc: { siLabel: "Seasonal benefit", siUnit: "₹", min: 10000, max: 300000, step: 10000, defaultSI: 50000, baseRatePct: 7, expectedLossRatio: 60, tiers: [{ label: "Clean-air city", mult: 0.6 }, { label: "Moderate-AQI city", mult: 1.0 }, { label: "Severe-AQI metro", mult: 1.7 }], periods: [{ label: "Winter season (120d)", factor: 1 }, { label: "Peak smog (60d)", factor: 0.65 }], payoutLabel: "Benefit once the day trigger is crossed", payoutPctOfSI: 100 },
+  },
+  {
+    icon: "🌱", name: "Fertility Forward", hook: "“The cycle didn't work — but the next one was already funded.”",
+    how: "A fixed-benefit cover for assisted fertility: on a medically confirmed failed IVF/IUI cycle, it pays a set benefit toward the next attempt — removing the all-or-nothing cost cliff.",
+    target: "Women & Femtech Health", first: "World-first per-cycle failure benefit for assisted fertility in India.",
+    structure: "Fixed-benefit health cover · per-cycle failure trigger · lump-sum",
+    steps: [
+      "Member enrols before treatment and selects the per-cycle benefit, after a waiting period.",
+      "Each insured cycle is registered with the treating clinic.",
+      "A medically confirmed cycle failure (no clinical pregnancy) opens a claim.",
+      "The clinic record validates it; the fixed benefit pays toward the next cycle.",
+      "A cycle cap and waiting period control anti-selection; a success ends the cover.",
+    ],
+    uw: { perils: "Financial loss on a failed assisted-fertility cycle", trigger: "Clinically confirmed unsuccessful IVF/IUI cycle at a registered clinic", exclusions: "Pre-enrolment ongoing cycles, non-registered clinics, elective discontinuation", data: "ART clinic cycle records, registry reference", capacity: "Fixed-benefit treaty; cycle cap + waiting period" },
+    calc: { siLabel: "Benefit per failed cycle", siUnit: "₹", min: 50000, max: 500000, step: 25000, defaultSI: 150000, baseRatePct: 12, expectedLossRatio: 65, tiers: [{ label: "Under 32", mult: 0.8 }, { label: "32–37", mult: 1.1 }, { label: "38+", mult: 1.5 }], periods: [{ label: "3-cycle plan", factor: 1 }, { label: "Single cycle", factor: 0.4 }], payoutLabel: "Benefit on each failed cycle", payoutPctOfSI: 100 },
+  },
+  {
+    icon: "🌾", name: "Harvest Price Guard", hook: "“Prices crashed at harvest — the floor held.”",
+    how: "Parametric price cover for farmers: if the mandi price of the insured crop at harvest falls below an agreed floor, it auto-pays the shortfall per quintal — no yield survey.",
+    target: "Climate & Parametric Agri", first: "First consumer-grade parametric price-floor cover tied to live mandi indices.",
+    structure: "Parametric price-floor · mandi index · per-quintal shortfall",
+    steps: [
+      "Farmer picks the crop, quintals and the harvest-window mandi, and sets a price floor.",
+      "The floor is priced against the historical mandi-index volatility.",
+      "At harvest the reference mandi price is read from the published index.",
+      "If it closes below the floor, the per-quintal shortfall auto-credits — no survey.",
+      "Basis risk is managed via mandi selection; the floor is disclosed up front.",
+    ],
+    uw: { perils: "Income loss from a harvest-time crop price crash", trigger: "Reference mandi price below the agreed floor in the harvest window", exclusions: "Quality rejection, off-index mandis, post-harvest storage losses", data: "Agmarknet / licensed mandi price index", capacity: "Parametric price treaty; basis risk via mandi mapping" },
+    calc: { siLabel: "Cover (floor × quintals)", siUnit: "₹", min: 20000, max: 1000000, step: 20000, defaultSI: 200000, baseRatePct: 10, expectedLossRatio: 65, tiers: [{ label: "Stable-price crop", mult: 0.7 }, { label: "Normal", mult: 1.0 }, { label: "Volatile crop", mult: 1.6 }], periods: [{ label: "One harvest", factor: 1 }, { label: "Two seasons", factor: 1.7 }], payoutLabel: "Shortfall paid if below the floor", payoutPctOfSI: 100 },
+  },
+  {
+    icon: "🍷", name: "Vault & Vino", hook: "“The cellar failed overnight — the collection was covered to the bottle.”",
+    how: "Premium cover for fine wine, art and collectibles with IoT-monitored storage: an auto-logged temperature/humidity breach, theft or transit damage pays against an agreed valuation — concierge-handled.",
+    target: "Retail / HNW", first: "First IoT-parametric collectibles cover for Indian HNW collectors.",
+    structure: "Agreed-value indemnity · IoT environment trigger · concierge claims",
+    steps: [
+      "Collector schedules the collection at agreed valuations and fits the IoT storage sensor.",
+      "Safe temperature/humidity bands and transit-cover terms are set.",
+      "An auto-logged environmental breach, theft or transit damage opens a claim.",
+      "Sensor logs and a valuer validate it; agreed-value indemnity pays, concierge-handled.",
+      "Periodic re-valuation keeps the schedule current; under-maintained storage is excluded.",
+    ],
+    uw: { perils: "Loss/damage to insured collectibles from environment breach, theft or transit", trigger: "IoT-logged out-of-band storage event, theft report or transit damage", exclusions: "Gradual wear, undocumented items, sensor tampering, unscheduled pieces", data: "IoT storage telemetry, valuation certificates, security logs", capacity: "Specialty fine-art treaty; agreed-value schedule" },
+    calc: { siLabel: "Agreed collection value", siUnit: "₹", min: 500000, max: 50000000, step: 500000, defaultSI: 5000000, baseRatePct: 1.5, expectedLossRatio: 45, tiers: [{ label: "Home cellar / display", mult: 1.0 }, { label: "Shared storage", mult: 0.85 }, { label: "Frequent transit", mult: 1.4 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }], payoutLabel: "Agreed-value indemnity on a valid loss", payoutPctOfSI: 100 },
+  },
 ];
 
 /* How each cover reaches people — distribution channel, embedding partner and the
@@ -335,6 +395,10 @@ const GTM: Record<string, { reach: string; partner: string; loop: string }> = {
   "Cold-Chain Keeper": { reach: "Bundled with the IoT sensor via distributors", partner: "IoT sensor makers, pharma & FMCG distributors", loop: "Vendor clusters that saw spoilage paid" },
   "NICU Nights": { reach: "Sold via maternity hospitals & parenting apps", partner: "Maternity chains, parenting apps, gynae networks", loop: "New-parent communities & hospital referrals" },
   "Gig-Rating Rescue": { reach: "Platform / union-sponsored worker enrolment", partner: "Gig platforms, driver & rider unions", loop: "Worker groups sharing “bridge paid during appeal”" },
+  "AQI Shield": { reach: "Sold via family-health & air-purifier apps at smog season", partner: "Air-purifier brands, health apps, RWAs", loop: "Family groups sharing “the clinic was already paid”" },
+  "Fertility Forward": { reach: "Offered via fertility clinics & femtech apps at consultation", partner: "ART clinic chains, femtech apps, gynae networks", loop: "Support communities sharing “the next cycle was funded”" },
+  "Harvest Price Guard": { reach: "Sold via FPOs, agri-input dealers & agri-fintech apps", partner: "FPOs, input dealers, agri-fintech, mandis", loop: "Village & FPO word-of-mouth after a floor pays out" },
+  "Vault & Vino": { reach: "Offered via private banks, auction houses & storage vaults", partner: "Private banks, auction houses, IoT vault providers", loop: "Collector-circle referrals after a concierge claim" },
 };
 
 export default function ProductLabClient() {
@@ -402,9 +466,9 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
   const INR = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto" onClick={onClose}>
       <div
-        className="bg-card rounded-[16px] shadow-deep w-full max-w-3xl my-6 overflow-hidden"
+        className="bg-[rgb(var(--surface-rgb))] border border-[var(--border)] rounded-[16px] shadow-deep w-full max-w-3xl my-6 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
