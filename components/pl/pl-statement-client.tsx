@@ -13,12 +13,15 @@ type AmountByPeriod = Record<string, Record<string, number>>;
 
 type Scope = "ftm" | "ytd" | "fy";
 
-// Map account codes → P&L section. Codes 5000–5099 + 5300 = Direct Cost; rest of 5xxx = Overhead.
-function classifyExpense(code: string): "direct" | "overhead" {
+// Map account codes → P&L section for the Contribution Margin ladder.
+//   Direct cost  : 5000–5099 + 5300  → Revenue − Direct = CM1
+//   Mid office   : 5100–5199         → CM1 − Mid Office = CM2
+//   Support/G&A  : everything else   → CM2 − Support = Operating Profit
+function classifyExpense(code: string): "direct" | "mid_office" | "support" {
   const n = parseInt(code, 10);
-  if (n >= 5000 && n <= 5099) return "direct";
-  if (n === 5300) return "direct";
-  return "overhead";
+  if ((n >= 5000 && n <= 5099) || n === 5300) return "direct";
+  if (n >= 5100 && n <= 5199) return "mid_office";
+  return "support";
 }
 
 export default function PLStatementClient({
@@ -82,8 +85,11 @@ export default function PLStatementClient({
   const directCostAccounts = accounts.filter(
     (a) => a.account_type === "expense" && classifyExpense(a.account_code) === "direct"
   );
-  const overheadAccounts = accounts.filter(
-    (a) => a.account_type === "expense" && classifyExpense(a.account_code) === "overhead"
+  const midOfficeAccounts = accounts.filter(
+    (a) => a.account_type === "expense" && classifyExpense(a.account_code) === "mid_office"
+  );
+  const supportAccounts = accounts.filter(
+    (a) => a.account_type === "expense" && classifyExpense(a.account_code) === "support"
   );
 
   // For each account: actual, aop, var, prior year (placeholder), LE
@@ -107,7 +113,8 @@ export default function PLStatementClient({
 
   const revRows = revenueAccounts.map((a) => buildRow(a));
   const directRows = directCostAccounts.map((a) => buildRow(a, true));
-  const overheadRows = overheadAccounts.map((a) => buildRow(a, true));
+  const midOfficeRows = midOfficeAccounts.map((a) => buildRow(a, true));
+  const supportRows = supportAccounts.map((a) => buildRow(a, true));
 
   const sumRows = (rows: Row[], k: keyof Row): number =>
     rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
@@ -122,30 +129,43 @@ export default function PLStatementClient({
   const totalDirectPY = sumRows(directRows, "py");
   const totalDirectLE = sumRows(directRows, "le");
 
-  const totalOverhead = sumRows(overheadRows, "actual");
-  const totalOverheadAOP = sumRows(overheadRows, "aop");
-  const totalOverheadPY = sumRows(overheadRows, "py");
-  const totalOverheadLE = sumRows(overheadRows, "le");
+  const totalMid = sumRows(midOfficeRows, "actual");
+  const totalMidAOP = sumRows(midOfficeRows, "aop");
+  const totalMidPY = sumRows(midOfficeRows, "py");
+  const totalMidLE = sumRows(midOfficeRows, "le");
 
-  const grossProfit = totalRev - totalDirect;
-  const grossProfitAOP = totalRevAOP - totalDirectAOP;
-  const grossProfitPY = totalRevPY - totalDirectPY;
-  const grossProfitLE = totalRevLE - totalDirectLE;
+  const totalSupport = sumRows(supportRows, "actual");
+  const totalSupportAOP = sumRows(supportRows, "aop");
+  const totalSupportPY = sumRows(supportRows, "py");
+  const totalSupportLE = sumRows(supportRows, "le");
 
-  const ebitda = grossProfit - totalOverhead;
-  const ebitdaAOP = grossProfitAOP - totalOverheadAOP;
-  const ebitdaPY = grossProfitPY - totalOverheadPY;
-  const ebitdaLE = grossProfitLE - totalOverheadLE;
+  // CM1 = Revenue − Direct cost
+  const cm1 = totalRev - totalDirect;
+  const cm1AOP = totalRevAOP - totalDirectAOP;
+  const cm1PY = totalRevPY - totalDirectPY;
+  const cm1LE = totalRevLE - totalDirectLE;
 
-  const taxEst = ebitda > 0 ? ebitda * 0.25 : 0;
-  const taxEstAOP = ebitdaAOP > 0 ? ebitdaAOP * 0.25 : 0;
-  const taxEstPY = ebitdaPY > 0 ? ebitdaPY * 0.25 : 0;
-  const taxEstLE = ebitdaLE > 0 ? ebitdaLE * 0.25 : 0;
+  // CM2 = CM1 − Mid Office cost
+  const cm2 = cm1 - totalMid;
+  const cm2AOP = cm1AOP - totalMidAOP;
+  const cm2PY = cm1PY - totalMidPY;
+  const cm2LE = cm1LE - totalMidLE;
 
-  const pat = ebitda - taxEst;
-  const patAOP = ebitdaAOP - taxEstAOP;
-  const patPY = ebitdaPY - taxEstPY;
-  const patLE = ebitdaLE - taxEstLE;
+  // Operating Profit = CM2 − Support expenses
+  const opProfit = cm2 - totalSupport;
+  const opProfitAOP = cm2AOP - totalSupportAOP;
+  const opProfitPY = cm2PY - totalSupportPY;
+  const opProfitLE = cm2LE - totalSupportLE;
+
+  const taxEst = opProfit > 0 ? opProfit * 0.25 : 0;
+  const taxEstAOP = opProfitAOP > 0 ? opProfitAOP * 0.25 : 0;
+  const taxEstPY = opProfitPY > 0 ? opProfitPY * 0.25 : 0;
+  const taxEstLE = opProfitLE > 0 ? opProfitLE * 0.25 : 0;
+
+  const pat = opProfit - taxEst;
+  const patAOP = opProfitAOP - taxEstAOP;
+  const patPY = opProfitPY - taxEstPY;
+  const patLE = opProfitLE - taxEstLE;
 
   const aboveAOP = totalRev >= totalRevAOP;
 
@@ -274,17 +294,17 @@ export default function PLStatementClient({
                 />
 
                 <SubtotalRow
-                  label="GROSS PROFIT"
-                  actual={grossProfit}
-                  aop={grossProfitAOP}
-                  py={grossProfitPY}
-                  le={grossProfitLE}
+                  label="CM1 (Contribution Margin)"
+                  actual={cm1}
+                  aop={cm1AOP}
+                  py={cm1PY}
+                  le={cm1LE}
                   currency={currency}
                   toneNeutral
                 />
 
-                <SectionRow label="OVERHEADS" />
-                {overheadRows.map((r, i) => (
+                <SectionRow label="MID OFFICE COST" />
+                {midOfficeRows.map((r, i) => (
                   <DataRow
                     key={r.code}
                     num={revRows.length + directRows.length + 3 + i}
@@ -293,22 +313,52 @@ export default function PLStatementClient({
                   />
                 ))}
                 <TotalRow
-                  num={revRows.length + directRows.length + overheadRows.length + 3}
-                  label="Total Overheads"
-                  actual={totalOverhead}
-                  aop={totalOverheadAOP}
-                  py={totalOverheadPY}
-                  le={totalOverheadLE}
+                  num={revRows.length + directRows.length + midOfficeRows.length + 3}
+                  label="Total Mid Office Cost"
+                  actual={totalMid}
+                  aop={totalMidAOP}
+                  py={totalMidPY}
+                  le={totalMidLE}
                   currency={currency}
                   isCost
                 />
 
                 <SubtotalRow
-                  label="EBITDA"
-                  actual={ebitda}
-                  aop={ebitdaAOP}
-                  py={ebitdaPY}
-                  le={ebitdaLE}
+                  label="CM2 (Contribution Margin)"
+                  actual={cm2}
+                  aop={cm2AOP}
+                  py={cm2PY}
+                  le={cm2LE}
+                  currency={currency}
+                  toneNeutral
+                />
+
+                <SectionRow label="SUPPORT EXPENSES" />
+                {supportRows.map((r, i) => (
+                  <DataRow
+                    key={r.code}
+                    num={revRows.length + directRows.length + midOfficeRows.length + 4 + i}
+                    row={r}
+                    currency={currency}
+                  />
+                ))}
+                <TotalRow
+                  num={revRows.length + directRows.length + midOfficeRows.length + supportRows.length + 4}
+                  label="Total Support Expenses"
+                  actual={totalSupport}
+                  aop={totalSupportAOP}
+                  py={totalSupportPY}
+                  le={totalSupportLE}
+                  currency={currency}
+                  isCost
+                />
+
+                <SubtotalRow
+                  label="Operating Profit"
+                  actual={opProfit}
+                  aop={opProfitAOP}
+                  py={opProfitPY}
+                  le={opProfitLE}
                   currency={currency}
                 />
 

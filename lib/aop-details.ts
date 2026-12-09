@@ -26,15 +26,20 @@ export type AopDetail = {
   costs: AopCost[];
   brokerage: number; // committed brokerage (counting lines only)
   ownCost: number; // BH cost — hiring + direct
-  overhead: number; // mid-office + back-office
-  profit: number;
+  midOffice: number; // mid-office cost (CM1 → CM2)
+  support: number; // back-office / support expenses (CM2 → Operating Profit)
+  overhead: number; // midOffice + support (kept for back-compat)
+  cm1: number; // Contribution Margin 1 = brokerage − BH/own cost
+  cm2: number; // Contribution Margin 2 = CM1 − mid-office cost
+  profit: number; // Operating Profit = CM2 − support expenses
   margin: number;
   premiumTotal: number;
   clientCount: number;
 };
 
 const CONV_THRESHOLD = 60;
-const OVERHEAD_CATS = new Set(["mid_office", "back_office"]);
+const MID_OFFICE_CATS = new Set(["mid_office"]);
+const SUPPORT_CATS = new Set(["back_office"]);
 
 /** Fetch a per-business-unit AOP detail map for a fiscal year. */
 export async function fetchAopDetails(
@@ -63,8 +68,8 @@ export async function fetchAopDetails(
   const map: Record<string, AopDetail> = {};
   const ensure = (bu: string) =>
     (map[bu] ??= {
-      customers: [], costs: [], brokerage: 0, ownCost: 0, overhead: 0,
-      profit: 0, margin: 0, premiumTotal: 0, clientCount: 0,
+      customers: [], costs: [], brokerage: 0, ownCost: 0, midOffice: 0, support: 0, overhead: 0,
+      cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0,
     });
 
   (plan ?? []).forEach((p: any) => {
@@ -89,12 +94,16 @@ export async function fetchAopDetails(
     const d = ensure(c.business_unit_id);
     const amount = Number(c.amount) || 0;
     d.costs.push({ category: c.category, label: c.label || c.category, headcount: Number(c.headcount) || 0, amount });
-    if (OVERHEAD_CATS.has(c.category)) d.overhead += amount;
+    if (MID_OFFICE_CATS.has(c.category)) d.midOffice += amount;
+    else if (SUPPORT_CATS.has(c.category)) d.support += amount;
     else d.ownCost += amount;
   });
 
   Object.values(map).forEach((d) => {
-    d.profit = d.brokerage - d.ownCost - d.overhead;
+    d.overhead = d.midOffice + d.support;
+    d.cm1 = d.brokerage - d.ownCost;
+    d.cm2 = d.cm1 - d.midOffice;
+    d.profit = d.cm2 - d.support;
     d.margin = d.brokerage > 0 ? (d.profit / d.brokerage) * 100 : 0;
     d.clientCount = d.customers.length;
     d.customers.sort((a, b) => b.brokerage - a.brokerage);

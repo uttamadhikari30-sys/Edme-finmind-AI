@@ -307,7 +307,7 @@ export default function AopApprovalsClient({
   );
 }
 
-const EMPTY: AopDetail = { customers: [], costs: [], brokerage: 0, ownCost: 0, overhead: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
+const EMPTY: AopDetail = { customers: [], costs: [], brokerage: 0, ownCost: 0, midOffice: 0, support: 0, overhead: 0, cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "gold" | "red" }) {
   const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];

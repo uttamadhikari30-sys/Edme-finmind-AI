@@ -14,6 +14,8 @@ export type PresRow = {
   name: string;
   brokerage: number; // committed brokerage from the plan
   ownCost: number;
+  midOffice: number;
+  support: number;
   overhead: number;
   lyBrokerage: number;
   clientCount: number;
@@ -168,8 +170,14 @@ export default function AopPresentationClient({
 
       {/* ── Company P&L waterfall ── */}
       <div className="rounded-2xl border border-[var(--border)] p-5">
-        <div className="text-[13px] font-bold text-navy mb-4">Company P&amp;L — committed brokerage to operating profit</div>
-        <Waterfall brokerage={live.brokerage} ownCost={rows.reduce((s, r) => s + r.ownCost, 0) * (1 + costAdj / 100)} overhead={rows.reduce((s, r) => s + r.overhead, 0) * (1 + costAdj / 100)} profit={live.profit} />
+        <div className="text-[13px] font-bold text-navy mb-4">Company P&amp;L — committed brokerage · CM1 · CM2 · operating profit</div>
+        <Waterfall
+          brokerage={live.brokerage}
+          ownCost={rows.reduce((s, r) => s + r.ownCost, 0) * (1 + costAdj / 100)}
+          midOffice={rows.reduce((s, r) => s + r.midOffice, 0) * (1 + costAdj / 100)}
+          support={rows.reduce((s, r) => s + r.support, 0) * (1 + costAdj / 100)}
+          profit={live.profit}
+        />
       </div>
 
       {/* ── Per-vertical live bars ── */}
@@ -258,19 +266,24 @@ function Slider({ label, value, min, max, onChange, suffix, tone, invertGood }: 
   );
 }
 
-function Waterfall({ brokerage, ownCost, overhead, profit }: { brokerage: number; ownCost: number; overhead: number; profit: number }) {
+function Waterfall({ brokerage, ownCost, midOffice, support, profit }: { brokerage: number; ownCost: number; midOffice: number; support: number; profit: number }) {
   const max = brokerage > 0 ? brokerage : 1;
+  const cm1 = brokerage - ownCost;
+  const cm2 = cm1 - midOffice;
   const bars = [
     { label: "Committed Brokerage", value: brokerage, color: "#1C3687", from: 0, to: brokerage },
-    { label: "BH / own cost", value: -ownCost, color: "#ED1B2F", from: brokerage - ownCost, to: brokerage },
-    { label: "Mid & Support", value: -overhead, color: "#D68910", from: brokerage - ownCost - overhead, to: brokerage - ownCost },
-    { label: "Operating Profit", value: profit, color: "#00875A", from: 0, to: profit },
+    { label: "less: BH / own cost", value: -ownCost, color: "#ED1B2F", from: cm1, to: brokerage },
+    { label: "CM1 (Contribution Margin)", value: cm1, color: "#0E7490", from: 0, to: cm1, subtotal: true },
+    { label: "less: Mid Office Cost", value: -midOffice, color: "#D68910", from: cm2, to: cm1 },
+    { label: "CM2 (Contribution Margin)", value: cm2, color: "#0E7490", from: 0, to: cm2, subtotal: true },
+    { label: "less: Support Expenses", value: -support, color: "#7C3AED", from: cm2 - support, to: cm2 },
+    { label: "Operating Profit", value: profit, color: "#00875A", from: 0, to: profit, subtotal: true },
   ];
   return (
     <div className="space-y-2.5">
       {bars.map((b) => (
-        <div key={b.label} className="flex items-center gap-3">
-          <div className="w-[34%] sm:w-[22%] text-[11.5px] font-semibold text-ink text-right">{b.label}</div>
+        <div key={b.label} className={`flex items-center gap-3 ${(b as any).subtotal ? "border-t border-[var(--border-2)] pt-2" : ""}`}>
+          <div className={`w-[34%] sm:w-[24%] text-[11.5px] text-right ${(b as any).subtotal ? "font-bold text-navy" : "font-semibold text-ink"}`}>{b.label}</div>
           <div className="flex-1 h-8 relative">
             <div className="absolute inset-y-0 rounded-md transition-all duration-500 ease-out flex items-center"
               style={{ left: `${(Math.max(0, Math.min(b.from, b.to)) / max) * 100}%`, width: `${(Math.abs(b.to - b.from) / max) * 100}%`, background: b.color }}>

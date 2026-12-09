@@ -62,6 +62,8 @@ export default async function AopPresentationPage() {
       name: b.name,
       brokerage: d?.brokerage ?? 0,
       ownCost: d?.ownCost ?? 0,
+      midOffice: d?.midOffice ?? 0,
+      support: d?.support ?? 0,
       overhead: d?.overhead ?? 0,
       lyBrokerage: ly.get(b.id) ?? 0,
       clientCount: d?.clientCount ?? 0,

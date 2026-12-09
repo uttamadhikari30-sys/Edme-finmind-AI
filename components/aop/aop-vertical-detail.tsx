@@ -33,7 +33,6 @@ export default function AopVerticalDetail({
 
   if (!detail) return null;
 
-  const grossContribution = detail.brokerage - detail.ownCost;
   const topClients = detail.customers.slice(0, 8);
 
   return (
@@ -73,8 +72,10 @@ export default function AopVerticalDetail({
                 <tbody>
                   <PLRow label="Committed Brokerage" value={L(detail.brokerage)} tone="green" bold />
                   <PLRow label="less: BH / own cost" value={`(${L(detail.ownCost)})`} indent />
-                  <PLRow label="Gross contribution" value={L(grossContribution)} subtotal />
-                  <PLRow label="less: Mid & Support (overhead)" value={`(${L(detail.overhead)})`} indent />
+                  <PLRow label="CM1 (Contribution Margin)" value={L(detail.cm1)} subtotal />
+                  <PLRow label="less: Mid Office Cost" value={`(${L(detail.midOffice)})`} indent />
+                  <PLRow label="CM2 (Contribution Margin)" value={L(detail.cm2)} subtotal />
+                  <PLRow label="less: Support Expenses" value={`(${L(detail.support)})`} indent />
                   <PLRow label="Operating Profit" value={L(detail.profit)} tone={detail.profit >= 0 ? "navy" : "red"} bold total />
                   <tr className="border-t border-[var(--border-2)]">
                     <td className="px-4 py-2 text-ink-muted">Operating margin</td>
@@ -92,7 +93,7 @@ export default function AopVerticalDetail({
             {/* Chart */}
             <div className="rounded-xl border border-[var(--border)] p-4">
               <div className="text-[12.5px] font-bold text-navy mb-2">Where the money goes</div>
-              <PLCompositionBar brokerage={detail.brokerage} ownCost={detail.ownCost} overhead={detail.overhead} profit={detail.profit} />
+              <PLCompositionBar brokerage={detail.brokerage} ownCost={detail.ownCost} midOffice={detail.midOffice} support={detail.support} profit={detail.profit} />
               <div className="text-[12.5px] font-bold text-navy mt-4 mb-2">Top clients by brokerage</div>
               <TopClientsChart rows={topClients} />
             </div>
@@ -173,7 +174,7 @@ export default function AopVerticalDetail({
                 {detail.costs.length > 0 && (
                   <tfoot>
                     <tr className="border-t-2 border-[var(--border)] font-bold">
-                      <td className="py-2 px-4 text-navy" colSpan={3}>Total cost (BH {L(detail.ownCost)} + overhead {L(detail.overhead)})</td>
+                      <td className="py-2 px-4 text-navy" colSpan={3}>Total cost (BH {L(detail.ownCost)} + mid office {L(detail.midOffice)} + support {L(detail.support)})</td>
                       <td className="py-2 px-4 text-right font-mono text-edred">{L(detail.ownCost + detail.overhead)}</td>
                     </tr>
                   </tfoot>
@@ -183,7 +184,7 @@ export default function AopVerticalDetail({
           </div>
 
           <p className="text-[10px] text-ink-subtle">
-            Committed brokerage counts renewal lines and new business with conversion ≥ 60%. Operating profit = committed brokerage − BH cost − mid/back-office overhead. Figures from the vertical&apos;s AOP plan &amp; cost entries.
+            Committed brokerage counts renewal lines and new business with conversion ≥ 60%. CM1 = brokerage − BH/own cost; CM2 = CM1 − mid office cost; Operating Profit = CM2 − support expenses. Figures from the vertical&apos;s AOP plan &amp; cost entries.
           </p>
         </div>
       </div>
@@ -207,8 +208,8 @@ function PLRow({ label, value, tone, bold, indent, subtotal, total }: {
   );
 }
 
-/* Horizontal 100%-of-brokerage composition bar: own cost + overhead + profit. */
-function PLCompositionBar({ brokerage, ownCost, overhead, profit }: { brokerage: number; ownCost: number; overhead: number; profit: number }) {
+/* Horizontal 100%-of-brokerage composition bar: BH cost + mid office + support + profit. */
+function PLCompositionBar({ brokerage, ownCost, midOffice, support, profit }: { brokerage: number; ownCost: number; midOffice: number; support: number; profit: number }) {
   const base = brokerage > 0 ? brokerage : 1;
   const seg = (v: number) => `${Math.max(0, (v / base) * 100)}%`;
   const lossProfit = profit < 0;
@@ -216,12 +217,14 @@ function PLCompositionBar({ brokerage, ownCost, overhead, profit }: { brokerage:
     <div>
       <div className="h-7 w-full rounded-lg overflow-hidden flex bg-bg-alt/60 border border-[var(--border-2)]">
         <div className="h-full bg-edred/80 flex items-center justify-center" style={{ width: seg(ownCost) }} title={`BH cost ${L(ownCost)}`} />
-        <div className="h-full bg-gold flex items-center justify-center" style={{ width: seg(overhead) }} title={`Overhead ${L(overhead)}`} />
+        <div className="h-full bg-gold flex items-center justify-center" style={{ width: seg(midOffice) }} title={`Mid office ${L(midOffice)}`} />
+        <div className="h-full bg-edpurple/80 flex items-center justify-center" style={{ width: seg(support) }} title={`Support ${L(support)}`} />
         {!lossProfit && <div className="h-full bg-edgreen flex items-center justify-center" style={{ width: seg(profit) }} title={`Profit ${L(profit)}`} />}
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[10.5px]">
         <Legend color="bg-edred/80" label="BH cost" value={L(ownCost)} />
-        <Legend color="bg-gold" label="Overhead" value={L(overhead)} />
+        <Legend color="bg-gold" label="Mid office" value={L(midOffice)} />
+        <Legend color="bg-edpurple/80" label="Support" value={L(support)} />
         <Legend color="bg-edgreen" label="Op. profit" value={L(profit)} />
       </div>
     </div>
