@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import MoMTrackerClient from "@/components/mom/mom-tracker-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
@@ -45,16 +46,20 @@ export default async function MoMPLPage() {
     ? await supabase.rpc("fn_bu_monthly", { p_org_id: orgId, p_bu: scopeBuId })
     : await supabase.rpc("fn_monthly_pl", { p_org_id: orgId });
 
-  // Posted JE lines for detailed table
-  const { data: lineRows } = await supabase
-    .from("journal_entry_lines")
-    .select(`
-      debit_amount, credit_amount, business_unit_id,
-      chart_of_accounts!inner(account_code, account_name, account_type),
-      journal_entries!inner(period_id, status, org_id)
-    `)
-    .eq("journal_entries.status", "posted")
-    .eq("journal_entries.org_id", orgId);
+  // Posted JE lines for detailed table (paged past the 1000-row cap)
+  const lineRows = await fetchAll((from, to) =>
+    supabase
+      .from("journal_entry_lines")
+      .select(`
+        id, debit_amount, credit_amount, business_unit_id,
+        chart_of_accounts!inner(account_code, account_name, account_type),
+        journal_entries!inner(period_id, status, org_id)
+      `)
+      .eq("journal_entries.status", "posted")
+      .eq("journal_entries.org_id", orgId)
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
 
   type Bucket = Record<string, Record<string, number>>;
   const revenueByAccount: Bucket = {};
@@ -87,12 +92,14 @@ export default async function MoMPLPage() {
   const aopByAccount: Bucket = {};
   let monthlyBudget: Record<string, number> = {};
   if (budgets?.[0]) {
-    let blQuery = supabase
-      .from("budget_lines")
-      .select(`amount, period_id, business_unit_id, chart_of_accounts!inner(account_code, account_type)`)
-      .eq("budget_id", budgets[0].id);
-    if (scopeBuId) blQuery = blQuery.eq("business_unit_id", scopeBuId);
-    const { data: bl } = await blQuery;
+    const bl = await fetchAll((from, to) => {
+      let blQuery = supabase
+        .from("budget_lines")
+        .select(`id, amount, period_id, business_unit_id, chart_of_accounts!inner(account_code, account_type)`)
+        .eq("budget_id", budgets[0].id);
+      if (scopeBuId) blQuery = blQuery.eq("business_unit_id", scopeBuId);
+      return blQuery.order("id", { ascending: true }).range(from, to);
+    });
     (bl ?? []).forEach((row: any) => {
       const code = row.chart_of_accounts.account_code;
       aopByAccount[code] = aopByAccount[code] ?? {};

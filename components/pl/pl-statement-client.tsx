@@ -73,7 +73,7 @@ export default function PLStatementClient({
 
   const leForAccount = (accountId: string): number => {
     const ytd = sumForAccount(actualByAccount, accountId, ytdPeriods.map((p) => p.id));
-    if (scope === "ftm") return ytd; // not meaningful at FTM granularity
+    if (scope === "ftm") return sumForAccount(actualByAccount, accountId, periodIdsInScope); // the month's own actual
     if (last3.length === 0) return ytd;
     const recent = last3.map((p) => actualByAccount[accountId]?.[p.id] ?? 0).filter((v) => v !== 0);
     const avg = recent.length ? recent.reduce((s, v) => s + v, 0) / recent.length : 0;

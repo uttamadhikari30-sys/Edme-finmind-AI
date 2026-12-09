@@ -1,6 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 
 /**
  * Live data shape used by all three exports (PPT / PDF / Excel).
@@ -63,15 +64,19 @@ export async function fetchBoardData(): Promise<BoardData> {
     .eq("org_id", orgId)
     .order("code");
 
-  const { data: jelRows } = await supabase
-    .from("journal_entry_lines")
-    .select(`
-      debit_amount, credit_amount, business_unit_id,
-      chart_of_accounts!inner(account_type),
-      journal_entries!inner(status, org_id)
-    `)
-    .eq("journal_entries.status", "posted")
-    .eq("journal_entries.org_id", orgId);
+  const jelRows = await fetchAll((from, to) =>
+    supabase
+      .from("journal_entry_lines")
+      .select(`
+        id, debit_amount, credit_amount, business_unit_id,
+        chart_of_accounts!inner(account_type),
+        journal_entries!inner(status, org_id)
+      `)
+      .eq("journal_entries.status", "posted")
+      .eq("journal_entries.org_id", orgId)
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
 
   const byBu = new Map<string, { revenue: number; expense: number }>();
   (jelRows ?? []).forEach((r: any) => {

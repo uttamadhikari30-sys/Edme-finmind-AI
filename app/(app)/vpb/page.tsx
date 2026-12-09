@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import VPBClient from "@/components/vpb/vpb-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
@@ -42,16 +43,20 @@ export default async function VPBPage() {
       .order("sort_order"),
   ]);
 
-  // Aggregate revenue / expense per BU from posted JEs
-  const { data: jelRows } = await supabase
-    .from("journal_entry_lines")
-    .select(`
-      debit_amount, credit_amount, business_unit_id,
-      chart_of_accounts!inner(account_type),
-      journal_entries!inner(status, org_id)
-    `)
-    .eq("journal_entries.status", "posted")
-    .eq("journal_entries.org_id", orgId);
+  // Aggregate revenue / expense per BU from posted JEs (paged past the 1000-row cap)
+  const jelRows = await fetchAll((from, to) =>
+    supabase
+      .from("journal_entry_lines")
+      .select(`
+        id, debit_amount, credit_amount, business_unit_id,
+        chart_of_accounts!inner(account_type),
+        journal_entries!inner(status, org_id)
+      `)
+      .eq("journal_entries.status", "posted")
+      .eq("journal_entries.org_id", orgId)
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
 
   const byBu = new Map<string, { revenue: number; expense: number; revAOP: number }>();
   (jelRows ?? []).forEach((row: any) => {
@@ -66,10 +71,14 @@ export default async function VPBPage() {
 
   // AOP per BU
   if (budgets?.[0]) {
-    const { data: bl } = await supabase
-      .from("budget_lines")
-      .select(`amount, business_unit_id, chart_of_accounts!inner(account_type)`)
-      .eq("budget_id", budgets[0].id);
+    const bl = await fetchAll((from, to) =>
+      supabase
+        .from("budget_lines")
+        .select(`id, amount, business_unit_id, chart_of_accounts!inner(account_type)`)
+        .eq("budget_id", budgets[0].id)
+        .order("id", { ascending: true })
+        .range(from, to)
+    );
     (bl ?? []).forEach((row: any) => {
       if (!row.business_unit_id) return;
       if (row.chart_of_accounts.account_type === "revenue") {

@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import CostListingClient from "@/components/cost/cost-listing-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
@@ -18,22 +19,26 @@ export default async function SalaryCostsPage() {
   if (!membership) return null;
   const orgId = membership.org_id;
 
-  const [{ data: accounts }, { data: jelRows }, { data: bus }, { data: rules }, { data: targets }] =
+  const [{ data: accounts }, jelRows, { data: bus }, { data: rules }, { data: targets }] =
     await Promise.all([
       supabase
         .from("chart_of_accounts")
         .select("id, account_code, account_name, account_type, cost_category, is_active")
         .eq("org_id", orgId)
         .order("account_code"),
-      supabase
-        .from("journal_entry_lines")
-        .select(`
-          debit_amount, credit_amount, account_id, business_unit_id,
-          chart_of_accounts!inner(cost_category, account_type),
-          journal_entries!inner(status, org_id)
-        `)
-        .eq("journal_entries.status", "posted")
-        .eq("journal_entries.org_id", orgId),
+      fetchAll((from, to) =>
+        supabase
+          .from("journal_entry_lines")
+          .select(`
+            id, debit_amount, credit_amount, account_id, business_unit_id,
+            chart_of_accounts!inner(cost_category, account_type),
+            journal_entries!inner(status, org_id)
+          `)
+          .eq("journal_entries.status", "posted")
+          .eq("journal_entries.org_id", orgId)
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
       supabase
         .from("business_units")
         .select("id, code, name")

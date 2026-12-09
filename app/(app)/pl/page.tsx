@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import PLStatementClient from "@/components/pl/pl-statement-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
@@ -60,16 +61,20 @@ export default async function PLPage() {
       .order("sort_order"),
   ]);
 
-  // All posted JE lines
-  const { data: lines } = await supabase
-    .from("journal_entry_lines")
-    .select(`
-      debit_amount, credit_amount, business_unit_id,
-      chart_of_accounts!inner(id, account_code, account_name, account_type),
-      journal_entries!inner(period_id, status, org_id)
-    `)
-    .eq("journal_entries.status", "posted")
-    .eq("journal_entries.org_id", orgId);
+  // All posted JE lines (paged — Supabase caps a single request at 1000 rows)
+  const lines = await fetchAll((from, to) =>
+    supabase
+      .from("journal_entry_lines")
+      .select(`
+        id, debit_amount, credit_amount, business_unit_id,
+        chart_of_accounts!inner(id, account_code, account_name, account_type),
+        journal_entries!inner(period_id, status, org_id)
+      `)
+      .eq("journal_entries.status", "posted")
+      .eq("journal_entries.org_id", orgId)
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
 
   // Pre-aggregate: per account → per period → net amount
   type AmountByPeriod = Record<string, Record<string, number>>;
@@ -95,12 +100,14 @@ export default async function PLPage() {
 
   let budgetByAccount: AmountByPeriod = {};
   if (budgets?.[0]) {
-    let blQuery = supabase
-      .from("budget_lines")
-      .select("account_id, period_id, amount, business_unit_id")
-      .eq("budget_id", budgets[0].id);
-    if (scopeBuId) blQuery = blQuery.eq("business_unit_id", scopeBuId);
-    const { data: budgetLines } = await blQuery;
+    const budgetLines = await fetchAll((from, to) => {
+      let blQuery = supabase
+        .from("budget_lines")
+        .select("id, account_id, period_id, amount, business_unit_id")
+        .eq("budget_id", budgets[0].id);
+      if (scopeBuId) blQuery = blQuery.eq("business_unit_id", scopeBuId);
+      return blQuery.order("id", { ascending: true }).range(from, to);
+    });
     (budgetLines ?? []).forEach((bl: any) => {
       budgetByAccount[bl.account_id] = budgetByAccount[bl.account_id] ?? {};
       budgetByAccount[bl.account_id][bl.period_id] =

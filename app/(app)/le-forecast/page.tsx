@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import LEForecastClient from "@/components/le-forecast/le-forecast-client";
 import LeBuilderClient, { type LeMonth, type LeEntry } from "@/components/le-forecast/le-builder-client";
@@ -117,16 +118,20 @@ export default async function LEForecastPage() {
     .eq("org_id", orgId)
     .order("start_date");
 
-  // JE lines
-  const { data: lines } = await supabase
-    .from("journal_entry_lines")
-    .select(`
-      debit_amount, credit_amount, business_unit_id,
-      chart_of_accounts!inner(account_code, account_name, account_type),
-      journal_entries!inner(period_id, status, org_id)
-    `)
-    .eq("journal_entries.status", "posted")
-    .eq("journal_entries.org_id", orgId);
+  // JE lines (paged past the 1000-row cap)
+  const lines = await fetchAll((from, to) =>
+    supabase
+      .from("journal_entry_lines")
+      .select(`
+        id, debit_amount, credit_amount, business_unit_id,
+        chart_of_accounts!inner(account_code, account_name, account_type),
+        journal_entries!inner(period_id, status, org_id)
+      `)
+      .eq("journal_entries.status", "posted")
+      .eq("journal_entries.org_id", orgId)
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
 
   // Aggregations
   type Bucket = Record<string, Record<string, number>>;
@@ -170,10 +175,14 @@ export default async function LEForecastPage() {
   let aopByAccount: Bucket = {};
   let aopByBU: Record<string, number> = {};
   if (budgets?.[0]) {
-    const { data: bl } = await supabase
-      .from("budget_lines")
-      .select(`amount, account_id, business_unit_id, period_id, chart_of_accounts!inner(account_code, account_type)`)
-      .eq("budget_id", budgets[0].id);
+    const bl = await fetchAll((from, to) =>
+      supabase
+        .from("budget_lines")
+        .select(`id, amount, account_id, business_unit_id, period_id, chart_of_accounts!inner(account_code, account_type)`)
+        .eq("budget_id", budgets[0].id)
+        .order("id", { ascending: true })
+        .range(from, to)
+    );
     (bl ?? []).forEach((row: any) => {
       const acctCode = row.chart_of_accounts.account_code;
       aopByAccount[acctCode] = aopByAccount[acctCode] ?? {};
