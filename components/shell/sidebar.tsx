@@ -11,6 +11,7 @@ const NAV: NavItem[] = [
   { id: "dashboard", label: "Dashboard", href: "/dashboard", icon: "⬛", section: "OVERVIEW" },
 
   // 2 · Intelligence
+  { id: "cfo-copilot", label: "CFO Copilot", href: "/cfo-copilot", icon: "🧠", section: "INTELLIGENCE" },
   { id: "market-opportunity", label: "Market Opportunity", href: "/market-opportunity", icon: "🚀", section: "INTELLIGENCE" },
   { id: "distribution-playbook", label: "Go-to-Market Playbook", href: "/market-opportunity/playbook", section: "INTELLIGENCE", sub: true },
   { id: "product-lab", label: "Product Lab", href: "/market-opportunity/product-lab", section: "INTELLIGENCE", sub: true },
@@ -29,6 +30,7 @@ const NAV: NavItem[] = [
   // 4 · Analytics
   { id: "variance", label: "Variance Analysis", href: "/variance", icon: "📈", section: "ANALYTICS" },
   { id: "vertical", label: "Vertical Performance", href: "/vertical", icon: "👥", section: "ANALYTICS" },
+  { id: "renewal-radar", label: "Renewal Radar", href: "/renewal-radar", icon: "📡", section: "ANALYTICS" },
   { id: "vpb", label: "Variable Pay (VPB)", href: "/vpb", icon: "💜", section: "ANALYTICS" },
   { id: "market-to-target", label: "Market to Target", href: "/market-to-target", icon: "🎯", section: "ANALYTICS" },
 
@@ -52,6 +54,7 @@ const NAV: NavItem[] = [
   { id: "admin-expenses", label: "Admin Expenses", href: "/admin-expenses", icon: "🏢", section: "FINANCE DESK" },
   { id: "salary-costs", label: "Salary Cost", href: "/salary-costs", icon: "👥", section: "FINANCE DESK" },
   { id: "adjustments", label: "Adjustment Sheet", href: "/adjustments", icon: "⚖️", section: "FINANCE DESK" },
+  { id: "controls", label: "Control Alerts", href: "/controls", icon: "🛡️", section: "FINANCE DESK" },
 
   // 7 · Admin
   { id: "users", label: "User Roles", href: "/users", icon: "👤", section: "ADMIN" },
@@ -73,6 +76,7 @@ const BH_ALLOWED = new Set([
   "/budget-aop",
   "/aop-builder",
   "/le-forecast",
+  "/renewal-radar",
 ]);
 
 export default function Sidebar({ userName, userRole }: { userName: string; userRole: string }) {

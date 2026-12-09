@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs, compactLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
+import DrillDrawer, { type DrillTarget } from "@/components/pl/drill-drawer";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
@@ -94,6 +95,8 @@ export default function PLStatementClient({
 
   // For each account: actual, aop, var, prior year (placeholder), LE
   type Row = {
+    id?: string;
+    acctType?: "revenue" | "expense";
     code: string;
     name: string;
     actual: number;
@@ -108,7 +111,29 @@ export default function PLStatementClient({
     const aop = sumForAccount(budgetByAccount, acct.id, periodIdsInScope);
     const py = 0; // placeholder until prior FY data loaded
     const le = leForAccount(acct.id);
-    return { code: acct.account_code, name: acct.account_name, actual, aop, py, le, isCost };
+    return {
+      id: acct.id,
+      acctType: acct.account_type === "revenue" ? "revenue" : "expense",
+      code: acct.account_code,
+      name: acct.account_name,
+      actual,
+      aop,
+      py,
+      le,
+      isCost,
+    };
+  };
+
+  // Drill-to-transaction: which account cell is open
+  const [drill, setDrill] = useState<DrillTarget | null>(null);
+  const openDrill = (row: Row) => {
+    if (!row.id) return;
+    setDrill({
+      accountId: row.id,
+      name: row.name,
+      type: row.acctType ?? "expense",
+      scopeLabel,
+    });
   };
 
   const revRows = revenueAccounts.map((a) => buildRow(a));
@@ -261,7 +286,7 @@ export default function PLStatementClient({
               <tbody>
                 <SectionRow label="REVENUE" />
                 {revRows.map((r, i) => (
-                  <DataRow key={r.code} num={i + 1} row={r} currency={currency} />
+                  <DataRow key={r.code} num={i + 1} row={r} currency={currency} onDrill={openDrill} />
                 ))}
                 <TotalRow
                   num={revRows.length + 1}
@@ -280,6 +305,7 @@ export default function PLStatementClient({
                     num={revRows.length + 2 + i}
                     row={r}
                     currency={currency}
+                    onDrill={openDrill}
                   />
                 ))}
                 <TotalRow
@@ -310,6 +336,7 @@ export default function PLStatementClient({
                     num={revRows.length + directRows.length + 3 + i}
                     row={r}
                     currency={currency}
+                    onDrill={openDrill}
                   />
                 ))}
                 <TotalRow
@@ -340,6 +367,7 @@ export default function PLStatementClient({
                     num={revRows.length + directRows.length + midOfficeRows.length + 4 + i}
                     row={r}
                     currency={currency}
+                    onDrill={openDrill}
                   />
                 ))}
                 <TotalRow
@@ -389,11 +417,18 @@ export default function PLStatementClient({
       </Card>
 
       <div className="text-[10.5px] text-ink-subtle italic px-2">
-        Numbers are in {currency.code}. Prior Year and AOP columns require prior FY data and budget setup respectively
-        — set up budget in <a href="/budget-aop" className="text-navy font-semibold hover:underline">Budget / AOP</a>{" "}
+        Numbers are in {currency.code}. <span className="text-navy font-semibold not-italic">Tip: click any revenue or
+        cost line to drill into the transactions behind it.</span> Prior Year and AOP columns require prior FY data and
+        budget setup respectively — set up budget in <a href="/budget-aop" className="text-navy font-semibold hover:underline">Budget / AOP</a>{" "}
         and load prior FY data via <a href="/ledger-upload" className="text-navy font-semibold hover:underline">Ledger Upload</a>{" "}
         to populate those columns.
       </div>
+
+      <DrillDrawer
+        target={drill}
+        periodIds={periodIdsInScope}
+        onClose={() => setDrill(null)}
+      />
     </div>
   );
 }
@@ -416,11 +451,14 @@ function DataRow({
   num,
   row,
   currency,
+  onDrill,
 }: {
   num: number;
-  row: { code: string; name: string; actual: number; aop: number; py: number; le: number; isCost?: boolean };
+  row: { id?: string; acctType?: "revenue" | "expense"; code: string; name: string; actual: number; aop: number; py: number; le: number; isCost?: boolean };
   currency: ReturnType<typeof useCurrency>;
+  onDrill?: (row: any) => void;
 }) {
+  const drillable = !!row.id && !!onDrill;
   const var_amt = row.actual - row.aop;
   const var_pct = row.aop !== 0 ? (var_amt / Math.abs(row.aop)) * 100 : null;
   const yoy_pct = row.py !== 0 ? ((row.actual - row.py) / Math.abs(row.py)) * 100 : null;
@@ -438,9 +476,16 @@ function DataRow({
   const varColor = isVarFavorable ? "text-edgreen" : "text-edred";
 
   return (
-    <tr>
+    <tr
+      className={drillable ? "cursor-pointer hover:bg-navy-50/50 transition-colors" : undefined}
+      onClick={drillable ? () => onDrill!(row) : undefined}
+      title={drillable ? "Click to drill into transactions" : undefined}
+    >
       <td className="text-ink-subtle">{num}</td>
-      <td className="text-ink-muted">{row.name}</td>
+      <td className="text-ink-muted">
+        {row.name}
+        {drillable && <span className="ml-1.5 text-navy/40 text-[11px]">↗</span>}
+      </td>
       <td className="r font-mono font-bold text-navy">{formatCurrencyLakhs(row.actual, currency)}</td>
       <td className="r font-mono text-ink-subtle">
         {row.aop === 0 ? "—" : formatCurrencyLakhs(row.aop, currency)}

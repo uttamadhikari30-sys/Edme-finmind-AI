@@ -1,0 +1,77 @@
+import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "@/lib/auth";
+import { fetchAll } from "@/lib/supabase/fetch-all";
+import PageHeader from "@/components/ui/page-header";
+import RenewalRadarClient, { type PolicyRow } from "@/components/renewal/renewal-radar-client";
+
+export const dynamic = "force-dynamic";
+
+export default async function RenewalRadarPage() {
+  await requireUser();
+  const supabase = createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { data: membership } = (await supabase
+    .from("org_members")
+    .select("org_id, role")
+    .eq("user_id", user?.id ?? "")
+    .limit(1)
+    .single()) as { data: { org_id: string; role: string } | null };
+  if (!membership) return null;
+  const orgId = membership.org_id;
+  const role = membership.role;
+
+  // Business Heads see only their own vertical.
+  let scopeBuId: string | null = null;
+  if (role === "bh" && user) {
+    const { data: myBu } = await supabase
+      .from("business_units")
+      .select("id")
+      .eq("org_id", orgId)
+      .eq("manager_user_id", user.id)
+      .maybeSingle();
+    scopeBuId = (myBu as any)?.id ?? null;
+  }
+
+  const rows = await fetchAll((from, to) => {
+    let q = supabase
+      .from("policy_register")
+      .select(
+        `id, policy_no, insurer, inception_date, expiry_date, premium, brokerage_pct,
+         brokerage_amt, status, renewal_status, renewal_probability, business_unit_id,
+         clients(name), business_units(code, name), product_lines(name)`
+      )
+      .eq("org_id", orgId);
+    if (scopeBuId) q = q.eq("business_unit_id", scopeBuId);
+    return q.order("expiry_date", { ascending: true }).range(from, to);
+  });
+
+  const policies: PolicyRow[] = (rows ?? []).map((r: any) => ({
+    id: r.id,
+    policy_no: r.policy_no,
+    insurer: r.insurer ?? "—",
+    client: r.clients?.name ?? "—",
+    vertical: r.business_units ? `${r.business_units.code} · ${r.business_units.name}` : "—",
+    product: r.product_lines?.name ?? "—",
+    expiry_date: r.expiry_date,
+    premium: Number(r.premium) || 0,
+    brokerage_pct: Number(r.brokerage_pct) || 0,
+    brokerage_amt: Number(r.brokerage_amt) || 0,
+    status: r.status,
+    renewal_status: r.renewal_status,
+    renewal_probability: Number(r.renewal_probability) || 0,
+  }));
+
+  return (
+    <>
+      <PageHeader
+        title="Renewal Radar"
+        subtitle="Revenue-at-risk engine — the renewal book, scored by probability, by vertical and insurer."
+      />
+      <RenewalRadarClient policies={policies} isBH={role === "bh"} />
+    </>
+  );
+}
