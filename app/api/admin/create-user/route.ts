@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { sendTempPasswordEmail } from "@/lib/email/send-temp-password";
 import { logAudit } from "@/lib/audit";
 
@@ -118,23 +119,33 @@ export async function POST(req: NextRequest) {
   const createdUser = await createRes.json();
   const newUserId = createdUser.id as string;
 
-  // 4. Add to org_members
-  const { error: memErr } = await supabase.from("org_members").insert({
+  // 4. Add to org_members.
+  //    Use the service-role (admin) client: the caller's RLS context only allows
+  //    inserting a membership for themselves (`members_insert_self`), so inserting
+  //    a row for the NEW user must bypass RLS — otherwise the auth user is created
+  //    but left orphaned with no membership (invisible in the users list).
+  const admin = createAdminClient();
+  const { error: memErr } = await admin.from("org_members").insert({
     org_id: callerMember.org_id,
     user_id: newUserId,
     role,
     full_name: fullName,
   });
   if (memErr) {
+    // Roll back the orphaned auth user so the admin can retry cleanly.
+    await fetch(`${supabaseUrl}/auth/v1/admin/users/${newUserId}`, {
+      method: "DELETE",
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+    }).catch(() => {});
     return NextResponse.json(
       { error: `Membership insert failed: ${memErr.message}` },
       { status: 500 }
     );
   }
 
-  // 5. Assign as vertical manager if BH
+  // 5. Assign as vertical manager if BH (admin client — bypasses RLS)
   if (role === "bh" && buId) {
-    await supabase
+    await admin
       .from("business_units")
       .update({ manager_user_id: newUserId })
       .eq("id", buId)
@@ -158,7 +169,7 @@ export async function POST(req: NextRequest) {
     createdBy: caller.email ?? null,
   });
 
-  await logAudit(supabase, {
+  await logAudit(admin, {
     orgId: callerMember.org_id,
     user: caller,
     role: callerMember.role,

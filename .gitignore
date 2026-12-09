@@ -29,3 +29,6 @@ yarn-error.log*
 .pnpm-debug.log*
 .idea/
 .vscode/
+
+# Internal demo storyboard & screenshots (contains internal financials) — do not publish
+docs/
