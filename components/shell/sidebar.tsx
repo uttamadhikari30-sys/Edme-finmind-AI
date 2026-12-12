@@ -41,6 +41,7 @@ const NAV: NavItem[] = [
   { id: "aop-playbook", label: "AOP Playbook", href: "/aop-playbook", icon: "🎛️", section: "PLANNING" },
   { id: "aop-costs", label: "AOP Cost (Finance)", href: "/aop-costs", icon: "🏦", section: "PLANNING" },
   { id: "aop-comparison", label: "AOP Comparison", href: "/aop-comparison", icon: "⚖️", section: "PLANNING" },
+  { id: "aop-management-pl", label: "AOP P&L (Mgmt)", href: "/aop-management-pl", icon: "📋", section: "PLANNING" },
   { id: "financial", label: "Financial", icon: "📁", section: "PLANNING", heading: true },
   { id: "aop-pl", label: "AOP P&L", href: "/aop-pl", section: "PLANNING", sub: true },
   { id: "aop-bs", label: "AOP Balance Sheet", href: "/aop-bs", section: "PLANNING", sub: true },

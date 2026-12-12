@@ -132,6 +132,7 @@ export default async function PLPage() {
         companies={(companiesList as any[]) ?? []}
         actualByAccount={byAccount}
         budgetByAccount={budgetByAccount}
+        canSeeHead={role !== "bh"}
       />
       <div className="mt-4">
         <AIInsightsCard

@@ -6,6 +6,9 @@ import { useCurrency, formatCurrencyLakhs, compactLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import DrillDrawer, { type DrillTarget } from "@/components/pl/drill-drawer";
+import PLHeadStatement from "@/components/pl/pl-head-statement";
+import { computeHead } from "@/lib/pl/head-structure";
+import { getHeadValues, fyMonthIndex } from "@/lib/pl/head-data";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
@@ -32,6 +35,7 @@ export default function PLStatementClient({
   companies = [],
   actualByAccount,
   budgetByAccount,
+  canSeeHead = true,
 }: {
   periods: Period[];
   accounts: Account[];
@@ -39,6 +43,7 @@ export default function PLStatementClient({
   companies?: FilterCompany[];
   actualByAccount: AmountByPeriod;
   budgetByAccount: AmountByPeriod;
+  canSeeHead?: boolean;
 }) {
   const currency = useCurrency();
   const today = new Date().toISOString().slice(0, 10);
@@ -46,9 +51,21 @@ export default function PLStatementClient({
   const ytdPeriods = periods.filter((p) => p.end_date <= today);
 
   const [scope, setScope] = useState<Scope>("ftm");
+  const [view, setView] = useState<"head" | "account">(canSeeHead ? "head" : "account");
   const [vertical, setVertical] = useState<string>("");
   const [company, setCompany] = useState<string>("");
   const tableRef = useRef<HTMLDivElement>(null);
+
+  // Month indices (0 = Apr) for the management "P&L Head" view, by scope.
+  const headMonthIdxs = useMemo(() => {
+    const cur = fyMonthIndex(new Date());
+    if (scope === "ftm") return [cur];
+    if (scope === "ytd") return cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];
+    return Array.from({ length: 12 }, (_, i) => i);
+  }, [scope]);
+
+  const headActual = useMemo(() => computeHead(getHeadValues("mis_actual", headMonthIdxs)), [headMonthIdxs]);
+  const headAop = useMemo(() => computeHead(getHeadValues("mis_aop", headMonthIdxs)), [headMonthIdxs]);
 
   const periodIdsInScope = useMemo(() => {
     if (scope === "ftm") return currentPeriod ? [currentPeriod.id] : [];
@@ -196,6 +213,31 @@ export default function PLStatementClient({
 
   return (
     <div className="space-y-4">
+      {/* View toggle: management head P&L vs by-account drill */}
+      {canSeeHead && (
+      <div className="flex items-center gap-2">
+        <div className="inline-flex rounded-xl border-2 border-[var(--border)] bg-card p-1">
+          {([
+            { id: "head", label: "Management P&L", sub: "Contribution-margin heads" },
+            { id: "account", label: "By Account", sub: "Ledger · drill-through" },
+          ] as { id: "head" | "account"; label: string; sub: string }[]).map((v) => (
+            <button
+              key={v.id}
+              onClick={() => setView(v.id)}
+              className={`px-4 py-2 rounded-lg transition text-left ${
+                view === v.id ? "bg-navy text-white shadow-soft" : "text-ink-subtle hover:text-navy"
+              }`}
+            >
+              <div className="text-[13px] font-bold leading-tight">{v.label}</div>
+              <div className={`text-[9.5px] ${view === v.id ? "text-white/70" : "text-ink-subtle"} leading-tight mt-0.5`}>
+                {v.sub}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+      )}
+
       {/* Period scope toggle + Vertical selector + Excel */}
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex gap-2">
@@ -231,16 +273,18 @@ export default function PLStatementClient({
 
         <div className="flex-1" />
 
-        <CompanyVerticalFilter
-          companies={companies}
-          verticals={bus}
-          value={vertical}
-          company={company}
-          onChange={setVertical}
-          onCompanyChange={setCompany}
-          consolidatedLabel="Consolidated"
-          compact
-        />
+        {view === "account" && (
+          <CompanyVerticalFilter
+            companies={companies}
+            verticals={bus}
+            value={vertical}
+            company={company}
+            onChange={setVertical}
+            onCompanyChange={setCompany}
+            consolidatedLabel="Consolidated"
+            compact
+          />
+        )}
 
         <ExportButtons reportName={`P&L Statement · ${scopeLabel}`} containerRef={tableRef} />
       </div>
@@ -263,10 +307,24 @@ export default function PLStatementClient({
         </CardBody>
       </Card>
 
-      {/* Main table */}
-      <Card>
+      {/* Statement */}
+      <div ref={tableRef} className="space-y-4">
+      {view === "head" ? (
+        <Card>
+          <CardBody className="p-0">
+            <PLHeadStatement
+              primary={headActual}
+              compare={headAop}
+              primaryLabel="Actual"
+              compareLabel="AOP"
+              currency={currency}
+            />
+          </CardBody>
+        </Card>
+      ) : (
+        <Card>
         <CardBody className="p-0">
-          <div ref={tableRef} className="overflow-x-auto">
+          <div className="overflow-x-auto">
             <table className="fm-table">
               <thead>
                 <tr>
@@ -414,15 +472,27 @@ export default function PLStatementClient({
             </table>
           </div>
         </CardBody>
-      </Card>
-
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
-        Numbers are in {currency.code}. <span className="text-navy font-semibold not-italic">Tip: click any revenue or
-        cost line to drill into the transactions behind it.</span> Prior Year and AOP columns require prior FY data and
-        budget setup respectively — set up budget in <a href="/budget-aop" className="text-navy font-semibold hover:underline">Budget / AOP</a>{" "}
-        and load prior FY data via <a href="/ledger-upload" className="text-navy font-semibold hover:underline">Ledger Upload</a>{" "}
-        to populate those columns.
+        </Card>
+      )}
       </div>
+
+      {view === "head" ? (
+        <div className="text-[10.5px] text-ink-subtle italic px-2">
+          Numbers are in {currency.code}. The <span className="text-navy font-semibold not-italic">Management P&amp;L</span>{" "}
+          follows Edme&apos;s contribution-margin head structure — Premium &amp; yield, New / Renewal / Consultancy revenue,
+          Front- &amp; Mid-office direct cost split into payroll and non-payroll, CM1 / CM2, allocated Common Cost and
+          Normalised &amp; Revised EBITDA. Switch to <span className="text-navy font-semibold not-italic">By Account</span>{" "}
+          to drill from any ledger line into its transactions.
+        </div>
+      ) : (
+        <div className="text-[10.5px] text-ink-subtle italic px-2">
+          Numbers are in {currency.code}. <span className="text-navy font-semibold not-italic">Tip: click any revenue or
+          cost line to drill into the transactions behind it.</span> Prior Year and AOP columns require prior FY data and
+          budget setup respectively — set up budget in <a href="/budget-aop" className="text-navy font-semibold hover:underline">Budget / AOP</a>{" "}
+          and load prior FY data via <a href="/ledger-upload" className="text-navy font-semibold hover:underline">Ledger Upload</a>{" "}
+          to populate those columns.
+        </div>
+      )}
 
       <DrillDrawer
         target={drill}
