@@ -11,7 +11,6 @@ const NAV: NavItem[] = [
   { id: "dashboard", label: "Dashboard", href: "/dashboard", icon: "⬛", section: "OVERVIEW" },
 
   // 2 · Intelligence
-  { id: "cfo-copilot", label: "CFO Copilot", href: "/cfo-copilot", icon: "🧠", section: "INTELLIGENCE" },
   { id: "market-opportunity", label: "Market Opportunity", href: "/market-opportunity", icon: "🚀", section: "INTELLIGENCE" },
   { id: "distribution-playbook", label: "Go-to-Market Playbook", href: "/market-opportunity/playbook", section: "INTELLIGENCE", sub: true },
   { id: "product-lab", label: "Product Lab", href: "/market-opportunity/product-lab", section: "INTELLIGENCE", sub: true },
