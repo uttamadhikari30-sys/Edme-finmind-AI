@@ -55,7 +55,7 @@ export default function VPBClient({
 
   const calc = verticals.map((v) => {
     const ebitda = v.revenue - v.expense;
-    const ebitdaAOP = v.revAOP * 0.28;
+    const ebitdaAOP = v.revAOP * 0.11; // ~11% target EBITDA margin on AOP
     const revPct = v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : 0;
     const ebitdaPct = ebitdaAOP > 0 ? (ebitda / ebitdaAOP) * 100 : 0;
     const avgPct = (revPct + ebitdaPct) / 2;

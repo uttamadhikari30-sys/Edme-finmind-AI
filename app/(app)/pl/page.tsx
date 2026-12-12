@@ -90,6 +90,21 @@ export default async function PLPage() {
     byAccount[acct.id][periodId] = (byAccount[acct.id][periodId] ?? 0) + net;
   });
 
+  // Per-vertical share of company revenue — lets the P&L Head view show a
+  // selected vertical's slice (e.g. Retail, Kunal Khanna) of the company figures.
+  const revByBu: Record<string, number> = {};
+  let totalRevForShare = 0;
+  (lines ?? []).forEach((row: any) => {
+    if (row.chart_of_accounts.account_type !== "revenue") return;
+    const net = Number(row.credit_amount) - Number(row.debit_amount);
+    totalRevForShare += net;
+    if (row.business_unit_id) revByBu[row.business_unit_id] = (revByBu[row.business_unit_id] ?? 0) + net;
+  });
+  const buShares: Record<string, number> = {};
+  if (totalRevForShare > 0) {
+    for (const [bu, v] of Object.entries(revByBu)) buShares[bu] = v / totalRevForShare;
+  }
+
   // Budget lines (AOP) — to compare against
   const { data: budgets } = await supabase
     .from("budgets")
@@ -127,12 +142,10 @@ export default async function PLPage() {
       />
       <PLStatementClient
         periods={periods ?? []}
-        accounts={accounts ?? []}
-        bus={scopeBuId ? (bus ?? []).filter((b: any) => b.id === scopeBuId) : bus ?? []}
+        bus={bus ?? []}
         companies={(companiesList as any[]) ?? []}
-        actualByAccount={byAccount}
-        budgetByAccount={budgetByAccount}
-        canSeeHead={role !== "bh"}
+        buShares={buShares}
+        lockedBuId={scopeBuId}
       />
       <div className="mt-4">
         <AIInsightsCard

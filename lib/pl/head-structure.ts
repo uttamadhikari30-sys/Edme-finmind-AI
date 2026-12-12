@@ -114,6 +114,14 @@ export const LEAF_CODES = [
 
 export type Vals = Record<string, number>;
 
+/** Scale every leaf value by a factor (e.g. a vertical's share of revenue). */
+export function scaleLeaves(v: Vals, factor: number): Vals {
+  if (factor === 1) return v;
+  const o: Vals = {};
+  for (const code of LEAF_CODES) o[code] = (v[code] || 0) * factor;
+  return o;
+}
+
 /** Roll leaf values up into every subtotal, margin and percentage. */
 export function computeHead(v: Vals): Vals {
   const o: Vals = { ...v };

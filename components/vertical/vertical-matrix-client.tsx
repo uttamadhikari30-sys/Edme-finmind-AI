@@ -136,7 +136,7 @@ export default function VerticalMatrixClient({
                       .join("")
                       .toUpperCase();
                     const ebitda = v.revenue - v.expense;
-                    const ebitdaAOP = v.revAOP * 0.28; // estimate 28% margin on AOP
+                    const ebitdaAOP = v.revAOP * 0.11; // ~11% target EBITDA margin on AOP
                     const margin = v.revenue > 0 ? (ebitda / v.revenue) * 100 : 0;
                     const revPct = v.revAOP > 0 ? ((v.revenue - v.revAOP) / v.revAOP) * 100 : 0;
                     const ebitdaPct = ebitdaAOP > 0 ? ((ebitda - ebitdaAOP) / ebitdaAOP) * 100 : 0;

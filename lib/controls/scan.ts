@@ -129,6 +129,10 @@ export function scanControls(
   for (const l of lines) {
     const amt = l.debit + l.credit;
     if (amt <= 0) continue;
+    // Revenue is scaled per vertical (some verticals are far larger), so a
+    // vertical's revenue line is an expected size difference, not an anomaly.
+    // Outlier detection is a cost-control concern — scan expense lines only.
+    if (l.account_type === "revenue") continue;
     const arr = byAccount.get(l.account_id) ?? [];
     arr.push(l);
     byAccount.set(l.account_id, arr);
@@ -139,7 +143,7 @@ export function scanControls(
     const mean = amts.reduce((s, v) => s + v, 0) / amts.length;
     for (const l of arr) {
       const amt = l.debit + l.credit;
-      if (amt > mean * 3 && amt > 200000) {
+      if (amt > mean * 3 && amt > 10000000) {
         const e = entryById.get(l.journal_entry_id);
         alerts.push({
           id: `out-${l.id}`,

@@ -16,20 +16,21 @@ import { LEAF_CODES, type Vals } from "./head-structure";
 
 export type Dataset = "mis_actual" | "mis_aop" | "aop_plan";
 
-// Monthly Total Revenue, Apr…Mar, in ₹ lakhs. YTD Apr–Nov sums to ₹3,300 L.
-const REV_MONTH_LAKHS = [395, 405, 410, 420, 408, 415, 418, 429, 404, 430, 438, 470];
+// Monthly Total Revenue, Apr…Mar, in ₹ lakhs. Sums to ₹140,000 L = ₹1,400 Cr FY.
+const REV_MONTH_LAKHS = [11200, 11400, 11500, 11700, 11550, 11650, 11700, 11900, 11650, 12000, 12100, 11650];
 
 // Each leaf as a % of Total Revenue (Total Revenue = New + Renewal + Consultancy = 100).
+// Calibrated to a ~10.7% Normalised EBITDA (PBT ≈ ₹150 Cr on ₹1,400 Cr revenue).
 const PCT: Record<string, number> = {
-  NEW: 35, RENEWAL: 53, CONSULT: 12, BIZ_SOURCED: 4,
-  FO_PAY_FIX: 14, FO_PAY_VR: 6, FO_PAY_VJB: 2.5, FO_PAY_RI: 1, FO_PAY_LTIP: 1.5, FO_PAY_CAR: 1,
-  FO_NP_TRAVEL: 5, FO_NP_OTHER: 3,
-  MO_PAY_FIX: 6, MO_PAY_VR: 2, MO_PAY_VJB: 1, MO_PAY_LTIP: 0.5, MO_PAY_CAR: 0.5,
-  MO_NP_TRAVEL: 2.5, MO_NP_OTHER: 1.5,
-  CC_MGMT_FIX: 5, CC_MGMT_VR: 2, CC_MGMT_VJB: 0.5, CC_MGMT_CAR: 0.5,
-  CC_SUP_FIX: 5.5, CC_SUP_VR: 2, CC_SUP_VJB: 0.5, CC_SUP_LTIP: 0.5, CC_SUP_CAR: 0.5,
-  CC_NP_TRAVEL: 2.5, CC_NP_OTHER: 2.5,
-  GST: 2,
+  NEW: 36, RENEWAL: 52, CONSULT: 12, BIZ_SOURCED: 4,
+  FO_PAY_FIX: 19, FO_PAY_VR: 8, FO_PAY_VJB: 3.5, FO_PAY_RI: 1.5, FO_PAY_LTIP: 2, FO_PAY_CAR: 1,
+  FO_NP_TRAVEL: 7, FO_NP_OTHER: 4,
+  MO_PAY_FIX: 9, MO_PAY_VR: 3, MO_PAY_VJB: 1.5, MO_PAY_LTIP: 1, MO_PAY_CAR: 0.5,
+  MO_NP_TRAVEL: 3, MO_NP_OTHER: 2,
+  CC_MGMT_FIX: 6, CC_MGMT_VR: 2.5, CC_MGMT_VJB: 1, CC_MGMT_CAR: 0.5,
+  CC_SUP_FIX: 7, CC_SUP_VR: 3, CC_SUP_VJB: 1, CC_SUP_LTIP: 0.5, CC_SUP_CAR: 0.5,
+  CC_NP_TRAVEL: 2.8, CC_NP_OTHER: 2.5,
+  GST: 1.5,
 };
 
 // Small deterministic hash → [0,1)
