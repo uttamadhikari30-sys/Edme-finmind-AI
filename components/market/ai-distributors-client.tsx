@@ -82,10 +82,21 @@ type OppRow = {
   costToHit: number; paybackMo: number; roi: number;
 };
 
+// Ambition changes economics, not just scale: a more aggressive capture means
+// spending ahead of revenue (distribution, tech, brand), so cost-to-serve rises
+// and near-term margin compresses. Anchored 4%→0.90, 7%→1.00, 10%→1.25 so the
+// operating margin differs across Conservative / Moderate / Aggressive.
+function costMultForShare(share: number): number {
+  if (share <= 0.04) return 0.9;
+  if (share <= 0.07) return 0.9 + ((share - 0.04) / 0.03) * 0.1; // 0.90 → 1.00
+  if (share <= 0.1) return 1.0 + ((share - 0.07) / 0.03) * 0.25; // 1.00 → 1.25
+  return 1.25 + (share - 0.1) * 2; // beyond aggressive
+}
+
 // P&L + cost-to-hit for one market at a chosen capture share. All ₹ Cr.
 function oppEconomics(seg: Segment, share: number): OppRow {
   const revenue = (seg.pool * share * seg.brokPct) / 100; // captured brokerage
-  const cost = (revenue * seg.costPct) / 100; // cost-to-serve
+  const cost = (revenue * seg.costPct * costMultForShare(share)) / 100; // cost-to-serve rises with ambition
   const profit = revenue - cost;
   const margin = revenue > 0 ? profit / revenue : 0;
   const fixedBuild = seg.white ? 1.5 : 0.8;
