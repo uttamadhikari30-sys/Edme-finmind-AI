@@ -311,3 +311,56 @@ html, body {
   animation: kpiTick 36s linear infinite;
 }
 .alert-marquee-inner:hover { animation-play-state: paused; }
+
+/* ══ Finish & polish pass ═══════════════════════════════════════════════
+   Theme-agnostic refinements that lift every page and accent. Numbers are
+   the hero of a finance platform, so figures are tabular-aligned; focus is
+   crisp for keyboard users; scrollbars and selection match the brand. ─── */
+
+/* Aligned, tabular figures wherever numbers are shown — digits line up in
+   columns and never jitter as values change. */
+.fm-table td.r,
+.kti-val, .kti-delta,
+.font-mono, [class*="font-mono"],
+.tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Keyboard focus — a crisp accent ring, shown only for keyboard users so it
+   never fights with mouse clicks. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid rgb(var(--navy-3-rgb));
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Brand-tinted text selection */
+::selection { background: rgb(var(--navy-3-rgb) / 0.22); }
+
+/* Refined, consistent scrollbars across the app content (sidebar stays
+   hidden, handled above). */
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--navy-rgb) / 0.28) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--navy-rgb) / 0.22);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--navy-rgb) / 0.42);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.fm-sidebar nav::-webkit-scrollbar { display: none; }
+
+/* Consistent, smooth interactive feel on the common controls */
+button, a, .fm-sb-item, .pill {
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+/* Statement headers stick when a table has its own scroll area (no effect
+   inside overflow-hidden cards, so existing layouts are untouched). */
+.fm-table thead th { position: sticky; top: 0; z-index: 3; }

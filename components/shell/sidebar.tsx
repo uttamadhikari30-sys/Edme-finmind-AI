@@ -135,7 +135,7 @@ export default function Sidebar({ userName, userRole }: { userName: string; user
           return (
             <div key={item.id}>
               {showSection && (
-                <div className="px-4 pt-3.5 pb-1.5 text-[10px] tracking-[2.5px] uppercase text-white font-extrabold">
+                <div className="px-4 pt-4 pb-1.5 text-[9.5px] tracking-[2.5px] uppercase text-white/35 font-bold">
                   {item.section}
                 </div>
               )}
