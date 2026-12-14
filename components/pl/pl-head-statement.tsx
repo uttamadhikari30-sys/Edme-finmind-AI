@@ -1,55 +1,38 @@
 "use client";
 
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
-import { HEAD_ROWS, type HeadRow, type Vals } from "@/lib/pl/head-structure";
+import { HEAD_ROWS, type HeadRow } from "@/lib/pl/head-structure";
+import { headCell, type HeadCol, type HeadCell } from "@/lib/pl/head-render";
 
 /**
- * Renders the insurance-broker P&L Head hierarchy beautifully — Premium & yield,
- * revenue split, Front/Mid-office payroll & non-payroll, CM1/CM2, Common Cost,
- * Normalised & Revised EBITDA — with a primary and a comparison column and
- * variance. Used for both the MIS P&L (Actual vs AOP) and the AOP management
- * P&L (Plan vs current-year basis).
+ * Renders the insurance-broker P&L Head hierarchy beautifully, driven by a list
+ * of columns (value or variance). Used for the MIS P&L (Actual / AOP / Var /
+ * Prior Year / YoY / LE) and the AOP management P&L (Plan / PY Actual / PY AOP /
+ * Growth).
  */
 export default function PLHeadStatement({
-  primary,
-  compare,
-  primaryLabel,
-  compareLabel,
-  neutralVariance = false,
+  columns,
   currency,
 }: {
-  primary: Vals;
-  compare?: Vals;
-  primaryLabel: string;
-  compareLabel?: string;
-  neutralVariance?: boolean;
+  columns: HeadCol[];
   currency: ReturnType<typeof useCurrency>;
 }) {
-  const hasCompare = !!compare;
-
   return (
     <div className="overflow-x-auto">
       <table className="fm-table">
         <thead>
           <tr>
-            <th style={{ width: "44%" }}>P&amp;L HEAD</th>
-            <th className="r">{primaryLabel.toUpperCase()}</th>
-            {hasCompare && <th className="r">{(compareLabel ?? "COMPARE").toUpperCase()}</th>}
-            {hasCompare && <th className="r">{neutralVariance ? "GROWTH ₹" : "VAR ₹"}</th>}
-            {hasCompare && <th className="r">{neutralVariance ? "GROWTH %" : "VAR %"}</th>}
+            <th style={{ width: "34%" }}>P&amp;L HEAD</th>
+            {columns.map((c) => (
+              <th key={c.key} className="r">
+                {c.label.toUpperCase()}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {HEAD_ROWS.map((row) => (
-            <HeadLine
-              key={row.code}
-              row={row}
-              primary={primary}
-              compare={compare}
-              hasCompare={hasCompare}
-              neutralVariance={neutralVariance}
-              currency={currency}
-            />
+            <HeadLine key={row.code} row={row} columns={columns} currency={currency} />
           ))}
         </tbody>
       </table>
@@ -59,69 +42,39 @@ export default function PLHeadStatement({
 
 function HeadLine({
   row,
-  primary,
-  compare,
-  hasCompare,
-  neutralVariance,
+  columns,
   currency,
 }: {
   row: HeadRow;
-  primary: Vals;
-  compare?: Vals;
-  hasCompare: boolean;
-  neutralVariance: boolean;
+  columns: HeadCol[];
   currency: ReturnType<typeof useCurrency>;
 }) {
-  const colSpanAll = hasCompare ? 5 : 2;
-  const isPct = row.kind === "pct";
-  const isMemo = row.kind === "memo";
-
-  // ── Section header band ─────────────────────────────────────────────
   if (row.kind === "section") {
     return (
       <tr>
-        <td colSpan={colSpanAll} className="bg-navy-50 text-[10.5px] font-bold uppercase tracking-[1.5px] text-navy py-2">
+        <td
+          colSpan={columns.length + 1}
+          className="bg-navy-50 text-[10.5px] font-bold uppercase tracking-[1.5px] text-navy py-2"
+        >
           {row.label}
         </td>
       </tr>
     );
   }
 
-  const pv = primary[row.code] ?? 0;
-  const cv = compare?.[row.code] ?? 0;
-
-  const fmt = (v: number) => (isPct ? `${v.toFixed(1)}%` : formatCurrencyLakhs(v, currency));
-
-  // Variance (₹ for value rows; percentage-points for pct rows)
-  const varAbs = pv - cv;
-  const varPctVal = isPct
-    ? pv - cv // pp difference
-    : cv !== 0
-    ? (varAbs / Math.abs(cv)) * 100
-    : null;
-
-  const favorable = row.cost ? varAbs <= 0 : varAbs >= 0;
-  const varColor = neutralVariance
-    ? "text-ink-muted"
-    : favorable
-    ? "text-edgreen"
-    : "text-edred";
-
-  // ── Row styling by kind ─────────────────────────────────────────────
   const indent = row.level === 2 ? "pl-10" : row.level === 1 ? "pl-7" : "pl-3";
-
   const isMargin = row.kind === "margin";
   const isEbitda = row.code.startsWith("EBITDA");
   const isSubtotalStrong = row.kind === "subtotal" && row.strong;
+  const isPct = row.kind === "pct";
+  const isMemo = row.kind === "memo";
 
   let rowCls = "";
   let labelCls = "text-ink-muted";
   let valCls = "text-navy";
 
   if (isMargin) {
-    rowCls = isEbitda
-      ? "bg-edgreen-50/60 border-y-2 border-edgreen/30"
-      : "bg-navy-50/50 border-y border-navy/20";
+    rowCls = isEbitda ? "bg-edgreen-50/60 border-y-2 border-edgreen/30" : "bg-navy-50/50 border-y border-navy/20";
     labelCls = `${isEbitda ? "text-edgreen" : "text-navy"} font-bold uppercase tracking-[0.5px] text-[11.5px]`;
     valCls = `${isEbitda ? "text-edgreen" : "text-navy"} font-bold`;
   } else if (isSubtotalStrong) {
@@ -140,30 +93,35 @@ function HeadLine({
   } else if (isMemo) {
     labelCls = "text-ink-subtle uppercase tracking-wide text-[11px]";
     valCls = "text-ink-muted";
-  } else {
-    labelCls = "text-ink-muted";
-    valCls = "text-ink-muted";
   }
+
+  const fmt = (cell: HeadCell): string => {
+    if (cell.num == null || cell.kind === "blank") return "—";
+    if (cell.kind === "pct") return `${cell.num >= 0 ? (cell.favorable === undefined ? "" : "+") : ""}${cell.num.toFixed(1)}%`;
+    if (cell.kind === "pp") return `${cell.num >= 0 ? "+" : ""}${cell.num.toFixed(1)} pp`;
+    // currency
+    const isVar = cell.favorable !== undefined;
+    return `${isVar && cell.num >= 0 ? "+" : ""}${formatCurrencyLakhs(cell.num, currency)}`;
+  };
+
+  const cellColor = (cell: HeadCell): string => {
+    if (cell.favorable === undefined) return valCls; // plain value column
+    if (cell.neutral) return "text-ink-muted";
+    return cell.favorable ? "text-edgreen" : "text-edred";
+  };
 
   return (
     <tr className={rowCls}>
       <td className={`${indent} ${labelCls}`}>{row.label}</td>
-      <td className={`r font-mono ${valCls}`}>{fmt(pv)}</td>
-      {hasCompare && (
-        <td className="r font-mono text-ink-subtle">{isMemo || isPct || row.kind === "leaf" || row.kind === "group" || row.kind === "subtotal" || isMargin ? fmt(cv) : "—"}</td>
-      )}
-      {hasCompare && (
-        <td className={`r font-mono ${varColor}`}>
-          {isPct
-            ? `${varAbs >= 0 ? "+" : ""}${varAbs.toFixed(1)} pp`
-            : `${varAbs >= 0 ? "+" : ""}${formatCurrencyLakhs(varAbs, currency)}`}
-        </td>
-      )}
-      {hasCompare && (
-        <td className={`r font-mono ${varColor}`}>
-          {isPct || varPctVal == null ? "—" : `${varPctVal >= 0 ? "+" : ""}${varPctVal.toFixed(1)}%`}
-        </td>
-      )}
+      {columns.map((c) => {
+        const cell = headCell(c, row);
+        const isVar = cell.favorable !== undefined;
+        return (
+          <td key={c.key} className={`r font-mono ${isVar ? "" : valCls} ${cellColor(cell)}`}>
+            {fmt(cell)}
+          </td>
+        );
+      })}
     </tr>
   );
 }

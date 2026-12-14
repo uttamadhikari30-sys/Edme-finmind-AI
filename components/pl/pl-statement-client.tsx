@@ -3,11 +3,12 @@
 import { useMemo, useRef, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency } from "@/lib/currency";
-import ExportButtons from "@/components/ui/export-buttons";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
+import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead, scaleLeaves } from "@/lib/pl/head-structure";
-import { getHeadValues, fyMonthIndex } from "@/lib/pl/head-data";
+import { getHeadValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
+import type { HeadCol } from "@/lib/pl/head-render";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
 type BU = { id: string; code: string; name: string; company_id?: string | null };
@@ -51,21 +52,37 @@ export default function PLStatementClient({
   const share = effectiveVertical && buShares[effectiveVertical] != null ? buShares[effectiveVertical] : 1;
   const verticalName = effectiveVertical ? bus.find((b) => b.id === effectiveVertical)?.name ?? "" : "";
 
+  const allMonths = useMemo(() => Array.from({ length: 12 }, (_, i) => i), []);
   const headMonthIdxs = useMemo(() => {
     const cur = fyMonthIndex(new Date());
     if (scope === "ftm") return [cur];
     if (scope === "ytd") return cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];
-    return Array.from({ length: 12 }, (_, i) => i);
-  }, [scope]);
+    return allMonths;
+  }, [scope, allMonths]);
 
-  const headActual = useMemo(
-    () => computeHead(scaleLeaves(getHeadValues("mis_actual", headMonthIdxs), share)),
-    [headMonthIdxs, share]
-  );
-  const headAop = useMemo(
-    () => computeHead(scaleLeaves(getHeadValues("mis_aop", headMonthIdxs), share)),
-    [headMonthIdxs, share]
-  );
+  const scaled = (ds: Dataset, idxs: number[]) => computeHead(scaleLeaves(getHeadValues(ds, idxs), share));
+
+  const columns = useMemo<HeadCol[]>(() => {
+    const headActual = scaled("mis_actual", headMonthIdxs);
+    const headAop = scaled("mis_aop", headMonthIdxs);
+    const headPY = scaled("mis_py", headMonthIdxs);
+    const headLE = scaled("mis_le", allMonths); // LE is always the full-year estimate
+    const headAopFY = scaled("mis_aop", allMonths); // full-year AOP for LE vs AOP
+    return [
+      { type: "value", key: "actual", label: "Actual", vals: headActual },
+      { type: "value", key: "aop", label: "AOP", vals: headAop },
+      { type: "varAmt", key: "var", label: "Var ₹", a: headActual, b: headAop },
+      { type: "varPct", key: "varpct", label: "Var %", a: headActual, b: headAop },
+      { type: "value", key: "py", label: "Prior Year", vals: headPY },
+      { type: "varPct", key: "yoy", label: "YoY %", a: headActual, b: headPY },
+      { type: "value", key: "le", label: "LE (FY)", vals: headLE },
+      { type: "varPct", key: "leaop", label: "LE vs AOP %", a: headLE, b: headAopFY },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [headMonthIdxs, allMonths, share]);
+
+  const headActual = columns[0].type === "value" ? columns[0].vals : {};
+  const headAop = columns[1].type === "value" ? columns[1].vals : {};
 
   const scopeLabel =
     scope === "ftm"
@@ -130,7 +147,12 @@ export default function PLStatementClient({
           />
         )}
 
-        <ExportButtons reportName={`P&L Statement · ${scopeLabel}`} containerRef={tableRef} />
+        <HeadExportBar
+          title={`P&L Statement — ${scopeLabel}`}
+          subtitle={`${verticalName || "Company"} · ${scopeLabel}`}
+          columns={columns}
+          containerRef={tableRef}
+        />
       </div>
 
       {/* Header strip */}
@@ -150,13 +172,7 @@ export default function PLStatementClient({
       <div ref={tableRef}>
         <Card>
           <CardBody className="p-0">
-            <PLHeadStatement
-              primary={headActual}
-              compare={headAop}
-              primaryLabel="Actual"
-              compareLabel="AOP"
-              currency={currency}
-            />
+            <PLHeadStatement columns={columns} currency={currency} />
           </CardBody>
         </Card>
       </div>

@@ -30,6 +30,7 @@ export default async function AopManagementPLPage() {
   const allMonths = Array.from({ length: 12 }, (_, i) => i);
   const plan = computeHead(getHeadValues("aop_plan", allMonths));
   const basis = computeHead(getHeadValues("mis_actual", allMonths));
+  const basisAop = computeHead(getHeadValues("mis_aop", allMonths));
 
   return (
     <>
@@ -37,7 +38,7 @@ export default async function AopManagementPLPage() {
         title="AOP P&L — Management"
         subtitle={`${PLAN_FY} operating plan · contribution-margin head structure · basis ${BASIS_FY} actual`}
       />
-      <AopHeadPLClient plan={plan} basis={basis} planFy={PLAN_FY} basisFy={BASIS_FY} />
+      <AopHeadPLClient plan={plan} basis={basis} basisAop={basisAop} planFy={PLAN_FY} basisFy={BASIS_FY} />
     </>
   );
 }

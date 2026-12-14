@@ -7,14 +7,35 @@
  * the broker CM structure populated. Figures are in rupees.
  *
  * Datasets:
- *   mis_actual — FY2026-27 actuals (MIS P&L)
- *   mis_aop    — FY2026-27 plan   (MIS P&L comparison)
- *   aop_plan   — FY2027-28 plan   (AOP management / "created" P&L)
+ *   mis_actual — FY2026-27 actuals          (MIS P&L)
+ *   mis_aop    — FY2026-27 plan             (MIS P&L comparison)
+ *   mis_py     — FY2025-26 actuals          (MIS P&L — prior year)
+ *   mis_le     — FY2026-27 latest estimate  (MIS P&L — full-year LE)
+ *   aop_plan   — FY2027-28 plan             (AOP management / "created" P&L)
  */
 
 import { LEAF_CODES, type Vals } from "./head-structure";
 
-export type Dataset = "mis_actual" | "mis_aop" | "aop_plan";
+export type Dataset = "mis_actual" | "mis_aop" | "mis_py" | "mis_le" | "aop_plan";
+
+// Dataset-level revenue multiplier vs FY26-27 actual.
+const DS_FACTOR: Record<Dataset, number> = {
+  mis_actual: 1,
+  mis_aop: 1.024, // plan ~2.4% above actual (actuals read slightly below AOP)
+  mis_py: 0.89, // prior year ~11% smaller (so YoY ≈ +12%)
+  mis_le: 1.005, // latest estimate tracks the actual run-rate
+  aop_plan: 1.15, // FY27-28 AOP is 15% over FY26-27
+};
+
+// Per-line spread: aop/py/le vary each leaf a little so variance isn't flat.
+// actual + plan stay uniform (plan is exactly +15%).
+const DS_SPREAD: Record<Dataset, number> = {
+  mis_actual: 0,
+  mis_aop: 0.06,
+  mis_py: 0.05,
+  mis_le: 0.035,
+  aop_plan: 0,
+};
 
 // Monthly Total Revenue, Apr…Mar, in ₹ lakhs. Sums to ₹140,000 L = ₹1,400 Cr FY.
 const REV_MONTH_LAKHS = [11200, 11400, 11500, 11700, 11550, 11650, 11700, 11900, 11650, 12000, 12100, 11650];
@@ -43,15 +64,11 @@ function h(s: string): number {
   return ((x >>> 0) % 100000) / 100000;
 }
 
-const PLAN_GROWTH = 1.15; // FY27-28 AOP is 15% over FY26-27
-const AOP_FACTOR = 1.024; // FY26-27 plan sits ~2.4% above actual (so actuals read slightly below AOP)
-
 // Leaf values for a single month of a dataset, in rupees.
 function monthLeaves(dataset: Dataset, m: number): Vals {
-  const revActualLakhs = REV_MONTH_LAKHS[m];
-  const revLakhs = dataset === "aop_plan" ? revActualLakhs * PLAN_GROWTH : revActualLakhs;
-  const rev = revLakhs * 1e5; // rupees
+  const rev = REV_MONTH_LAKHS[m] * 1e5 * DS_FACTOR[dataset]; // rupees
   const yield_ = 0.146 + h(`y${m}`) * 0.012; // 14.6%–15.8%
+  const spreadRange = DS_SPREAD[dataset];
 
   const out: Vals = {};
   for (const code of LEAF_CODES) {
@@ -60,11 +77,10 @@ function monthLeaves(dataset: Dataset, m: number): Vals {
       continue;
     }
     let val = (rev * (PCT[code] ?? 0)) / 100;
-    if (dataset === "mis_aop") {
-      // Plan sits a touch above actual, with per-line spread so some lines
-      // land favourable and some not.
-      const spread = 0.96 + h(`${code}${m}`) * 0.12; // 0.96–1.08
-      val = val * AOP_FACTOR * spread;
+    if (spreadRange > 0) {
+      // Per-line spread centred on 1.0 so some lines land favourable, some not.
+      const spread = 1 - spreadRange + h(`${dataset}${code}${m}`) * spreadRange * 2;
+      val = val * spread;
     }
     out[code] = Math.round(val);
   }
