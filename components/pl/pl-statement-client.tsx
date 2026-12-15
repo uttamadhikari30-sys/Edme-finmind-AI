@@ -149,8 +149,8 @@ export default function PLStatementClient({
 
         <HeadExportBar
           title={`P&L Statement — ${scopeLabel}`}
-          subtitle={`${verticalName || "Company"} · ${scopeLabel}`}
-          columns={columns}
+          exportKind="mis"
+          exportScope={scope}
           containerRef={tableRef}
         />
       </div>

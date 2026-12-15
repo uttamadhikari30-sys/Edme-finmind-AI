@@ -81,9 +81,8 @@ export default function AopHeadPLClient({
         />
         <div className="flex-1" />
         <HeadExportBar
-          title={`AOP P&L (Management) — ${scopeLabel} — ${planFy}`}
-          subtitle={`${scopeLabel} · ${planFy} plan vs ${basisFy} actual & AOP`}
-          columns={columns}
+          title={`AOP P&L (Management) — ${planFy}`}
+          exportKind="aop"
           containerRef={tableRef}
         />
       </div>
