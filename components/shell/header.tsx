@@ -5,7 +5,6 @@ import { createClient } from "@/lib/supabase/client";
 import CurrencySelector from "@/components/shell/currency-selector";
 import UnitSelector from "@/components/shell/unit-selector";
 import ThemeSwitcher from "@/components/shell/theme-switcher";
-import MayaButton from "@/components/maya/maya-button";
 
 export default function Header({
   title,
@@ -56,7 +55,6 @@ export default function Header({
       <CurrencySelector />
       <UnitSelector />
       <ThemeSwitcher />
-      <MayaButton />
 
       <button
         onClick={signOut}

@@ -57,7 +57,7 @@ export default async function SettingsPage() {
             <li>Inviting teammates by email with role-based permissions (CFO, CEO, BH, Finance, Viewer).</li>
             <li>Closing fiscal periods to lock historical data.</li>
             <li>Excel/PDF export for P&L, Balance Sheet, and Variance.</li>
-            <li>Maya AI assistant — natural-language query over your books.</li>
+            <li>FINMIND Copilot — AI finance analyst grounded in your live MIS &amp; AOP data.</li>
           </ul>
         </CardBody>
       </Card>
