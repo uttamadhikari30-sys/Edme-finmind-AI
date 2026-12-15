@@ -60,13 +60,13 @@ export default function FinmindCopilot() {
         <button
           onClick={() => setOpen(true)}
           className="fixed bottom-6 right-6 z-[190] flex items-center gap-2 pl-3.5 pr-4 py-3 rounded-full bg-gradient-to-br from-navy to-navy-800 text-white shadow-deep hover:brightness-110 transition group"
-          title="Ask FINMIND Copilot"
+          title="Ask Aria"
         >
           <span className="relative flex items-center justify-center w-6 h-6">
             <span className="absolute inset-0 rounded-full bg-edgreen/40 animate-ping" />
             <span className="relative text-[15px]">✦</span>
           </span>
-          <span className="text-[13px] font-bold tracking-tight">Copilot</span>
+          <span className="text-[13px] font-bold tracking-tight">Aria</span>
         </button>
       )}
 
@@ -83,7 +83,7 @@ export default function FinmindCopilot() {
               <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-[18px]">✦</div>
               <div className="flex-1">
                 <div className="font-serif text-[17px] font-bold leading-none">
-                  FINMIND <span className="text-edred">Copilot</span>
+                  Aria <span className="text-edred text-[12px] font-sans font-semibold align-middle">FINMIND AI</span>
                 </div>
                 <div className="text-[11px] text-white/70 mt-1">Grounded in your live MIS &amp; AOP data</div>
               </div>
