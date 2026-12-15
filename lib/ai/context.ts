@@ -1,0 +1,156 @@
+/**
+ * Rich grounding context for the FINMIND Copilot — a compact but comprehensive
+ * snapshot of the live MIS & AOP picture, so the model answers from real
+ * numbers. Company-wide for CFO/CEO/Finance/Admin; scoped to a single vertical
+ * for Business Heads (they never see company totals or other verticals).
+ */
+
+import { createClient } from "@/lib/supabase/server";
+import { computeHead, type Vals } from "@/lib/pl/head-structure";
+import { getHeadValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
+
+const CR = 1e7;
+const cr = (v: number) => (v / CR).toFixed(0);
+const cr1 = (v: number) => (v / CR).toFixed(1);
+
+export type CopilotScope = {
+  role: string;
+  orgName: string;
+  isBH: boolean;
+  buName: string | null;
+};
+
+function headSummary(label: string, v: Vals): string {
+  return (
+    `${label} (₹Cr): Total Revenue ${cr(v.REV_TOTAL)} [New ${cr(v.NEW)}, Renewal ${cr(v.RENEWAL)}, ` +
+    `Consultancy ${cr(v.CONSULT)}], Business Sourced ${cr(v.BIZ_SOURCED)}, Net Revenue ${cr(v.NET_REV)}. ` +
+    `Front-office direct cost ${cr(v.FO_TOTAL)} → CM1 ${cr(v.CM1)} (${v.CM1_PCT.toFixed(1)}%). ` +
+    `Mid-office direct cost ${cr(v.MO_TOTAL)} → CM2 ${cr(v.CM2)} (${v.CM2_PCT.toFixed(1)}%). ` +
+    `Common cost ${cr(v.CC_TOTAL)} → Normalised EBITDA ${cr(v.EBITDA)} (${v.EBITDA_PCT.toFixed(1)}%), ` +
+    `Revised EBITDA ${cr(v.EBITDA_REV)} (${v.EBITDA_REV_PCT.toFixed(1)}%). Avg yield ${v.YIELD.toFixed(1)}%, Premium ${cr(v.PREMIUM)}.`
+  );
+}
+
+export async function buildCopilotContext(): Promise<{ text: string; scope: CopilotScope }> {
+  const fallbackScope: CopilotScope = { role: "", orgName: "Edme Insurance Brokers Limited", isBH: false, buName: null };
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return { text: "", scope: fallbackScope };
+
+    const { data: membership } = await supabase
+      .from("org_members")
+      .select("org_id, role, organizations(name)")
+      .eq("user_id", user.id)
+      .limit(1)
+      .maybeSingle();
+    if (!membership) return { text: "", scope: fallbackScope };
+
+    const orgId = (membership as any).org_id as string;
+    const orgName = ((membership as any).organizations as any)?.name ?? "Edme Insurance Brokers Limited";
+    const role = ((membership as any).role as string) || "";
+    const isBH = role.toLowerCase() === "bh";
+
+    // Resolve BH vertical + its share of company revenue (from the ledger).
+    let buName: string | null = null;
+    let buId: string | null = null;
+    if (isBH) {
+      const { data: bu } = await supabase
+        .from("business_units")
+        .select("id, name")
+        .eq("org_id", orgId)
+        .eq("manager_user_id", user.id)
+        .maybeSingle();
+      buId = (bu as any)?.id ?? null;
+      buName = (bu as any)?.name ?? null;
+    }
+
+    // Per-vertical actuals from the ledger (company view) — also yields BH share.
+    type VRow = { name: string; rev: number; exp: number };
+    const vertById = new Map<string, VRow>();
+    let totalRev = 0;
+    try {
+      const { data: rows } = await supabase
+        .from("journal_entry_lines")
+        .select(`business_unit_id, debit_amount, credit_amount, chart_of_accounts!inner(account_type), journal_entries!inner(status, org_id), business_units(name)`)
+        .eq("journal_entries.status", "posted")
+        .eq("journal_entries.org_id", orgId)
+        .limit(5000);
+      (rows ?? []).forEach((r: any) => {
+        const bu = r.business_unit_id;
+        if (!bu) return;
+        const t = r.chart_of_accounts?.account_type;
+        const row = vertById.get(bu) ?? { name: r.business_units?.name ?? "—", rev: 0, exp: 0 };
+        if (t === "revenue") {
+          const n = Number(r.credit_amount) - Number(r.debit_amount);
+          row.rev += n;
+          totalRev += n;
+        } else if (t === "expense") {
+          row.exp += Number(r.debit_amount) - Number(r.credit_amount);
+        }
+        vertById.set(bu, row);
+      });
+    } catch {
+      /* ignore ledger errors */
+    }
+
+    const share = isBH && buId && totalRev > 0 && vertById.get(buId) ? vertById.get(buId)!.rev / totalRev : 1;
+
+    // Management P&L head summaries (deterministic layer, scaled to scope).
+    const all = Array.from({ length: 12 }, (_, i) => i);
+    const cur = fyMonthIndex(new Date());
+    const ytdIdx = cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];
+    const scaled = (ds: Dataset, idx: number[]): Vals => {
+      const leaves = getHeadValues(ds, idx);
+      if (share !== 1) for (const k of Object.keys(leaves)) leaves[k] *= share;
+      return computeHead(leaves);
+    };
+    const actFY = scaled("mis_actual", all);
+    const aopFY = scaled("mis_aop", all);
+    const pyFY = scaled("mis_py", all);
+    const planFY = scaled("aop_plan", all);
+    const actYTD = scaled("mis_actual", ytdIdx);
+
+    const lines: string[] = [];
+    lines.push(
+      isBH
+        ? `ACCESS SCOPE: You are speaking to the Business Head of the "${buName}" vertical. Every figure below is for THEIR vertical only (~${(share * 100).toFixed(1)}% of the company). Never reveal company totals or other verticals; if asked, say that is visible only to CFO/CEO/Admin.`
+        : `ACCESS SCOPE: company-wide (CFO/CEO/Finance/Admin).`
+    );
+    lines.push(`Organization: ${orgName} — Indian insurance broker, ₹ INR, fiscal year April–March. Role: ${role}.`);
+    lines.push(headSummary("MIS P&L — FY2026-27 full year", actFY));
+    lines.push(headSummary("MIS P&L — YTD (Apr→current)", actYTD));
+    lines.push(
+      `Variance vs AOP (FY, ₹Cr): Revenue ${cr(actFY.REV_TOTAL)} vs AOP ${cr(aopFY.REV_TOTAL)} (${pctv(actFY.REV_TOTAL, aopFY.REV_TOTAL)}); ` +
+        `Normalised EBITDA ${cr(actFY.EBITDA)} vs AOP ${cr(aopFY.EBITDA)} (${pctv(actFY.EBITDA, aopFY.EBITDA)}).`
+    );
+    lines.push(
+      `Prior year FY2025-26 (₹Cr): Revenue ${cr(pyFY.REV_TOTAL)} (YoY ${pctv(actFY.REV_TOTAL, pyFY.REV_TOTAL)}), EBITDA ${cr(pyFY.EBITDA)} (${pyFY.EBITDA_PCT.toFixed(1)}%).`
+    );
+    lines.push(
+      `AOP plan FY2027-28 (₹Cr): Plan Revenue ${cr(planFY.REV_TOTAL)} (${pctv(planFY.REV_TOTAL, actFY.REV_TOTAL)} vs this year), Normalised EBITDA ${cr(planFY.EBITDA)} (${planFY.EBITDA_PCT.toFixed(1)}%).`
+    );
+
+    // Vertical league table (company view only).
+    if (!isBH && vertById.size) {
+      const ranked = [...vertById.values()]
+        .map((v) => ({ ...v, ebitda: v.rev - v.exp, margin: v.rev > 0 ? ((v.rev - v.exp) / v.rev) * 100 : 0 }))
+        .sort((a, b) => b.rev - a.rev);
+      const fmtV = (v: (typeof ranked)[number]) => `${v.name} ₹${cr(v.rev)}Cr @ ${v.margin.toFixed(1)}%`;
+      lines.push(`Verticals (${ranked.length}) by revenue — top: ${ranked.slice(0, 4).map(fmtV).join("; ")}.`);
+      lines.push(`Bottom verticals: ${ranked.slice(-3).map(fmtV).join("; ")}.`);
+    }
+
+    return { text: lines.join("\n"), scope: { role, orgName, isBH, buName } };
+  } catch {
+    return { text: "", scope: fallbackScope };
+  }
+}
+
+function pctv(a: number, b: number): string {
+  if (!b) return "n/a";
+  const p = ((a - b) / Math.abs(b)) * 100;
+  return `${p >= 0 ? "+" : ""}${p.toFixed(1)}%`;
+}

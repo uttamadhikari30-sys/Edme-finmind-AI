@@ -1,0 +1,290 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+type Msg = { role: "user" | "assistant"; content: string };
+
+const SUGGESTIONS = [
+  "Summarise this month's P&L for the board",
+  "Which verticals are behind AOP and why?",
+  "Where are our biggest cost overruns?",
+  "How does the FY2027-28 AOP compare to this year?",
+  "Draft 3 actions to lift EBITDA margin",
+];
+
+export default function FinmindCopilot() {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [messages, busy]);
+
+  async function send(text?: string) {
+    const content = (text ?? input).trim();
+    if (!content || busy) return;
+    setErr(null);
+    const next = [...messages, { role: "user" as const, content }];
+    setMessages(next);
+    setInput("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/copilot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: next }),
+      });
+      const data = await res.json();
+      if (res.ok && data.text) {
+        setMessages((m) => [...m, { role: "assistant", content: data.text }]);
+      } else if (data.fallback) {
+        setErr("The AI service isn't configured yet (ANTHROPIC_API_KEY). Ask your admin to enable it.");
+      } else {
+        setErr(data.error || "Something went wrong. Try again.");
+      }
+    } catch {
+      setErr("Network error — please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {/* Launcher */}
+      {!open && (
+        <button
+          onClick={() => setOpen(true)}
+          className="fixed bottom-6 right-6 z-[190] flex items-center gap-2 pl-3.5 pr-4 py-3 rounded-full bg-gradient-to-br from-navy to-navy-800 text-white shadow-deep hover:brightness-110 transition group"
+          title="Ask FINMIND Copilot"
+        >
+          <span className="relative flex items-center justify-center w-6 h-6">
+            <span className="absolute inset-0 rounded-full bg-edgreen/40 animate-ping" />
+            <span className="relative text-[15px]">✦</span>
+          </span>
+          <span className="text-[13px] font-bold tracking-tight">Copilot</span>
+        </button>
+      )}
+
+      {/* Panel */}
+      {open && (
+        <div className="fixed inset-0 z-[200] flex items-stretch justify-end" onClick={() => setOpen(false)}>
+          <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" />
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-lg bg-bg shadow-deep flex flex-col h-screen animate-fade-up"
+          >
+            {/* Header */}
+            <div className="px-5 py-4 border-b border-[var(--border)] bg-gradient-to-br from-navy to-navy-800 text-white flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-[18px]">✦</div>
+              <div className="flex-1">
+                <div className="font-serif text-[17px] font-bold leading-none">
+                  FINMIND <span className="text-edred">Copilot</span>
+                </div>
+                <div className="text-[11px] text-white/70 mt-1">Grounded in your live MIS &amp; AOP data</div>
+              </div>
+              {messages.length > 0 && (
+                <button onClick={() => { setMessages([]); setErr(null); }} className="text-white/60 hover:text-white text-[11px] px-2 py-1 rounded border border-white/15">
+                  New chat
+                </button>
+              )}
+              <button onClick={() => setOpen(false)} className="text-white/70 hover:text-white text-[18px] px-1.5">
+                ✕
+              </button>
+            </div>
+
+            {/* Messages */}
+            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+              {messages.length === 0 && (
+                <div className="mt-2">
+                  <div className="text-[13px] text-ink-muted leading-relaxed mb-3">
+                    I&apos;m your finance analyst. Ask me about revenue, EBITDA, variances, verticals, the AOP plan — or
+                    have me draft board commentary. Everything I say is grounded in your live numbers.
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    {SUGGESTIONS.map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => send(s)}
+                        className="text-left px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-card text-[12.5px] text-ink hover:border-navy hover:text-navy transition"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {messages.map((m, i) => (
+                <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
+                  {m.role === "user" ? (
+                    <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-navy text-white px-4 py-2.5 text-[13px] leading-relaxed">
+                      {m.content}
+                    </div>
+                  ) : (
+                    <div className="max-w-full rounded-2xl rounded-bl-sm bg-card border border-[var(--border)] shadow-soft px-4 py-3 text-[13px] text-ink">
+                      <Markdown text={m.content} />
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {busy && (
+                <div className="flex items-center gap-2 text-ink-subtle text-[12px] px-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-navy animate-blink" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-navy animate-blink" style={{ animationDelay: "0.2s" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-navy animate-blink" style={{ animationDelay: "0.4s" }} />
+                  <span className="ml-1">Analysing your numbers…</span>
+                </div>
+              )}
+
+              {err && (
+                <div className="text-[12px] text-edred bg-edred/[0.06] border border-edred/20 rounded-lg px-3 py-2">{err}</div>
+              )}
+            </div>
+
+            {/* Input */}
+            <div className="p-3 border-t border-[var(--border)] bg-card flex items-end gap-2">
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    send();
+                  }
+                }}
+                rows={1}
+                placeholder="Ask about revenue, EBITDA, variances, AOP…"
+                className="flex-1 resize-none max-h-32 rounded-xl border border-[var(--border)] bg-bg-alt px-3.5 py-2.5 text-[13px] focus:border-navy focus:bg-card outline-none"
+              />
+              <button
+                onClick={() => send()}
+                disabled={!input.trim() || busy}
+                className="w-10 h-10 rounded-xl bg-gradient-to-br from-edred to-edred-600 text-white flex items-center justify-center text-[18px] flex-shrink-0 hover:brightness-110 disabled:opacity-50"
+                title="Send"
+              >
+                →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ---- minimal markdown renderer (bold, headings, bullets, pipe tables) ---- */
+
+function inline(text: string, keyBase: string): React.ReactNode[] {
+  // split on **bold** and `code`
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
+  return parts.map((p, i) => {
+    if (p.startsWith("**") && p.endsWith("**")) return <strong key={`${keyBase}-${i}`} className="font-bold text-navy">{p.slice(2, -2)}</strong>;
+    if (p.startsWith("`") && p.endsWith("`")) return <code key={`${keyBase}-${i}`} className="font-mono text-[12px] bg-bg-alt px-1 rounded">{p.slice(1, -1)}</code>;
+    return <span key={`${keyBase}-${i}`}>{p}</span>;
+  });
+}
+
+function Markdown({ text }: { text: string }) {
+  const lines = text.replace(/\r/g, "").split("\n");
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+  const isTableSep = (s: string) => /^\s*\|?[\s:|-]+\|?\s*$/.test(s) && s.includes("-");
+
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+
+    // Table
+    if (line.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      const header = splitRow(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+        rows.push(splitRow(lines[i]));
+        i++;
+      }
+      blocks.push(
+        <div key={`t-${i}`} className="overflow-x-auto my-2">
+          <table className="w-full text-[12px] border border-[var(--border)] rounded">
+            <thead>
+              <tr className="bg-navy text-white">
+                {header.map((h, hi) => (
+                  <th key={hi} className={`px-2.5 py-1.5 font-semibold ${hi === 0 ? "text-left" : "text-right"}`}>{inline(h, `th-${hi}`)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, ri) => (
+                <tr key={ri} className="border-t border-[var(--border)]">
+                  {r.map((c, ci) => (
+                    <td key={ci} className={`px-2.5 py-1.5 ${ci === 0 ? "text-left text-ink-muted" : "text-right font-mono text-navy"}`}>{inline(c, `td-${ri}-${ci}`)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
+    // Heading
+    const hMatch = line.match(/^(#{1,4})\s+(.*)$/);
+    if (hMatch) {
+      blocks.push(<div key={`h-${i}`} className="font-bold text-navy text-[13.5px] mt-2 mb-1">{inline(hMatch[2], `h-${i}`)}</div>);
+      i++;
+      continue;
+    }
+
+    // Bullet list
+    if (/^\s*[-*]\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*[-*]\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} className="list-disc pl-5 space-y-1 my-1.5">
+          {items.map((it, ii) => <li key={ii} className="leading-relaxed">{inline(it, `li-${i}-${ii}`)}</li>)}
+        </ul>
+      );
+      continue;
+    }
+
+    // Numbered list
+    if (/^\s*\d+\.\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ol key={`ol-${i}`} className="list-decimal pl-5 space-y-1 my-1.5">
+          {items.map((it, ii) => <li key={ii} className="leading-relaxed">{inline(it, `ol-${i}-${ii}`)}</li>)}
+        </ol>
+      );
+      continue;
+    }
+
+    // Paragraph (gather consecutive plain lines)
+    const para: string[] = [line];
+    i++;
+    while (i < lines.length && lines[i].trim() && !/^\s*[-*]\s+/.test(lines[i]) && !/^\s*\d+\.\s+/.test(lines[i]) && !/^#{1,4}\s/.test(lines[i]) && !(lines[i].includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1]))) {
+      para.push(lines[i]);
+      i++;
+    }
+    blocks.push(<p key={`p-${i}`} className="leading-relaxed my-1.5">{inline(para.join(" "), `p-${i}`)}</p>);
+  }
+
+  return <div className="space-y-0.5">{blocks}</div>;
+}
+
+function splitRow(s: string): string[] {
+  return s.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").map((c) => c.trim());
+}

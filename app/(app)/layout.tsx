@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import Sidebar from "@/components/shell/sidebar";
 import Header from "@/components/shell/header";
 import CommandPalette from "@/components/shell/command-palette";
+import FinmindCopilot from "@/components/ai/finmind-copilot";
 import { OrgProvider } from "@/components/shell/org-context";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="p-6 page-in">{children}</div>
       </main>
       <CommandPalette />
+      <FinmindCopilot />
     </OrgProvider>
   );
 }
