@@ -33,21 +33,28 @@ const NAV: NavItem[] = [
   { id: "vpb", label: "Variable Pay (VPB)", href: "/vpb", icon: "💜", section: "ANALYTICS" },
   { id: "market-to-target", label: "Market to Target", href: "/market-to-target", icon: "🎯", section: "ANALYTICS" },
 
-  // 5 · Planning
-  { id: "aop-builder", label: "AOP / Budget", href: "/aop-builder", icon: "🏗️", section: "PLANNING" },
-  { id: "aop-board", label: "AOP Board", href: "/aop-board", icon: "🧑‍⚖️", section: "PLANNING" },
-  { id: "aop-approvals", label: "AOP Approvals", href: "/aop-approvals", icon: "✅", section: "PLANNING" },
-  { id: "aop-presentation", label: "AOP Presentation", href: "/aop-presentation", icon: "🎤", section: "PLANNING" },
-  { id: "aop-playbook", label: "AOP Playbook", href: "/aop-playbook", icon: "🎛️", section: "PLANNING" },
-  { id: "aop-costs", label: "AOP Cost (Finance)", href: "/aop-costs", icon: "🏦", section: "PLANNING" },
-  { id: "aop-comparison", label: "AOP Comparison", href: "/aop-comparison", icon: "⚖️", section: "PLANNING" },
-  { id: "aop-management-pl", label: "AOP P&L (Mgmt)", href: "/aop-management-pl", icon: "📋", section: "PLANNING" },
-  { id: "financial", label: "Financial", icon: "📁", section: "PLANNING", heading: true },
-  { id: "aop-pl", label: "AOP P&L", href: "/aop-pl", section: "PLANNING", sub: true },
-  { id: "aop-bs", label: "AOP Balance Sheet", href: "/aop-bs", section: "PLANNING", sub: true },
-  { id: "aop-cfs", label: "AOP Cash Flow", href: "/aop-cfs", section: "PLANNING", sub: true },
-  { id: "aop-board-pack", label: "AOP Deck (Board) PPT", href: "/aop-board-pack", icon: "📑", section: "PLANNING" },
-  { id: "allocation-rules", label: "Allocation Rules", href: "/allocation-rules", icon: "⚙️", section: "PLANNING" },
+  // 5 · AOP (Annual Operating Plan) — grouped by the four phases of the cycle.
+  //   The section header already says "AOP", so item labels drop the prefix.
+  { id: "aop-build", label: "Build", icon: "🏗️", section: "AOP", heading: true },
+  { id: "aop-builder", label: "Builder & Budget", href: "/aop-builder", section: "AOP", sub: true },
+  { id: "aop-costs", label: "Cost Planner (Finance)", href: "/aop-costs", section: "AOP", sub: true },
+  { id: "allocation-rules", label: "Allocation Rules", href: "/allocation-rules", section: "AOP", sub: true },
+
+  { id: "aop-approve", label: "Review & Approve", icon: "✅", section: "AOP", heading: true },
+  { id: "aop-approvals", label: "Approvals", href: "/aop-approvals", section: "AOP", sub: true },
+  { id: "aop-board", label: "Board Review", href: "/aop-board", section: "AOP", sub: true },
+  { id: "aop-comparison", label: "Comparison", href: "/aop-comparison", section: "AOP", sub: true },
+
+  { id: "aop-fin", label: "Financials", icon: "📁", section: "AOP", heading: true },
+  { id: "aop-management-pl", label: "Management P&L", href: "/aop-management-pl", section: "AOP", sub: true },
+  { id: "aop-pl", label: "P&L (Statutory)", href: "/aop-pl", section: "AOP", sub: true },
+  { id: "aop-bs", label: "Balance Sheet", href: "/aop-bs", section: "AOP", sub: true },
+  { id: "aop-cfs", label: "Cash Flow", href: "/aop-cfs", section: "AOP", sub: true },
+
+  { id: "aop-present", label: "Present", icon: "🎤", section: "AOP", heading: true },
+  { id: "aop-playbook", label: "Playbook", href: "/aop-playbook", section: "AOP", sub: true },
+  { id: "aop-presentation", label: "Presentation", href: "/aop-presentation", section: "AOP", sub: true },
+  { id: "aop-board-pack", label: "Board Deck (PPT)", href: "/aop-board-pack", section: "AOP", sub: true },
 
   // 6 · Finance Desk
   { id: "ledger-upload", label: "Ledger Upload", href: "/ledger-upload", icon: "⬆️", section: "FINANCE DESK" },
