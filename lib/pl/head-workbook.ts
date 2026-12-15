@@ -167,14 +167,19 @@ export function buildHeadWorkbook(opts: {
   dd.font = { bold: true, color: { argb: WHITE } };
   dd.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFED1B2F" } };
   dd.alignment = { horizontal: "center" };
-  const firstBlockEnd = numToCol(2 + S - 1);
+  summary.mergeCells(4, 2, 4, Math.min(columns.length + 1, 4));
+  // Dropdown list source: a hidden helper column on THIS sheet (same-sheet
+  // validation is the most broadly compatible — avoids any Excel repair prompt).
+  const helperCol = columns.length + 4;
+  const helperLetter = numToCol(helperCol);
+  scopes.forEach((sc, si) => (summary.getCell(1 + si, helperCol).value = sc.name));
+  summary.getColumn(helperCol).hidden = true;
   dd.dataValidation = {
     type: "list",
     allowBlank: false,
-    formulae: [`=_data!$B$1:$${firstBlockEnd}$1`],
+    formulae: [`=$${helperLetter}$1:$${helperLetter}$${S}`],
     showErrorMessage: true,
   };
-  summary.mergeCells(4, 2, 4, Math.min(columns.length + 1, 4));
 
   // Header + formula rows
   const headerRowNum = 5;
