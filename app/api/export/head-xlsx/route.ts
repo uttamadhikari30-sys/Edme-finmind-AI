@@ -1,31 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readFileSync } from "fs";
+import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { computeHead, scaleLeaves, HEAD_ROWS, type Vals } from "@/lib/pl/head-structure";
 import { getHeadValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
 import { headCell, type HeadCol } from "@/lib/pl/head-render";
-import { buildHeadWorkbook, type ScopeData, type CellKindGrid, type WbColumn } from "@/lib/pl/head-workbook";
+import { buildHeadWorkbook, type WbScope, type BlockKinds, type WbBlock } from "@/lib/pl/head-workbook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CR = 1e7;
 const ALL = Array.from({ length: 12 }, (_, i) => i);
+const MON = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 
-// Build the column set for a scope's computed head maps.
-function misColumns(m: Record<string, Vals>): HeadCol[] {
+function misCols(m: Record<string, Vals>): HeadCol[] {
   return [
     { type: "value", key: "actual", label: "Actual", vals: m.actual },
     { type: "value", key: "aop", label: "AOP", vals: m.aop },
-    { type: "varAmt", key: "var", label: "Var ₹", a: m.actual, b: m.aop },
     { type: "varPct", key: "varpct", label: "Var %", a: m.actual, b: m.aop },
     { type: "value", key: "py", label: "Prior Year", vals: m.py },
     { type: "varPct", key: "yoy", label: "YoY %", a: m.actual, b: m.py },
-    { type: "value", key: "le", label: "LE (FY)", vals: m.le },
-    { type: "varPct", key: "leaop", label: "LE vs AOP %", a: m.le, b: m.aopFY },
   ];
 }
-function aopColumns(m: Record<string, Vals>, planFy: string, basisFy: string): HeadCol[] {
+function aopCols(m: Record<string, Vals>, planFy: string, basisFy: string): HeadCol[] {
   return [
     { type: "value", key: "plan", label: `${planFy} Plan`, vals: m.plan },
     { type: "value", key: "pyact", label: `${basisFy} Actual`, vals: m.basis },
@@ -34,9 +33,23 @@ function aopColumns(m: Record<string, Vals>, planFy: string, basisFy: string): H
   ];
 }
 
+function colValues(cols: HeadCol[]) {
+  const values: Record<string, (number | null)[]> = {};
+  const kinds: Record<string, ("currency" | "pct" | "pp" | "blank")[]> = {};
+  cols.forEach((col) => {
+    values[col.key] = [];
+    kinds[col.key] = [];
+    HEAD_ROWS.forEach((row, i) => {
+      const cell = headCell(col, row);
+      kinds[col.key][i] = cell.kind;
+      values[col.key][i] = cell.num == null || cell.kind === "blank" ? null : cell.kind === "currency" ? cell.num / CR : cell.num;
+    });
+  });
+  return { values, kinds };
+}
+
 export async function GET(req: NextRequest) {
   const kind = (req.nextUrl.searchParams.get("kind") || "mis").toLowerCase() === "aop" ? "aop" : "mis";
-  const scopeParam = (req.nextUrl.searchParams.get("scope") || "fy").toLowerCase();
 
   const supabase = createClient();
   const {
@@ -54,9 +67,9 @@ export async function GET(req: NextRequest) {
   const orgId = member.org_id;
   const role = (member.role || "").toLowerCase();
 
-  // Verticals + per-vertical revenue share from the ledger.
-  const [{ data: bus }, linesRes] = await Promise.all([
+  const [{ data: bus }, { data: comps }, linesRes] = await Promise.all([
     supabase.from("business_units").select("id, code, name, manager_user_id").eq("org_id", orgId).order("code"),
+    supabase.from("companies").select("name, short_code, sort_order").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
     fetchAll((from, to) =>
       supabase
         .from("journal_entry_lines")
@@ -75,67 +88,69 @@ export async function GET(req: NextRequest) {
     totalRev += net;
     if (r.business_unit_id) revByBu[r.business_unit_id] = (revByBu[r.business_unit_id] ?? 0) + net;
   });
-  const share = (buId: string) => (totalRev > 0 && revByBu[buId] ? revByBu[buId] / totalRev : 0);
+  const shareOf = (id: string) => (totalRev > 0 && revByBu[id] ? revByBu[id] / totalRev : 0);
 
-  // BH: only their own vertical (no platform).
   let scopeList: { name: string; share: number }[] = [{ name: "Edme Platform", share: 1 }];
   if (role === "bh") {
     const mine = (bus ?? []).find((b: any) => b.manager_user_id === user.id);
-    scopeList = mine ? [{ name: (mine as any).name, share: share((mine as any).id) }] : scopeList;
+    scopeList = mine ? [{ name: (mine as any).name, share: shareOf((mine as any).id) }] : scopeList;
   } else {
-    for (const b of bus ?? []) scopeList.push({ name: (b as any).name, share: share((b as any).id) });
+    for (const b of bus ?? []) scopeList.push({ name: (b as any).name, share: shareOf((b as any).id) });
   }
 
-  // Month window for MIS.
-  const cur = fyMonthIndex(new Date());
-  const scopeIdx = kind === "aop" ? ALL : scopeParam === "ftm" ? [cur] : scopeParam === "ytd" ? (cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0]) : ALL;
+  const companyNames = ["Edme Platform", ...((comps ?? []).map((c: any) => c.name as string))];
+  const companyName = (comps ?? []).find((c: any) => /insurance brokers/i.test(c.name))?.name ?? "Edme Insurance Brokers Limited";
 
   const scaled = (ds: Dataset, idx: number[], f: number): Vals => computeHead(scaleLeaves(getHeadValues(ds, idx), f));
 
-  const columnsFor = (f: number): HeadCol[] => {
-    if (kind === "aop") {
-      return aopColumns(
-        { plan: scaled("aop_plan", ALL, f), basis: scaled("mis_actual", ALL, f), basisAop: scaled("mis_aop", ALL, f) },
-        "FY 2027-28",
-        "FY 2026-27"
-      );
-    }
-    return misColumns({
-      actual: scaled("mis_actual", scopeIdx, f),
-      aop: scaled("mis_aop", scopeIdx, f),
-      py: scaled("mis_py", scopeIdx, f),
-      le: scaled("mis_le", ALL, f),
-      aopFY: scaled("mis_aop", ALL, f),
-    });
-  };
+  const cur = fyMonthIndex(new Date());
+  const ytdIdx = cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];
 
-  const colMeta: WbColumn[] = columnsFor(1).map((c) => ({ key: c.key, label: c.label }));
+  let blocks: WbBlock[];
+  let kinds: BlockKinds = {};
+  let scopes: WbScope[];
 
-  // kinds grid (same across scopes) + per-scope values.
-  const kinds: CellKindGrid = {};
-  const scopes: ScopeData[] = scopeList.map((s) => {
-    const cols = columnsFor(s.share);
-    const values: Record<string, (number | null)[]> = {};
-    cols.forEach((col) => {
-      const kkey = col.key;
-      if (!kinds[kkey]) kinds[kkey] = [];
-      values[kkey] = HEAD_ROWS.map((row, i) => {
-        const cell = headCell(col, row);
-        if (!kinds[kkey][i]) kinds[kkey][i] = cell.kind;
-        if (cell.num == null || cell.kind === "blank") return null;
-        return cell.kind === "currency" ? cell.num / CR : cell.num;
-      });
+  if (kind === "aop") {
+    blocks = [{ key: "main", label: "FY 2027-28 Annual Operating Plan", columns: aopCols({} as any, "FY 2027-28", "FY 2026-27").map((c) => ({ key: c.key, label: c.label })) }];
+    scopes = scopeList.map((s) => {
+      const cols = aopCols({ plan: scaled("aop_plan", ALL, s.share), basis: scaled("mis_actual", ALL, s.share), basisAop: scaled("mis_aop", ALL, s.share) }, "FY 2027-28", "FY 2026-27");
+      const { values, kinds: kk } = colValues(cols);
+      kinds.main = kk;
+      return { name: s.name, data: { main: values } };
     });
-    return { name: s.name, values };
-  });
+  } else {
+    const ftmLabel = `FTM — ${MON[cur]}`;
+    const ytdLabel = cur > 0 ? `YTD — Apr–${MON[cur - 1]}` : "YTD — Apr";
+    const colMeta = misCols({} as any).map((c) => ({ key: c.key, label: c.label }));
+    blocks = [
+      { key: "ftm", label: ftmLabel, columns: colMeta },
+      { key: "ytd", label: ytdLabel, columns: colMeta },
+    ];
+    scopes = scopeList.map((s) => {
+      const ftm = misCols({ actual: scaled("mis_actual", [cur], s.share), aop: scaled("mis_aop", [cur], s.share), py: scaled("mis_py", [cur], s.share) });
+      const ytd = misCols({ actual: scaled("mis_actual", ytdIdx, s.share), aop: scaled("mis_aop", ytdIdx, s.share), py: scaled("mis_py", ytdIdx, s.share) });
+      const fv = colValues(ftm);
+      const yv = colValues(ytd);
+      kinds.ftm = fv.kinds;
+      kinds.ytd = yv.kinds;
+      return { name: s.name, data: { ftm: fv.values, ytd: yv.values } };
+    });
+  }
+
+  let logo: Buffer | undefined;
+  try {
+    logo = readFileSync(join(process.cwd(), "public", "edme-logo.png"));
+  } catch {
+    /* no logo */
+  }
 
   const title = kind === "aop" ? "AOP P&L — Management" : "MIS P&L — Management";
-  const scopeWord = kind === "aop" ? "FY2027-28 plan vs FY2026-27" : scopeParam === "ftm" ? "FTM" : scopeParam === "ytd" ? "YTD" : "Full Year";
-  const wb = buildHeadWorkbook({ title, subtitle: `${scopeWord} · contribution-margin head structure`, columns: colMeta, kinds, scopes });
+  const subtitle = "contribution-margin head structure";
+  const wb = buildHeadWorkbook({ title, subtitle, companyName, companyNames, blocks, kinds, scopes, logo });
 
   const buf = await wb.xlsx.writeBuffer();
   const stamp = new Date().toISOString().slice(0, 10);
-  const fname = `${kind === "aop" ? "AOP" : "MIS"}-PL-Head-${scopeWord.replace(/\s+/g, "")}-${stamp}.xlsx`;
+  const fname = `${kind === "aop" ? "AOP" : "MIS"}-PL-Head-${stamp}.xlsx`;
   return new NextResponse(buf, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
