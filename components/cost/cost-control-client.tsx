@@ -48,6 +48,15 @@ export default function CostControlClient({
   const profile: CostProfile = dataset === "aop_plan" ? "plan" : "actual";
   const override = liveCost as CostOverride;
 
+  const [viewMode, setViewMode] = useState<"vertical" | "head">("vertical");
+  const [openHeads, setOpenHeads] = useState<Set<string>>(new Set());
+  const toggleHead = (code: string) =>
+    setOpenHeads((s) => {
+      const n = new Set(s);
+      n.has(code) ? n.delete(code) : n.add(code);
+      return n;
+    });
+
   const scopes = useMemo(
     () => [
       { name: "Edme Platform", share: 1, isTotal: true },
@@ -62,6 +71,19 @@ export default function CostControlClient({
   const fy = dataset === "aop_plan" ? "FY 2027-28 Plan" : "FY 2026-27 Actual";
   const catMeta = COST_CATS.find((c) => c.key === cat)!;
   const heads = useMemo(() => headsForCat(cat), [cat]);
+
+  // Per-head → per-vertical mapping (company head ₹ × each vertical's share).
+  const headView = useMemo(() => {
+    const vlist = scopes.filter((s) => !("isTotal" in s && s.isTotal));
+    return heads.map((h) => {
+      const comp = headRupees(profile, liveCost[profile][h.code] ?? 0);
+      const vs = vlist
+        .map((s) => ({ name: s.name, amt: comp * s.share, pct: s.share * 100 }))
+        .filter((v) => v.amt > 0)
+        .sort((a, b) => b.amt - a.amt);
+      return { ...h, company: comp, verticals: vs };
+    });
+  }, [heads, liveCost, profile, scopes]);
 
   // Seed the edit inputs (in ₹ Cr) whenever the editable context changes.
   const headRupeesCr = (code: string) => headRupees(profile, liveCost[profile][code] ?? 0) / CR;
@@ -321,51 +343,131 @@ export default function CostControlClient({
 
       <Card>
         <CardBody className="py-3 px-5 flex items-center gap-3 flex-wrap">
-          <h3 className="font-serif text-[16px] font-bold text-navy">{catMeta.label} — flow to verticals</h3>
+          <h3 className="font-serif text-[16px] font-bold text-navy">
+            {catMeta.label} — {viewMode === "head" ? "each head mapped to verticals" : "flow to verticals"}
+          </h3>
           <div className="flex-1" />
+          <div className="inline-flex rounded-lg border border-[var(--border)] bg-card p-0.5">
+            {([
+              { id: "vertical", label: "By Vertical" },
+              { id: "head", label: "By Head" },
+            ] as { id: "vertical" | "head"; label: string }[]).map((v) => (
+              <button
+                key={v.id}
+                onClick={() => setViewMode(v.id)}
+                className={`px-3 py-1.5 rounded-md text-[12px] font-semibold transition ${viewMode === v.id ? "bg-navy text-white" : "text-ink-subtle hover:text-navy"}`}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
           <span className="pill pill-green">Direct / Mid / Support allocation</span>
           <span className="text-[11px] text-ink-subtle">{fy}</span>
         </CardBody>
       </Card>
 
-      <Card>
-        <CardBody className="p-0">
-          <div className="overflow-x-auto">
-            <table className="fm-table">
-              <thead>
-                <tr>
-                  <th>VERTICAL</th>
-                  <th className="r">DIRECT (FO)</th>
-                  <th className="r">MID (MO)</th>
-                  <th className="r">SUPPORT</th>
-                  <th className="r">TOTAL COST</th>
-                  <th className="r">% OF CO.</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="bg-navy-50/50 border-y-2 border-navy/20 font-bold">
-                  <td className="text-navy font-bold uppercase tracking-[0.5px] text-[11.5px]">Edme Platform · Company</td>
-                  <td className="r font-mono text-edgreen font-bold">{C(company.direct)}</td>
-                  <td className="r font-mono text-gold font-bold">{C(company.mid)}</td>
-                  <td className="r font-mono text-navy font-bold">{C(company.support)}</td>
-                  <td className="r font-mono text-navy font-bold">{C(company.total)}</td>
-                  <td className="r font-mono text-ink-subtle">100%</td>
-                </tr>
-                {verticals.map((r) => (
-                  <tr key={r.name}>
-                    <td className="text-ink-muted">{r.name}</td>
-                    <td className="r font-mono text-edgreen">{C(r.direct)}</td>
-                    <td className="r font-mono text-gold">{C(r.mid)}</td>
-                    <td className="r font-mono text-ink-muted">{C(r.support)}</td>
-                    <td className="r font-mono font-bold text-navy">{C(r.total)}</td>
-                    <td className="r font-mono text-ink-subtle">{pct(r.total).toFixed(1)}%</td>
+      {viewMode === "vertical" ? (
+        <Card>
+          <CardBody className="p-0">
+            <div className="overflow-x-auto">
+              <table className="fm-table">
+                <thead>
+                  <tr>
+                    <th>VERTICAL</th>
+                    <th className="r">DIRECT (FO)</th>
+                    <th className="r">MID (MO)</th>
+                    <th className="r">SUPPORT</th>
+                    <th className="r">TOTAL COST</th>
+                    <th className="r">% OF CO.</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardBody>
-      </Card>
+                </thead>
+                <tbody>
+                  <tr className="bg-navy-50/50 border-y-2 border-navy/20 font-bold">
+                    <td className="text-navy font-bold uppercase tracking-[0.5px] text-[11.5px]">Edme Platform · Company</td>
+                    <td className="r font-mono text-edgreen font-bold">{C(company.direct)}</td>
+                    <td className="r font-mono text-gold font-bold">{C(company.mid)}</td>
+                    <td className="r font-mono text-navy font-bold">{C(company.support)}</td>
+                    <td className="r font-mono text-navy font-bold">{C(company.total)}</td>
+                    <td className="r font-mono text-ink-subtle">100%</td>
+                  </tr>
+                  {verticals.map((r) => (
+                    <tr key={r.name}>
+                      <td className="text-ink-muted">{r.name}</td>
+                      <td className="r font-mono text-edgreen">{C(r.direct)}</td>
+                      <td className="r font-mono text-gold">{C(r.mid)}</td>
+                      <td className="r font-mono text-ink-muted">{C(r.support)}</td>
+                      <td className="r font-mono font-bold text-navy">{C(r.total)}</td>
+                      <td className="r font-mono text-ink-subtle">{pct(r.total).toFixed(1)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardBody>
+        </Card>
+      ) : (
+        <Card>
+          <CardBody className="p-0">
+            <div className="overflow-x-auto">
+              <table className="fm-table">
+                <thead>
+                  <tr>
+                    <th>EXPENSE HEAD</th>
+                    <th>ALLOCATION</th>
+                    <th className="r">MAPPED TO</th>
+                    <th className="r">COMPANY COST</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(["direct", "mid", "support"] as Bucket[]).map((bk) => {
+                    const hs = headView.filter((h) => h.bucket === bk);
+                    if (!hs.length) return null;
+                    const tone = bk === "direct" ? "text-edgreen" : bk === "mid" ? "text-gold" : "text-navy";
+                    return (
+                      <Fragment key={bk}>
+                        <tr className="bg-navy-50/40">
+                          <td colSpan={4} className={`uppercase tracking-[0.5px] text-[10.5px] font-bold ${tone}`}>{BUCKET_LABEL[bk]}</td>
+                        </tr>
+                        {hs.map((h) => {
+                          const open = openHeads.has(h.code);
+                          return (
+                            <Fragment key={h.code}>
+                              <tr className="cursor-pointer hover:bg-navy-50/30" onClick={() => toggleHead(h.code)}>
+                                <td className="text-ink-muted">
+                                  <span className="inline-block w-4 text-ink-subtle">{open ? "▾" : "▸"}</span>
+                                  {h.label}
+                                </td>
+                                <td className="text-ink-subtle text-[11.5px]">{BUCKET_LABEL[h.bucket]}</td>
+                                <td className="r text-ink-subtle text-[11.5px]">{h.verticals.length} verticals · by revenue share</td>
+                                <td className="r font-mono font-bold text-navy">{C(h.company)}</td>
+                              </tr>
+                              {open &&
+                                h.verticals.map((v) => (
+                                  <tr key={h.code + v.name} className="bg-card/40">
+                                    <td className="pl-10 text-ink-subtle text-[12px]">↳ {v.name}</td>
+                                    <td />
+                                    <td className="r font-mono text-ink-subtle text-[11.5px]">{v.pct.toFixed(1)}%</td>
+                                    <td className={`r font-mono text-[12.5px] ${tone}`}>{C(v.amt)}</td>
+                                  </tr>
+                                ))}
+                            </Fragment>
+                          );
+                        })}
+                      </Fragment>
+                    );
+                  })}
+                  <tr className="bg-navy-50/60 border-y-2 border-navy/20 font-bold">
+                    <td className="text-navy uppercase tracking-[0.5px] text-[11.5px]">{catMeta.label} — Company total</td>
+                    <td />
+                    <td />
+                    <td className="r font-mono text-navy">{C(company.total)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </CardBody>
+        </Card>
+      )}
 
       <div className="text-[10.5px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}. {catMeta.note} Direct cost sits with the Front Office vertical that incurs it;
