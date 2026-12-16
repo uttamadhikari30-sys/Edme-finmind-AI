@@ -119,8 +119,11 @@ export async function GET(req: NextRequest) {
       return { name: s.name, data: { main: values } };
     });
   } else {
-    const ftmLabel = `FTM — ${MON[cur]}`;
-    const ytdLabel = cur > 0 ? `YTD — Apr–${MON[cur - 1]}` : "YTD — Apr";
+    const now = new Date();
+    const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    const yrOf = (idx: number) => (idx <= 8 ? fyStart : fyStart + 1); // Apr(0)…Dec(8)=fyStart; Jan–Mar=+1
+    const ftmLabel = `FTM — ${MON[cur]} ${yrOf(cur)}`;
+    const ytdLabel = cur > 0 ? `YTD — Apr ${fyStart}–${MON[cur - 1]} ${yrOf(cur - 1)}` : `YTD — Apr ${fyStart}`;
     const colMeta = misCols({} as any).map((c) => ({ key: c.key, label: c.label }));
     blocks = [
       { key: "ftm", label: ftmLabel, columns: colMeta },

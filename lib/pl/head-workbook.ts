@@ -35,13 +35,17 @@ function fmtFor(kind: string): string {
   if (kind === "currency") return '#,##0.00" Cr"';
   return "@";
 }
+const GOLD = "FFB07A1E";
+const HAIR = "FFEDF0F7"; // hairline row separator
 type Tone = { fill?: string; font: string; bold?: boolean; italic?: boolean };
 function toneFor(code: string, kind: string): Tone {
+  if (code === "PREMIUM") return { fill: "FFEFF3FC", font: NAVY, bold: true }; // top-line volume — prominent
+  if (code === "YIELD") return { fill: "FFFBF4E6", font: GOLD, bold: true }; // key ratio — gold accent
   if (kind === "margin") return code.startsWith("EBITDA") ? { fill: "FFE6F4EF", font: "FF00875A", bold: true } : { fill: "FFEEF1FB", font: NAVY, bold: true };
   if (kind === "subtotal") return { fill: "FFF4F6FC", font: NAVY, bold: true };
   if (kind === "group") return { font: INK, bold: true };
-  if (kind === "pct") return { font: GREY, italic: true };
-  if (kind === "memo") return { font: GREY };
+  if (kind === "pct") return { font: "FF5A6B88", italic: true };
+  if (kind === "memo") return { font: "FF5A6B88" };
   return { font: "FF3A4A63" };
 }
 
@@ -128,19 +132,24 @@ export function buildHeadWorkbook(opts: {
     sub.value = `${subtitle}   ·   figures in ₹ Cr`;
     sub.font = { size: 10, color: { argb: GREY } };
 
-    // Company + Vertical row (row 4)
+    // Company + Vertical row (row 4) — clean form-field styling (no red)
+    ws.getRow(4).height = 20;
     ws.getCell(4, 1).value = "Company";
     ws.getCell(4, 1).font = { bold: true, color: { argb: NAVY }, size: 10 };
+    ws.mergeCells(4, 2, 4, 4);
     const compCell = ws.getCell(4, 2);
     compCell.value = companyName;
     ws.getCell(4, 5).value = "Vertical";
     ws.getCell(4, 5).font = { bold: true, color: { argb: NAVY }, size: 10 };
+    ws.mergeCells(4, 6, 4, 8);
     const vertCell = ws.getCell(4, 6);
     vertCell.value = scope.name;
+    const fieldBorder = { style: "thin" as const, color: { argb: "FFBCCBE8" } };
     [compCell, vertCell].forEach((c) => {
-      c.font = { bold: true, color: { argb: WHITE } };
-      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFED1B2F" } };
-      c.alignment = { horizontal: "center" };
+      c.font = { bold: true, color: { argb: NAVY } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEFF3FC" } };
+      c.alignment = { horizontal: "left", vertical: "middle", indent: 1 };
+      c.border = { top: fieldBorder, left: fieldBorder, bottom: fieldBorder, right: fieldBorder };
     });
 
     if (interactive) {
@@ -196,6 +205,7 @@ export function buildHeadWorkbook(opts: {
         lab.value = indent + hr.label;
         lab.font = { bold: !!tone.bold, italic: !!tone.italic, color: { argb: tone.font } };
         if (tone.fill) lab.fill = { type: "pattern", pattern: "solid", fgColor: { argb: tone.fill } };
+        lab.border = { bottom: { style: "hair", color: { argb: HAIR } } };
 
         b.columns.forEach((c, k) => {
           const cell = ws.getCell(rowNum, start + 1 + k);
@@ -222,11 +232,12 @@ export function buildHeadWorkbook(opts: {
             cell.font = { bold: !!tone.bold, italic: !!tone.italic, color: { argb: tone.font } };
           }
           if (tone.fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: tone.fill } };
+          cell.border = { bottom: { style: "hair", color: { argb: HAIR } } };
         });
       });
 
       // widths
-      ws.getColumn(start).width = 30;
+      ws.getColumn(start).width = 36;
       b.columns.forEach((_, k) => (ws.getColumn(start + 1 + k).width = 12));
       if (start + b.columns.length + 1 <= totalCols) ws.getColumn(start + b.columns.length + 1).width = 2;
     }
