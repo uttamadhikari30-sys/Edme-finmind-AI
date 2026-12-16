@@ -1,22 +1,52 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
-import { costControlMatrix, COST_CATS, type CostCat } from "@/lib/pl/cost-control";
-import type { Dataset } from "@/lib/pl/head-data";
+import { costControlMatrix, COST_CATS, headsForCat, BUCKET_LABEL, type CostCat, type Bucket } from "@/lib/pl/cost-control";
+import type { Dataset, CostOverride } from "@/lib/pl/head-data";
+import { headRupees, rupeesToPct, defaultCostConfig, type CostConfig, type CostProfile } from "@/lib/pl/cost-config";
 
 type BU = { id: string; code: string; name: string };
+const CR = 1e7;
 
 /**
- * Cost Control — company cost for Payroll / Travel / Admin flowed to every
- * vertical as Direct (Front Office) / Mid (Mid Office) / Support (Common), by
- * revenue-share allocation. MIS actuals or AOP plan.
+ * Cost Control — the master cost sheet. Company cost for Payroll / Travel /
+ * Admin flows to every vertical as Direct / Mid / Support by revenue share.
+ * Finance can edit any head (or upload the Excel template); a save flows to the
+ * MIS P&L, AOP management P&L, MoM & Aria — edit once, changes everywhere.
  */
-export default function CostControlClient({ bus, buShares = {} }: { bus: BU[]; buShares?: Record<string, number> }) {
+export default function CostControlClient({
+  bus,
+  buShares = {},
+  cost,
+  canEdit = false,
+}: {
+  bus: BU[];
+  buShares?: Record<string, number>;
+  cost?: CostConfig;
+  canEdit?: boolean;
+}) {
   const currency = useCurrency();
+  const router = useRouter();
   const [cat, setCat] = useState<CostCat>("payroll");
   const [dataset, setDataset] = useState<Dataset>("mis_actual");
+  const [editing, setEditing] = useState(false);
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // Live config — starts from the server prop, updated optimistically on save so
+  // the KPIs / vertical split refresh instantly; router.refresh() syncs the rest.
+  const [liveCost, setLiveCost] = useState<CostConfig>(cost ?? defaultCostConfig());
+  useEffect(() => {
+    if (cost) setLiveCost(cost);
+  }, [cost]);
+
+  const profile: CostProfile = dataset === "aop_plan" ? "plan" : "actual";
+  const override = liveCost as CostOverride;
 
   const scopes = useMemo(
     () => [
@@ -26,18 +56,101 @@ export default function CostControlClient({ bus, buShares = {} }: { bus: BU[]; b
     [bus, buShares]
   );
 
-  const rows = useMemo(() => costControlMatrix(dataset, cat, scopes), [dataset, cat, scopes]);
+  const rows = useMemo(() => costControlMatrix(dataset, cat, scopes, override), [dataset, cat, scopes, override]);
   const company = rows.find((r) => r.isTotal)!;
   const verticals = rows.filter((r) => !r.isTotal).sort((a, b) => b.total - a.total);
   const fy = dataset === "aop_plan" ? "FY 2027-28 Plan" : "FY 2026-27 Actual";
   const catMeta = COST_CATS.find((c) => c.key === cat)!;
+  const heads = useMemo(() => headsForCat(cat), [cat]);
+
+  // Seed the edit inputs (in ₹ Cr) whenever the editable context changes.
+  const headRupeesCr = (code: string) => headRupees(profile, liveCost[profile][code] ?? 0) / CR;
+  useEffect(() => {
+    if (!editing) return;
+    const seed: Record<string, string> = {};
+    for (const h of heads) seed[h.code] = headRupeesCr(h.code).toFixed(2);
+    setEdits(seed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, cat, profile]);
 
   const pct = (part: number) => (company.total > 0 ? (part / company.total) * 100 : 0);
   const C = (v: number) => formatCurrencyLakhs(v, currency);
 
+  // Live edited totals per bucket (₹), for the editor summary.
+  const editTotals = useMemo(() => {
+    const t: Record<Bucket, number> = { direct: 0, mid: 0, support: 0 };
+    for (const h of heads) t[h.bucket] += (Number(edits[h.code]) || 0) * CR;
+    return t;
+  }, [edits, heads]);
+  const editGrand = editTotals.direct + editTotals.mid + editTotals.support;
+
+  async function post(url: string, init: RequestInit) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(url, init);
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Request failed");
+      return j;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    try {
+      const payload = { profile, heads: heads.map((h) => ({ code: h.code, amount: (Number(edits[h.code]) || 0) * CR })) };
+      const j = await post("/api/cost-config/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      // Optimistically reflect the edit in the live config → instant KPI update.
+      setLiveCost((prev) => {
+        const next = { actual: { ...prev.actual }, plan: { ...prev.plan } };
+        for (const h of heads) next[profile][h.code] = rupeesToPct(profile, (Number(edits[h.code]) || 0) * CR);
+        return next;
+      });
+      setEditing(false);
+      setMsg({ kind: "ok", text: `Saved ${j.saved} ${profile === "plan" ? "AOP" : "MIS"} head${j.saved === 1 ? "" : "s"} — flowing to MIS, AOP, MoM & Aria.` });
+      router.refresh();
+    } catch (e: any) {
+      setMsg({ kind: "err", text: e.message });
+    }
+  }
+
+  async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const j = await post("/api/cost-config/upload", { method: "POST", body: fd });
+      setMsg({ kind: "ok", text: `Uploaded — ${j.heads} head${j.heads === 1 ? "" : "s"} updated${j.skipped ? `, ${j.skipped} skipped` : ""}.` });
+      router.refresh();
+    } catch (err: any) {
+      setMsg({ kind: "err", text: err.message });
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function reset() {
+    if (!confirm("Reset ALL cost heads (MIS & AOP) to the calibrated default? This cannot be undone.")) return;
+    try {
+      await post("/api/cost-config/reset", { method: "POST" });
+      setLiveCost(defaultCostConfig());
+      setEditing(false);
+      setMsg({ kind: "ok", text: "All cost heads reset to the calibrated baseline." });
+      router.refresh();
+    } catch (e: any) {
+      setMsg({ kind: "err", text: e.message });
+    }
+  }
+
   return (
     <div className="space-y-4">
-      {/* Category tabs + dataset toggle + export */}
+      {/* Category tabs + dataset toggle + actions */}
       <div className="flex items-center gap-3 flex-wrap">
         <div className="inline-flex rounded-xl border-2 border-[var(--border)] bg-card p-1">
           {COST_CATS.map((c) => (
@@ -66,6 +179,35 @@ export default function CostControlClient({ bus, buShares = {} }: { bus: BU[]; b
             </button>
           ))}
         </div>
+        {canEdit && !editing && (
+          <button
+            onClick={() => setEditing(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-navy/30 bg-navy/[0.04] text-[11.5px] font-semibold text-navy hover:bg-navy/[0.1]"
+          >
+            ✏️ Edit heads
+          </button>
+        )}
+        <a
+          href="/api/export/cost-config-template"
+          download
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-navy/20 bg-card text-[11.5px] font-semibold text-ink-muted hover:text-navy"
+          title="Download the editable Cost Control template"
+        >
+          ⬇️ Template
+        </a>
+        {canEdit && (
+          <>
+            <button
+              onClick={() => fileRef.current?.click()}
+              disabled={busy}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-navy/20 bg-card text-[11.5px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50"
+              title="Upload an edited template"
+            >
+              ⬆️ Upload
+            </button>
+            <input ref={fileRef} type="file" accept=".xlsx" hidden onChange={onUpload} />
+          </>
+        )}
         <a
           href={`/api/export/cost-control-xlsx?dataset=${dataset === "aop_plan" ? "aop" : "mis"}`}
           download
@@ -75,6 +217,12 @@ export default function CostControlClient({ bus, buShares = {} }: { bus: BU[]; b
           📊 Excel
         </a>
       </div>
+
+      {msg && (
+        <div className={`text-[12px] rounded-lg px-3 py-2 border ${msg.kind === "ok" ? "border-edgreen/40 bg-edgreen/[0.07] text-edgreen" : "border-edred/40 bg-edred/[0.07] text-edred"}`}>
+          {msg.text}
+        </div>
+      )}
 
       {/* KPI strip: total + Direct/Mid/Support split */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -99,6 +247,77 @@ export default function CostControlClient({ bus, buShares = {} }: { bus: BU[]; b
           </Card>
         ))}
       </div>
+
+      {/* Editor — Finance edits heads here; a save flows everywhere */}
+      {editing && (
+        <Card className="border-2 border-navy/30">
+          <CardBody className="p-0">
+            <div className="flex items-center gap-3 px-5 py-3 border-b border-[var(--border)] flex-wrap">
+              <h3 className="font-serif text-[16px] font-bold text-navy">
+                Edit {catMeta.label} heads · <span className="text-edgreen">{dataset === "aop_plan" ? "AOP Plan" : "MIS Actual"}</span>
+              </h3>
+              <span className="text-[11px] text-ink-subtle">Company ₹ Cr — flows to every vertical and every P&L</span>
+              <div className="flex-1" />
+              <button onClick={() => reset()} disabled={busy} className="px-3 py-1.5 rounded-lg border border-edred/30 text-[11.5px] font-semibold text-edred hover:bg-edred/[0.08] disabled:opacity-50">
+                ↺ Reset to default
+              </button>
+              <button onClick={() => { setEditing(false); setMsg(null); }} disabled={busy} className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-[11.5px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50">
+                Cancel
+              </button>
+              <button onClick={() => save()} disabled={busy} className="px-4 py-1.5 rounded-lg bg-navy text-white text-[11.5px] font-bold hover:bg-navy/90 disabled:opacity-50">
+                {busy ? "Saving…" : "Save changes"}
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="fm-table">
+                <thead>
+                  <tr>
+                    <th>EXPENSE HEAD</th>
+                    <th>ALLOCATION</th>
+                    <th className="r">COMPANY ₹ Cr</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(["direct", "mid", "support"] as Bucket[]).map((bk) => {
+                    const hs = heads.filter((h) => h.bucket === bk);
+                    if (!hs.length) return null;
+                    const toneCell = bk === "direct" ? "text-edgreen" : bk === "mid" ? "text-gold" : "text-navy";
+                    return (
+                      <Fragment key={bk}>
+                        <tr className="bg-navy-50/40">
+                          <td colSpan={2} className={`uppercase tracking-[0.5px] text-[10.5px] font-bold ${toneCell}`}>{BUCKET_LABEL[bk]}</td>
+                          <td className="r font-mono font-bold text-navy">{C(editTotals[bk])}</td>
+                        </tr>
+                        {hs.map((h) => (
+                          <tr key={h.code}>
+                            <td className="text-ink-muted">{h.label}</td>
+                            <td className="text-ink-subtle text-[11.5px]">{BUCKET_LABEL[h.bucket]}</td>
+                            <td className="r">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={edits[h.code] ?? ""}
+                                onChange={(e) => setEdits((s) => ({ ...s, [h.code]: e.target.value }))}
+                                className="w-28 text-right font-mono text-[13px] px-2 py-1 rounded-md border border-[var(--border)] bg-white focus:border-navy focus:outline-none"
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </Fragment>
+                    );
+                  })}
+                  <tr className="bg-navy-50/60 border-y-2 border-navy/20 font-bold">
+                    <td className="text-navy uppercase tracking-[0.5px] text-[11.5px]">{catMeta.label} — Company total</td>
+                    <td />
+                    <td className="r font-mono text-navy">{C(editGrand)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </CardBody>
+        </Card>
+      )}
 
       <Card>
         <CardBody className="py-3 px-5 flex items-center gap-3 flex-wrap">
@@ -150,9 +369,9 @@ export default function CostControlClient({ bus, buShares = {} }: { bus: BU[]; b
 
       <div className="text-[10.5px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}. {catMeta.note} Direct cost sits with the Front Office vertical that incurs it;
-        Mid-office and Support (Common) cost are allocated to each vertical by its revenue share — the Direct / Mid /
-        Support allocation logic. Toggle between MIS actuals and the AOP plan; the 3-sheet Excel covers Payroll, Travel
-        and Admin.
+        Mid-office and Support (Common) cost are allocated to each vertical by its revenue share. Finance can edit any head
+        (or upload the template) — a change here flows to the MIS P&L, AOP management P&L, MoM and Aria. Toggle MIS actuals
+        vs the AOP plan; the 3-sheet Excel covers Payroll, Travel and Admin.
       </div>
     </div>
   );

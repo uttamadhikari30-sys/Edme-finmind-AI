@@ -6,10 +6,41 @@
  * mid-office and support/common cost are allocated by its revenue share.
  */
 
-import { computeHead, scaleLeaves, type Vals } from "./head-structure";
-import { getHeadValues, type Dataset } from "./head-data";
+import { computeHead, scaleLeaves, HEAD_ROWS, COST_LEAVES, costBucket, type Vals } from "./head-structure";
+import { getHeadValues, type Dataset, type CostOverride } from "./head-data";
 
 export type CostCat = "payroll" | "travel" | "admin";
+export type Bucket = "direct" | "mid" | "support";
+export type CostHead = { code: string; label: string; bucket: Bucket; cat: CostCat };
+
+export const BUCKET_LABEL: Record<Bucket, string> = { direct: "Direct · Front Office", mid: "Mid Office", support: "Support · Common" };
+
+function catOf(code: string): CostCat {
+  if (code.endsWith("_NP_TRAVEL")) return "travel";
+  if (code.endsWith("_NP_OTHER")) return "admin";
+  return "payroll";
+}
+function officeLabel(code: string): string {
+  if (code.startsWith("FO_")) return "Front Office";
+  if (code.startsWith("MO_")) return "Mid Office";
+  if (code.startsWith("CC_MGMT_")) return "Common · Mgmt";
+  if (code.startsWith("CC_SUP_")) return "Common · Support";
+  if (code.startsWith("CC_")) return "Common";
+  return "";
+}
+const LEAF_LABEL: Record<string, string> = Object.fromEntries(HEAD_ROWS.map((r) => [r.code, r.label]));
+
+/** Every editable cost head, with its category and Direct/Mid/Support bucket. */
+export const COST_HEADS: CostHead[] = COST_LEAVES.map((code) => ({
+  code,
+  cat: catOf(code),
+  bucket: (costBucket(code) ?? "support") as Bucket,
+  label: `${officeLabel(code)} · ${LEAF_LABEL[code] ?? code}`,
+}));
+
+export function headsForCat(cat: CostCat): CostHead[] {
+  return COST_HEADS.filter((h) => h.cat === cat);
+}
 export type CostRow = { name: string; isTotal?: boolean; direct: number; mid: number; support: number; total: number };
 
 export const COST_CATS: { key: CostCat; label: string; icon: string; note: string }[] = [
@@ -27,9 +58,14 @@ function bucketsFor(v: Vals, cat: CostCat): { direct: number; mid: number; suppo
 }
 
 /** One row per scope (first = company total), for a category + dataset. */
-export function costControlMatrix(dataset: Dataset, cat: CostCat, scopes: { name: string; share: number; isTotal?: boolean }[]): CostRow[] {
+export function costControlMatrix(
+  dataset: Dataset,
+  cat: CostCat,
+  scopes: { name: string; share: number; isTotal?: boolean }[],
+  cost?: CostOverride
+): CostRow[] {
   return scopes.map((s) => {
-    const v = computeHead(scaleLeaves(getHeadValues(dataset, ALL), s.share));
+    const v = computeHead(scaleLeaves(getHeadValues(dataset, ALL, cost), s.share));
     const b = bucketsFor(v, cat);
     return { name: s.name, isTotal: s.isTotal, direct: b.direct, mid: b.mid, support: b.support, total: b.direct + b.mid + b.support };
   });

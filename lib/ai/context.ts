@@ -8,6 +8,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { computeHead, type Vals } from "@/lib/pl/head-structure";
 import { getHeadValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
+import { loadCostConfig } from "@/lib/pl/cost-config";
 
 const CR = 1e7;
 const cr = (v: number) => (v / CR).toFixed(0);
@@ -102,8 +103,9 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
     const all = Array.from({ length: 12 }, (_, i) => i);
     const cur = fyMonthIndex(new Date());
     const ytdIdx = cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];
+    const cost = await loadCostConfig(supabase, orgId);
     const scaled = (ds: Dataset, idx: number[]): Vals => {
-      const leaves = getHeadValues(ds, idx);
+      const leaves = getHeadValues(ds, idx, cost);
       if (share !== 1) for (const k of Object.keys(leaves)) leaves[k] *= share;
       return computeHead(leaves);
     };

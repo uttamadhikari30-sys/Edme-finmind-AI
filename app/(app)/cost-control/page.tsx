@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import CostControlClient from "@/components/cost/cost-control-client";
+import { loadCostConfig } from "@/lib/pl/cost-config";
 
 export const dynamic = "force-dynamic";
 
@@ -50,13 +51,16 @@ export default async function CostControlPage() {
   const buShares: Record<string, number> = {};
   if (totalRev > 0) for (const [bu, v] of Object.entries(revByBu)) buShares[bu] = v / totalRev;
 
+  const cost = await loadCostConfig(supabase, orgId);
+  const canEdit = ["owner", "finance"].includes((member.role || "").toLowerCase());
+
   return (
     <>
       <PageHeader
         title="Cost Control"
-        subtitle="Payroll, Travel & Admin cost flowed to every vertical as Direct / Mid / Support — MIS actuals or AOP plan"
+        subtitle="The master cost sheet — edit a head once and it flows to MIS, AOP, MoM & Aria. Payroll, Travel & Admin split Direct / Mid / Support."
       />
-      <CostControlClient bus={bus ?? []} buShares={buShares} />
+      <CostControlClient bus={bus ?? []} buShares={buShares} cost={cost} canEdit={canEdit} />
     </>
   );
 }

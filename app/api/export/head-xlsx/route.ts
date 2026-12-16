@@ -7,6 +7,7 @@ import { computeHead, scaleLeaves, HEAD_ROWS, type Vals } from "@/lib/pl/head-st
 import { getHeadValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
 import { headCell, type HeadCol } from "@/lib/pl/head-render";
 import { buildHeadWorkbook, type WbScope, type BlockKinds, type WbBlock } from "@/lib/pl/head-workbook";
+import { loadCostConfig } from "@/lib/pl/cost-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -102,7 +103,8 @@ export async function GET(req: NextRequest) {
   const companyNames = ["Edme Platform", ...((comps ?? []).map((c: any) => c.name as string))];
   const companyName = (comps ?? []).find((c: any) => /insurance brokers/i.test(c.name))?.name ?? "Edme Insurance Brokers Limited";
 
-  const scaled = (ds: Dataset, idx: number[], f: number): Vals => computeHead(scaleLeaves(getHeadValues(ds, idx), f));
+  const cost = await loadCostConfig(supabase, orgId);
+  const scaled = (ds: Dataset, idx: number[], f: number): Vals => computeHead(scaleLeaves(getHeadValues(ds, idx, cost), f));
 
   const cur = fyMonthIndex(new Date());
   const ytdIdx = cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];

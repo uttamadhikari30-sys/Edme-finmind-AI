@@ -7,7 +7,7 @@ import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/compa
 import PLHeadStatement from "@/components/pl/pl-head-statement";
 import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead, scaleLeaves } from "@/lib/pl/head-structure";
-import { getHeadValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
+import { getHeadValues, fyMonthIndex, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import type { HeadCol } from "@/lib/pl/head-render";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
@@ -27,6 +27,7 @@ export default function PLStatementClient({
   companies = [],
   buShares = {},
   lockedBuId = null,
+  cost,
 }: {
   periods: Period[];
   accounts?: unknown;
@@ -37,6 +38,7 @@ export default function PLStatementClient({
   canSeeHead?: boolean;
   buShares?: Record<string, number>;
   lockedBuId?: string | null;
+  cost?: CostOverride;
 }) {
   const currency = useCurrency();
   const today = new Date().toISOString().slice(0, 10);
@@ -60,7 +62,7 @@ export default function PLStatementClient({
     return allMonths;
   }, [scope, allMonths]);
 
-  const scaled = (ds: Dataset, idxs: number[]) => computeHead(scaleLeaves(getHeadValues(ds, idxs), share));
+  const scaled = (ds: Dataset, idxs: number[]) => computeHead(scaleLeaves(getHeadValues(ds, idxs, cost), share));
 
   const columns = useMemo<HeadCol[]>(() => {
     const headActual = scaled("mis_actual", headMonthIdxs);

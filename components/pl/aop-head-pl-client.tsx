@@ -7,7 +7,7 @@ import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/compa
 import PLHeadStatement from "@/components/pl/pl-head-statement";
 import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead, scaleLeaves } from "@/lib/pl/head-structure";
-import { getHeadValues } from "@/lib/pl/head-data";
+import { getHeadValues, type CostOverride } from "@/lib/pl/head-data";
 import type { HeadCol } from "@/lib/pl/head-render";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
@@ -24,12 +24,14 @@ export default function AopHeadPLClient({
   bus,
   companies = [],
   buShares = {},
+  cost,
 }: {
   planFy: string;
   basisFy: string;
   bus: BU[];
   companies?: FilterCompany[];
   buShares?: Record<string, number>;
+  cost?: CostOverride;
 }) {
   const currency = useCurrency();
   const tableRef = useRef<HTMLDivElement>(null);
@@ -42,7 +44,7 @@ export default function AopHeadPLClient({
 
   const allMonths = useMemo(() => Array.from({ length: 12 }, (_, i) => i), []);
   const scaled = (ds: "aop_plan" | "mis_actual" | "mis_aop") =>
-    computeHead(scaleLeaves(getHeadValues(ds, allMonths), share));
+    computeHead(scaleLeaves(getHeadValues(ds, allMonths, cost), share));
 
   const { plan, basis, basisAop, columns } = useMemo(() => {
     const plan = scaled("aop_plan");

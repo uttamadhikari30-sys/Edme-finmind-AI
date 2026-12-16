@@ -7,7 +7,7 @@ import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/compa
 import PLHeadStatement from "@/components/pl/pl-head-statement";
 import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead, scaleLeaves } from "@/lib/pl/head-structure";
-import { getHeadValues } from "@/lib/pl/head-data";
+import { getHeadValues, type CostOverride } from "@/lib/pl/head-data";
 import type { HeadCol } from "@/lib/pl/head-render";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
@@ -25,12 +25,14 @@ export default function MomHeadClient({
   bus,
   companies = [],
   buShares = {},
+  cost,
 }: {
   fyLabel: string;
   fyStart: number;
   bus: BU[];
   companies?: FilterCompany[];
   buShares?: Record<string, number>;
+  cost?: CostOverride;
 }) {
   const currency = useCurrency();
   const tableRef = useRef<HTMLDivElement>(null);
@@ -49,14 +51,14 @@ export default function MomHeadClient({
         type: "value",
         key: `m${m}`,
         label: `${MON[m]} ${String(yr).slice(2)}`,
-        vals: computeHead(scaleLeaves(getHeadValues("mis_actual", [m]), share)),
+        vals: computeHead(scaleLeaves(getHeadValues("mis_actual", [m], cost), share)),
       };
     });
     const fy: HeadCol = {
       type: "value",
       key: "fy",
       label: "FY Total",
-      vals: computeHead(scaleLeaves(getHeadValues("mis_actual", allMonths), share)),
+      vals: computeHead(scaleLeaves(getHeadValues("mis_actual", allMonths, cost), share)),
     };
     return [...monthCols, fy];
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -145,9 +145,9 @@ export default function Sidebar({ userName, userRole }: { userName: string; user
           return (
             <div key={item.id}>
               {showSection && (
-                <div className="flex items-center gap-2 px-4 pt-4 pb-1.5 text-[10.5px] tracking-[2px] uppercase text-white/75 font-extrabold">
-                  <span className="w-3 h-px bg-edgreen/70" />
-                  {item.section}
+                <div className="mt-3 mb-1 mx-3 px-1 pt-2.5 pb-2 border-t border-white/[0.08] flex items-center gap-2">
+                  <span className="w-1 h-3.5 rounded-full bg-edgreen" />
+                  <span className="text-[12px] tracking-[2.5px] uppercase text-white/90 font-extrabold">{item.section}</span>
                 </div>
               )}
               {item.heading ? (

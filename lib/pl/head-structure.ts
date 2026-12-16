@@ -112,6 +112,20 @@ export const LEAF_CODES = [
   "GST",
 ] as const;
 
+/** Revenue / memo leaves — NOT editable cost heads. */
+export const NON_COST_LEAVES = new Set(["PREMIUM", "NEW", "RENEWAL", "CONSULT", "BIZ_SOURCED", "GST"]);
+
+/** Editable cost heads (every leaf that is a cost line). */
+export const COST_LEAVES = LEAF_CODES.filter((c) => !NON_COST_LEAVES.has(c));
+
+/** Which Direct/Mid/Support bucket a cost leaf belongs to (by office prefix). */
+export function costBucket(code: string): "direct" | "mid" | "support" | null {
+  if (code.startsWith("FO_")) return "direct";
+  if (code.startsWith("MO_")) return "mid";
+  if (code.startsWith("CC_")) return "support";
+  return null;
+}
+
 export type Vals = Record<string, number>;
 
 /** Scale every leaf value by a factor (e.g. a vertical's share of revenue). */

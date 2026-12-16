@@ -4,6 +4,7 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import PLStatementClient from "@/components/pl/pl-statement-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import { loadCostConfig } from "@/lib/pl/cost-config";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export default async function PLPage() {
   if (!membership) return null;
   const orgId = membership.org_id;
   const role = membership.role;
+  const cost = await loadCostConfig(supabase, orgId);
 
   let scopeBuId: string | null = null;
   if (role === "bh" && user) {
@@ -146,6 +148,7 @@ export default async function PLPage() {
         companies={(companiesList as any[]) ?? []}
         buShares={buShares}
         lockedBuId={scopeBuId}
+        cost={cost}
       />
       <div className="mt-4">
         <AIInsightsCard

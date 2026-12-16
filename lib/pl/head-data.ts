@@ -14,9 +14,22 @@
  *   aop_plan   — FY2027-28 plan             (AOP management / "created" P&L)
  */
 
-import { LEAF_CODES, type Vals } from "./head-structure";
+import { LEAF_CODES, NON_COST_LEAVES, COST_LEAVES, type Vals } from "./head-structure";
 
 export type Dataset = "mis_actual" | "mis_aop" | "mis_py" | "mis_le" | "aop_plan";
+
+/** Cost profile family a dataset belongs to (actual vs plan). */
+export type CostProfile = "actual" | "plan";
+export function profileOf(dataset: Dataset): CostProfile {
+  return dataset === "mis_aop" || dataset === "aop_plan" ? "plan" : "actual";
+}
+
+/**
+ * Editable cost override: each cost leaf as a % of total revenue, per profile.
+ * When supplied, it replaces the hardcoded PCT for cost leaves only; revenue
+ * and memo leaves (New/Renewal/Consultancy/Premium/GST) are never overridden.
+ */
+export type CostOverride = Partial<Record<CostProfile, Record<string, number>>>;
 
 // Dataset-level revenue multiplier vs FY26-27 actual.
 const DS_FACTOR: Record<Dataset, number> = {
@@ -65,10 +78,13 @@ function h(s: string): number {
 }
 
 // Leaf values for a single month of a dataset, in rupees.
-function monthLeaves(dataset: Dataset, m: number): Vals {
+function monthLeaves(dataset: Dataset, m: number, cost?: CostOverride): Vals {
   const rev = REV_MONTH_LAKHS[m] * 1e5 * DS_FACTOR[dataset]; // rupees
   const yield_ = 0.146 + h(`y${m}`) * 0.012; // 14.6%–15.8%
   const spreadRange = DS_SPREAD[dataset];
+  // Prior year is history — it keeps the calibrated baseline so a current-year
+  // cost edit reads as a genuine YoY move, not a rewrite of last year.
+  const costPct = dataset === "mis_py" ? undefined : cost?.[profileOf(dataset)];
 
   const out: Vals = {};
   for (const code of LEAF_CODES) {
@@ -76,7 +92,11 @@ function monthLeaves(dataset: Dataset, m: number): Vals {
       out.PREMIUM = Math.round(rev / yield_);
       continue;
     }
-    let val = (rev * (PCT[code] ?? 0)) / 100;
+    // Cost leaves may be overridden by the editable Cost Config; revenue/memo
+    // leaves always come from the calibrated PCT map.
+    const basePct =
+      costPct && !NON_COST_LEAVES.has(code) && costPct[code] != null ? costPct[code] : PCT[code] ?? 0;
+    let val = (rev * basePct) / 100;
     if (spreadRange > 0) {
       // Per-line spread centred on 1.0 so some lines land favourable, some not.
       const spread = 1 - spreadRange + h(`${dataset}${code}${m}`) * spreadRange * 2;
@@ -88,15 +108,32 @@ function monthLeaves(dataset: Dataset, m: number): Vals {
 }
 
 /** Summed leaf values for a dataset across the given month indices (0 = Apr). */
-export function getHeadValues(dataset: Dataset, monthIdxs: number[]): Vals {
+export function getHeadValues(dataset: Dataset, monthIdxs: number[], cost?: CostOverride): Vals {
   const sum: Vals = {};
   for (const code of LEAF_CODES) sum[code] = 0;
   for (const m of monthIdxs) {
     if (m < 0 || m > 11) continue;
-    const leaves = monthLeaves(dataset, m);
+    const leaves = monthLeaves(dataset, m, cost);
     for (const code of LEAF_CODES) sum[code] += leaves[code] || 0;
   }
   return sum;
+}
+
+/** Full-year total revenue for a dataset, in rupees (for ₹↔% conversions). */
+export function annualRevenue(dataset: Dataset): number {
+  return REV_MONTH_LAKHS.reduce((s, l) => s + l, 0) * 1e5 * DS_FACTOR[dataset];
+}
+
+/** Representative dataset for a cost profile (its ₹ base for the editor). */
+export function datasetForProfile(profile: CostProfile): Dataset {
+  return profile === "plan" ? "aop_plan" : "mis_actual";
+}
+
+/** Default % of revenue for every cost leaf (the calibrated baseline). */
+export function defaultCostPct(): Record<string, number> {
+  const o: Record<string, number> = {};
+  for (const code of COST_LEAVES) o[code] = PCT[code] ?? 0;
+  return o;
 }
 
 /** Current month index (0 = Apr) for a FY starting in April, from a date. */

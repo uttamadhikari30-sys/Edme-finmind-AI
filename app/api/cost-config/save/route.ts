@@ -1,0 +1,73 @@
+import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
+import { rupeesToPct, type CostProfile } from "@/lib/pl/cost-config";
+import { COST_LEAVES } from "@/lib/pl/head-structure";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const PROPAGATE = ["/cost-control", "/pl", "/aop-management-pl", "/management-pl-mom"];
+const VALID = new Set<string>(COST_LEAVES);
+
+/**
+ * POST /api/cost-config/save
+ * Body: { profile: 'actual'|'plan', heads: [{ code, amount }] }  (amount in ₹)
+ * Upserts the editable cost heads. Converts each company ₹ amount to a % of the
+ * profile's annual revenue (the stored basis), so monthly phasing & vertical
+ * allocation keep working. A single save flows to MIS, AOP, MoM & Aria.
+ */
+export async function POST(req: NextRequest) {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
+  const { data: member } = await supabase
+    .from("org_members")
+    .select("org_id, role")
+    .eq("user_id", user.id)
+    .limit(1)
+    .maybeSingle();
+  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  const orgId = (member as any).org_id as string;
+  const role = ((member as any).role as string).toLowerCase();
+  if (!["owner", "finance"].includes(role)) {
+    return NextResponse.json({ error: "Only Finance or Owner can edit cost heads." }, { status: 403 });
+  }
+
+  const body = (await req.json()) as { profile?: string; heads?: { code?: string; amount?: number }[] };
+  const profile = body.profile === "plan" ? "plan" : body.profile === "actual" ? "actual" : null;
+  if (!profile) return NextResponse.json({ error: "profile required (actual|plan)" }, { status: 400 });
+
+  const rows = (body.heads ?? [])
+    .filter((h) => h && typeof h.code === "string" && VALID.has(h.code) && Number.isFinite(Number(h.amount)))
+    .map((h) => ({
+      org_id: orgId,
+      profile,
+      leaf_code: h.code as string,
+      pct_of_rev: Math.max(0, rupeesToPct(profile as CostProfile, Number(h.amount))),
+      updated_by: user.id,
+      updated_at: new Date().toISOString(),
+    }));
+
+  if (!rows.length) return NextResponse.json({ error: "No valid heads to save." }, { status: 400 });
+
+  const { error } = await supabase.from("cost_config").upsert(rows, { onConflict: "org_id,profile,leaf_code" });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await logAudit(supabase, {
+    orgId,
+    user,
+    role,
+    action: "cost_config.save",
+    entity: "cost_config",
+    summary: `Updated ${rows.length} ${profile} cost head${rows.length === 1 ? "" : "s"}`,
+    metadata: { profile, heads: rows.map((r) => r.leaf_code) },
+  });
+
+  for (const p of PROPAGATE) revalidatePath(p);
+  return NextResponse.json({ ok: true, saved: rows.length });
+}

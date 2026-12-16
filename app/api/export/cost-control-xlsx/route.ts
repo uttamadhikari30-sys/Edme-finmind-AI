@@ -6,6 +6,7 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import { costControlMatrix, COST_CATS } from "@/lib/pl/cost-control";
 import { buildCostControlWorkbook } from "@/lib/pl/cost-control-workbook";
 import type { Dataset } from "@/lib/pl/head-data";
+import { loadCostConfig } from "@/lib/pl/cost-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,7 +59,8 @@ export async function GET(req: NextRequest) {
   ];
   const companyName = (comps ?? []).find((c: any) => /insurance brokers/i.test(c.name))?.name ?? "Edme Insurance Brokers Limited";
 
-  const cats = COST_CATS.map((c) => ({ label: c.label, note: c.note, rows: costControlMatrix(dataset, c.key, scopes) }));
+  const cost = await loadCostConfig(supabase, orgId);
+  const cats = COST_CATS.map((c) => ({ label: c.label, note: c.note, rows: costControlMatrix(dataset, c.key, scopes, cost) }));
 
   let logo: Buffer | undefined;
   try {
