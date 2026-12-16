@@ -58,6 +58,7 @@ const NAV: NavItem[] = [
   { id: "aop-board-pack", label: "Board Deck (PPT)", href: "/aop-board-pack", section: "AOP", sub: true },
 
   // 6 · Finance Desk
+  { id: "cost-control", label: "Cost Control", href: "/cost-control", icon: "🎚️", section: "FINANCE DESK" },
   { id: "ledger-upload", label: "Ledger Upload", href: "/ledger-upload", icon: "⬆️", section: "FINANCE DESK" },
   { id: "admin-expenses", label: "Admin Expenses", href: "/admin-expenses", icon: "🏢", section: "FINANCE DESK" },
   { id: "salary-costs", label: "Salary Cost", href: "/salary-costs", icon: "👥", section: "FINANCE DESK" },
