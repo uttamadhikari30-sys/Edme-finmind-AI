@@ -85,7 +85,9 @@ export function buildHeadWorkbook(opts: {
     col += 1 + b.columns.length + 1; // label + data + gap
   }
   const totalCols = col - 1;
-  const DATA_ROW0 = 8; // first head row
+  const DATA_ROW0 = 9; // first head row
+  const BLK_ROW = DATA_ROW0 - 2; // block header
+  const HDR_ROW = DATA_ROW0 - 1; // column header
 
   // ---- hidden _data: a (verticals) table per (block,column) pair ----
   const data = wb.addWorksheet("_data", { state: "veryHidden" });
@@ -116,35 +118,44 @@ export function buildHeadWorkbook(opts: {
     const safe = scope.name.replace(/[\\/?*[\]:]/g, " ").slice(0, 28) || "Sheet";
     const ws = wb.addWorksheet(safe, { views: [{ showGridLines: false, state: "frozen", ySplit: DATA_ROW0 - 1 }] });
 
-    // Logo (top-right)
+    // Logo (top-left) — title starts at col C so they never overlap
     if (logoId != null) {
-      ws.addImage(logoId, { tl: { col: totalCols - 2.1, row: 0.15 } as any, ext: { width: 150, height: 38 }, editAs: "oneCell" });
+      ws.addImage(logoId, { tl: { col: 0.15, row: 0.2 } as any, ext: { width: 150, height: 36 }, editAs: "oneCell" });
     }
 
-    // Title + subtitle
-    ws.mergeCells(1, 1, 1, Math.max(totalCols, 2));
-    const t = ws.getCell(1, 1);
-    t.value = `FINMIND AI   ·   ${title} — ${scope.name}`;
-    t.font = { bold: true, size: 15, color: { argb: NAVY } };
-    ws.getRow(1).height = 22;
-    ws.mergeCells(2, 1, 2, Math.max(totalCols, 2));
-    const sub = ws.getCell(2, 1);
+    // Title + subtitle (merged from col 3 → right of the logo). On the
+    // interactive sheet the title is a formula so it follows the selection.
+    ws.mergeCells(1, 3, 1, Math.max(totalCols, 4));
+    const t = ws.getCell(1, 3);
+    const staticTitle = `FINMIND AI   ·   ${title} — ${scope.name}`;
+    if (interactive) {
+      t.value = { formula: `"FINMIND AI   ·   ${title} — "&$B$4&"  ·  "&$B$5`, result: `FINMIND AI   ·   ${title} — ${companyName}  ·  ${scope.name}` } as ExcelJS.CellFormulaValue;
+    } else {
+      t.value = staticTitle;
+    }
+    t.font = { bold: true, size: 14, color: { argb: NAVY } };
+    t.alignment = { horizontal: "left", vertical: "middle" };
+    ws.getRow(1).height = 26;
+    ws.mergeCells(2, 3, 2, Math.max(totalCols, 4));
+    const sub = ws.getCell(2, 3);
     sub.value = `${subtitle}   ·   figures in ₹ Cr`;
     sub.font = { size: 10, color: { argb: GREY } };
+    sub.alignment = { horizontal: "left" };
 
-    // Company + Vertical row (row 4) — clean form-field styling (no red)
-    ws.getRow(4).height = 20;
+    // Company + Vertical stacked in Column A (rows 4 & 5) — clean form fields
+    const fieldBorder = { style: "thin" as const, color: { argb: "FFBCCBE8" } };
     ws.getCell(4, 1).value = "Company";
     ws.getCell(4, 1).font = { bold: true, color: { argb: NAVY }, size: 10 };
     ws.mergeCells(4, 2, 4, 4);
     const compCell = ws.getCell(4, 2);
     compCell.value = companyName;
-    ws.getCell(4, 5).value = "Vertical";
-    ws.getCell(4, 5).font = { bold: true, color: { argb: NAVY }, size: 10 };
-    ws.mergeCells(4, 6, 4, 8);
-    const vertCell = ws.getCell(4, 6);
+    ws.getCell(5, 1).value = "Vertical";
+    ws.getCell(5, 1).font = { bold: true, color: { argb: NAVY }, size: 10 };
+    ws.mergeCells(5, 2, 5, 4);
+    const vertCell = ws.getCell(5, 2);
     vertCell.value = scope.name;
-    const fieldBorder = { style: "thin" as const, color: { argb: "FFBCCBE8" } };
+    ws.getRow(4).height = 19;
+    ws.getRow(5).height = 19;
     [compCell, vertCell].forEach((c) => {
       c.font = { bold: true, color: { argb: NAVY } };
       c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEFF3FC" } };
@@ -165,28 +176,28 @@ export function buildHeadWorkbook(opts: {
       compCell.dataValidation = { type: "list", allowBlank: false, formulae: [`=$${cL}$1:$${cL}$${companyNames.length}`], showErrorMessage: true };
     }
 
-    const vertAddr = `$${numToCol(6)}$4`; // vertCell = col 6 row 4
+    const vertAddr = `$B$5`; // vertical dropdown cell drives the data
 
     // Render each block
     for (const b of blocks) {
       const start = blockStart[b.key];
-      // block header (row 6, merged across block)
-      ws.mergeCells(6, start, 6, start + b.columns.length);
-      const bh = ws.getCell(6, start);
+      // block header (merged across block)
+      ws.mergeCells(BLK_ROW, start, BLK_ROW, start + b.columns.length);
+      const bh = ws.getCell(BLK_ROW, start);
       bh.value = b.label;
       bh.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
       bh.font = { bold: true, color: { argb: WHITE }, size: 11 };
       bh.alignment = { horizontal: "center", vertical: "middle" };
-      // column header (row 7)
-      ws.getCell(7, start).value = "P&L HEAD";
-      b.columns.forEach((c, k) => (ws.getCell(7, start + 1 + k).value = c.label.toUpperCase()));
+      // column header
+      ws.getCell(HDR_ROW, start).value = "P&L HEAD";
+      b.columns.forEach((c, k) => (ws.getCell(HDR_ROW, start + 1 + k).value = c.label.toUpperCase()));
       for (let k = 0; k <= b.columns.length; k++) {
-        const cell = ws.getCell(7, start + k);
+        const cell = ws.getCell(HDR_ROW, start + k);
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
         cell.font = { bold: true, color: { argb: WHITE }, size: 10 };
         cell.alignment = { horizontal: k === 0 ? "left" : "right", vertical: "middle" };
       }
-      ws.getRow(7).height = 18;
+      ws.getRow(HDR_ROW).height = 18;
 
       // body
       HEAD_ROWS.forEach((hr, i) => {
