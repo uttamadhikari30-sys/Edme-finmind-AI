@@ -16,7 +16,7 @@ export default function HeadExportBar({
   containerRef,
 }: {
   title: string;
-  exportKind: "mis" | "aop";
+  exportKind: "mis" | "aop" | "mom";
   exportScope?: string;
   containerRef?: React.RefObject<HTMLElement>;
 }) {

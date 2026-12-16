@@ -49,7 +49,8 @@ function colValues(cols: HeadCol[]) {
 }
 
 export async function GET(req: NextRequest) {
-  const kind = (req.nextUrl.searchParams.get("kind") || "mis").toLowerCase() === "aop" ? "aop" : "mis";
+  const kp = (req.nextUrl.searchParams.get("kind") || "mis").toLowerCase();
+  const kind = kp === "aop" ? "aop" : kp === "mom" ? "mom" : "mis";
 
   const supabase = createClient();
   const {
@@ -118,6 +119,21 @@ export async function GET(req: NextRequest) {
       kinds.main = kk;
       return { name: s.name, data: { main: values } };
     });
+  } else if (kind === "mom") {
+    const now = new Date();
+    const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    const yrOf = (idx: number) => (idx <= 8 ? fyStart : fyStart + 1);
+    const momMeta = [...ALL.map((m) => ({ key: `m${m}`, label: `${MON[m]} ${String(yrOf(m)).slice(2)}` })), { key: "fy", label: "FY Total" }];
+    blocks = [{ key: "mom", label: `FY ${fyStart}-${String(fyStart + 1).slice(2)} · Month-on-Month`, columns: momMeta }];
+    scopes = scopeList.map((s) => {
+      const cols = [
+        ...ALL.map((m) => ({ type: "value" as const, key: `m${m}`, label: MON[m], vals: scaled("mis_actual", [m], s.share) })),
+        { type: "value" as const, key: "fy", label: "FY Total", vals: scaled("mis_actual", ALL, s.share) },
+      ];
+      const { values, kinds: kk } = colValues(cols);
+      kinds.mom = kk;
+      return { name: s.name, data: { mom: values } };
+    });
   } else {
     const now = new Date();
     const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
@@ -147,13 +163,13 @@ export async function GET(req: NextRequest) {
     /* no logo */
   }
 
-  const title = kind === "aop" ? "AOP P&L — Management" : "MIS P&L — Management";
+  const title = kind === "aop" ? "AOP P&L — Management" : kind === "mom" ? "Management P&L — Month-on-Month" : "MIS P&L — Management";
   const subtitle = "contribution-margin head structure";
   const wb = buildHeadWorkbook({ title, subtitle, companyName, companyNames, blocks, kinds, scopes, logo });
 
   const buf = await wb.xlsx.writeBuffer();
   const stamp = new Date().toISOString().slice(0, 10);
-  const fname = `${kind === "aop" ? "AOP" : "MIS"}-PL-Head-${stamp}.xlsx`;
+  const fname = `${kind === "aop" ? "AOP" : kind === "mom" ? "MOM" : "MIS"}-PL-Head-${stamp}.xlsx`;
   return new NextResponse(buf, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

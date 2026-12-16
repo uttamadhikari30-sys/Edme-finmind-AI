@@ -46,7 +46,8 @@ const NAV: NavItem[] = [
   { id: "aop-comparison", label: "Comparison", href: "/aop-comparison", section: "AOP", sub: true },
 
   { id: "aop-fin", label: "Financials", icon: "📁", section: "AOP", heading: true },
-  { id: "aop-management-pl", label: "Management P&L", href: "/aop-management-pl", section: "AOP", sub: true },
+  { id: "mgmt-pl-mom", label: "Management P&L (MOM)", href: "/management-pl-mom", section: "AOP", sub: true },
+  { id: "aop-management-pl", label: "Management P&L (Yearly)", href: "/aop-management-pl", section: "AOP", sub: true },
   { id: "aop-pl", label: "P&L (Statutory)", href: "/aop-pl", section: "AOP", sub: true },
   { id: "aop-bs", label: "Balance Sheet", href: "/aop-bs", section: "AOP", sub: true },
   { id: "aop-cfs", label: "Cash Flow", href: "/aop-cfs", section: "AOP", sub: true },
