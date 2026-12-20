@@ -33,6 +33,13 @@ const NAV: NavItem[] = [
   { id: "vpb", label: "Variable Pay (VPB)", href: "/vpb", icon: "💜", section: "ANALYTICS" },
   { id: "market-to-target", label: "Market to Target", href: "/market-to-target", icon: "🎯", section: "ANALYTICS" },
 
+  // 4b · Sales — team MIS/AOP, branch & industry revenue, India geography
+  { id: "sales-team-mis", label: "Sales Team MIS", href: "/sales-team-mis", icon: "🧑‍💼", section: "SALES" },
+  { id: "sales-team-aop", label: "Sales Team AOP", href: "/sales-team-aop", icon: "🎯", section: "SALES" },
+  { id: "branch-performance", label: "Branch Performance", href: "/branch-performance", icon: "🏢", section: "SALES" },
+  { id: "industry-performance", label: "Industry Performance", href: "/industry-performance", icon: "🏭", section: "SALES" },
+  { id: "sales-map", label: "Sales Map (India)", href: "/sales-map", icon: "🗺️", section: "SALES" },
+
   // 5 · AOP (Annual Operating Plan) — grouped by the four phases of the cycle.
   //   The section header already says "AOP", so item labels drop the prefix.
   { id: "aop-build", label: "Build", icon: "🏗️", section: "AOP", heading: true },
