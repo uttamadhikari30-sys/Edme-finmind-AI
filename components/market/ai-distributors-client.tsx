@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { SEGMENTS, type Segment, type Stance } from "@/components/market/market-opportunity-client";
+import OpportunityGeo from "@/components/market/opportunity-geo";
+import type { SegEcon } from "@/lib/sales/geo";
 
 /* ============================================================================
  * Go-to-Market Playbook — the new businesses Edme is building across the group.
@@ -11,10 +13,11 @@ import { SEGMENTS, type Segment, type Stance } from "@/components/market/market-
  * tab, so the headline % is the same everywhere. Illustrative, not a forecast.
  * ========================================================================== */
 
-type Tab = "opportunities" | "value" | "target" | "model" | "financials";
+type Tab = "opportunities" | "geo" | "value" | "target" | "model" | "financials";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "opportunities", label: "Market opportunities", icon: "🗺️" },
+  { key: "geo", label: "Geography", icon: "📍" },
   { key: "value", label: "Why these markets", icon: "🧭" },
   { key: "target", label: "Target market", icon: "🎯" },
   { key: "model", label: "Business model", icon: "✨" },
@@ -94,7 +97,7 @@ function costMultForShare(share: number): number {
 }
 
 // P&L + cost-to-hit for one market at a chosen capture share. All ₹ Cr.
-function oppEconomics(seg: Segment, share: number): OppRow {
+export function oppEconomics(seg: Segment, share: number): OppRow {
   const revenue = (seg.pool * share * seg.brokPct) / 100; // captured brokerage
   const cost = (revenue * seg.costPct * costMultForShare(share)) / 100; // cost-to-serve rises with ambition
   const profit = revenue - cost;
@@ -232,6 +235,7 @@ export default function AiDistributorsClient() {
         ) : (
           <>
             {tab === "opportunities" && <MarketOpportunitiesTab segs={segs} share={share} scenarioLabel={scenarioLabel} />}
+            {tab === "geo" && <GeographyTab segs={segs} share={share} scenarioLabel={scenarioLabel} />}
             {tab === "value" && <ValueTab segs={segs} share={share} scenarioLabel={scenarioLabel} />}
             {tab === "target" && <TargetMarketTab segs={segs} share={share} scenarioLabel={scenarioLabel} />}
             {tab === "model" && <ModelTab segs={segs} share={share} scenarioLabel={scenarioLabel} />}
@@ -349,6 +353,25 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
       <p className="text-[10px] text-ink-subtle mt-2 leading-snug">
         Pool = addressable premium pool (₹ Cr). Revenue = pool × capture × brokerage %. Cost-to-serve = revenue × the market&apos;s cost ratio. Cost to hit = a fixed build ({`white-space ₹1.5 Cr, else ₹0.8 Cr`}) + 30% of captured revenue for go-to-market; payback = cost to hit ÷ monthly operating profit. Illustrative — each market needs insurer/reinsurer capacity and IRDAI approval.
       </p>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- GEOGRAPHY --- */
+
+function GeographyTab({ segs, share, scenarioLabel }: TabProps) {
+  const rows: SegEcon[] = segs.map((s) => {
+    const e = oppEconomics(s, share);
+    return { name: s.name, pool: s.pool, white: s.white, revenue: e.revenue, cost: e.cost, profit: e.profit };
+  });
+  const sharePct = `${(share * 100).toFixed(0)}%`;
+  return (
+    <div>
+      <div className="text-[15px] font-bold text-navy mb-1">Where the opportunity sits — untapped market &amp; captured brokerage by state.</div>
+      <p className="text-[11px] text-ink-muted mb-3 leading-snug">
+        The {segs.length} markets&apos; opportunity spread across India at the <b>{scenarioLabel} · {sharePct}</b> capture — each market indexed to where it concentrates (EV &amp; solar to the west, agri to the heartland, deep-tech to the south). Click a state to see its opportunity and top target markets. Illustrative.
+      </p>
+      <OpportunityGeo rows={rows} scenarioLabel={scenarioLabel} sharePct={sharePct} />
     </div>
   );
 }

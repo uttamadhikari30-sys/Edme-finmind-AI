@@ -2,6 +2,8 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import OpportunityGeo from "@/components/market/opportunity-geo";
+import type { SegEcon } from "@/lib/sales/geo";
 
 // Company base — FY 2026-27 actual brokerage revenue (₹ Cr). Planning anchor
 // for "where the company goes" if we enter a new market.
@@ -183,6 +185,16 @@ export default function MarketOpportunityClient() {
     return { pool, whitePool, whiteCount, premium, brokerage, cost, profit, margin, combined, multiple };
   }, [capturePct, sc.costMult]);
 
+  // Per-market economics for the geography map (distributed across states).
+  const geoRows = useMemo<SegEcon[]>(
+    () =>
+      SEGMENTS.map((s) => {
+        const pl = segPnl(s, capturePct, sc.costMult);
+        return { name: s.name, pool: s.pool, white: s.white, revenue: pl.brokerage, cost: pl.cost, profit: pl.profit };
+      }),
+    [capturePct, sc.costMult]
+  );
+
   // Rows for the markets table — each segment's P&L at the current strategy,
   // ranked by addressable pool, optionally filtered to untapped (white-space).
   const rows = useMemo(() => {
@@ -264,6 +276,18 @@ export default function MarketOpportunityClient() {
           <p className="text-[11px] text-ink-muted mt-3 leading-snug">
             Theoretical ceiling if every target is pursued at the current <b>{capturePct}%</b> capture — a planning upper bound, not a forecast. Drag the capture slider below (or switch strategy) and this overall P&L recomputes instantly. Realistically you phase into 2–4 markets at a time.
           </p>
+        </CardBody>
+      </Card>
+
+      {/* Geography — untapped & opportunity by state */}
+      <Card>
+        <CardHeader
+          title="Opportunity Map — India"
+          tag={{ label: `${scenario} · ${capturePct}%`, tone: scenario === "Aggressive" ? "red" : scenario === "Moderate" ? "green" : "navy" }}
+          right={<span className="text-[10.5px] text-ink-subtle">click a state for its opportunity</span>}
+        />
+        <CardBody>
+          <OpportunityGeo rows={geoRows} scenarioLabel={scenario} sharePct={`${capturePct}%`} />
         </CardBody>
       </Card>
 
