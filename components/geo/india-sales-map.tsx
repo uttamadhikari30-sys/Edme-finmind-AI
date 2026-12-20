@@ -53,7 +53,7 @@ export default function IndiaSalesMap({
 
   function color(name: string) {
     const v = values[name]?.revenue ?? 0;
-    if (v <= 0) return "#EEF1F5";
+    if (v <= 0) return "rgb(var(--surface-2-rgb))";
     const t = max > min ? (v - min) / (max - min) : 1;
     // gamma so mid-tier states still read as green, not washed out
     return lerp(Math.pow(t, 0.6));
@@ -106,7 +106,7 @@ export default function IndiaSalesMap({
         <span className="text-[10.5px] text-ink-subtle">Low</span>
         <div className="h-2.5 flex-1 rounded-full" style={{ background: "linear-gradient(90deg, rgb(233,246,239), rgb(31,164,99), rgb(8,54,46))" }} />
         <span className="text-[10.5px] text-ink-subtle">High revenue</span>
-        <span className="ml-3 inline-flex items-center gap-1 text-[10.5px] text-ink-subtle"><span className="w-3 h-3 rounded-sm" style={{ background: "#EEF1F5" }} /> No sales</span>
+        <span className="ml-3 inline-flex items-center gap-1 text-[10.5px] text-ink-subtle"><span className="w-3 h-3 rounded-sm" style={{ background: "rgb(var(--surface-2-rgb))" }} /> No sales</span>
       </div>
     </div>
   );

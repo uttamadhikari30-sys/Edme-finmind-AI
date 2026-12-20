@@ -119,7 +119,7 @@ export default function AopPresentationClient({
 
       {/* ── Lever deck + Scenario range ── */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <div className="lg:col-span-2 rounded-2xl border border-[var(--border)] p-4 bg-gradient-to-br from-white to-bg-alt/40">
+        <div className="lg:col-span-2 rounded-2xl border border-[var(--border)] p-4 bg-gradient-to-br from-card to-bg-alt/40">
           <div className="text-[12.5px] font-bold text-navy mb-3">Scenario levers</div>
           <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11.5px] font-semibold mb-4">
             {SCENARIOS.map((s) => (

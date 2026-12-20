@@ -6,9 +6,10 @@ import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { KpiStrip, type Kpi } from "@/components/ui/kpi-card";
 import type { Rollup } from "@/lib/sales/policy-rollups";
+import { axisTick, axisTickStrong, gridStroke, tooltipStyle, tooltipItemStyle, tooltipLabelStyle, tooltipCursor, SERIES } from "@/lib/ui/chart-theme";
 
 const CR = 1e7;
-const BARS = ["#1FA463", "#1C3687", "#C9A24A", "#5B8DEF", "#2BB3A3", "#8B5CF6", "#E0792C"];
+const BARS = SERIES;
 
 /** Generic revenue dashboard for a dimension (Branch / Industry): KPI strip,
  *  revenue bar chart, and a ranked table. Data = policy-book rollups. */
@@ -51,10 +52,10 @@ export default function DimensionPerfClient({
           <div style={{ width: "100%", height: Math.max(240, chartData.length * 34) }}>
             <ResponsiveContainer>
               <BarChart data={chartData} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
-                <CartesianGrid horizontal={false} stroke="#eef1f5" />
-                <XAxis type="number" tick={{ fontSize: 11, fill: "#64748b" }} />
-                <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 11, fill: "#334155" }} />
-                <Tooltip formatter={(v: any) => [`₹${v} Cr`, "Revenue"]} cursor={{ fill: "rgba(31,164,99,0.06)" }} />
+                <CartesianGrid horizontal={false} stroke={gridStroke} />
+                <XAxis type="number" tick={axisTick} />
+                <YAxis type="category" dataKey="name" width={140} tick={axisTickStrong} />
+                <Tooltip formatter={(v: any) => [`₹${v} Cr`, "Revenue"]} cursor={tooltipCursor} contentStyle={tooltipStyle} itemStyle={tooltipItemStyle} labelStyle={tooltipLabelStyle} />
                 <Bar dataKey="revenue" radius={[0, 4, 4, 0]}>
                   {chartData.map((_, i) => (
                     <Cell key={i} fill={BARS[i % BARS.length]} />

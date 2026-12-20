@@ -404,7 +404,7 @@ function ValueTab({ segs, share, scenarioLabel }: TabProps) {
       <div className="text-[15px] font-bold text-navy mb-3">Why these markets — a bigger, newer pool than Edme&apos;s book today.</div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-white to-bg-alt/40">
+          <div key={c.label} className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-card to-bg-alt/40">
             <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{c.label}</div>
             <div className={`font-mono text-[30px] font-extrabold leading-tight ${toneText(c.tone)}`}>{c.value}</div>
             <p className="text-[11px] text-ink-muted mt-1 leading-snug">{c.sub}</p>
@@ -511,7 +511,7 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
           const brok = grp.length ? grp.reduce((a, e) => a + e.seg.brokPct, 0) / grp.length : 0;
           const topMarkets = [...grp].sort((a, b) => b.revenue - a.revenue).slice(0, 5);
           return (
-            <div key={m.key} className={`rounded-2xl border p-4 ${m.featured ? "border-navy/40 bg-gradient-to-br from-navy/[0.06] to-edgreen/[0.04]" : "border-[var(--border)] bg-gradient-to-br from-white to-bg-alt/40"}`}>
+            <div key={m.key} className={`rounded-2xl border p-4 ${m.featured ? "border-navy/40 bg-gradient-to-br from-navy/[0.06] to-edgreen/[0.04]" : "border-[var(--border)] bg-gradient-to-br from-card to-bg-alt/40"}`}>
               <div className="flex items-center gap-2">
                 <span className="text-[14px] font-extrabold text-navy">{m.name}</span>
                 <span className="text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-navy/10 text-navy">{MOTION_COMPANY[m.key]}</span>
@@ -573,7 +573,7 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
       )}
 
       {/* How a rupee splits */}
-      <div className="mt-5 rounded-2xl border border-[var(--border)] p-4 bg-gradient-to-br from-white to-bg-alt/40">
+      <div className="mt-5 rounded-2xl border border-[var(--border)] p-4 bg-gradient-to-br from-card to-bg-alt/40">
         <div className="text-[12px] font-bold text-navy mb-2">How ₹100 of a programme&apos;s price splits</div>
         <div className="h-4 w-full rounded overflow-hidden flex">
           <div className="h-full bg-gold" style={{ width: "20%" }} title="Brand / platform ₹20" />
@@ -839,7 +839,7 @@ function MiniKpi({ value, label, tone }: { value: string; label: string; tone: "
 }
 function BigKpi({ value, label, sub, tone }: { value: string; label: string; sub: string; tone: "navy" | "green" | "gold" | "red" }) {
   return (
-    <div className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-white to-bg-alt/40">
+    <div className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-card to-bg-alt/40">
       <div className={`font-mono text-[26px] font-extrabold leading-tight ${toneText(tone)}`}>{value}</div>
       <div className="text-[12px] font-semibold text-ink mt-0.5">{label}</div>
       <div className="text-[10.5px] text-ink-muted mt-0.5 leading-snug">{sub}</div>

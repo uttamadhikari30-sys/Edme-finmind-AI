@@ -1,6 +1,7 @@
 "use client";
 
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
+import { useCountUp } from "@/lib/ui/use-count-up";
 
 export default function HeroStrip({
   orgName,
@@ -76,37 +77,24 @@ export default function HeroStrip({
         </div>
 
         <div className="flex items-stretch gap-3">
-          <HeroStat
-            label="Revenue"
-            value={formatCurrencyLakhs(revenueInr, currency)}
-            accent="#FFD580"
-          />
-          <HeroStat
-            label="EBITDA"
-            value={formatCurrencyLakhs(ebitdaInr, currency)}
-            accent={ebitdaInr >= 0 ? "#00d4a8" : "#ff8b95"}
-          />
-          <HeroStat
-            label="Margin"
-            value={`${marginPct.toFixed(1)}%`}
-            accent={marginPct >= 20 ? "#00d4a8" : marginPct >= 10 ? "#FFD580" : "#ff8b95"}
-          />
+          <HeroStat label="Revenue" count={{ to: revenueInr, format: (n) => formatCurrencyLakhs(n, currency) }} accent="#FFD580" />
+          <HeroStat label="EBITDA" count={{ to: ebitdaInr, format: (n) => formatCurrencyLakhs(n, currency) }} accent={ebitdaInr >= 0 ? "#00d4a8" : "#ff8b95"} />
+          <HeroStat label="Margin" count={{ to: marginPct, format: (n) => `${n.toFixed(1)}%` }} accent={marginPct >= 20 ? "#00d4a8" : marginPct >= 10 ? "#FFD580" : "#ff8b95"} />
         </div>
       </div>
     </div>
   );
 }
 
-function HeroStat({ label, value, accent }: { label: string; value: string; accent: string }) {
+function HeroStat({ label, value, count, accent }: { label: string; value?: string; count?: { to: number; format: (n: number) => string }; accent: string }) {
+  const live = useCountUp(count ? count.to : 0);
+  const shown = count ? count.format(live) : value;
   return (
-    <div className="relative bg-card/[0.07] backdrop-blur rounded-xl pl-5 pr-5 py-3.5 border border-white/10 min-w-[144px] overflow-hidden">
+    <div className="relative bg-card/[0.07] backdrop-blur rounded-xl pl-5 pr-5 py-3.5 border border-white/10 min-w-[144px] overflow-hidden transition-transform duration-200 hover:-translate-y-0.5">
       <span className="absolute left-0 top-0 bottom-0 w-[3px] rounded-r" style={{ background: accent, opacity: 0.85 }} />
       <div className="text-[10px] uppercase tracking-[1.5px] font-bold text-white/55">{label}</div>
-      <div
-        className="mt-1.5 font-mono text-[23px] font-bold leading-none"
-        style={{ color: accent }}
-      >
-        {value}
+      <div className="mt-1.5 font-mono text-[23px] font-bold leading-none tabular" style={{ color: accent }}>
+        {shown}
       </div>
     </div>
   );

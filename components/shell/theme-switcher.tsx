@@ -50,14 +50,14 @@ function applyMode(mode: Mode) {
 
 export default function ThemeSwitcher() {
   const [theme, setTheme] = useState("original");
-  const [mode, setMode] = useState<Mode>("light");
+  const [mode, setMode] = useState<Mode>("dark");
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     const savedTheme =
       (typeof localStorage !== "undefined" && localStorage.getItem("fm-theme")) || "original";
     const savedMode =
-      ((typeof localStorage !== "undefined" && localStorage.getItem("fm-mode")) as Mode) || "light";
+      ((typeof localStorage !== "undefined" && localStorage.getItem("fm-mode")) as Mode) || "dark";
     setTheme(savedTheme);
     setMode(savedMode);
     applyTheme(savedTheme);

@@ -57,7 +57,7 @@ export default function IndiaChoropleth({
   }
   function color(name: string) {
     const v = values[name] ?? 0;
-    if (v <= 0) return "#EEF1F5";
+    if (v <= 0) return "rgb(var(--surface-2-rgb))";
     const t = max > min ? (v - min) / (max - min) : 1;
     return colorAt(Math.pow(t, 0.6));
   }
@@ -105,7 +105,7 @@ export default function IndiaChoropleth({
         <span className="text-[10.5px] text-ink-subtle">{legendLow}</span>
         <div className="h-2.5 flex-1 rounded-full" style={{ background: grad[scale] }} />
         <span className="text-[10.5px] text-ink-subtle">{legendHigh}</span>
-        <span className="ml-3 inline-flex items-center gap-1 text-[10.5px] text-ink-subtle"><span className="w-3 h-3 rounded-sm" style={{ background: "#EEF1F5" }} /> No data</span>
+        <span className="ml-3 inline-flex items-center gap-1 text-[10.5px] text-ink-subtle"><span className="w-3 h-3 rounded-sm" style={{ background: "rgb(var(--surface-2-rgb))" }} /> No data</span>
       </div>
     </div>
   );

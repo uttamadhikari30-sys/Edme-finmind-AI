@@ -76,15 +76,16 @@
    Keeps the chosen accent hue but lifts navy to its brighter shade so it reads
    on a dark canvas, and swaps the surface / bg / ink / border tokens. ──────── */
 [data-mode="dark"] {
-  --bg:#0a1020; --bg-2:#0e1528;
-  --bg-rgb:10 16 32; --bg-2-rgb:14 21 40;
-  --text:#e7ecf7; --text-2:#aebbd6; --text-3:#7688ab;
-  --text-rgb:231 236 247; --text-2-rgb:174 187 214; --text-3-rgb:118 136 171;
-  --surface-rgb:19 27 46; --surface-2-rgb:14 21 38;
-  --border:rgba(255,255,255,0.10); --border-2:rgba(255,255,255,0.055);
+  /* Executive near-black navy canvas */
+  --bg:#070b16; --bg-2:#0b1120;
+  --bg-rgb:7 11 22; --bg-2-rgb:11 17 32;
+  --text:#eaf0fb; --text-2:#b4c1dd; --text-3:#7f90b3;
+  --text-rgb:234 240 251; --text-2-rgb:180 193 221; --text-3-rgb:127 144 179;
+  --surface-rgb:21 28 48; --surface-2-rgb:14 20 37;
+  --border:rgba(255,255,255,0.11); --border-2:rgba(255,255,255,0.06);
   --navy:var(--navy-3); --navy-rgb:var(--navy-3-rgb);
-  --navy-4:rgb(var(--navy-3-rgb) / 0.18);
-  --shadow:0 2px 16px rgba(0,0,0,0.45); --shadow-2:0 10px 44px rgba(0,0,0,0.6);
+  --navy-4:rgb(var(--navy-3-rgb) / 0.20);
+  --shadow:0 2px 18px rgba(0,0,0,0.5); --shadow-2:0 14px 50px rgba(0,0,0,0.66);
   color-scheme: dark;
 }
 /* Light chips get a touch more punch on a dark card */
@@ -110,13 +111,13 @@
   --aurora-3: rgb(var(--navy-rgb) / 0.09);
 }
 [data-mode="dark"] {
-  --glass-bg: rgba(24,32,54,0.52);
-  --glass-brd: rgba(255,255,255,0.10);
-  --glass-hi: rgba(255,255,255,0.16);
-  --glass-shadow: 0 16px 44px rgba(0,0,0,0.5), 0 2px 12px rgba(0,0,0,0.35);
-  --aurora-1: rgb(var(--navy-3-rgb) / 0.20);
-  --aurora-2: rgb(var(--red-rgb) / 0.10);
-  --aurora-3: rgb(var(--navy-3-rgb) / 0.12);
+  --glass-bg: rgba(22,30,54,0.62);
+  --glass-brd: rgba(255,255,255,0.12);
+  --glass-hi: rgba(255,255,255,0.20);
+  --glass-shadow: 0 18px 50px rgba(0,0,0,0.55), 0 2px 14px rgba(0,0,0,0.4);
+  --aurora-1: rgb(var(--navy-3-rgb) / 0.28);
+  --aurora-2: rgb(var(--red-rgb) / 0.12);
+  --aurora-3: rgb(var(--navy-3-rgb) / 0.16);
 }
 .fm-glass {
   background: var(--glass-bg);
@@ -364,3 +365,47 @@ button, a, .fm-sb-item, .pill {
 /* Statement headers stick when a table has its own scroll area (no effect
    inside overflow-hidden cards, so existing layouts are untouched). */
 .fm-table thead th { position: sticky; top: 0; z-index: 3; }
+
+/* ══ Executive premium — glow accents, cinematic depth, motion ═══════════ */
+
+/* Accent glows — subtle in light, luminous in dark (the "executive" read). */
+.glow-navy { box-shadow: 0 0 0 1px rgb(var(--navy-3-rgb) / 0.22), 0 10px 34px rgb(var(--navy-3-rgb) / 0.16); }
+.glow-green { box-shadow: 0 0 0 1px rgba(0,168,120,0.26), 0 10px 34px rgba(0,168,120,0.16); }
+.glow-gold { box-shadow: 0 0 0 1px rgba(200,149,42,0.26), 0 10px 34px rgba(200,149,42,0.16); }
+[data-mode="dark"] .glow-navy { box-shadow: 0 0 0 1px rgb(var(--navy-3-rgb) / 0.35), 0 12px 44px rgb(var(--navy-3-rgb) / 0.30); }
+[data-mode="dark"] .glow-green { box-shadow: 0 0 0 1px rgba(52,217,168,0.30), 0 12px 44px rgba(52,217,168,0.22); }
+.text-glow { text-shadow: 0 0 26px rgb(var(--navy-3-rgb) / 0.45); }
+
+/* Cinematic vignette over the aurora (dark only) for depth toward the edges. */
+[data-mode="dark"] body::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(135% 95% at 50% -5%, transparent 58%, rgba(0,0,0,0.5) 100%);
+}
+
+/* Staggered entrance — children fade/rise in sequence. Add .fm-stagger to a
+   container; each direct child animates with an increasing delay. */
+.fm-stagger > * { opacity: 0; animation: fmRise 0.5s cubic-bezier(0.22,1,0.36,1) forwards; }
+.fm-stagger > *:nth-child(1) { animation-delay: 0.02s; }
+.fm-stagger > *:nth-child(2) { animation-delay: 0.07s; }
+.fm-stagger > *:nth-child(3) { animation-delay: 0.12s; }
+.fm-stagger > *:nth-child(4) { animation-delay: 0.17s; }
+.fm-stagger > *:nth-child(5) { animation-delay: 0.22s; }
+.fm-stagger > *:nth-child(6) { animation-delay: 0.27s; }
+.fm-stagger > *:nth-child(n+7) { animation-delay: 0.3s; }
+@keyframes fmRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Animated accent underline for tab/segment controls. */
+.fm-underline { position: relative; }
+.fm-underline::after {
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px;
+  background: linear-gradient(90deg, var(--navy), var(--navy-3)); border-radius: 2px;
+  transform: scaleX(0); transform-origin: left; transition: transform .2s ease;
+}
+.fm-underline.active::after, .fm-underline:hover::after { transform: scaleX(1); }
+
+/* Respect reduced-motion — disable the heavy, continuous animations. */
+@media (prefers-reduced-motion: reduce) {
+  .auth-aurora, .auth-float, .kpi-ticker-inner, .alert-marquee-inner,
+  .page-in, .fm-stagger > *, .maya-dot { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .fm-glass-hover:hover { transform: none; }
+}

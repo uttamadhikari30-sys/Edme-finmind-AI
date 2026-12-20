@@ -321,7 +321,7 @@ export default function CostControlClient({
                                 min="0"
                                 value={edits[h.code] ?? ""}
                                 onChange={(e) => setEdits((s) => ({ ...s, [h.code]: e.target.value }))}
-                                className="w-28 text-right font-mono text-[13px] px-2 py-1 rounded-md border border-[var(--border)] bg-white focus:border-navy focus:outline-none"
+                                className="w-28 text-right font-mono text-[13px] px-2 py-1 rounded-md border border-[var(--border)] bg-card text-ink focus:border-navy focus:outline-none"
                               />
                             </td>
                           </tr>

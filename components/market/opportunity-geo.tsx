@@ -56,7 +56,7 @@ export default function OpportunityGeo({
     <div className="space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {KPIS.map((k) => (
-          <div key={k.label} className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-white to-bg-alt/40">
+          <div key={k.label} className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-card to-bg-alt/40">
             <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle truncate">{k.label}</div>
             <div className={`font-mono text-[24px] font-extrabold leading-tight ${k.tone}`}>{k.value}</div>
             <div className="text-[10.5px] text-ink-muted mt-0.5 leading-snug">{k.sub}</div>
