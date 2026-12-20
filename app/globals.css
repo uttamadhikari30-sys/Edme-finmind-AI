@@ -394,6 +394,10 @@ button, a, .fm-sb-item, .pill {
 .fm-stagger > *:nth-child(n+7) { animation-delay: 0.3s; }
 @keyframes fmRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
+/* Slow-drifting mesh overlay for the signature hero. */
+@keyframes meshDrift { 0%, 100% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(3%,-3%,0) scale(1.12); } }
+.mesh-anim { animation: meshDrift 16s ease-in-out infinite; will-change: transform; }
+
 /* Animated accent underline for tab/segment controls. */
 .fm-underline { position: relative; }
 .fm-underline::after {
@@ -406,6 +410,6 @@ button, a, .fm-sb-item, .pill {
 /* Respect reduced-motion — disable the heavy, continuous animations. */
 @media (prefers-reduced-motion: reduce) {
   .auth-aurora, .auth-float, .kpi-ticker-inner, .alert-marquee-inner,
-  .page-in, .fm-stagger > *, .maya-dot { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .page-in, .fm-stagger > *, .maya-dot, .mesh-anim { animation: none !important; opacity: 1 !important; transform: none !important; }
   .fm-glass-hover:hover { transform: none; }
 }

@@ -8,7 +8,10 @@ import LiveAlertsRibbon from "@/components/dashboard/live-alerts-ribbon";
 import DashboardKpisClient, { type DashKpi } from "@/components/dashboard/dashboard-kpis-client";
 import KpiSecondary, { type SecondaryKpi } from "@/components/dashboard/kpi-secondary";
 import PLWaterfall from "@/components/dashboard/pl-waterfall";
-import HeroStrip from "@/components/dashboard/hero-strip";
+import BentoHero from "@/components/dashboard/bento-hero";
+import InsightStrip, { type Insight } from "@/components/dashboard/insight-strip";
+import MiniIndiaSpark from "@/components/dashboard/mini-india-spark";
+import { loadSalesData, rollup } from "@/lib/sales/policy-rollups";
 import KpiTicker, { type TickerItem } from "@/components/dashboard/kpi-ticker";
 import PerformerBoard, { type ScoreRow } from "@/components/dashboard/performer-board";
 import VerticalHeatmap from "@/components/dashboard/vertical-heatmap";
@@ -275,6 +278,32 @@ export default async function DashboardPage({
     alerts.push({ dot: "navy", text: "No journal entries posted yet — load data to begin" });
   }
 
+  // Revenue by state for the mini spark-map (company view only)
+  let stateValues: Record<string, number> = {};
+  if (!scopeBU) {
+    try {
+      const sd = await loadSalesData(supabase, orgId);
+      const st = rollup(sd.rows, (r) => r.state, (s) => s);
+      stateValues = Object.fromEntries(st.map((s) => [s.key, s.revenue]));
+    } catch {
+      /* policy book not available */
+    }
+  }
+
+  // Aria highlights — grounded "what changed & why"
+  const insights: Insight[] = [];
+  if (revenue > 0) {
+    if (isCompanyView && top5[0]) {
+      insights.push({ tone: "good", icon: "🚀", text: `${top5[0].bu_name} leads at ${Number(top5[0].rev_attainment_pct).toFixed(0)}% of AOP`, href: "/vertical" });
+    }
+    if (isCompanyView && bottom5[0]) {
+      insights.push({ tone: "warn", icon: "⚠️", text: `${bottom5[0].bu_name} behind at ${Number(bottom5[0].rev_attainment_pct).toFixed(0)}% of AOP`, href: "/vertical" });
+    }
+    insights.push({ tone: expenseRatio > 65 ? "warn" : "good", icon: "💸", text: `Expense ratio ${expenseRatio.toFixed(0)}% (target < 65%)`, href: "/cost-control" });
+    insights.push({ tone: margin >= 20 ? "good" : margin >= 10 ? "info" : "warn", icon: "📈", text: `EBITDA margin ${margin.toFixed(1)}%`, href: "/pl" });
+    if (kpis?.je_count_draft > 0) insights.push({ tone: "warn", icon: "📝", text: `${kpis.je_count_draft} draft entries pending`, href: "/journal-entries" });
+  }
+
   // Waterfall rows from P&L
   const totalRevenue = scopeBU
     ? revenue
@@ -340,15 +369,18 @@ export default async function DashboardPage({
         </div>
       )}
 
-      <HeroStrip
+      <BentoHero
         orgName={org.name}
         periodLabel={periodToday?.period_label ?? "—"}
         userName={displayName}
+        jeCount={kpis?.je_count_posted ?? 0}
         revenueInr={revenue}
         ebitdaInr={netIncome}
         marginPct={margin}
-        jeCount={kpis?.je_count_posted ?? 0}
+        revenueSeries={monthly.map((m: any) => m.revenue)}
       />
+
+      <InsightStrip items={insights} />
 
       {tickerItems.length > 0 && <KpiTicker items={tickerItems} />}
       <LiveAlertsRibbon alerts={alerts} />
@@ -372,9 +404,17 @@ export default async function DashboardPage({
 
       {isCompanyView && scorecard.length > 0 && <VerticalHeatmap rows={scorecard} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+      <div className={`grid grid-cols-1 ${Object.keys(stateValues).length > 0 ? "lg:grid-cols-3" : "lg:grid-cols-2"} gap-4 mb-4`}>
         <MarginTrend months={monthly.map((m: any) => ({ label: m.period_label, revenue: m.revenue, expense: m.expense }))} targetPct={20} />
         <SegmentMix rows={productMix} title={scopeBU ? "🏛 My Product Mix" : "🏛 Product Mix"} />
+        {Object.keys(stateValues).length > 0 && (
+          <Card hover>
+            <CardHeader title="🗺 Sales by State" tag={{ label: "Live", tone: "green" }} />
+            <CardBody>
+              <MiniIndiaSpark values={stateValues} />
+            </CardBody>
+          </Card>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-4">
