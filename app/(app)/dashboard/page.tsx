@@ -402,8 +402,6 @@ export default async function DashboardPage({
 
       {isCompanyView && top5.length > 0 && <PerformerBoard top={top5} bottom={bottom5} />}
 
-      {isCompanyView && scorecard.length > 0 && <VerticalHeatmap rows={scorecard} />}
-
       <div className={`grid grid-cols-1 ${Object.keys(stateValues).length > 0 ? "lg:grid-cols-3" : "lg:grid-cols-2"} gap-4 mb-4`}>
         <MarginTrend months={monthly.map((m: any) => ({ label: m.period_label, revenue: m.revenue, expense: m.expense }))} targetPct={20} />
         <SegmentMix rows={productMix} title={scopeBU ? "🏛 My Product Mix" : "🏛 Product Mix"} />
@@ -481,6 +479,12 @@ export default async function DashboardPage({
           </CardBody>
         </Card>
       </div>
+
+      {isCompanyView && scorecard.length > 0 && (
+        <div className="mt-4">
+          <VerticalHeatmap rows={scorecard} />
+        </div>
+      )}
     </>
   );
 }
