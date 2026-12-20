@@ -7,7 +7,7 @@ const STEPS = [
   { t: "MIS", tag: "Monthly", d: "Monthly MIS closure — ledger, payroll & debtors, reconciled." },
   { t: "Forecast", tag: "Monthly", d: "Latest Estimate refreshes the full-year outlook." },
   { t: "Insight", tag: "Monthly", d: "Live P&L, variance, MoM & cash flow — AI on every module." },
-  { t: "Annual AOP", tag: "Yearly", d: "Build & freeze the AOP — board-ready in a click." },
+  { t: "Annual AOP", tag: "Yearly", d: "Build & freeze the AOP." },
 ];
 
 export default function AuthHero() {
@@ -58,11 +58,6 @@ export default function AuthHero() {
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="mt-5 flex items-center gap-2.5 text-[11px] text-white/55">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#00d4a8]" style={{ animation: "blink 1.6s infinite" }} />
-        16 verticals · live MIS · AI on every module
       </div>
     </div>
   );
