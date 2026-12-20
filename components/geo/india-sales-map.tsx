@@ -35,20 +35,25 @@ export default function IndiaSalesMap({
 
   const cr = (n: number) => `₹${(n / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 0 })} Cr`;
 
+  // Vibrant multi-hue "revenue heat" scale: cool (low) → warm (high).
+  const SCALE = [
+    [55, 48, 163], // indigo
+    [37, 99, 235], // blue
+    [6, 182, 212], // cyan
+    [34, 197, 94], // green
+    [234, 179, 8], // amber
+    [249, 115, 22], // orange
+    [239, 68, 68], // red
+  ];
   function lerp(t: number) {
-    // light mint → brand green → deep teal-navy
-    const stops = [
-      [233, 246, 239],
-      [31, 164, 99],
-      [8, 54, 46],
-    ];
-    const clamped = Math.max(0, Math.min(1, t));
-    const seg = clamped < 0.5 ? 0 : 1;
-    const lt = clamped < 0.5 ? clamped / 0.5 : (clamped - 0.5) / 0.5;
-    const a = stops[seg];
-    const b = stops[seg + 1];
-    const c = a.map((x, i) => Math.round(x + (b[i] - x) * lt));
-    return `rgb(${c[0]},${c[1]},${c[2]})`;
+    const c = Math.max(0, Math.min(1, t));
+    const n = SCALE.length - 1;
+    const seg = Math.min(n - 1, Math.floor(c * n));
+    const lt = c * n - seg;
+    const a = SCALE[seg];
+    const b = SCALE[seg + 1];
+    const o = a.map((x, i) => Math.round(x + (b[i] - x) * lt));
+    return `rgb(${o[0]},${o[1]},${o[2]})`;
   }
 
   function color(name: string) {
@@ -63,7 +68,7 @@ export default function IndiaSalesMap({
 
   return (
     <div className="relative w-full">
-      <svg viewBox={map.viewBox} className="w-full h-auto" style={{ maxHeight: 560 }} role="img" aria-label="India sales map">
+      <svg viewBox={map.viewBox} className="w-full h-auto mx-auto block" style={{ maxHeight: 720 }} role="img" aria-label="India sales map">
         {locations.map((loc) => {
           const has = (values[loc.name]?.revenue ?? 0) > 0;
           const isSel = selected === loc.name;
@@ -104,7 +109,7 @@ export default function IndiaSalesMap({
       {/* Legend */}
       <div className="mt-2 flex items-center gap-3 px-1">
         <span className="text-[10.5px] text-ink-subtle">Low</span>
-        <div className="h-2.5 flex-1 rounded-full" style={{ background: "linear-gradient(90deg, rgb(233,246,239), rgb(31,164,99), rgb(8,54,46))" }} />
+        <div className="h-2.5 flex-1 rounded-full" style={{ background: "linear-gradient(90deg, rgb(55,48,163), rgb(37,99,235), rgb(6,182,212), rgb(34,197,94), rgb(234,179,8), rgb(249,115,22), rgb(239,68,68))" }} />
         <span className="text-[10.5px] text-ink-subtle">High revenue</span>
         <span className="ml-3 inline-flex items-center gap-1 text-[10.5px] text-ink-subtle"><span className="w-3 h-3 rounded-sm" style={{ background: "rgb(var(--surface-2-rgb))" }} /> No sales</span>
       </div>
