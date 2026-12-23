@@ -38,6 +38,8 @@
   --text-3-rgb: 120 136 170;
   --surface-rgb: 255 255 255;
   --surface-2-rgb: 248 250 253;
+  /* Pale accent fills (bg-*-50) */
+  --navy-50-rgb:232 236 248; --edred-50-rgb:255 240 241; --gold-50-rgb:254 243 220; --edgreen-50-rgb:224 247 242; --edorange-50-rgb:255 244 229; --edpurple-50-rgb:243 239 255; --edteal-50-rgb:224 247 250;
 }
 
 /* ── Color themes (applied via data-theme on <html>) ─────────────────── */
@@ -82,12 +84,16 @@
   --text:#eaf0fb; --text-2:#b4c1dd; --text-3:#7f90b3;
   --text-rgb:234 240 251; --text-2-rgb:180 193 221; --text-3-rgb:127 144 179;
   --surface-rgb:21 28 48; --surface-2-rgb:14 20 37;
+  --navy-50-rgb:26 37 78; --edred-50-rgb:56 28 48; --gold-50-rgb:50 47 47; --edgreen-50-rgb:18 50 60; --edorange-50-rgb:53 43 44; --edpurple-50-rgb:38 33 78; --edteal-50-rgb:19 47 69;
   --border:rgba(255,255,255,0.11); --border-2:rgba(255,255,255,0.06);
   --navy:var(--navy-3); --navy-rgb:var(--navy-3-rgb);
   --navy-4:rgb(var(--navy-3-rgb) / 0.20);
   --shadow:0 2px 18px rgba(0,0,0,0.5); --shadow-2:0 14px 50px rgba(0,0,0,0.66);
   color-scheme: dark;
 }
+/* Accent text and the logo are too dark to read on a dark canvas: lift both. */
+[data-mode="dark"] .text-navy { color:color-mix(in srgb, rgb(var(--navy-3-rgb)) 50%, white); }
+[data-mode="dark"] img[src*="edme-logo"] { filter:brightness(0) invert(1); }
 /* Light chips get a touch more punch on a dark card */
 [data-mode="dark"] .pill-green { background:rgba(0,168,120,0.16); color:#34d9a8; }
 [data-mode="dark"] .pill-red   { background:rgba(237,27,47,0.16); color:#ff8a93; }

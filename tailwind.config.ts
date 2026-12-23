@@ -16,7 +16,7 @@ const config: Config = {
       colors: {
         navy: {
           DEFAULT: "rgb(var(--navy-rgb) / <alpha-value>)",
-          50: "#e8ecf8",
+          50: "rgb(var(--navy-50-rgb) / <alpha-value>)",
           100: "#d3dbf1",
           500: "#2a4cc0",
           700: "rgb(var(--navy-rgb) / <alpha-value>)",
@@ -26,28 +26,28 @@ const config: Config = {
         },
         edred: {
           DEFAULT: "rgb(var(--red-rgb) / <alpha-value>)",
-          50: "#fff0f1",
+          50: "rgb(var(--edred-50-rgb) / <alpha-value>)",
           600: "#b8101f",
         },
         gold: {
           DEFAULT: "#C8952A",
-          50: "#fef3dc",
+          50: "rgb(var(--gold-50-rgb) / <alpha-value>)",
         },
         edgreen: {
           DEFAULT: "#00a878",
-          50: "#e0f7f2",
+          50: "rgb(var(--edgreen-50-rgb) / <alpha-value>)",
         },
         edorange: {
           DEFAULT: "#e07b1a",
-          50: "#fff4e5",
+          50: "rgb(var(--edorange-50-rgb) / <alpha-value>)",
         },
         edpurple: {
           DEFAULT: "#7c3aed",
-          50: "#f3efff",
+          50: "rgb(var(--edpurple-50-rgb) / <alpha-value>)",
         },
         edteal: {
           DEFAULT: "#0891b2",
-          50: "#e0f7fa",
+          50: "rgb(var(--edteal-50-rgb) / <alpha-value>)",
         },
         bg: {
           DEFAULT: "rgb(var(--bg-rgb) / <alpha-value>)",

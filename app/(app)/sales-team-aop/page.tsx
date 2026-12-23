@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import SalesTeamAopClient from "@/components/sales/sales-team-aop-client";
+import { withUnassigned } from "@/lib/pl/teams";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +26,8 @@ export default async function SalesTeamAopPage() {
   const orgId = member.org_id;
 
   const [{ data: bus }, { data: teams }] = await Promise.all([
-    supabase.from("business_units").select("id, name, team_id").eq("org_id", orgId).order("code"),
-    supabase.from("sales_teams").select("id, name, code, leader_name").eq("org_id", orgId).order("sort_order"),
+    supabase.from("business_units").select("id, name, team_id:reporting_unit_id").eq("org_id", orgId).order("code"),
+    supabase.from("reporting_units").select("id, name, code").eq("org_id", orgId).order("sort_order"),
   ]);
   const lines = await fetchAll((from, to) =>
     supabase
@@ -52,7 +53,7 @@ export default async function SalesTeamAopPage() {
   return (
     <>
       <PageHeader title="Sales Team AOP" subtitle="FY2027-28 operating plan by sales team — plan vs prior-year actual & AOP, with growth" />
-      <SalesTeamAopClient bus={bus as any} teams={teams as any} buShares={buShares} cost={cost} />
+      <SalesTeamAopClient {...withUnassigned((teams as any) ?? [], (bus as any) ?? [])} buShares={buShares} cost={cost} />
     </>
   );
 }

@@ -34,6 +34,7 @@ const NAV: NavItem[] = [
   { id: "market-to-target", label: "Market to Target", href: "/market-to-target", icon: "🎯", section: "ANALYTICS" },
 
   // 4b · Sales — team MIS/AOP, branch & industry revenue, India geography
+  { id: "data-cuts", label: "MIS & AOP Data Cuts", href: "/data-cuts", icon: "🧮", section: "SALES" },
   { id: "sales-team-mis", label: "Sales Team MIS", href: "/sales-team-mis", icon: "🧑‍💼", section: "SALES" },
   { id: "sales-team-aop", label: "Sales Team AOP", href: "/sales-team-aop", icon: "🎯", section: "SALES" },
   { id: "branch-performance", label: "Branch Performance", href: "/branch-performance", icon: "🏢", section: "SALES" },

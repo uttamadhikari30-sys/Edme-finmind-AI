@@ -45,7 +45,7 @@ export function KpiCard({ label, value, sub, delta, deltaSuffix = "%", goodUp = 
       <span className={cn("kpi-accent", ACCENT[tone])} />
       <CardBody className="py-3 px-4">
         <div className="text-[10px] uppercase tracking-[1.5px] text-ink-subtle font-bold truncate">{label}</div>
-        <div className={cn("font-mono text-[21px] font-bold mt-1 tabular", TONE[tone])}>
+        <div className={cn("font-mono text-[18px] font-bold mt-1 tabular whitespace-nowrap", TONE[tone])}>
           {count ? <CountValue c={count} /> : value}
         </div>
         <div className="flex items-center gap-2 mt-0.5">
@@ -62,14 +62,8 @@ export function KpiCard({ label, value, sub, delta, deltaSuffix = "%", goodUp = 
   );
 }
 
-const COLS: Record<number, string> = {
-  2: "grid-cols-2",
-  3: "grid-cols-2 lg:grid-cols-3",
-  4: "grid-cols-2 lg:grid-cols-4",
-  5: "grid-cols-2 lg:grid-cols-5",
-  6: "grid-cols-2 lg:grid-cols-6",
-};
-
 export function KpiStrip({ items, cols = 4 }: { items: Kpi[]; cols?: number }) {
-  return <div className={cn("grid gap-3 fm-stagger", COLS[cols] ?? COLS[4])}>{items.map((k, i) => <KpiCard key={i} {...k} />)}</div>;
+  // Columns shrink no further than a full ₹ figure needs, so values never clip.
+  const min = `max(190px, calc((100% - ${(cols - 1) * 12}px) / ${cols}))`;
+  return <div className="grid gap-3 fm-stagger" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${min}, 1fr))` }}>{items.map((k) => <KpiCard key={k.label} {...k} />)}</div>;
 }

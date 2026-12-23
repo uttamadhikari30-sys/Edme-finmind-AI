@@ -19,6 +19,7 @@ const PAGES: Page[] = [
   { label: "Go-to-Market Playbook", href: "/market-opportunity/playbook", group: "Intelligence", kw: "dealer specialty target market opportunity cost to hit distribution" },
   { label: "Product Lab", href: "/market-opportunity/product-lab", group: "Intelligence", kw: "viral world first products" },
   { label: "Insurance Market", href: "/insurance-market", group: "Intelligence", kw: "news irdai regulator global" },
+  { label: "MIS & AOP Data Cuts", href: "/data-cuts", group: "Sales", kw: "new renewal lob geography branch premium brokerage reward yield rm ctc kpi reinsurance corporate retail intelligence what-if" },
   { label: "P&L Statement", href: "/pl", group: "MIS", kw: "pnl profit loss" },
   { label: "MoM P&L", href: "/mom", group: "MIS", kw: "month on month trend" },
   { label: "LE & Forecast", href: "/le-forecast", group: "MIS", kw: "latest estimate forecast" },

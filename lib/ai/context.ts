@@ -9,6 +9,10 @@ import { createClient } from "@/lib/supabase/server";
 import { computeHead, type Vals } from "@/lib/pl/head-structure";
 import { getHeadValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { DATA_CUT_VIEWERS } from "@/lib/sales/data-cuts-access";
+import { loadDataCuts } from "@/lib/sales/data-cuts-loader";
+import { findings } from "@/lib/sales/data-cuts-insights";
+import { cut, layerRows, measure, type CutDim, type Measures } from "@/lib/sales/data-cuts";
 
 const CR = 1e7;
 const cr = (v: number) => (v / CR).toFixed(0);
@@ -143,6 +147,25 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
       const fmtV = (v: (typeof ranked)[number]) => `${v.name} ₹${cr(v.rev)}Cr @ ${v.margin.toFixed(1)}%`;
       lines.push(`Verticals (${ranked.length}) by revenue — top: ${ranked.slice(0, 4).map(fmtV).join("; ")}.`);
       lines.push(`Bottom verticals: ${ranked.slice(-3).map(fmtV).join("; ")}.`);
+    }
+
+    // Data cuts + computed findings (same roles as the Data Cuts page: includes CTC).
+    if (DATA_CUT_VIEWERS.includes(role.toLowerCase())) {
+      try {
+        const dc = await loadDataCuts(supabase, orgId);
+        const heads = dc.dims.heads.map((_, i) => i);
+        const one = (m: Measures) => `rev ${cr1(m.revenue)}, premium ${cr1(m.premium)}, yield ${m.yieldPct?.toFixed(1) ?? "n/a"}%`;
+        const t = measure(dc, "mis", heads);
+        lines.push(`DATA CUTS (₹Cr; MIS actual | AOP FY2027-28 plan). Brokerage ${cr1(t.brokerage)}, reward ${cr1(t.reward)}, new ${cr1(t.newRev)}, renewal ${cr1(t.renewalRev)}, RMs ${t.rms ?? "n/a"}, revenue/RM ${t.revPerRm ? cr1(t.revPerRm) : "n/a"}, revenue/avg CTC ${t.revPerCtc?.toFixed(1) ?? "n/a"}x, retention ${t.retentionPct?.toFixed(0) ?? "n/a"}%.`);
+        (["basis", "lob", "state", "branch"] as CutDim[]).forEach((d) =>
+          lines.push(`By ${d}: ${cut(dc, d, heads).slice(0, 10).map((r) => `${r.label} [${one(r.mis)} | AOP rev ${cr1(r.aop.revenue)}]`).join("; ")}.`)
+        );
+        lines.push(`By reporting layer: ${layerRows(dc, heads).filter((r) => r.level < 2).map((r) => `${r.label} [${one(r.mis)} | AOP rev ${cr1(r.aop.revenue)}]`).join("; ")}.`);
+        lines.push(`Computed findings: ${findings(dc, heads).map((f) => `${f.title}. ${f.detail}`).join(" | ")}`);
+        if (dc.demo.inputs || dc.demo.businessType) lines.push(`CAUTION: RM count, CTC, reward (${dc.demo.inputs} sales heads) and the New/Renewal policy tag are DEMO values. Say so whenever you use them.`);
+      } catch {
+        /* data cuts unavailable — answer from the P&L context */
+      }
     }
 
     return { text: lines.join("\n"), scope: { role, orgName, isBH, buName } };

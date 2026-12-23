@@ -70,7 +70,6 @@ export default function SalesTeamMisClient({
           return {
             id: t.id,
             name: t.name,
-            leader: t.leader_name,
             members: teamMembers(t.id, bus).length,
             revenue: a.REV_TOTAL,
             ebitda: a.EBITDA,
@@ -114,7 +113,6 @@ export default function SalesTeamMisClient({
                 <thead>
                   <tr>
                     <th>SALES TEAM</th>
-                    <th>LEADER</th>
                     <th className="r">SALES HEADS</th>
                     <th className="r">REVENUE</th>
                     <th className="r">EBITDA</th>
@@ -126,7 +124,6 @@ export default function SalesTeamMisClient({
                   {overview.map((t) => (
                     <tr key={t.id} className="cursor-pointer hover:bg-navy-50/30" onClick={() => setTeamId(t.id)}>
                       <td className="text-navy font-semibold">{t.name}</td>
-                      <td className="text-ink-subtle">{t.leader ?? "—"}</td>
                       <td className="r font-mono text-ink-subtle">{t.members}</td>
                       <td className="r font-mono text-edgreen font-bold">{C(t.revenue)}</td>
                       <td className="r font-mono text-navy">{C(t.ebitda)}</td>
