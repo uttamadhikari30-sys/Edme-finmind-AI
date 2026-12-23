@@ -3,8 +3,8 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { computeHead, scaleLeaves, HEAD_ROWS, type Vals } from "@/lib/pl/head-structure";
-import { getHeadValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
+import { computeHead, HEAD_ROWS, type Vals } from "@/lib/pl/head-structure";
+import { scopedValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
 import { headCell, type HeadCol } from "@/lib/pl/head-render";
 import { buildHeadWorkbook, type WbScope, type BlockKinds, type WbBlock } from "@/lib/pl/head-workbook";
 import { loadCostConfig } from "@/lib/pl/cost-config";
@@ -92,19 +92,19 @@ export async function GET(req: NextRequest) {
   });
   const shareOf = (id: string) => (totalRev > 0 && revByBu[id] ? revByBu[id] / totalRev : 0);
 
-  let scopeList: { name: string; share: number }[] = [{ name: "Edme Platform", share: 1 }];
+  let scopeList: { name: string; share: number; id?: string }[] = [{ name: "Edme Platform", share: 1 }];
   if (role === "bh") {
     const mine = (bus ?? []).find((b: any) => b.manager_user_id === user.id);
-    scopeList = mine ? [{ name: (mine as any).name, share: shareOf((mine as any).id) }] : scopeList;
+    scopeList = mine ? [{ name: (mine as any).name, share: shareOf((mine as any).id), id: (mine as any).id }] : scopeList;
   } else {
-    for (const b of bus ?? []) scopeList.push({ name: (b as any).name, share: shareOf((b as any).id) });
+    for (const b of bus ?? []) scopeList.push({ name: (b as any).name, share: shareOf((b as any).id), id: (b as any).id });
   }
 
   const companyNames = ["Edme Platform", ...((comps ?? []).map((c: any) => c.name as string))];
   const companyName = (comps ?? []).find((c: any) => /insurance brokers/i.test(c.name))?.name ?? "Edme Insurance Brokers Limited";
 
   const cost = await loadCostConfig(supabase, orgId);
-  const scaled = (ds: Dataset, idx: number[], f: number): Vals => computeHead(scaleLeaves(getHeadValues(ds, idx, cost), f));
+  const scaled = (ds: Dataset, idx: number[], s: { share: number; id?: string }): Vals => computeHead(scopedValues(ds, idx, cost, s.share, s.id ? [s.id] : undefined));
 
   const cur = fyMonthIndex(new Date());
   const ytdIdx = cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];
@@ -116,7 +116,7 @@ export async function GET(req: NextRequest) {
   if (kind === "aop") {
     blocks = [{ key: "main", label: "FY 2027-28 Annual Operating Plan", columns: aopCols({} as any, "FY 2027-28", "FY 2026-27").map((c) => ({ key: c.key, label: c.label })) }];
     scopes = scopeList.map((s) => {
-      const cols = aopCols({ plan: scaled("aop_plan", ALL, s.share), basis: scaled("mis_actual", ALL, s.share), basisAop: scaled("mis_aop", ALL, s.share) }, "FY 2027-28", "FY 2026-27");
+      const cols = aopCols({ plan: scaled("aop_plan", ALL, s), basis: scaled("mis_actual", ALL, s), basisAop: scaled("mis_aop", ALL, s) }, "FY 2027-28", "FY 2026-27");
       const { values, kinds: kk } = colValues(cols);
       kinds.main = kk;
       return { name: s.name, data: { main: values } };
@@ -129,8 +129,8 @@ export async function GET(req: NextRequest) {
     blocks = [{ key: "mom", label: `FY ${fyStart}-${String(fyStart + 1).slice(2)} · Month-on-Month`, columns: momMeta }];
     scopes = scopeList.map((s) => {
       const cols = [
-        ...ALL.map((m) => ({ type: "value" as const, key: `m${m}`, label: MON[m], vals: scaled("mis_actual", [m], s.share) })),
-        { type: "value" as const, key: "fy", label: "FY Total", vals: scaled("mis_actual", ALL, s.share) },
+        ...ALL.map((m) => ({ type: "value" as const, key: `m${m}`, label: MON[m], vals: scaled("mis_actual", [m], s) })),
+        { type: "value" as const, key: "fy", label: "FY Total", vals: scaled("mis_actual", ALL, s) },
       ];
       const { values, kinds: kk } = colValues(cols);
       kinds.mom = kk;
@@ -148,8 +148,8 @@ export async function GET(req: NextRequest) {
       { key: "ytd", label: ytdLabel, columns: colMeta },
     ];
     scopes = scopeList.map((s) => {
-      const ftm = misCols({ actual: scaled("mis_actual", [cur], s.share), aop: scaled("mis_aop", [cur], s.share), py: scaled("mis_py", [cur], s.share) });
-      const ytd = misCols({ actual: scaled("mis_actual", ytdIdx, s.share), aop: scaled("mis_aop", ytdIdx, s.share), py: scaled("mis_py", ytdIdx, s.share) });
+      const ftm = misCols({ actual: scaled("mis_actual", [cur], s), aop: scaled("mis_aop", [cur], s), py: scaled("mis_py", [cur], s) });
+      const ytd = misCols({ actual: scaled("mis_actual", ytdIdx, s), aop: scaled("mis_aop", ytdIdx, s), py: scaled("mis_py", ytdIdx, s) });
       const fv = colValues(ftm);
       const yv = colValues(ytd);
       kinds.ftm = fv.kinds;

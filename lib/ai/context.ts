@@ -7,7 +7,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { computeHead, type Vals } from "@/lib/pl/head-structure";
-import { getHeadValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
+import { scopedValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { DATA_CUT_VIEWERS } from "@/lib/sales/data-cuts-access";
 import { loadDataCuts } from "@/lib/sales/data-cuts-loader";
@@ -109,9 +109,7 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
     const ytdIdx = cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];
     const cost = await loadCostConfig(supabase, orgId);
     const scaled = (ds: Dataset, idx: number[]): Vals => {
-      const leaves = getHeadValues(ds, idx, cost);
-      if (share !== 1) for (const k of Object.keys(leaves)) leaves[k] *= share;
-      return computeHead(leaves);
+      return computeHead(scopedValues(ds, idx, cost, share, isBH && buId ? [buId] : undefined));
     };
     const actFY = scaled("mis_actual", all);
     const aopFY = scaled("mis_aop", all);

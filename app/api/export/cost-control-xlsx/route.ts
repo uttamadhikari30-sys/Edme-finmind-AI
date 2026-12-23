@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
   });
   const scopes = [
     { name: "Edme Platform", share: 1, isTotal: true },
-    ...(bus ?? []).map((b: any) => ({ name: b.name as string, share: totalRev > 0 && revByBu[b.id] ? revByBu[b.id] / totalRev : 0 })),
+    ...(bus ?? []).map((b: any) => ({ id: b.id as string, name: b.name as string, share: totalRev > 0 && revByBu[b.id] ? revByBu[b.id] / totalRev : 0 })),
   ];
   const companyName = (comps ?? []).find((c: any) => /insurance brokers/i.test(c.name))?.name ?? "Edme Insurance Brokers Limited";
 

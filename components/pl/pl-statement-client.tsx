@@ -6,8 +6,8 @@ import { useCurrency } from "@/lib/currency";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
 import HeadExportBar from "@/components/pl/head-export-bar";
-import { computeHead, scaleLeaves } from "@/lib/pl/head-structure";
-import { getHeadValues, fyMonthIndex, type Dataset, type CostOverride } from "@/lib/pl/head-data";
+import { computeHead } from "@/lib/pl/head-structure";
+import { scopedValues, fyMonthIndex, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import type { HeadCol } from "@/lib/pl/head-render";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
@@ -51,7 +51,7 @@ export default function PLStatementClient({
   const tableRef = useRef<HTMLDivElement>(null);
 
   const effectiveVertical = lockedBuId ?? vertical;
-  const share = effectiveVertical && buShares[effectiveVertical] != null ? buShares[effectiveVertical] : 1;
+  const share = effectiveVertical ? buShares[effectiveVertical] ?? 0 : 1;
   const verticalName = effectiveVertical ? bus.find((b) => b.id === effectiveVertical)?.name ?? "" : "";
 
   const allMonths = useMemo(() => Array.from({ length: 12 }, (_, i) => i), []);
@@ -62,7 +62,7 @@ export default function PLStatementClient({
     return allMonths;
   }, [scope, allMonths]);
 
-  const scaled = (ds: Dataset, idxs: number[]) => computeHead(scaleLeaves(getHeadValues(ds, idxs, cost), share));
+  const scaled = (ds: Dataset, idxs: number[]) => computeHead(scopedValues(ds, idxs, cost, share, effectiveVertical ? [effectiveVertical] : undefined));
 
   const columns = useMemo<HeadCol[]>(() => {
     const headActual = scaled("mis_actual", headMonthIdxs);

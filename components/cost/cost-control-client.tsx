@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { costControlMatrix, COST_CATS, headsForCat, BUCKET_LABEL, type CostCat, type Bucket } from "@/lib/pl/cost-control";
-import type { Dataset, CostOverride } from "@/lib/pl/head-data";
+import { scopedValues, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import { headRupees, rupeesToPct, defaultCostConfig, type CostConfig, type CostProfile } from "@/lib/pl/cost-config";
 
 type BU = { id: string; code: string; name: string };
@@ -48,6 +48,16 @@ export default function CostControlClient({
   const profile: CostProfile = dataset === "aop_plan" ? "plan" : "actual";
   const override = liveCost as CostOverride;
 
+  // CFO-approved department costs sit inside two admin heads; what is left of
+  // each head is still an estimate that Finance can remove once all are in.
+  const dept = liveCost.dept?.[profile];
+  const deptRows = dept
+    ? [
+        { code: DEPT_DIRECT_LEAF, label: "Charged to the chosen vertical", approved: headRupees(profile, dept.direct) },
+        { code: DEPT_COMMON_LEAF, label: "Common cost, allocated", approved: headRupees(profile, dept.common) },
+      ].map((r) => ({ ...r, estimate: Math.max(0, headRupees(profile, liveCost[profile][r.code] ?? 0) - r.approved) }))
+    : [];
+
   const [viewMode, setViewMode] = useState<"vertical" | "head">("vertical");
   const [openHeads, setOpenHeads] = useState<Set<string>>(new Set());
   const toggleHead = (code: string) =>
@@ -60,7 +70,7 @@ export default function CostControlClient({
   const scopes = useMemo(
     () => [
       { name: "Edme Platform", share: 1, isTotal: true },
-      ...bus.map((b) => ({ name: b.name, share: buShares[b.id] ?? 0 })),
+      ...bus.map((b) => ({ id: b.id, name: b.name, share: buShares[b.id] ?? 0 })),
     ],
     [bus, buShares]
   );
@@ -75,15 +85,18 @@ export default function CostControlClient({
   // Per-head → per-vertical mapping (company head ₹ × each vertical's share).
   const headView = useMemo(() => {
     const vlist = scopes.filter((s) => !("isTotal" in s && s.isTotal));
+    const months = Array.from({ length: 12 }, (_, i) => i);
+    const whole = scopedValues(dataset, months, override, 1);
+    const parts = vlist.map((s) => ({ name: s.name, v: scopedValues(dataset, months, override, s.share, "id" in s ? [s.id as string] : undefined) }));
     return heads.map((h) => {
-      const comp = headRupees(profile, liveCost[profile][h.code] ?? 0);
-      const vs = vlist
-        .map((s) => ({ name: s.name, amt: comp * s.share, pct: s.share * 100 }))
+      const comp = whole[h.code] ?? 0;
+      const vs = parts
+        .map((p) => ({ name: p.name, amt: p.v[h.code] ?? 0, pct: comp > 0 ? ((p.v[h.code] ?? 0) / comp) * 100 : 0 }))
         .filter((v) => v.amt > 0)
         .sort((a, b) => b.amt - a.amt);
       return { ...h, company: comp, verticals: vs };
     });
-  }, [heads, liveCost, profile, scopes]);
+  }, [heads, override, dataset, scopes]);
 
   // Seed the edit inputs (in ₹ Cr) whenever the editable context changes.
   const headRupeesCr = (code: string) => headRupees(profile, liveCost[profile][code] ?? 0) / CR;
@@ -119,6 +132,21 @@ export default function CostControlClient({
     }
   }
 
+  async function approvedOnly() {
+    if (!confirm("Remove the remaining estimate, so these two heads show only CFO-approved department costs? Profit will change by the amount removed.")) return;
+    try {
+      await post("/api/cost-config/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile, heads: deptRows.map((r) => ({ code: r.code, amount: r.approved })) }),
+      });
+      setMsg({ kind: "ok", text: "Estimate removed. Direct and Common admin cost now equal the approved department costs." });
+      router.refresh();
+    } catch (e: any) {
+      setMsg({ kind: "err", text: e.message });
+    }
+  }
+
   async function save() {
     try {
       const payload = { profile, heads: heads.map((h) => ({ code: h.code, amount: (Number(edits[h.code]) || 0) * CR })) };
@@ -129,7 +157,7 @@ export default function CostControlClient({
       });
       // Optimistically reflect the edit in the live config → instant KPI update.
       setLiveCost((prev) => {
-        const next = { actual: { ...prev.actual }, plan: { ...prev.plan } };
+        const next: CostConfig = { ...prev, actual: { ...prev.actual }, plan: { ...prev.plan } };
         for (const h of heads) next[profile][h.code] = rupeesToPct(profile, (Number(edits[h.code]) || 0) * CR);
         return next;
       });
@@ -161,7 +189,7 @@ export default function CostControlClient({
     if (!confirm("Reset ALL cost heads (MIS & AOP) to the calibrated default? This cannot be undone.")) return;
     try {
       await post("/api/cost-config/reset", { method: "POST" });
-      setLiveCost(defaultCostConfig());
+      setLiveCost((prev) => ({ ...defaultCostConfig(), dept: prev.dept }));
       setEditing(false);
       setMsg({ kind: "ok", text: "All cost heads reset to the calibrated baseline." });
       router.refresh();
@@ -269,6 +297,31 @@ export default function CostControlClient({
           </Card>
         ))}
       </div>
+
+      {cat === "admin" && deptRows.length > 0 && (
+        <Card>
+          <CardBody className="py-4 px-5">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">Approved department costs in these figures</h3>
+              {canEdit && deptRows.some((r) => r.estimate > 1) && (
+                <button onClick={approvedOnly} disabled={busy} className="px-3 py-1.5 rounded-lg border border-navy/30 text-[12px] font-semibold text-navy hover:bg-navy/[0.06] disabled:opacity-50">
+                  Use approved costs only
+                </button>
+              )}
+              <a href="/department-costs" className="text-[12px] font-semibold text-navy hover:underline">Open Department Costs →</a>
+            </div>
+            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+              {deptRows.map((r) => (
+                <div key={r.code} className="rounded-xl border border-[var(--border)] px-4 py-3">
+                  <div className="text-[12px] text-ink-muted font-semibold">{r.label}</div>
+                  <div className="mt-1 font-mono text-[18px] font-bold text-edgreen">{C(r.approved)}</div>
+                  <div className="mt-0.5 text-[11.5px] text-ink-subtle">plus {C(r.estimate)} still an estimate</div>
+                </div>
+              ))}
+            </div>
+          </CardBody>
+        </Card>
+      )}
 
       {/* Editor — Finance edits heads here; a save flows everywhere */}
       {editing && (
@@ -438,7 +491,7 @@ export default function CostControlClient({
                                   {h.label}
                                 </td>
                                 <td className="text-ink-subtle text-[11.5px]">{BUCKET_LABEL[h.bucket]}</td>
-                                <td className="r text-ink-subtle text-[11.5px]">{h.verticals.length} verticals · by revenue share</td>
+                                <td className="r text-ink-subtle text-[11.5px]">{h.verticals.length} verticals · {(h.code === DEPT_DIRECT_LEAF && dept?.direct) || (h.code === DEPT_COMMON_LEAF && dept?.commonSplit) ? "department choice + share" : "by revenue share"}</td>
                                 <td className="r font-mono font-bold text-navy">{C(h.company)}</td>
                               </tr>
                               {open &&

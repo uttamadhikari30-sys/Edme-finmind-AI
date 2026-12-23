@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendTempPasswordEmail } from "@/lib/email/send-temp-password";
 import { logAudit } from "@/lib/audit";
+import { isDept } from "@/lib/dept-costs/model";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,6 +59,7 @@ export async function POST(req: NextRequest) {
     full_name?: string;
     role?: string;
     business_unit_id?: string;
+    department?: string;
   };
 
   const email = body.email?.trim().toLowerCase();
@@ -68,11 +70,17 @@ export async function POST(req: NextRequest) {
   if (!email || !email.includes("@")) {
     return NextResponse.json({ error: "Valid email is required." }, { status: 400 });
   }
-  if (!["owner", "cfo", "ceo", "finance", "bh", "viewer"].includes(role)) {
+  if (!["owner", "cfo", "ceo", "finance", "bh", "viewer", "dept"].includes(role)) {
     return NextResponse.json({ error: "Invalid role." }, { status: 400 });
   }
   if (role === "bh" && !buId) {
     return NextResponse.json({ error: "Business Head requires a vertical." }, { status: 400 });
+  }
+
+  // Department logins see the Department Costs page and nothing else.
+  const department = role === "dept" ? body.department : null;
+  if (role === "dept" && !isDept(department)) {
+    return NextResponse.json({ error: "Choose the department for this login." }, { status: 400 });
   }
 
   // 2. Generate temp password — 10 chars, mixed case + digits + symbol
@@ -93,6 +101,8 @@ export async function POST(req: NextRequest) {
       user_metadata: {
         full_name: fullName,
         must_change_password: true,
+        // Only decides which page opens first. Access is decided by dept_users.
+        ...(role === "dept" ? { portal: "department" } : {}),
         created_by: caller.email,
         created_at: new Date().toISOString(),
       },
@@ -125,12 +135,11 @@ export async function POST(req: NextRequest) {
   //    a row for the NEW user must bypass RLS — otherwise the auth user is created
   //    but left orphaned with no membership (invisible in the users list).
   const admin = createAdminClient();
-  const { error: memErr } = await admin.from("org_members").insert({
-    org_id: callerMember.org_id,
-    user_id: newUserId,
-    role,
-    full_name: fullName,
-  });
+  // A department login is deliberately NOT a member: membership opens company data.
+  const { error: memErr } =
+    role === "dept"
+      ? await admin.from("dept_users").insert({ org_id: callerMember.org_id, user_id: newUserId, department, full_name: fullName, email, created_by: caller.id })
+      : await admin.from("org_members").insert({ org_id: callerMember.org_id, user_id: newUserId, role, full_name: fullName });
   if (memErr) {
     // Roll back the orphaned auth user so the admin can retry cleanly.
     await fetch(`${supabaseUrl}/auth/v1/admin/users/${newUserId}`, {
@@ -174,9 +183,9 @@ export async function POST(req: NextRequest) {
     user: caller,
     role: callerMember.role,
     action: "user.create",
-    entity: "org_members",
-    summary: `Created ${role} user ${email}${fullName ? ` (${fullName})` : ""}`,
-    metadata: { email, full_name: fullName, role, business_unit_id: buId, new_user_id: newUserId, email_sent: emailResult.sent },
+    entity: role === "dept" ? "dept_users" : "org_members",
+    summary: `Created ${role === "dept" ? `${department} department` : role} user ${email}${fullName ? ` (${fullName})` : ""}`,
+    metadata: { email, full_name: fullName, role, department, business_unit_id: buId, new_user_id: newUserId, email_sent: emailResult.sent },
   });
 
   return NextResponse.json({

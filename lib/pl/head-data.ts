@@ -14,7 +14,7 @@
  *   aop_plan   — FY2027-28 plan             (AOP management / "created" P&L)
  */
 
-import { LEAF_CODES, NON_COST_LEAVES, COST_LEAVES, type Vals } from "./head-structure";
+import { LEAF_CODES, NON_COST_LEAVES, COST_LEAVES, scaleLeaves, type Vals } from "./head-structure";
 
 export type Dataset = "mis_actual" | "mis_aop" | "mis_py" | "mis_le" | "aop_plan";
 
@@ -29,7 +29,25 @@ export function profileOf(dataset: Dataset): CostProfile {
  * When supplied, it replaces the hardcoded PCT for cost leaves only; revenue
  * and memo leaves (New/Renewal/Consultancy/Premium/GST) are never overridden.
  */
-export type CostOverride = Partial<Record<CostProfile, Record<string, number>>>;
+export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> & { dept?: Partial<Record<CostProfile, DeptCost>> };
+
+/**
+ * CFO-approved department costs (Admin, Marketing, HR, Legal, Finance), as a % of
+ * the profile's revenue. They sit INSIDE the admin heads: a head is the larger of
+ * its estimate and what has been approved, so nothing is counted twice while some
+ * departments are still to submit.
+ *   direct — booked to the vertical the department chose
+ *   common — shared by the Allocation Rule's weights, else by revenue share
+ */
+export type DeptCost = { direct: number; directByBu: Record<string, number>; common: number; commonSplit?: Record<string, number> };
+export const DEPT_DIRECT_LEAF = "FO_NP_OTHER";
+export const DEPT_COMMON_LEAF = "CC_NP_OTHER";
+
+/** Department costs exist for the running year and next year's AOP only. */
+function deptFor(dataset: Dataset, cost?: CostOverride): DeptCost | undefined {
+  if (dataset === "mis_py" || dataset === "mis_aop") return undefined;
+  return cost?.dept?.[profileOf(dataset)];
+}
 
 // Dataset-level revenue multiplier vs FY26-27 actual.
 const DS_FACTOR: Record<Dataset, number> = {
@@ -86,6 +104,8 @@ function monthLeaves(dataset: Dataset, m: number, cost?: CostOverride): Vals {
   // cost edit reads as a genuine YoY move, not a rewrite of last year.
   const costPct = dataset === "mis_py" ? undefined : cost?.[profileOf(dataset)];
 
+  const dept = deptFor(dataset, cost);
+
   const out: Vals = {};
   for (const code of LEAF_CODES) {
     if (code === "PREMIUM") {
@@ -94,8 +114,10 @@ function monthLeaves(dataset: Dataset, m: number, cost?: CostOverride): Vals {
     }
     // Cost leaves may be overridden by the editable Cost Config; revenue/memo
     // leaves always come from the calibrated PCT map.
-    const basePct =
+    let basePct =
       costPct && !NON_COST_LEAVES.has(code) && costPct[code] != null ? costPct[code] : PCT[code] ?? 0;
+    if (dept && code === DEPT_DIRECT_LEAF) basePct = Math.max(basePct, dept.direct);
+    if (dept && code === DEPT_COMMON_LEAF) basePct = Math.max(basePct, dept.common);
     let val = (rev * basePct) / 100;
     if (spreadRange > 0) {
       // Per-line spread centred on 1.0 so some lines land favourable, some not.
@@ -117,6 +139,29 @@ export function getHeadValues(dataset: Dataset, monthIdxs: number[], cost?: Cost
     for (const code of LEAF_CODES) sum[code] += leaves[code] || 0;
   }
   return sum;
+}
+
+/**
+ * Leaf values for part of the company. Everything is shared by revenue except the
+ * approved department costs: those marked for a vertical go to that vertical in
+ * full, and common ones follow the Allocation Rule. The verticals always add back
+ * to the company figure. Pass `buIds` for a vertical or team, omit it for company.
+ */
+export function scopedValues(dataset: Dataset, monthIdxs: number[], cost: CostOverride | undefined, share: number, buIds?: string[]): Vals {
+  const company = getHeadValues(dataset, monthIdxs, cost);
+  const dept = deptFor(dataset, cost);
+  if (!buIds || !dept) return scaleLeaves(company, share);
+  const out = { ...scaleLeaves(company, share) };
+  const est = cost?.[profileOf(dataset)] ?? {};
+  const place = (leaf: string, approved: number, split: Record<string, number>, whole: number) => {
+    if (approved <= 0 || whole <= 0) return;
+    const part = company[leaf] * (approved / Math.max(est[leaf] ?? PCT[leaf], approved));
+    const mine = buIds.reduce((t, id) => t + (split[id] ?? 0), 0) / whole;
+    out[leaf] = (company[leaf] - part) * share + part * mine;
+  };
+  place(DEPT_DIRECT_LEAF, dept.direct, dept.directByBu, dept.direct);
+  if (dept.commonSplit) place(DEPT_COMMON_LEAF, dept.common, dept.commonSplit, 1);
+  return out;
 }
 
 /** Full-year total revenue for a dataset, in rupees (for ₹↔% conversions). */

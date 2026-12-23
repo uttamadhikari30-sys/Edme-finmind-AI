@@ -5,8 +5,8 @@ import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { KpiStrip, type Kpi } from "@/components/ui/kpi-card";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
-import { computeHead, scaleLeaves } from "@/lib/pl/head-structure";
-import { getHeadValues, type Dataset, type CostOverride } from "@/lib/pl/head-data";
+import { computeHead } from "@/lib/pl/head-structure";
+import { scopedValues, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import { teamShare, teamMembers, type TeamLite, type BuLite } from "@/lib/pl/teams";
 import type { HeadCol } from "@/lib/pl/head-render";
 
@@ -28,7 +28,8 @@ export default function SalesTeamMisClient({
   const [teamId, setTeamId] = useState<string>(""); // "" = all teams (company)
 
   const share = teamId ? teamShare(teamId, bus, buShares) : 1;
-  const scaled = (ds: Dataset) => computeHead(scaleLeaves(getHeadValues(ds, ALL, cost), share));
+  const buIds = teamId ? teamMembers(teamId, bus).map((b) => b.id) : undefined;
+  const scaled = (ds: Dataset) => computeHead(scopedValues(ds, ALL, cost, share, buIds));
 
   const { columns, act, aop, py } = useMemo(() => {
     const act = scaled("mis_actual");
@@ -65,8 +66,9 @@ export default function SalesTeamMisClient({
       teams
         .map((t) => {
           const s = teamShare(t.id, bus, buShares);
-          const a = computeHead(scaleLeaves(getHeadValues("mis_actual", ALL, cost), s));
-          const p = computeHead(scaleLeaves(getHeadValues("mis_py", ALL, cost), s));
+          const ids = teamMembers(t.id, bus).map((b) => b.id);
+          const a = computeHead(scopedValues("mis_actual", ALL, cost, s, ids));
+          const p = computeHead(scopedValues("mis_py", ALL, cost, s, ids));
           return {
             id: t.id,
             name: t.name,

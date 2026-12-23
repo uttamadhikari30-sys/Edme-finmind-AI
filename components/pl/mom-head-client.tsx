@@ -6,8 +6,8 @@ import { useCurrency } from "@/lib/currency";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
 import HeadExportBar from "@/components/pl/head-export-bar";
-import { computeHead, scaleLeaves } from "@/lib/pl/head-structure";
-import { getHeadValues, type CostOverride } from "@/lib/pl/head-data";
+import { computeHead } from "@/lib/pl/head-structure";
+import { scopedValues, type CostOverride } from "@/lib/pl/head-data";
 import type { HeadCol } from "@/lib/pl/head-render";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
@@ -39,7 +39,7 @@ export default function MomHeadClient({
   const [vertical, setVertical] = useState<string>("");
   const [company, setCompany] = useState<string>("");
 
-  const share = vertical && buShares[vertical] != null ? buShares[vertical] : 1;
+  const share = vertical ? buShares[vertical] ?? 0 : 1;
   const verticalName = vertical ? bus.find((b) => b.id === vertical)?.name ?? "" : "";
   const scopeLabel = verticalName || "Edme Platform";
   const allMonths = useMemo(() => Array.from({ length: 12 }, (_, i) => i), []);
@@ -51,18 +51,18 @@ export default function MomHeadClient({
         type: "value",
         key: `m${m}`,
         label: `${MON[m]} ${String(yr).slice(2)}`,
-        vals: computeHead(scaleLeaves(getHeadValues("mis_actual", [m], cost), share)),
+        vals: computeHead(scopedValues("mis_actual", [m], cost, share, vertical ? [vertical] : undefined)),
       };
     });
     const fy: HeadCol = {
       type: "value",
       key: "fy",
       label: "FY Total",
-      vals: computeHead(scaleLeaves(getHeadValues("mis_actual", allMonths, cost), share)),
+      vals: computeHead(scopedValues("mis_actual", allMonths, cost, share, vertical ? [vertical] : undefined)),
     };
     return [...monthCols, fy];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [share, fyStart, allMonths]);
+  }, [share, vertical, fyStart, allMonths, cost]);
 
   return (
     <div className="space-y-4">

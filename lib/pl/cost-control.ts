@@ -6,8 +6,8 @@
  * mid-office and support/common cost are allocated by its revenue share.
  */
 
-import { computeHead, scaleLeaves, HEAD_ROWS, COST_LEAVES, costBucket, type Vals } from "./head-structure";
-import { getHeadValues, type Dataset, type CostOverride } from "./head-data";
+import { computeHead, HEAD_ROWS, COST_LEAVES, costBucket, type Vals } from "./head-structure";
+import { scopedValues, type Dataset, type CostOverride } from "./head-data";
 
 export type CostCat = "payroll" | "travel" | "admin";
 export type Bucket = "direct" | "mid" | "support";
@@ -61,11 +61,11 @@ function bucketsFor(v: Vals, cat: CostCat): { direct: number; mid: number; suppo
 export function costControlMatrix(
   dataset: Dataset,
   cat: CostCat,
-  scopes: { name: string; share: number; isTotal?: boolean }[],
+  scopes: { name: string; share: number; isTotal?: boolean; id?: string }[],
   cost?: CostOverride
 ): CostRow[] {
   return scopes.map((s) => {
-    const v = computeHead(scaleLeaves(getHeadValues(dataset, ALL, cost), s.share));
+    const v = computeHead(scopedValues(dataset, ALL, cost, s.share, s.id ? [s.id] : undefined));
     const b = bucketsFor(v, cat);
     return { name: s.name, isTotal: s.isTotal, direct: b.direct, mid: b.mid, support: b.support, total: b.direct + b.mid + b.support };
   });

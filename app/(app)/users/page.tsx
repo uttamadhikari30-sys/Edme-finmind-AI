@@ -1,24 +1,26 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
+import DeptLogins, { type DeptLogin } from "@/components/admin/dept-logins";
 import UsersClient from "@/components/admin/users-client";
 
 export const dynamic = "force-dynamic";
 
 export default async function UsersPage() {
-  await requireUser();
+  const me = await requireUser();
   const supabase = createClient();
 
   const { data: membership } = (await supabase
     .from("org_members")
     .select("org_id, role")
+    .eq("user_id", me.id)
     .limit(1)
     .single()) as { data: { org_id: string; role: string } | null };
 
   if (!membership) return null;
   const isAdmin = ["owner", "cfo"].includes(membership.role);
 
-  const [{ data: members }, { data: invites }, { data: bus }] = await Promise.all([
+  const [{ data: members }, { data: invites }, { data: bus }, { data: depts }] = await Promise.all([
     supabase
       .from("v_org_members_with_email")
       .select("*")
@@ -36,6 +38,9 @@ export default async function UsersPage() {
       .select("id, code, name, manager_user_id, is_active")
       .eq("org_id", membership.org_id)
       .order("code"),
+    isAdmin
+      ? supabase.from("dept_users").select("user_id, department, full_name, email, is_active").eq("org_id", membership.org_id).order("department")
+      : Promise.resolve({ data: [] as any[] }),
   ]);
 
   return (
@@ -55,6 +60,7 @@ export default async function UsersPage() {
         invites={invites ?? []}
         bus={(bus as any[]) ?? []}
       />
+      {isAdmin && <DeptLogins users={((depts as any[]) ?? []) as DeptLogin[]} />}
     </>
   );
 }

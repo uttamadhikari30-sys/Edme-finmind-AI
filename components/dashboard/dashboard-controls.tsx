@@ -1,104 +1,68 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import ExportButtons from "@/components/ui/export-buttons";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
 
-type Drill = "ftm" | "ytd" | "mom";
-
+/** One row above the dashboard: which period, which part of the business, and
+ *  export. Both choices live in the address, so a view can be shared. */
 export default function DashboardControls({
-  periodLabel,
+  period,
+  monthLabel,
   verticals = [],
   companies = [],
   lockVertical = false,
   selectedVertical = "",
 }: {
-  periodLabel: string;
+  period: "ftm" | "ytd";
+  monthLabel: string;
   verticals?: FilterVertical[];
   companies?: FilterCompany[];
   lockVertical?: boolean;
   selectedVertical?: string;
 }) {
   const router = useRouter();
-  const [drill, setDrill] = useState<Drill>("ftm");
-  const [view, setView] = useState<"actual" | "aop" | "py" | "le">("aop");
-  const [vertical, setVertical] = useState(
-    selectedVertical || (lockVertical && verticals[0] ? verticals[0].id : "")
-  );
-  const [company, setCompany] = useState<string>(
-    verticals.find((v) => v.id === (selectedVertical || ""))?.company_id ?? ""
-  );
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const [company, setCompany] = useState<string>(verticals.find((v) => v.id === selectedVertical)?.company_id ?? "");
 
-  function pickVertical(v: string) {
-    setVertical(v);
-    const params = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-    if (v) params.set("bu", v);
-    else params.delete("bu");
-    router.push(`/dashboard?${params.toString()}`);
+  function set(key: "bu" | "p", value: string) {
+    const params = new URLSearchParams(search?.toString() ?? "");
+    if (value) params.set(key, value);
+    else params.delete(key);
+    const q = params.toString();
+    router.push(q ? `${pathname}?${q}` : pathname);
   }
 
   return (
-    <div className="space-y-3 mb-4">
-      {/* Drill row + comparison toggles + Freeze + Exports */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <div className="flex gap-0.5 p-0.5 rounded-lg bg-navy text-white">
-          {(["ftm", "ytd", "mom"] as Drill[]).map((d) => (
-            <button
-              key={d}
-              onClick={() => setDrill(d)}
-              className={cn(
-                "px-3.5 py-1.5 rounded-md text-[11.5px] font-semibold uppercase transition",
-                drill === d ? "bg-card text-navy" : "text-white/65 hover:text-white"
-              )}
-            >
-              {d === "ftm" ? "FTM" : d === "ytd" ? "YTD" : "📅 MoM Drill ↓"}
-            </button>
-          ))}
-        </div>
-        <div className="px-3 py-1.5 rounded-lg bg-navy-50/60 text-[11.5px] text-navy font-semibold">
-          For the Month · {periodLabel}
-        </div>
-        <CompanyVerticalFilter
-          companies={companies}
-          verticals={verticals}
-          value={vertical}
-          company={company}
-          onChange={pickVertical}
-          onCompanyChange={setCompany}
-          consolidatedLabel="Consolidated"
-          disabled={lockVertical}
-        />
-        <div className="flex-1" />
-        {(["aop", "py", "le"] as const).map((v) => (
+    <div className="mb-4 flex items-center gap-2 flex-wrap">
+      <div className="inline-flex rounded-lg border border-[var(--border)] bg-card p-0.5">
+        {([["ftm", `This month · ${monthLabel}`], ["ytd", "Year to date"]] as const).map(([id, label]) => (
           <button
-            key={v}
-            onClick={() => setView(v)}
-            className={cn(
-              "px-3.5 py-1.5 rounded-lg text-[11.5px] font-semibold uppercase transition",
-              view === v
-                ? "bg-navy text-white shadow-soft"
-                : "bg-card border border-[var(--border)] text-ink-muted hover:border-navy hover:text-navy"
-            )}
+            key={id}
+            aria-pressed={period === id}
+            onClick={() => set("p", id === "ytd" ? "ytd" : "")}
+            className={cn("px-3.5 py-1.5 rounded-md text-[12px] font-semibold transition", period === id ? "bg-navy text-white" : "text-ink-subtle hover:text-navy")}
           >
-            vs {v.toUpperCase()}
+            {label}
           </button>
         ))}
       </div>
-
-      {/* Live indicator + Export + Freeze on a single row */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <div className="flex items-center gap-2 px-3 py-1 text-[11.5px] font-semibold text-edgreen">
-          <span className="w-2 h-2 rounded-full bg-edgreen animate-blink" />
-          Live · {periodLabel}
-        </div>
-        <div className="flex-1" />
-        <ExportButtons reportName={`Company Dashboard · ${periodLabel}`} />
-        <button className="px-3.5 py-1.5 rounded-lg bg-edred text-white text-[11.5px] font-semibold hover:bg-edred-600 flex items-center gap-1.5 shadow-soft">
-          🔒 Freeze MIS
-        </button>
-      </div>
+      <CompanyVerticalFilter
+        companies={companies}
+        verticals={verticals}
+        value={lockVertical && verticals[0] ? verticals[0].id : selectedVertical}
+        company={company}
+        onChange={(v: string) => set("bu", v)}
+        onCompanyChange={setCompany}
+        consolidatedLabel="Consolidated"
+        disabled={lockVertical}
+        compact
+      />
+      <div className="flex-1" />
+      <ExportButtons reportName={`Company Dashboard · ${period === "ytd" ? "YTD" : monthLabel}`} />
     </div>
   );
 }

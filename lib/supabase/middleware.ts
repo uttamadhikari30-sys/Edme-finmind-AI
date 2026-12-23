@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { BH_ALLOWED } from "@/lib/nav";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -72,7 +73,15 @@ export async function updateSession(request: NextRequest) {
     !path.startsWith("/force-password-change") &&
     !path.startsWith("/onboarding")
   ) {
-    const BH_ALLOWED = ["/dashboard", "/pl", "/mom", "/vertical", "/clients", "/client-movement", "/budget-aop", "/aop-builder", "/le-forecast", "/renewal-radar"];
+    // Department logins have one page. This only picks the page: what they can
+    // read is decided in the database, whatever address they type.
+    if ((user.user_metadata as any)?.portal === "department") {
+      if (path === "/department-costs") return response;
+      const url = request.nextUrl.clone();
+      url.pathname = "/department-costs";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
     const allowed = BH_ALLOWED.some((p) => path === p || path.startsWith(p + "/"));
     if (!allowed) {
       const { data: m } = await supabase

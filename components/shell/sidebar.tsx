@@ -2,104 +2,23 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { HOME, locate, navFor } from "@/lib/nav";
 
-type NavItem = { id: string; label: string; href?: string; icon?: string; section: string; heading?: boolean; sub?: boolean };
-
-const NAV: NavItem[] = [
-  { id: "dashboard", label: "Dashboard", href: "/dashboard", icon: "⬛", section: "OVERVIEW" },
-
-  // 2 · Intelligence
-  { id: "market-opportunity", label: "Market Opportunity", href: "/market-opportunity", icon: "🚀", section: "INTELLIGENCE" },
-  { id: "distribution-playbook", label: "Go-to-Market Playbook", href: "/market-opportunity/playbook", section: "INTELLIGENCE", sub: true },
-  { id: "product-lab", label: "Product Lab", href: "/market-opportunity/product-lab", section: "INTELLIGENCE", sub: true },
-  { id: "insurance-market", label: "Insurance Market", href: "/insurance-market", icon: "🏛", section: "INTELLIGENCE" },
-
-  // 3 · MIS
-  { id: "pl", label: "P&L Statement", href: "/pl", icon: "📋", section: "MIS" },
-  { id: "mom", label: "MoM P&L", href: "/mom", icon: "📅", section: "MIS" },
-  { id: "le-forecast", label: "LE & Forecast", href: "/le-forecast", icon: "🔮", section: "MIS" },
-  { id: "recon-bridge", label: "Reconciliation Bridge", icon: "🔗", section: "MIS", heading: true },
-  { id: "revenue-recon-bridge", label: "Revenue Recon Bridge", href: "/revenue-recon-bridge", section: "MIS", sub: true },
-  { id: "cost-bridge", label: "Cost Bridge", href: "/cost-bridge", section: "MIS", sub: true },
-  { id: "reconciliation-fs", label: "Reconciliation with FS", href: "/reconciliation-fs", section: "MIS", sub: true },
-  { id: "mis-deck", label: "MIS Deck (PPT)", href: "/mis-deck", icon: "📊", section: "MIS" },
-
-  // 4 · Analytics
-  { id: "variance", label: "Variance Analysis", href: "/variance", icon: "📈", section: "ANALYTICS" },
-  { id: "vertical", label: "Vertical Performance", href: "/vertical", icon: "👥", section: "ANALYTICS" },
-  { id: "renewal-radar", label: "Renewal Radar", href: "/renewal-radar", icon: "📡", section: "ANALYTICS" },
-  { id: "vpb", label: "Variable Pay (VPB)", href: "/vpb", icon: "💜", section: "ANALYTICS" },
-  { id: "market-to-target", label: "Market to Target", href: "/market-to-target", icon: "🎯", section: "ANALYTICS" },
-
-  // 4b · Sales — team MIS/AOP, branch & industry revenue, India geography
-  { id: "data-cuts", label: "MIS & AOP Data Cuts", href: "/data-cuts", icon: "🧮", section: "SALES" },
-  { id: "sales-team-mis", label: "Sales Team MIS", href: "/sales-team-mis", icon: "🧑‍💼", section: "SALES" },
-  { id: "sales-team-aop", label: "Sales Team AOP", href: "/sales-team-aop", icon: "🎯", section: "SALES" },
-  { id: "branch-performance", label: "Branch Performance", href: "/branch-performance", icon: "🏢", section: "SALES" },
-  { id: "industry-performance", label: "Industry Performance", href: "/industry-performance", icon: "🏭", section: "SALES" },
-  { id: "sales-map", label: "Sales Map (India)", href: "/sales-map", icon: "🗺️", section: "SALES" },
-
-  // 5 · AOP (Annual Operating Plan) — grouped by the four phases of the cycle.
-  //   The section header already says "AOP", so item labels drop the prefix.
-  { id: "aop-build", label: "Build", icon: "🏗️", section: "AOP", heading: true },
-  { id: "aop-builder", label: "Builder & Budget", href: "/aop-builder", section: "AOP", sub: true },
-  { id: "aop-costs", label: "Cost Planner (Finance)", href: "/aop-costs", section: "AOP", sub: true },
-  { id: "allocation-rules", label: "Allocation Rules", href: "/allocation-rules", section: "AOP", sub: true },
-
-  { id: "aop-approve", label: "Review & Approve", icon: "✅", section: "AOP", heading: true },
-  { id: "aop-approvals", label: "Approvals", href: "/aop-approvals", section: "AOP", sub: true },
-  { id: "aop-board", label: "Board Review", href: "/aop-board", section: "AOP", sub: true },
-  { id: "aop-comparison", label: "Comparison", href: "/aop-comparison", section: "AOP", sub: true },
-
-  { id: "aop-fin", label: "Financials", icon: "📁", section: "AOP", heading: true },
-  { id: "mgmt-pl-mom", label: "Management P&L (MOM)", href: "/management-pl-mom", section: "AOP", sub: true },
-  { id: "aop-management-pl", label: "Management P&L (Yearly)", href: "/aop-management-pl", section: "AOP", sub: true },
-  { id: "aop-pl", label: "P&L (Statutory)", href: "/aop-pl", section: "AOP", sub: true },
-  { id: "aop-bs", label: "Balance Sheet", href: "/aop-bs", section: "AOP", sub: true },
-  { id: "aop-cfs", label: "Cash Flow", href: "/aop-cfs", section: "AOP", sub: true },
-
-  { id: "aop-present", label: "Present", icon: "🎤", section: "AOP", heading: true },
-  { id: "aop-playbook", label: "Playbook", href: "/aop-playbook", section: "AOP", sub: true },
-  { id: "aop-presentation", label: "Presentation", href: "/aop-presentation", section: "AOP", sub: true },
-  { id: "aop-board-pack", label: "Board Deck (PPT)", href: "/aop-board-pack", section: "AOP", sub: true },
-
-  // 6 · Finance Desk
-  { id: "cost-control", label: "Cost Control", href: "/cost-control", icon: "🎚️", section: "FINANCE DESK" },
-  { id: "ledger-upload", label: "Ledger Upload", href: "/ledger-upload", icon: "⬆️", section: "FINANCE DESK" },
-  { id: "admin-expenses", label: "Admin Expenses", href: "/admin-expenses", icon: "🏢", section: "FINANCE DESK" },
-  { id: "salary-costs", label: "Salary Cost", href: "/salary-costs", icon: "👥", section: "FINANCE DESK" },
-  { id: "adjustments", label: "Adjustment Sheet", href: "/adjustments", icon: "⚖️", section: "FINANCE DESK" },
-  { id: "controls", label: "Control Alerts", href: "/controls", icon: "🛡️", section: "FINANCE DESK" },
-
-  // 7 · Admin
-  { id: "users", label: "User Roles", href: "/users", icon: "👤", section: "ADMIN" },
-  { id: "business-units", label: "Business Vertical", href: "/business-units", icon: "🏢", section: "ADMIN" },
-  { id: "audit", label: "Audit Trail", href: "/audit", icon: "📜", section: "ADMIN" },
-  { id: "settings", label: "Settings", href: "/settings", icon: "⚙️", section: "ADMIN" },
-];
-
-// Business Heads only see pages fully scoped to THEIR vertical — no company
-// or other-vertical numbers anywhere. Pages are re-enabled here as each is
-// scoped; everything in Ledger, Intelligence and Admin stays hidden.
-const BH_ALLOWED = new Set([
-  "/dashboard",
-  "/pl",
-  "/mom",
-  "/vertical",
-  "/clients",
-  "/client-movement",
-  "/budget-aop",
-  "/aop-builder",
-  "/le-forecast",
-  "/renewal-radar",
-]);
-
-export default function Sidebar({ userName, userRole }: { userName: string; userRole: string }) {
+export default function Sidebar({ userName, userRole, badges = {} }: { userName: string; userRole: string; badges?: Record<string, number> }) {
   const pathname = usePathname();
-  const isBH = (userRole || "").toLowerCase() === "bh";
-  const nav = isBH ? NAV.filter((n) => n.href != null && BH_ALLOWED.has(n.href)) : NAV;
+  const sections = navFor(userRole);
+  const here = locate(sections, pathname);
+  // One section open at a time keeps the menu to a single glance; it follows the
+  // page you are on. Short menus (Business Heads) stay fully open.
+  const allOpen = sections.reduce((n, s) => n + s.items.length, 0) <= 8;
+  const [open, setOpen] = useState<string | null>(here?.section.id ?? null);
+  useEffect(() => {
+    if (here) setOpen(here.section.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here?.section.id]);
   const now = new Date();
   const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
   const fyLabel = `FY ${fyStart}-${String(fyStart + 1).slice(2)}`;
@@ -110,7 +29,6 @@ export default function Sidebar({ userName, userRole }: { userName: string; user
     .join("")
     .toUpperCase();
 
-  let lastSection = "";
   return (
     <aside className="fm-sidebar fixed left-0 top-0 bottom-0 w-[256px] flex flex-col z-[100]">
       {/* Logo */}
@@ -146,39 +64,49 @@ export default function Sidebar({ userName, userRole }: { userName: string; user
 
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto py-2">
-        {nav.map((item) => {
-          const active = !!item.href && (pathname === item.href || pathname.startsWith(item.href + "/"));
-          const showSection = item.section !== lastSection;
-          if (showSection) lastSection = item.section;
+        <Link
+          href={HOME.href}
+          className={cn("fm-sb-item flex items-center gap-2.5 px-4 py-2.5 mx-2 rounded-lg text-[13.5px] font-bold", pathname === HOME.href ? "active" : "text-white/85")}
+        >
+          <span className="w-5 text-center text-[15px]">🏠</span>
+          <span>{HOME.label}</span>
+        </Link>
+        {sections.map((s) => {
+          const shown = allOpen || open === s.id;
+          const inside = here?.section.id === s.id;
           return (
-            <div key={item.id}>
-              {showSection && (
-                <div className="mt-3 mb-1 mx-3 px-1 pt-2.5 pb-2 border-t border-white/[0.08] flex items-center gap-2">
-                  <span className="w-1 h-3.5 rounded-full bg-edgreen" />
-                  <span className="text-[12px] tracking-[2.5px] uppercase text-white/90 font-extrabold">{item.section}</span>
+            <div key={s.id} className="mt-1">
+              <button
+                type="button"
+                aria-expanded={shown}
+                onClick={() => !allOpen && setOpen(shown ? null : s.id)}
+                className={cn(
+                  "w-[calc(100%-16px)] mx-2 px-4 py-2.5 rounded-lg flex items-center gap-2.5 text-left transition hover:bg-white/[0.06]",
+                  shown && "bg-white/[0.04]"
+                )}
+              >
+                <span className="w-5 text-center text-[15px]">{s.icon}</span>
+                <span className={cn("flex-1 text-[14px] font-extrabold tracking-[0.3px]", shown || inside ? "text-white" : "text-white/85")}>{s.label}</span>
+                {!shown && s.items.some((i) => badges[i.id]) && <span className="w-2 h-2 rounded-full bg-[#FFD580]" title="Something is waiting for you" />}
+                {!allOpen && <span className={cn("text-[10px] text-white/50 transition-transform", shown && "rotate-90")}>▶</span>}
+              </button>
+              {shown && (
+                <div className="mt-0.5 mb-2 ml-[27px] mr-2 pl-2 border-l border-white/[0.12]">
+                  {s.items.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={item.pages[0].href}
+                      className={cn(
+                        "fm-sb-item flex items-center gap-2 px-3 py-[7px] rounded-lg text-[12.5px] font-medium",
+                        here?.item.id === item.id ? "active" : "text-white/65"
+                      )}
+                    >
+                      <span className="w-4 text-center text-[13px]">{item.icon}</span>
+                      <span className="truncate flex-1">{item.label}</span>
+                      {!!badges[item.id] && <span title="Waiting for approval" className="min-w-[20px] rounded-full bg-[#FFD580] px-1.5 text-center text-[11px] font-bold text-[#1b2a4a]">{badges[item.id]}</span>}
+                    </Link>
+                  ))}
                 </div>
-              )}
-              {item.heading ? (
-                <div className="flex items-center gap-2 px-4 pt-2 pb-0.5 mx-2 text-[11px] font-bold text-white/70">
-                  <span className="w-4 text-center text-[13px]">{item.icon}</span>
-                  <span>{item.label}</span>
-                </div>
-              ) : (
-                <Link
-                  href={item.href!}
-                  className={cn(
-                    "fm-sb-item flex items-center gap-2.5 py-2 mx-2 rounded-lg text-[12.5px] font-medium",
-                    item.sub ? "pl-10 pr-4 text-[12px]" : "px-4",
-                    active ? "active" : "text-white/55"
-                  )}
-                >
-                  {item.sub ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-card/30 flex-shrink-0" />
-                  ) : (
-                    <span className="w-4 text-center text-[14px]">{item.icon}</span>
-                  )}
-                  <span>{item.label}</span>
-                </Link>
               )}
             </div>
           );

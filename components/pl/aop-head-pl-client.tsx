@@ -6,8 +6,8 @@ import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
 import HeadExportBar from "@/components/pl/head-export-bar";
-import { computeHead, scaleLeaves } from "@/lib/pl/head-structure";
-import { getHeadValues, type CostOverride } from "@/lib/pl/head-data";
+import { computeHead } from "@/lib/pl/head-structure";
+import { scopedValues, type CostOverride } from "@/lib/pl/head-data";
 import type { HeadCol } from "@/lib/pl/head-render";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
@@ -38,13 +38,13 @@ export default function AopHeadPLClient({
   const [vertical, setVertical] = useState<string>("");
   const [company, setCompany] = useState<string>("");
 
-  const share = vertical && buShares[vertical] != null ? buShares[vertical] : 1;
+  const share = vertical ? buShares[vertical] ?? 0 : 1;
   const verticalName = vertical ? bus.find((b) => b.id === vertical)?.name ?? "" : "";
   const scopeLabel = verticalName || "Edme Platform";
 
   const allMonths = useMemo(() => Array.from({ length: 12 }, (_, i) => i), []);
   const scaled = (ds: "aop_plan" | "mis_actual" | "mis_aop") =>
-    computeHead(scaleLeaves(getHeadValues(ds, allMonths, cost), share));
+    computeHead(scopedValues(ds, allMonths, cost, share, vertical ? [vertical] : undefined));
 
   const { plan, basis, basisAop, columns } = useMemo(() => {
     const plan = scaled("aop_plan");
@@ -58,7 +58,7 @@ export default function AopHeadPLClient({
     ];
     return { plan, basis, basisAop, columns };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [share, planFy, basisFy, allMonths]);
+  }, [share, vertical, planFy, basisFy, allMonths, cost]);
 
   const kpis = [
     { label: "Plan Revenue", value: plan.REV_TOTAL, delta: growth(plan.REV_TOTAL, basis.REV_TOTAL) },

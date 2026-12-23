@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useOrg } from "@/components/shell/org-context";
+import { HOME, NAV_SECTIONS, navFor } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/client";
 
 /* ============================================================================
@@ -13,46 +14,15 @@ import { createClient } from "@/lib/supabase/client";
 
 type Page = { label: string; href: string; group: string; kw?: string };
 
-const PAGES: Page[] = [
-  { label: "Dashboard", href: "/dashboard", group: "Overview", kw: "home kpi" },
-  { label: "Market Opportunity", href: "/market-opportunity", group: "Intelligence", kw: "tam segments markets" },
-  { label: "Go-to-Market Playbook", href: "/market-opportunity/playbook", group: "Intelligence", kw: "dealer specialty target market opportunity cost to hit distribution" },
-  { label: "Product Lab", href: "/market-opportunity/product-lab", group: "Intelligence", kw: "viral world first products" },
-  { label: "Insurance Market", href: "/insurance-market", group: "Intelligence", kw: "news irdai regulator global" },
-  { label: "MIS & AOP Data Cuts", href: "/data-cuts", group: "Sales", kw: "new renewal lob geography branch premium brokerage reward yield rm ctc kpi reinsurance corporate retail intelligence what-if" },
-  { label: "P&L Statement", href: "/pl", group: "MIS", kw: "pnl profit loss" },
-  { label: "MoM P&L", href: "/mom", group: "MIS", kw: "month on month trend" },
-  { label: "LE & Forecast", href: "/le-forecast", group: "MIS", kw: "latest estimate forecast" },
-  { label: "Revenue Recon Bridge", href: "/revenue-recon-bridge", group: "MIS", kw: "reconciliation bridge" },
-  { label: "Cost Bridge", href: "/cost-bridge", group: "MIS", kw: "reconciliation cost" },
-  { label: "Reconciliation with FS", href: "/reconciliation-fs", group: "MIS", kw: "financial statements tie out" },
-  { label: "MIS Deck (PPT)", href: "/mis-deck", group: "MIS", kw: "presentation slides deck" },
-  { label: "Variance Analysis", href: "/variance", group: "Analytics", kw: "aop vs actual variance" },
-  { label: "Vertical Performance", href: "/vertical", group: "Analytics", kw: "business unit scorecard" },
-  { label: "Variable Pay (VPB)", href: "/vpb", group: "Analytics", kw: "incentive bonus payout" },
-  { label: "Market to Target", href: "/market-to-target", group: "Analytics", kw: "attainment target gap" },
-  { label: "AOP / Budget", href: "/aop-builder", group: "Planning", kw: "annual operating plan budget" },
-  { label: "AOP Board", href: "/aop-board", group: "Planning", kw: "approval" },
-  { label: "AOP Approvals", href: "/aop-approvals", group: "Planning", kw: "submit finance board approve reminder cycle pendency" },
-  { label: "AOP Playbook", href: "/aop-playbook", group: "Planning", kw: "scenario simulator what-if drivers finance cfo" },
-  { label: "AOP Cost (Finance)", href: "/aop-costs", group: "Planning", kw: "cost finance" },
-  { label: "AOP Comparison", href: "/aop-comparison", group: "Planning", kw: "compare scenarios" },
-  { label: "AOP P&L", href: "/aop-pl", group: "Planning", kw: "profit loss plan" },
-  { label: "AOP Balance Sheet", href: "/aop-bs", group: "Planning", kw: "balance sheet" },
-  { label: "AOP Cash Flow", href: "/aop-cfs", group: "Planning", kw: "cash flow cfs" },
-  { label: "AOP Deck (Board) PPT", href: "/aop-board-pack", group: "Planning", kw: "board presentation" },
-  { label: "Allocation Rules", href: "/allocation-rules", group: "Planning", kw: "cost allocation" },
-  { label: "Ledger Upload", href: "/ledger-upload", group: "Finance Desk", kw: "import ledger" },
-  { label: "Admin Expenses", href: "/admin-expenses", group: "Finance Desk", kw: "overheads" },
-  { label: "Salary Cost", href: "/salary-costs", group: "Finance Desk", kw: "payroll headcount" },
-  { label: "Adjustment Sheet", href: "/adjustments", group: "Finance Desk", kw: "journal adjustment" },
-  { label: "User Roles", href: "/users", group: "Admin", kw: "members team permissions" },
-  { label: "Business Vertical", href: "/business-units", group: "Admin", kw: "bu setup" },
-  { label: "Settings", href: "/settings", group: "Admin", kw: "preferences org" },
+/** Every page the role can open, straight from the menu definition. */
+const pagesFor = (role: string): Page[] => [
+  { label: HOME.label, href: HOME.href, group: "Overview", kw: HOME.kw },
+  ...navFor(role).flatMap((s) =>
+    s.items.flatMap((i) =>
+      i.pages.map((p) => ({ label: p.label, href: p.href, group: s.label, kw: [i.pages.length > 1 ? i.label : "", p.kw ?? ""].filter(Boolean).join(" · ") }))
+    )
+  ),
 ];
-
-// Business Heads only reach pages scoped to their own vertical (mirrors sidebar).
-const BH_ALLOWED = new Set(["/dashboard", "/pl", "/mom", "/vertical", "/le-forecast", "/aop-builder"]);
 
 const THEMES = [
   { id: "original", label: "Edme (Original)", swatch: "#1C3687" },
@@ -63,7 +33,7 @@ const THEMES = [
   { id: "crimson", label: "Crimson", swatch: "#9f1239" },
 ];
 
-const GROUP_ORDER = ["Overview", "Intelligence", "MIS", "Analytics", "Planning", "Finance Desk", "Admin", "Verticals", "Actions"];
+const GROUP_ORDER = ["Overview", ...NAV_SECTIONS.map((s) => s.label), "Verticals", "Actions"];
 
 type Item = { id: string; label: string; sub?: string; group: string; icon: string; swatch?: string; run: () => void };
 
@@ -144,7 +114,7 @@ export default function CommandPalette() {
       router.push(href);
       close();
     };
-    const pages = PAGES.filter((p) => (isBH ? BH_ALLOWED.has(p.href) : true)).map<Item>((p) => ({
+    const pages = pagesFor(role).map<Item>((p) => ({
       id: `page:${p.href}`,
       label: p.label,
       sub: `${p.group}${p.kw ? " · " + p.kw : ""}`,
@@ -185,7 +155,7 @@ export default function CommandPalette() {
     };
     return [...pages, ...verts, ...themeActions, signOutAction];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verticals, isBH]);
+  }, [verticals, role]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

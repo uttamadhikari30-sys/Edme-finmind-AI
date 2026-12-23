@@ -1,0 +1,67 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { createClient } from "@/lib/supabase/client";
+import { DEPARTMENTS, deptLabel } from "@/lib/dept-costs/model";
+
+export type DeptLogin = { user_id: string; department: string; full_name: string | null; email: string; is_active: boolean };
+
+/** Logins for the five departments that submit costs. */
+export default function DeptLogins({ users }: { users: DeptLogin[] }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const none = DEPARTMENTS.filter((d) => !users.some((u) => u.department === d.id && u.is_active)).map((d) => d.label);
+
+  async function toggle(u: DeptLogin) {
+    if (u.is_active && !confirm(`Switch off the login for ${u.email}? Costs already entered stay as they are.`)) return;
+    setBusy(u.user_id); setMsg(null);
+    const { error } = await createClient().rpc("fn_dept_user_active", { p_user: u.user_id, p_active: !u.is_active });
+    setMsg(error ? { ok: false, text: error.message } : null);
+    setBusy(null);
+    router.refresh();
+  }
+  async function reset(u: DeptLogin) {
+    if (!confirm(`Create a new password for ${u.email}? The old one stops working at once.`)) return;
+    setBusy(u.user_id); setMsg(null);
+    const r = await fetch("/api/admin/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_id: u.user_id }) });
+    const j = await r.json().catch(() => ({}));
+    setMsg(r.ok ? { ok: true, text: `New password for ${u.email}: ${j.password}` } : { ok: false, text: j.error || "The password was not changed. Try again." });
+    setBusy(null);
+  }
+
+  return (
+    <div className="mt-4">
+      <Card>
+        <CardHeader title="Department logins" tag={{ label: `${users.length}`, tone: "navy" }} />
+        <CardBody className="p-0">
+          <p className="px-5 py-3 text-[12.5px] text-ink-muted">
+            {none.length ? `No active login yet for ${none.join(", ")}. Add one with “New user” above and choose the Department role.` : "All five departments have a login."}
+          </p>
+          {msg && <p className={`mx-5 mb-3 rounded-lg border px-3 py-2 text-[12.5px] ${msg.ok ? "border-edgreen/40 text-edgreen" : "border-edred/40 text-edred"}`}>{msg.text}</p>}
+          {users.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="fm-table">
+                <thead><tr><th>Department</th><th>Name</th><th>Email</th><th>Status</th><th /></tr></thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr key={u.user_id}>
+                      <td className="font-semibold">{deptLabel(u.department)}</td><td className="text-ink-muted">{u.full_name ?? "—"}</td><td>{u.email}</td>
+                      <td><span className={`pill ${u.is_active ? "pill-green" : "pill-navy"}`}>{u.is_active ? "Active" : "Switched off"}</span></td>
+                      <td className="text-right whitespace-nowrap">
+                        <button disabled={!!busy} onClick={() => reset(u)} className="mr-4 text-[12px] font-semibold text-navy hover:underline disabled:opacity-50">New password</button>
+                        <button disabled={!!busy} onClick={() => toggle(u)} className="text-[12px] font-semibold text-navy hover:underline disabled:opacity-50">{u.is_active ? "Switch off" : "Switch on"}</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}

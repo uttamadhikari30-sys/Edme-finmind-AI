@@ -98,7 +98,7 @@
 [data-mode="dark"] .pill-green { background:rgba(0,168,120,0.16); color:#34d9a8; }
 [data-mode="dark"] .pill-red   { background:rgba(237,27,47,0.16); color:#ff8a93; }
 [data-mode="dark"] .pill-gold  { background:rgba(200,149,42,0.18); color:#e8b85a; }
-[data-mode="dark"] .pill-navy  { background:rgb(var(--navy-3-rgb) / 0.18); color:rgb(var(--navy-3-rgb)); }
+[data-mode="dark"] .pill-navy  { background:rgba(150,170,240,0.16); color:#b4c2f5; }
 [data-mode="dark"] .fm-table tbody tr { border-bottom:1px solid rgba(255,255,255,0.06); }
 [data-mode="dark"] .fm-table tbody tr:hover { background:rgba(255,255,255,0.035); }
 

@@ -44,12 +44,11 @@ export async function POST(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: "user_id is required." }, { status: 400 });
 
   // Target must be a member of the caller's org
-  const { data: target } = await supabase
-    .from("org_members")
-    .select("user_id, full_name")
-    .eq("org_id", callerMember.org_id)
-    .eq("user_id", userId)
-    .maybeSingle();
+  const [{ data: asMember }, { data: asDept }] = await Promise.all([
+    supabase.from("org_members").select("user_id, full_name").eq("org_id", callerMember.org_id).eq("user_id", userId).maybeSingle(),
+    supabase.from("dept_users").select("user_id, full_name").eq("org_id", callerMember.org_id).eq("user_id", userId).maybeSingle(),
+  ]);
+  const target = asMember ?? asDept;
   if (!target) {
     return NextResponse.json({ error: "User is not a member of your workspace." }, { status: 404 });
   }

@@ -17,6 +17,7 @@ export default function BentoHero({
   jeCount,
   revenueInr,
   ebitdaInr,
+  patInr,
   marginPct,
   revenueSeries,
 }: {
@@ -26,14 +27,16 @@ export default function BentoHero({
   jeCount: number;
   revenueInr: number;
   ebitdaInr: number;
+  patInr: number;
   marginPct: number;
   revenueSeries: number[];
 }) {
   const currency = useCurrency();
   const liveRev = useCountUp(revenueInr, 1100);
+  const livePat = useCountUp(patInr, 1100);
   const liveEb = useCountUp(ebitdaInr, 1100);
   const greet = () => {
-    const h = new Date().getHours();
+    const h = new Date(Date.now() + 5.5 * 3600e3).getUTCHours(); // India time on server and browser alike
     return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   };
 
@@ -69,8 +72,8 @@ export default function BentoHero({
 
           <div className="mt-4 flex items-end gap-7 flex-wrap">
             <div>
-              <div className="text-[10px] uppercase tracking-[1.5px] font-bold text-white/50">Revenue · {periodLabel}</div>
-              <div className="font-mono text-[40px] md:text-[46px] font-bold leading-none tabular mt-1" style={{ color: "#FFD580" }}>
+              <div className="text-[10px] uppercase tracking-[1.5px] font-bold text-white/50">Revenue</div>
+              <div className="font-mono text-[40px] md:text-[46px] font-bold leading-none tabular mt-2.5" style={{ color: "#FFD580" }}>
                 {formatCurrencyLakhs(liveRev, currency)}
               </div>
             </div>
@@ -81,9 +84,9 @@ export default function BentoHero({
               </div>
             </div>
             <div className="pb-1">
-              <div className="text-[10px] uppercase tracking-[1.5px] font-bold text-white/50">Margin</div>
-              <div className="font-mono text-[22px] font-bold leading-none tabular mt-1" style={{ color: marginPct >= 20 ? "#00d4a8" : marginPct >= 10 ? "#FFD580" : "#ff8b95" }}>
-                {marginPct.toFixed(1)}%
+              <div className="text-[10px] uppercase tracking-[1.5px] font-bold text-white/50">PAT (est.)</div>
+              <div className="font-mono text-[22px] font-bold leading-none tabular mt-1" style={{ color: patInr >= 0 ? "#ffffff" : "#ff8b95" }}>
+                {formatCurrencyLakhs(livePat, currency)}
               </div>
             </div>
           </div>
