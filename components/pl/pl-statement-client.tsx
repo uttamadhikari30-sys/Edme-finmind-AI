@@ -9,6 +9,7 @@ import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead } from "@/lib/pl/head-structure";
 import { scopedValues, fyMonthIndex, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import type { HeadCol } from "@/lib/pl/head-render";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
 type BU = { id: string; code: string; name: string; company_id?: string | null };
@@ -41,7 +42,7 @@ export default function PLStatementClient({
   cost?: CostOverride;
 }) {
   const currency = useCurrency();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDate();
   const currentPeriod = periods.find((p) => p.start_date <= today && p.end_date >= today);
   const ytdPeriods = periods.filter((p) => p.end_date <= today);
 
@@ -129,7 +130,7 @@ export default function PLStatementClient({
               }`}
             >
               <div className={`text-[14px] font-bold ${scope === s.id ? "text-navy" : "text-ink"}`}>{s.label}</div>
-              <div className="text-[10.5px] text-ink-subtle font-mono mt-0.5">{s.sub}</div>
+              <div className="text-[11px] text-ink-subtle font-mono mt-0.5">{s.sub}</div>
             </button>
           ))}
         </div>
@@ -179,7 +180,7 @@ export default function PLStatementClient({
         </Card>
       </div>
 
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
+      <div className="text-[11px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}. The P&amp;L follows Edme&apos;s contribution-margin head structure — Premium &amp;
         yield, New / Renewal / Consultancy revenue, Front- &amp; Mid-office direct cost split into payroll and non-payroll,
         CM1 / CM2, allocated Common Cost and Normalised &amp; Revised EBITDA.

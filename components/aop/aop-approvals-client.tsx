@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
 import type { AopDetail } from "@/lib/aop-details";
+import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
+import Link from "next/link";
+import { dayLabel } from "@/lib/dept-costs/timeline";
 
 export type ApprovalStatus =
   | "not_submitted"
@@ -26,10 +30,13 @@ export type ApprovalRow = {
   overhead_cost: number;
   estimated_profit: number;
   growth_pct: number;
+  /** Mid & support cost already in the Cost Planner, and whether it has its own lines there. */
+  planned_overhead: number;
+  overhead_from_planner: boolean;
   submitted_at: string | null;
 };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 
 const STATUS_PILL: Record<ApprovalStatus, { label: string; cls: string }> = {
   not_submitted: { label: "Not submitted", cls: "bg-ink-subtle/10 text-ink-subtle" },
@@ -104,8 +111,9 @@ export default function AopApprovalsClient({
     router.refresh();
   }
 
+  const [dueOn, setDueOn] = useState(cycle?.dueOn ?? "");
   function startCycle() {
-    post("/api/aop/cycle", { fiscal_year: fiscalYear, action: "open", days: 10 }, "cycle", "AOP cycle opened (10-day window).");
+    post("/api/aop/cycle", { fiscal_year: fiscalYear, action: "open", due_on: dueOn }, "cycle", `Plans are due on ${dayLabel(dueOn)}.`);
   }
   function closeCycle() {
     post("/api/aop/cycle", { fiscal_year: fiscalYear, action: "close" }, "cycle", "AOP cycle closed.");
@@ -115,13 +123,15 @@ export default function AopApprovalsClient({
   }
 
   function financePost(r: ApprovalRow) {
-    const overhead = ohDraft[r.bu_id] ?? r.overhead_cost;
+    const overhead = r.overhead_from_planner ? r.planned_overhead : ohDraft[r.bu_id] ?? r.planned_overhead;
+    if (!overhead && !window.confirm(`Post no mid & support cost for ${r.name}?`)) return;
     post("/api/aop/finance-update", { fiscal_year: fiscalYear, business_unit_id: r.bu_id, overhead_cost: overhead }, `fin-${r.bu_id}`);
   }
   function decide(r: ApprovalRow, action: "approve" | "request_changes") {
     let note: string | null = null;
     if (action === "request_changes") {
-      note = window.prompt("Note to the Business Head (optional):") ?? "";
+      note = window.prompt("Note to the Business Head (optional):");
+      if (note === null) return; // cancelled
     }
     post("/api/aop/approve", { fiscal_year: fiscalYear, business_unit_id: r.bu_id, action, note }, `dec-${r.bu_id}`);
   }
@@ -142,32 +152,32 @@ export default function AopApprovalsClient({
             <>
               <div className="text-[13px] font-bold" style={{ color: cycleTone }}>
                 {overdue
-                  ? `AOP window closed ${Math.abs(cycle.daysLeft)} day(s) ago — ${pendingCount} vertical(s) still pending`
-                  : `Day ${cycle.daysPending} of the window · ${cycle.daysLeft} day(s) left · ${pendingCount} of ${totalVerticals} pending`}
+                  ? `AOP window closed ${Math.abs(cycle.daysLeft)} days ago, ${pendingCount} verticals still pending`
+                  : `${cycle.daysLeft === 0 ? "Due today" : `${cycle.daysLeft} days left`}, ${pendingCount} of ${totalVerticals} verticals pending`}
               </div>
               <div className="text-[11px] text-ink-muted mt-0.5">
-                Opened {cycle.opensOn} · due {cycle.dueOn}. Daily 9:00 AM reminders escalate to the reporting manager, then Finance/CFO/FC, then CEO/Strategy.
+                Opened {dayLabel(cycle.opensOn)}, due {dayLabel(cycle.dueOn)}. Reminders go every morning to the Business Head and reporting manager, with Finance and the CFO copied. The CEO is copied from 3 days before the due date, and the Owner from the due date.
               </div>
             </>
           ) : (
             <>
               <div className="text-[13px] font-bold text-ink">No AOP submission cycle open.</div>
-              <div className="text-[11px] text-ink-muted mt-0.5">Open a 10-day window to start the daily reminder &amp; escalation pipeline.</div>
+              <div className="text-[11px] text-ink-muted mt-0.5">Set a due date to start the daily reminders.</div>
             </>
           )}
         </div>
         {isFinance && (
-          cycle ? (
-            <button onClick={closeCycle} disabled={busy === "cycle"}
-              className="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-card text-ink-muted text-[12px] font-semibold hover:border-edred hover:text-edred disabled:opacity-60">
-              {busy === "cycle" ? "…" : "Close cycle"}
-            </button>
-          ) : (
-            <button onClick={startCycle} disabled={busy === "cycle"}
-              className="px-4 py-2 rounded-lg bg-navy text-white text-[12px] font-semibold hover:opacity-90 disabled:opacity-60 shadow-soft">
-              {busy === "cycle" ? "…" : "Start AOP cycle"}
-            </button>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-[12px] font-semibold text-ink-muted">Due date
+              <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="ml-2 rounded-lg border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-ink" />
+            </label>
+            {dueOn && dueOn !== cycle?.dueOn && (
+              <button onClick={startCycle} disabled={busy === "cycle"} className="rounded-lg bg-navy px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-60">{cycle ? "Change date" : "Open the cycle"}</button>
+            )}
+            {cycle && (
+              <button onClick={closeCycle} disabled={busy === "cycle"} className="rounded-lg border border-[var(--border)] bg-card px-3.5 py-2 text-[12px] font-semibold text-ink-muted hover:border-edred hover:text-edred disabled:opacity-60">Close cycle</button>
+            )}
+          </div>
         )}
       </div>
 
@@ -175,10 +185,10 @@ export default function AopApprovalsClient({
 
       {/* Company rollup */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile label="In review / approved" value={`${totals.submittedPlus} / ${totalVerticals}`} sub="verticals submitted" tone="navy" />
-        <Tile label="Committed Brokerage" value={L(totals.committed)} sub="submitted verticals" tone="green" />
-        <Tile label="Mid & Support (posted)" value={L(totals.overhead)} sub="by Finance" tone="gold" />
-        <Tile label="Estimated Profit" value={L(totals.estimated)} sub={`${totals.approved} approved`} tone={totals.estimated >= 0 ? "navy" : "red"} />
+        <Stat label="In review / approved" value={`${totals.submittedPlus} / ${totalVerticals}`} sub="verticals submitted" tone="navy" />
+        <Stat label="Committed Brokerage" value={L(totals.committed)} sub="submitted verticals" tone="green" />
+        <Stat label="Mid & Support (posted)" value={L(totals.overhead)} sub="by Finance" tone="gold" />
+        <Stat label="Estimated Profit" value={L(totals.estimated)} sub={`${totals.approved} approved`} tone={totals.estimated >= 0 ? "navy" : "red"} />
       </div>
 
       <Card>
@@ -229,11 +239,13 @@ export default function AopApprovalsClient({
                       <td className="r font-mono text-edgreen font-semibold">{r.committed_brokerage ? L(r.committed_brokerage) : "—"}</td>
                       <td className="r font-mono">{r.status === "not_submitted" ? "—" : L(r.operating_profit)}</td>
                       <td className="r font-mono">
-                        {canFinance ? (
+                        {canFinance && r.overhead_from_planner ? (
+                          <Link href="/aop-costs" title="From the Cost Planner. Open it to change the amount" className="underline decoration-dotted underline-offset-2">{L(r.planned_overhead)}</Link>
+                        ) : canFinance ? (
                           <input
                             type="number"
                             className="w-24 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
-                            value={ohDraft[r.bu_id] ?? r.overhead_cost}
+                            value={ohDraft[r.bu_id] ?? r.planned_overhead}
                             onChange={(e) => setOhDraft((d) => ({ ...d, [r.bu_id]: Number(e.target.value) }))}
                           />
                         ) : r.overhead_cost ? (
@@ -299,7 +311,7 @@ export default function AopApprovalsClient({
 
       <AopVerticalDetail
         title={openRow ? `${openRow.code} · ${openRow.name}` : ""}
-        subtitle="AOP Approvals · FY 2027-28"
+        subtitle={`AOP Approvals · ${fiscalYear}`}
         detail={openId ? details[openId] ?? EMPTY : null}
         onClose={() => setOpenId(null)}
       />
@@ -309,15 +321,3 @@ export default function AopApprovalsClient({
 
 const EMPTY: AopDetail = { customers: [], costs: [], brokerage: 0, ownCost: 0, midOffice: 0, support: 0, overhead: 0, cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
 
-function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "gold" | "red" }) {
-  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[20px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[9.5px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
-  );
-}

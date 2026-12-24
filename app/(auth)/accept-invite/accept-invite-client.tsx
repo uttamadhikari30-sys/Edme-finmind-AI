@@ -247,7 +247,7 @@ export default function AcceptInviteClient() {
           </p>
 
           <div>
-            <label className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
+            <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
               New password
             </label>
             <div className="relative mt-1.5">
@@ -273,7 +273,7 @@ export default function AcceptInviteClient() {
           </div>
 
           <div>
-            <label className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
+            <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
               Confirm password
             </label>
             <input
@@ -371,7 +371,7 @@ function PreviewRow({
 }) {
   return (
     <div className="flex items-center">
-      <span className="text-[10.5px] uppercase tracking-wider font-bold text-ink-subtle w-20">
+      <span className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle w-20">
         {label}
       </span>
       <span className="text-ink ml-1">{value}</span>
@@ -394,7 +394,7 @@ function Input({
 }) {
   return (
     <div>
-      <label className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
+      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
       <input
         type={type}
         value={value}

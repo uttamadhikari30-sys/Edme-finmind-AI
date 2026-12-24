@@ -2,7 +2,12 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { parseCSV, pick, downloadText } from "@/lib/csv";
+import { useRouter } from "next/navigation";
+import { parseCSV, pick, num, downloadText } from "@/lib/csv";
+import { AOP_CONV_THRESHOLD, isCommitted } from "@/lib/aop/economics";
+import { useUnsaved } from "@/lib/ui/unsaved";
+import Money from "@/components/ui/money";
+import { formatCurrencyLakhs } from "@/lib/currency";
 
 export type PlanLine = {
   client_id: string;
@@ -29,8 +34,7 @@ const fourMo = (l: Partial<PlanLine>) =>
 
 export type ProductOpt = { id: string; code: string; name: string; brokerage_pct: number };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
-const CONV_THRESHOLD = 60; // 60% fixed, per your AOP rule
+const L = (v: number | string) => <Money v={v} />;
 // Effective brokerage rate after the IRDAI consultation-paper adjustment.
 const effBrok = (l: PlanLine) => l.brokerage_pct * (1 + (l.irdai_pct || 0) / 100);
 
@@ -42,6 +46,8 @@ export default function AopBuilderClient({
   products,
   canEdit = true,
   businessUnitId,
+  leftOut = [],
+  priorBrokerage,
 }: {
   fiscalYear: string;
   basisYear: string;
@@ -50,8 +56,17 @@ export default function AopBuilderClient({
   products: ProductOpt[];
   canEdit?: boolean;
   businessUnitId?: string;
+  /** Last year's clients that are not in the saved plan. */
+  leftOut?: PlanLine[];
+  /** Brokerage actually earned last year: what growth is measured against. */
+  priorBrokerage: number;
 }) {
   const [lines, setLines] = useState<PlanLine[]>(initialLines);
+  const [saved, setSaved] = useState(initialLines);
+  const router = useRouter();
+  const dirty = lines !== saved;
+  useUnsaved(dirty);
+  const missing = leftOut.filter((o) => !lines.some((l) => l.client_id === o.client_id && l.product_line_id === o.product_line_id));
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -86,20 +101,20 @@ export default function AopBuilderClient({
   }
 
   const totals = useMemo(() => {
-    let lyBrok = 0, plPrem = 0, committedBrok = 0, pipelineBrok = 0, fyEstimate = 0;
+    const lyBrok = priorBrokerage;
+    let plPrem = 0, committedBrok = 0, pipelineBrok = 0, fyEstimate = 0;
     lines.forEach((l) => {
-      lyBrok += (l.last_year_premium * effBrok(l)) / 100;
       fyEstimate += (l.ytd_actual || 0) + (l.estimate_4mo || 0);
       if (!l.included) return;
       plPrem += l.planned_premium;
       const brok = (l.planned_premium * effBrok(l)) / 100;
-      const counts = l.basis === "renewal" || l.conversion_pct >= CONV_THRESHOLD;
+      const counts = isCommitted(l);
       if (counts) committedBrok += brok;
       else pipelineBrok += brok;
     });
     const growth = lyBrok > 0 ? ((committedBrok - lyBrok) / lyBrok) * 100 : 0;
     return { lyBrok, plPrem, committedBrok, pipelineBrok, growth, fyEstimate };
-  }, [lines]);
+  }, [lines, priorBrokerage]);
 
   async function addClient() {
     if (!nc.name.trim()) { setAddMsg("⚠ Enter a client name"); return; }
@@ -111,7 +126,7 @@ export default function AopBuilderClient({
     const res = await fetch("/api/aop/add-client", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ client_name: nc.name.trim() }),
+      body: JSON.stringify({ client_name: nc.name.trim(), business_unit_id: businessUnitId }),
     });
     const data = await res.json();
     setAdding(false);
@@ -173,44 +188,45 @@ export default function AopBuilderClient({
         const res = await fetch("/api/aop/add-client", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ client_name: name }),
+          body: JSON.stringify({ client_name: name, business_unit_id: businessUnitId }),
         });
         const data = await res.json();
         if (res.ok) nameToId.set(name, { id: data.id, name: data.name });
       }
 
       const next = [...lines];
-      const seen = new Set(next.map((l) => `${l.client_id}|${l.product_line_id}`));
-      let added = 0, skipped = 0;
-      rows.forEach((r) => {
+      let added = 0, updated = 0;
+      const problems: string[] = [];
+      rows.forEach((r, ix) => {
+        const at = `line ${ix + 2}`;
         const cname = pick(r, "client", "client name", "name");
         const prod = codeToId.get(pick(r, "product", "product code").toUpperCase());
         const client = nameToId.get(cname);
-        if (!prod || !client) { skipped++; return; }
-        const key = `${client.id}|${prod.id}`;
-        if (seen.has(key)) { skipped++; return; }
-        const basis = pick(r, "basis").toLowerCase() === "new" ? "new" : "renewal";
-        next.unshift({
+        if (!prod || !client) { problems.push(`${at}: ${prod ? "client could not be added" : "product code not known"}`); return; }
+        const cell = (...keys: string[]) => { const t = pick(r, ...keys); const v = num(t); if (t && v === null) problems.push(`${at}: “${t}” is not a number`); return v; };
+        const ix0 = next.findIndex((l) => l.client_id === client.id && l.product_line_id === prod.id);
+        const was = ix0 >= 0 ? next[ix0] : null;
+        const b = pick(r, "basis").toLowerCase();
+        const basis = b ? (b === "new" ? "new" : "renewal") : was?.basis ?? "renewal";
+        // An empty cell keeps what the plan already says.
+        const line: PlanLine = {
+          last_year_premium: 0, ytd_actual: 0, est_dec: 0, est_jan: 0, est_feb: 0, est_mar: 0, estimate_4mo: 0, included: true,
+          ...was,
           client_id: client.id,
           product_line_id: prod.id,
           client: client.name,
           product: prod.code,
           basis,
-          last_year_premium: 0,
-          ytd_actual: 0,
-          est_dec: 0, est_jan: 0, est_feb: 0, est_mar: 0,
-          estimate_4mo: 0,
-          planned_premium: Number(pick(r, "premium")) || 0,
-          brokerage_pct: Number(pick(r, "brokerage%", "brokerage", "brok%")) || prod.brokerage_pct,
-          irdai_pct: Number(pick(r, "irdai%", "irdai", "irdai_pct")) || 0,
-          conversion_pct: Number(pick(r, "conversion%", "conversion", "conv%")) || (basis === "new" ? 70 : 100),
-          included: true,
-        });
-        seen.add(key);
-        added++;
+          planned_premium: cell("premium") ?? was?.planned_premium ?? 0,
+          brokerage_pct: cell("brokerage%", "brokerage", "brok%") ?? was?.brokerage_pct ?? prod.brokerage_pct,
+          irdai_pct: cell("irdai%", "irdai", "irdai_pct") ?? was?.irdai_pct ?? 0,
+          conversion_pct: cell("conversion%", "conversion", "conv%") ?? was?.conversion_pct ?? (basis === "new" ? 70 : 100),
+        };
+        if (was) { next[ix0] = line; updated++; }
+        else { next.unshift(line); added++; }
       });
       setLines(next);
-      setMsg(`✓ Imported ${added} line${added === 1 ? "" : "s"}${skipped ? `, skipped ${skipped}` : ""} — click Save AOP plan to persist`);
+      setMsg(`${problems.length ? "⚠" : "✓"} ${added} added, ${updated} updated. Press Save AOP plan to keep them.${problems.length ? ` Check ${problems.slice(0, 4).join("; ")}${problems.length > 4 ? ` and ${problems.length - 4} more` : ""}.` : ""}`);
     } catch (e: any) {
       setMsg(`⚠ ${e?.message ?? "Could not read the file"}`);
     } finally {
@@ -220,6 +236,7 @@ export default function AopBuilderClient({
   }
 
   async function save() {
+    const sent = lines;
     setSaving(true);
     setMsg(null);
     const res = await fetch("/api/aop/save-plan", {
@@ -227,9 +244,10 @@ export default function AopBuilderClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: businessUnitId, lines }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({ error: "The server did not answer. Try again." }));
     setSaving(false);
-    setMsg(res.ok ? `✓ Saved ${data.lines} lines — committed brokerage ${L(data.planned_brokerage)}` : `⚠ ${data.error}`);
+    if (res.ok) { setSaved(sent); router.refresh(); }
+    setMsg(res.ok ? `✓ Saved ${data.lines} lines — committed brokerage ${formatCurrencyLakhs(Number(data.planned_brokerage))}` : `⚠ ${data.error}`);
   }
 
   const inp = "w-24 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
@@ -363,7 +381,7 @@ export default function AopBuilderClient({
                 {adding ? "Adding…" : "Add to plan"}
               </button>
               {nc.basis === "new" && (
-                <span className="text-[11px] text-ink-muted">New business counts only at conversion ≥ {CONV_THRESHOLD}%.</span>
+                <span className="text-[11px] text-ink-muted">New business counts only at conversion ≥ {AOP_CONV_THRESHOLD}%.</span>
               )}
               {addMsg && (
                 <span className={`text-[11.5px] font-semibold ${addMsg.startsWith("✓") ? "text-edgreen" : "text-edred"}`}>{addMsg}</span>
@@ -372,7 +390,20 @@ export default function AopBuilderClient({
           </div>
         )}
 
-        <CardBody className="p-0">
+        {canEdit && missing.length > 0 && (
+          <details className="border-b border-[var(--border)] px-4 py-2.5 text-[12.5px]">
+            <summary className="cursor-pointer font-semibold text-navy">{missing.length} of last year&apos;s {missing.length === 1 ? "clients is" : "clients are"} not in this plan</summary>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {missing.map((o) => (
+                <button key={`${o.client_id}|${o.product_line_id}`} type="button" onClick={() => { setLines((ls) => [...ls, o]); setMsg(null); }} className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[12px] text-ink-muted hover:border-navy hover:text-navy">
+                  + {o.client} · {o.product} · {L(o.last_year_premium)}
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
+
+        <CardBody className="p-0 overflow-x-auto">
           <table className="fm-table">
             <thead>
               <tr>
@@ -380,7 +411,7 @@ export default function AopBuilderClient({
                 <th>Product</th>
                 <th>Basis</th>
                 <th className="r" title="Basis-year books (full year)">Prev-Yr Books</th>
-                <th className="r" title="Current FY booked Apr–Nov">YTD (Apr–Nov)</th>
+                <th className="r" title="Booked April to November. Filled with 8/12 of the policy premium until you enter the real figure">Apr–Nov</th>
                 <th className="r" title="Estimated books December">Dec</th>
                 <th className="r" title="Estimated books January">Jan</th>
                 <th className="r" title="Estimated books February">Feb</th>
@@ -401,7 +432,7 @@ export default function AopBuilderClient({
                 const eff = effBrok(l);
                 const brok = (l.planned_premium * eff) / 100;
                 const fyEst = (l.ytd_actual || 0) + fourMo(l);
-                const counts = l.basis === "renewal" || l.conversion_pct >= CONV_THRESHOLD;
+                const counts = isCommitted(l);
                 const sm = `w-16 rounded-md border border-[var(--border)] bg-card px-1.5 py-1 text-[12px] text-right font-mono focus:border-navy outline-none${canEdit ? "" : " opacity-60"}`;
                 return (
                   <tr key={`${l.client_id}|${l.product_line_id}`} className={l.included ? "" : "opacity-40"}>
@@ -500,10 +531,10 @@ export default function AopBuilderClient({
         </div>
       )}
       <p className="text-[11px] text-ink-muted">
-        For each client: <b>YTD (Apr–Nov)</b> actual books + the <b>Dec / Jan / Feb / Mar</b> monthly estimates give the current-year <b>FY estimate</b> — your planning basis.
+        For each client: <b>Apr–Nov</b> books (8/12 of the policy premium until you enter the real figure) + the <b>Dec / Jan / Feb / Mar</b> monthly estimates give the current-year <b>FY estimate</b> — your planning basis.
         Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brok %</b>, and the <b>IRDAI %</b> consultation-paper adjustment (signed — e.g. −2 trims
         the effective rate); brokerage is computed on the <b>effective</b> rate. Renewal brokerage always counts; new business counts only when
-        conversion ≥ {CONV_THRESHOLD}%.{canEdit && " Add new clients with “+ Add client” (saved to the master list), then Save."}
+        conversion ≥ {AOP_CONV_THRESHOLD}%.{canEdit && " Add new clients with “+ Add client” (saved to the master list), then Save."}
       </p>
     </div>
   );
@@ -512,20 +543,20 @@ export default function AopBuilderClient({
 function Field({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
     <div className={className}>
-      <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle mb-1">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-1">{label}</div>
       {children}
     </div>
   );
 }
 
-function Metric({ label, value, tone, sub }: { label: string; value: string; tone: "navy" | "green" | "gold" | "red"; sub?: string }) {
+function Metric({ label, value, tone, sub }: { label: string; value: React.ReactNode; tone: "navy" | "green" | "gold" | "red"; sub?: React.ReactNode }) {
   const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
   return (
     <Card>
       <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
         <div className={`font-mono text-[19px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[9.5px] text-ink-muted mt-0.5">{sub}</div>}
+        {sub && <div className="text-[11px] text-ink-muted mt-0.5">{sub}</div>}
       </CardBody>
     </Card>
   );

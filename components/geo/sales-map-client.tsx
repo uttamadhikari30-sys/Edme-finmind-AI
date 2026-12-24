@@ -120,7 +120,7 @@ export default function SalesMapClient({
 function Mini({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (
     <div className="rounded-lg border border-[var(--border)] px-3 py-2">
-      <div className="text-[9.5px] uppercase tracking-[1.2px] text-ink-subtle font-bold">{label}</div>
+      <div className="text-[11px] uppercase tracking-[1.2px] text-ink-subtle font-bold">{label}</div>
       <div className={`font-mono text-[15px] font-bold mt-0.5 ${tone}`}>{value}</div>
     </div>
   );
@@ -131,7 +131,7 @@ function DrillList({ title, rows, C }: { title: string; rows: Rollup[]; C: (v: n
   const totalRev = rows.reduce((s, r) => s + r.revenue, 0);
   return (
     <div className="mt-3">
-      <div className="text-[10px] uppercase tracking-[1.5px] text-ink-subtle font-bold mb-1">{title}</div>
+      <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold mb-1">{title}</div>
       {top.length === 0 && <div className="text-[11px] text-ink-subtle">—</div>}
       {top.map((r) => (
         <div key={r.key} className="py-1 border-b border-[var(--border)] last:border-0">

@@ -1,67 +1,66 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import CurrencySelector from "@/components/shell/currency-selector";
-import UnitSelector from "@/components/shell/unit-selector";
+import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { ChevronRight, Menu, Search, Star } from "lucide-react";
 import ThemeSwitcher from "@/components/shell/theme-switcher";
+import TaskBell from "@/components/shell/task-bell";
+import { useOrg } from "@/components/shell/org-context";
+import { HOME, locate, navFor } from "@/lib/nav";
+import { togglePin, useMyPages, visited } from "@/lib/ui/my-pages";
+import type { Task } from "@/lib/tasks";
+import { cn } from "@/lib/utils";
 
-export default function Header({
-  title,
-  subtitle,
-  orgName,
-}: {
-  title: string;
-  subtitle?: string;
-  orgName: string;
-}) {
-  const router = useRouter();
-  const supabase = createClient();
+export default function Header({ tasks }: { tasks: Task[] }) {
+  const { role } = useOrg();
+  const pathname = usePathname();
+  const hit = locate(navFor(role), pathname);
+  const page = hit?.page ?? (pathname === HOME.href ? HOME : null);
+  const pinned = useMyPages().pins.includes(page?.href ?? "");
 
-  async function signOut() {
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
-  }
-
-  const now = new Date();
-  const today = now.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-  const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  const fyLabel = `FY ${fyStart}-${String(fyStart + 1).slice(2)}`;
+  useEffect(() => {
+    document.title = page ? `${page.label} · FINMIND AI` : "FINMIND AI";
+    if (page && page.href !== HOME.href) visited(page.href);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page?.href]);
 
   return (
-    <header className="fixed left-[256px] right-0 top-0 h-[66px] bg-card/70 backdrop-blur-xl backdrop-saturate-150 border-b border-[var(--glass-brd)] z-[90] flex items-center px-5 gap-3 shadow-[0_6px_24px_rgba(28,54,135,0.08)]">
-      <div className="min-w-[160px] max-w-[280px] flex-shrink-0">
-        <div className="font-serif text-[19px] font-bold text-navy leading-tight truncate">{title}</div>
-        <div className="text-[10px] text-ink-subtle truncate">
-          {subtitle || `${fyLabel} · ${today} · ${orgName}`}
-        </div>
-      </div>
-
-      <div className="flex-1" />
-
+    <header className="fixed left-0 right-0 top-0 z-[90] flex h-[58px] items-center gap-2 border-b border-[var(--glass-brd)] bg-card/75 px-3 backdrop-blur-xl backdrop-saturate-150 sm:px-5 lg:left-[256px] print:hidden">
+      <button type="button" aria-label="Open the menu" onClick={() => window.dispatchEvent(new Event("fm:menu"))} className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg text-ink-muted hover:text-navy lg:hidden">
+        <Menu className="h-5 w-5" aria-hidden />
+      </button>
+      <nav aria-label="You are here" className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px]">
+        {hit && (
+          <span className="hidden items-center gap-1.5 whitespace-nowrap text-ink-subtle md:flex">
+            {hit.section.label}
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </span>
+        )}
+        {hit && hit.item.pages.length > 1 && (
+          <span className="hidden items-center gap-1.5 whitespace-nowrap text-ink-subtle xl:flex">
+            {hit.item.label}
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </span>
+        )}
+        <span className="truncate font-bold text-navy">{page?.label ?? "FINMIND AI"}</span>
+        {hit && (
+          <button type="button" onClick={() => togglePin(hit.page.href)} aria-pressed={pinned} title={pinned ? "Remove from the top of the menu" : "Keep at the top of the menu"} aria-label={pinned ? `Unpin ${hit.page.label}` : `Pin ${hit.page.label}`} className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-md text-ink-subtle hover:text-gold">
+            <Star className={cn("h-[15px] w-[15px]", pinned && "fill-gold text-gold")} aria-hidden />
+          </button>
+        )}
+      </nav>
       <button
+        type="button"
         onClick={() => window.dispatchEvent(new Event("fm:command-open"))}
-        title="Search · ⌘K"
-        className="hidden sm:flex items-center gap-2 pl-2.5 pr-2 py-1.5 rounded-lg border border-[var(--border)] bg-bg-alt text-ink-subtle text-[11.5px] font-medium hover:border-navy hover:text-navy transition"
+        aria-label="Search pages, verticals and actions"
+        className="flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-bg-alt px-2.5 text-[12.5px] font-medium text-ink-subtle hover:border-navy hover:text-navy"
       >
-        <span className="text-[13px]">🔎</span>
-        <span>Search…</span>
-        <kbd className="text-[10px] font-semibold text-ink-subtle bg-card border border-[var(--border)] rounded px-1.5 py-0.5">
-          ⌘K
-        </kbd>
+        <Search className="h-4 w-4" aria-hidden />
+        <span className="hidden lg:inline">Search or ask</span>
+        <kbd className="hidden rounded border border-[var(--border)] bg-card px-1.5 py-0.5 text-[11px] font-semibold lg:inline">Ctrl K</kbd>
       </button>
-
-      <CurrencySelector />
-      <UnitSelector />
-      <ThemeSwitcher />
-
-      <button
-        onClick={signOut}
-        className="px-3 py-1.5 rounded-lg bg-[#ED1B2F] text-white text-[11.5px] font-semibold hover:bg-[#b8101f] transition shadow-[0_4px_14px_rgba(237,27,47,0.30)]"
-      >
-        Sign out
-      </button>
+      <ThemeSwitcher money />
+      <TaskBell tasks={tasks} />
     </header>
   );
 }

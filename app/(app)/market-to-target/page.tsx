@@ -3,6 +3,9 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import MarketToTargetClient, { type MTTRow } from "@/components/market/market-to-target-client";
+import { ownVertical } from "@/lib/own-vertical";
+import NoVertical from "@/components/ui/no-vertical";
+import { loadPerformance } from "@/lib/performance";
 
 export const dynamic = "force-dynamic";
 
@@ -20,43 +23,22 @@ export default async function MarketToTargetPage() {
 
   let scopeBuId: string | null = null;
   if (role === "bh" && user) {
-    const { data: myBu } = await supabase
-      .from("business_units").select("id").eq("org_id", orgId).eq("manager_user_id", user.id).maybeSingle();
-    scopeBuId = (myBu as any)?.id ?? null;
+    const mine = await ownVertical(supabase, orgId, user.id);
+    if (!mine) return <NoVertical />;
+    scopeBuId = mine.id;
   }
 
-  // YTD actual revenue/expense + AOP revenue/expense target per vertical, aggregated
-  // server-side (posted JE + budget lines both exceed the 1000-row API cap).
-  const SENTINEL = "00000000-0000-0000-0000-000000000000";
-  const [{ data: bus }, { data: cmp }] = await Promise.all([
+  const [{ data: bus }, perf] = await Promise.all([
     supabase.from("business_units").select("id, code, name, manager_user_id").eq("org_id", orgId).order("code"),
-    supabase.rpc("fn_aop_vs_actual", { p_org_id: orgId, p_cy_fy: "FY 2026-27" }),
+    loadPerformance(supabase, orgId),
   ]);
 
-  const actualByBu = new Map<string, number>();
-  const targetByBu = new Map<string, number>();
-  const actualExpByBu = new Map<string, number>();
-  const targetExpByBu = new Map<string, number>();
-  (cmp ?? []).forEach((r: any) => {
-    if (!r.business_unit_id || r.business_unit_id === SENTINEL) return;
-    actualByBu.set(r.business_unit_id, Number(r.actual_revenue));
-    targetByBu.set(r.business_unit_id, Number(r.aop_revenue));
-    actualExpByBu.set(r.business_unit_id, Number(r.actual_expense));
-    targetExpByBu.set(r.business_unit_id, Number(r.aop_expense));
-  });
-
-  // Months elapsed in the FY (Apr–Mar) → pace
-  const now = new Date();
-  const fyMonthIdx = now.getMonth() >= 3 ? now.getMonth() - 3 : now.getMonth() + 9; // 0..11
-  const monthsElapsed = Math.min(12, fyMonthIdx + 1);
+  const monthsElapsed = perf.months;
   const pace = monthsElapsed / 12;
 
   let rows: MTTRow[] = (bus ?? [])
     .map((b: any) => {
-      const actual = actualByBu.get(b.id) ?? 0;
-      const target = targetByBu.get(b.id) ?? 0;
-      const expense = actualExpByBu.get(b.id) ?? 0;
-      const targetExpense = targetExpByBu.get(b.id) ?? 0;
+      const { revenue: actual, expense, fyRevAOP: target, fyExpAOP: targetExpense } = perf.of(b.id);
       const profit = actual - expense;
       const margin = actual > 0 ? (profit / actual) * 100 : 0;
       const targetProfit = target - targetExpense;
@@ -106,7 +88,7 @@ export default async function MarketToTargetPage() {
         <AIInsightsCard
           page="market-to-target"
           density="wide"
-          title="🤖 FINMIND Target Advisor"
+          title="FINMIND Target Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             scope: scopeBuId ? "single vertical" : "company-wide",

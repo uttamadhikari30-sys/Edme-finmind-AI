@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -17,6 +17,9 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("error") === "link") setError("That link has expired or was already used. Sign in, or ask for a new link.");
+  }, []);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
 
@@ -28,7 +31,7 @@ export default function LoginPage() {
       provider: "azure",
       options: {
         scopes: "openid profile email",
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/callback`,
       },
     });
     if (error) {
@@ -150,7 +153,7 @@ export default function LoginPage() {
               right={
                 <Link
                   href="/forgot-password"
-                  className="text-[10.5px] text-navy hover:underline font-semibold"
+                  className="text-[11px] text-navy hover:underline font-semibold"
                 >
                   Forgot password?
                 </Link>
@@ -249,7 +252,7 @@ export default function LoginPage() {
           {/* SSO divider */}
           <div className="flex items-center gap-3 pt-1">
             <div className="h-px flex-1 bg-[var(--border-2)]" />
-            <span className="text-[10.5px] uppercase tracking-wider text-ink-subtle font-semibold">or</span>
+            <span className="text-[11px] uppercase tracking-wider text-ink-subtle font-semibold">or</span>
             <div className="h-px flex-1 bg-[var(--border-2)]" />
           </div>
 
@@ -265,11 +268,11 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-[var(--border-2)] flex items-center justify-center gap-1.5 text-[10.5px] text-ink-subtle">
+        <div className="mt-6 pt-5 border-t border-[var(--border-2)] flex items-center justify-center gap-1.5 text-[11px] text-ink-subtle">
           <LockIcon small />
           256-bit SSL · Edme Insurance Brokers Limited · Strictly Confidential
         </div>
-        <div className="mt-2 text-center text-[10.5px] text-ink-subtle">
+        <div className="mt-2 text-center text-[11px] text-ink-subtle">
           Developed &amp; designed by{" "}
           <span className="font-semibold text-navy">Uttam Singh Adhikari</span>
         </div>
@@ -290,7 +293,7 @@ function Field({
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <label className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
+        <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
           {label}
         </label>
         {right}

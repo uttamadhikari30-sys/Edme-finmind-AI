@@ -155,7 +155,7 @@ export default function AiDistributorsClient() {
       <CardHeader
         title="🚀 Go-to-Market Playbook"
         tag={{ label: "Opportunities · Value · Model · Financials", tone: "navy" }}
-        right={<span className="text-[10.5px] text-ink-subtle">which markets to hit · what each costs · the P&amp;L</span>}
+        right={<span className="text-[11px] text-ink-subtle">which markets to hit · what each costs · the P&amp;L</span>}
       />
       <CardBody>
         {/* Scope banner — the Edme Platform umbrella + current entity */}
@@ -163,16 +163,16 @@ export default function AiDistributorsClient() {
           <div className="flex items-center gap-2.5">
             <span className="text-[22px] leading-none">🏢</span>
             <div>
-              <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">Showing</div>
+              <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Showing</div>
               <div className="text-[16px] font-extrabold text-navy leading-tight">{scopeName}</div>
-              <div className="text-[10.5px] text-ink-muted leading-tight">
+              <div className="text-[11px] text-ink-muted leading-tight">
                 {scopeSub}
                 {ownerKey !== "ALL" && <> · <b className="text-navy">{ownerKey}</b></>}
               </div>
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2 rounded-lg bg-edgreen/10 border border-edgreen/25 px-3 py-1.5">
-            <span className="text-[9.5px] uppercase tracking-wider font-bold text-edgreen">Capture scenario</span>
+            <span className="text-[11px] uppercase tracking-wider font-bold text-edgreen">Capture scenario</span>
             <span className="text-[13px] font-extrabold text-edgreen font-mono">{scenarioLabel} · {pct(share)}</span>
           </div>
         </div>
@@ -192,7 +192,7 @@ export default function AiDistributorsClient() {
             options={[{ v: "ALL", l: "All owners" }, ...ownerOptions.map((o) => ({ v: o, l: o }))]}
           />
           <div>
-            <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-1">Capture ambition</div>
+            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-1">Capture ambition</div>
             <div className="flex items-center gap-2">
               <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] font-semibold">
                 {CAPTURE.map((c) => (
@@ -303,7 +303,7 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
         <div className="overflow-x-auto">
           <table className="w-full text-[12px]">
             <thead>
-              <tr className="bg-bg-alt/50 text-ink-subtle text-[10px] uppercase tracking-wider">
+              <tr className="bg-bg-alt/50 text-ink-subtle text-[11px] uppercase tracking-wider">
                 <th className="text-left py-2 px-3 font-bold">Market opportunity</th>
                 <th className="text-right py-2 px-3 font-bold">Pool</th>
                 <th className="text-right py-2 px-3 font-bold">Revenue</th>
@@ -319,11 +319,11 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
                 <tr key={r.seg.name} className="border-t border-[var(--border-2)] hover:bg-navy/[0.025]">
                   <td className="py-2.5 px-3">
                     <div className="flex items-center gap-1.5">
-                      {(r as any).rank < 3 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-edgreen/15 text-edgreen">#{(r as any).rank + 1} to profit</span>}
+                      {(r as any).rank < 3 && <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-edgreen/15 text-edgreen">#{(r as any).rank + 1} to profit</span>}
                       <span className="font-semibold text-ink">{r.seg.name}</span>
-                      {r.seg.white && <span className="text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
+                      {r.seg.white && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
                     </div>
-                    <div className="text-[10px] text-ink-subtle leading-snug">{companyOf(r.seg.name)} · {ownerOf(r.seg.name)} · brok {r.seg.brokPct}%</div>
+                    <div className="text-[11px] text-ink-subtle leading-snug">{companyOf(r.seg.name)} · {ownerOf(r.seg.name)} · brok {r.seg.brokPct}%</div>
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono text-ink-subtle">{cr(r.seg.pool)}</td>
                   <td className="py-2.5 px-3 text-right font-mono text-navy font-semibold">{cr(r.revenue)}</td>
@@ -350,7 +350,7 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
           </table>
         </div>
       </div>
-      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">
+      <p className="text-[11px] text-ink-subtle mt-2 leading-snug">
         Pool = addressable premium pool (₹ Cr). Revenue = pool × capture × brokerage %. Cost-to-serve = revenue × the market&apos;s cost ratio. Cost to hit = a fixed build ({`white-space ₹1.5 Cr, else ₹0.8 Cr`}) + 30% of captured revenue for go-to-market; payback = cost to hit ÷ monthly operating profit. Illustrative — each market needs insurer/reinsurer capacity and IRDAI approval.
       </p>
     </div>
@@ -405,7 +405,7 @@ function ValueTab({ segs, share, scenarioLabel }: TabProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {cards.map((c) => (
           <div key={c.label} className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-card to-bg-alt/40">
-            <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{c.label}</div>
+            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{c.label}</div>
             <div className={`font-mono text-[30px] font-extrabold leading-tight ${toneText(c.tone)}`}>{c.value}</div>
             <p className="text-[11px] text-ink-muted mt-1 leading-snug">{c.sub}</p>
           </div>
@@ -424,7 +424,7 @@ function ValueTab({ segs, share, scenarioLabel }: TabProps) {
               <tr key={r.seg.name} className="border-b border-[var(--border-2)] last:border-0">
                 <td className="py-2 px-3.5 align-top w-[40%]">
                   <span className="font-semibold text-ink">{r.seg.name}</span>
-                  {r.seg.white && <span className="ml-1.5 text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
+                  {r.seg.white && <span className="ml-1.5 text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
                 </td>
                 <td className="py-2 px-3.5 align-top text-ink-muted">pool {cr(r.seg.pool)} · brok {r.seg.brokPct}% · <b className="text-edgreen font-mono">{cr1(r.profit)}</b> profit · <b className="text-gold font-mono">{pct(r.margin)}</b></td>
               </tr>
@@ -432,7 +432,7 @@ function ValueTab({ segs, share, scenarioLabel }: TabProps) {
           </tbody>
         </table>
       </div>
-      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">Illustrative planning figures at the {scenarioLabel} {pct(share)} capture; each market needs insurer/reinsurer capacity and IRDAI approval. The full P&amp;L across every market is in the Target market tab.</p>
+      <p className="text-[11px] text-ink-subtle mt-2 leading-snug">Illustrative planning figures at the {scenarioLabel} {pct(share)} capture; each market needs insurer/reinsurer capacity and IRDAI approval. The full P&amp;L across every market is in the Target market tab.</p>
     </div>
   );
 }
@@ -514,11 +514,11 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
             <div key={m.key} className={`rounded-2xl border p-4 ${m.featured ? "border-navy/40 bg-gradient-to-br from-navy/[0.06] to-edgreen/[0.04]" : "border-[var(--border)] bg-gradient-to-br from-card to-bg-alt/40"}`}>
               <div className="flex items-center gap-2">
                 <span className="text-[14px] font-extrabold text-navy">{m.name}</span>
-                <span className="text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-navy/10 text-navy">{MOTION_COMPANY[m.key]}</span>
-                {m.featured && <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-navy text-white">Biggest</span>}
-                <span className="ml-auto text-[10px] font-mono text-ink-subtle">{grp.length} markets · ~{brok.toFixed(1)}% brok</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-navy/10 text-navy">{MOTION_COMPANY[m.key]}</span>
+                {m.featured && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-navy text-white">Biggest</span>}
+                <span className="ml-auto text-[11px] font-mono text-ink-subtle">{grp.length} markets · ~{brok.toFixed(1)}% brok</span>
               </div>
-              <p className="text-[10.5px] text-ink-muted mt-1 leading-snug">{m.note}</p>
+              <p className="text-[11px] text-ink-muted mt-1 leading-snug">{m.note}</p>
               <div className="mt-2.5 space-y-1">
                 {topMarkets.map((e) => (
                   <div key={e.seg.name} className="flex items-baseline justify-between gap-2 text-[11.5px] border-b border-[var(--border-2)] last:border-0 py-1">
@@ -527,7 +527,7 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
                   </div>
                 ))}
                 {grp.length > topMarkets.length && (
-                  <div className="text-[10px] text-ink-subtle pt-0.5">+{grp.length - topMarkets.length} more</div>
+                  <div className="text-[11px] text-ink-subtle pt-0.5">+{grp.length - topMarkets.length} more</div>
                 )}
               </div>
               <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-[var(--border)]">
@@ -535,7 +535,7 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
                 <MiniKpi value={cr(profit)} label="op profit" tone="green" />
                 <MiniKpi value={pct(margin)} label="margin" tone="gold" />
               </div>
-              <p className="text-[10px] text-ink-subtle mt-2.5 leading-snug">{m.how}</p>
+              <p className="text-[11px] text-ink-subtle mt-2.5 leading-snug">{m.how}</p>
             </div>
           );
         })}
@@ -549,10 +549,10 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
               {featured.map((p) => (
                 <div key={p.t} className="rounded-2xl p-4 text-white relative overflow-hidden" style={{ background: "linear-gradient(135deg, #1C3687, #2a4ba0 55%, #0f7a5a)" }}>
-                  <span className="absolute right-3 top-3 text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/15">{p.co}</span>
+                  <span className="absolute right-3 top-3 text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/15">{p.co}</span>
                   <div className="text-[20px]">{p.icon}</div>
                   <div className="text-[13px] font-extrabold mt-1">{p.t}</div>
-                  <div className="text-[10.5px] text-white/85 mt-0.5 leading-snug" dangerouslySetInnerHTML={{ __html: p.body }} />
+                  <div className="text-[11px] text-white/85 mt-0.5 leading-snug" dangerouslySetInnerHTML={{ __html: p.body }} />
                 </div>
               ))}
             </div>
@@ -562,10 +562,10 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
               <div key={p.t} className="rounded-xl border border-[var(--border)] p-2.5 hover:border-navy hover:shadow-sm transition bg-card">
                 <div className="flex items-center justify-between">
                   <span className="text-[15px]">{p.icon}</span>
-                  <span className="text-[8px] font-bold uppercase tracking-wider text-ink-subtle">{p.co}</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink-subtle">{p.co}</span>
                 </div>
                 <div className="text-[11px] font-bold text-navy mt-1 leading-tight">{p.t}</div>
-                <div className="text-[9.5px] text-ink-muted mt-0.5 leading-snug" dangerouslySetInnerHTML={{ __html: p.body }} />
+                <div className="text-[11px] text-ink-muted mt-0.5 leading-snug" dangerouslySetInnerHTML={{ __html: p.body }} />
               </div>
             ))}
           </div>
@@ -626,14 +626,14 @@ function FinancialsTab({ segs, share, scenarioLabel }: TabProps) {
       </div>
 
       <div className="rounded-xl border border-[var(--border)] p-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-ink-muted mb-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted mb-1">
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edred" />Income (₹ Cr)</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-[2px] bg-ink" />Operating profit</span>
           <span className="ml-auto text-ink-subtle">capture ramp to the {scenarioLabel} target — modeled</span>
         </div>
         <TrajectoryChart cats={series.map((s) => s.label)} income={series.map((s) => s.income)} profit={series.map((s) => s.profit)} />
       </div>
-      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">Income and operating profit scale with the capture share across the {segs.length} markets in scope; the ramp assumes {series.map((s) => `${s.label} ${pct(s.share)}`).join(" · ")}. Operating profit is before one-time market-entry costs (see the Market opportunities tab). Illustrative planning figures.</p>
+      <p className="text-[11px] text-ink-subtle mt-2 leading-snug">Income and operating profit scale with the capture share across the {segs.length} markets in scope; the ramp assumes {series.map((s) => `${s.label} ${pct(s.share)}`).join(" · ")}. Operating profit is before one-time market-entry costs (see the Market opportunities tab). Illustrative planning figures.</p>
     </div>
   );
 }
@@ -707,7 +707,7 @@ function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
       </div>
 
       <div className="rounded-xl border border-[var(--border)] p-3.5 mb-4">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-ink-muted mb-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted mb-3">
           <span className="text-[12.5px] font-bold text-navy mr-1">Income → cost &amp; profit</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edred/80" />Cost-to-serve</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edgreen" />Operating profit</span>
@@ -726,10 +726,10 @@ function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
                 <div className="h-6 rounded-md bg-bg-alt/60 overflow-hidden" style={{ width: `${w}%`, minWidth: "40%" }}>
                   <div className="h-full flex">
                     <div className="h-full bg-edred/80 flex items-center" style={{ width: `${costPct}%` }}>
-                      <span className="text-[9.5px] text-white font-mono font-bold pl-1.5 truncate">{cr(r.cost)}</span>
+                      <span className="text-[11px] text-white font-mono font-bold pl-1.5 truncate">{cr(r.cost)}</span>
                     </div>
                     <div className="h-full bg-edgreen flex items-center justify-end" style={{ width: `${100 - costPct}%` }}>
-                      <span className="text-[9.5px] text-white font-mono font-bold pr-1.5 truncate">{cr(r.profit)}</span>
+                      <span className="text-[11px] text-white font-mono font-bold pr-1.5 truncate">{cr(r.profit)}</span>
                     </div>
                   </div>
                 </div>
@@ -742,7 +742,7 @@ function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
       <div className="rounded-xl border border-[var(--border)] overflow-hidden">
         <table className="w-full text-[12px]">
           <thead>
-            <tr className="bg-bg-alt/50 text-ink-subtle text-[10px] uppercase tracking-wider">
+            <tr className="bg-bg-alt/50 text-ink-subtle text-[11px] uppercase tracking-wider">
               <th className="text-left py-2 px-3.5 font-bold">Target market</th>
               <th className="text-right py-2 px-3.5 font-bold">Income</th>
               <th className="text-right py-2 px-3.5 font-bold">Cost-to-serve</th>
@@ -770,7 +770,7 @@ function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
           </tfoot>
         </table>
       </div>
-      <p className="text-[10px] text-ink-subtle mt-2 leading-snug">Illustrative planning figures at the {scenarioLabel} {pct(share)} capture; grouped by ambition (stance). Each market needs insurer/reinsurer capacity and IRDAI approval. Use the Market opportunities tab to see entry cost &amp; payback.</p>
+      <p className="text-[11px] text-ink-subtle mt-2 leading-snug">Illustrative planning figures at the {scenarioLabel} {pct(share)} capture; grouped by ambition (stance). Each market needs insurer/reinsurer capacity and IRDAI approval. Use the Market opportunities tab to see entry cost &amp; payback.</p>
     </div>
   );
 }
@@ -782,20 +782,20 @@ function GroupRows({ stance, grp, cr, pct }: { stance: Stance; grp: TMGroupRow[]
   return (
     <>
       <tr className="bg-bg-alt/30">
-        <td className={`py-1.5 px-3.5 text-[10px] uppercase tracking-wider font-bold ${tone}`}>{stance} · {grp.length}</td>
-        <td className="py-1.5 px-3.5 text-right font-mono text-[10.5px] text-ink-subtle">{cr(gi.income)}</td>
-        <td className="py-1.5 px-3.5 text-right font-mono text-[10.5px] text-ink-subtle">{cr(gi.cost)}</td>
-        <td className="py-1.5 px-3.5 text-right font-mono text-[10.5px] text-ink-subtle">{cr(gi.profit)}</td>
-        <td className="py-1.5 px-3.5 text-right font-mono text-[10.5px] text-ink-subtle">{pct(gi.income > 0 ? gi.profit / gi.income : 0)}</td>
+        <td className={`py-1.5 px-3.5 text-[11px] uppercase tracking-wider font-bold ${tone}`}>{stance} · {grp.length}</td>
+        <td className="py-1.5 px-3.5 text-right font-mono text-[11px] text-ink-subtle">{cr(gi.income)}</td>
+        <td className="py-1.5 px-3.5 text-right font-mono text-[11px] text-ink-subtle">{cr(gi.cost)}</td>
+        <td className="py-1.5 px-3.5 text-right font-mono text-[11px] text-ink-subtle">{cr(gi.profit)}</td>
+        <td className="py-1.5 px-3.5 text-right font-mono text-[11px] text-ink-subtle">{pct(gi.income > 0 ? gi.profit / gi.income : 0)}</td>
       </tr>
       {grp.map((r) => (
         <tr key={r.market} className="border-t border-[var(--border-2)]">
           <td className="py-2.5 px-3.5">
             <div className="flex items-center gap-1.5">
               <span className="font-semibold text-ink">{r.market}</span>
-              {r.white && <span className="text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
+              {r.white && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
             </div>
-            <div className="text-[10px] text-ink-subtle leading-snug">{r.sub}</div>
+            <div className="text-[11px] text-ink-subtle leading-snug">{r.sub}</div>
           </td>
           <td className="py-2.5 px-3.5 text-right font-mono text-navy font-semibold">{cr(r.income)}</td>
           <td className="py-2.5 px-3.5 text-right font-mono text-edred">{cr(r.cost)}</td>
@@ -812,7 +812,7 @@ function GroupRows({ stance, grp, cr, pct }: { stance: Stance; grp: TMGroupRow[]
 function SelectCtl({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { v: string; l: string }[] }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-1">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-1">{label}</div>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -833,7 +833,7 @@ function MiniKpi({ value, label, tone }: { value: string; label: string; tone: "
   return (
     <div>
       <div className={`font-mono text-[14px] font-bold ${toneText(tone)}`}>{value}</div>
-      <div className="text-[9px] text-ink-subtle leading-tight">{label}</div>
+      <div className="text-[11px] text-ink-subtle leading-tight">{label}</div>
     </div>
   );
 }
@@ -842,7 +842,7 @@ function BigKpi({ value, label, sub, tone }: { value: string; label: string; sub
     <div className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-card to-bg-alt/40">
       <div className={`font-mono text-[26px] font-extrabold leading-tight ${toneText(tone)}`}>{value}</div>
       <div className="text-[12px] font-semibold text-ink mt-0.5">{label}</div>
-      <div className="text-[10.5px] text-ink-muted mt-0.5 leading-snug">{sub}</div>
+      <div className="text-[11px] text-ink-muted mt-0.5 leading-snug">{sub}</div>
     </div>
   );
 }

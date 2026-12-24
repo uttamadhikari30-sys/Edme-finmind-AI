@@ -44,7 +44,7 @@ export function KpiCard({ label, value, sub, delta, deltaSuffix = "%", goodUp = 
     <Card className="relative fm-glass-hover">
       <span className={cn("kpi-accent", ACCENT[tone])} />
       <CardBody className="py-3 px-4">
-        <div className="text-[10px] uppercase tracking-[1.5px] text-ink-subtle font-bold truncate">{label}</div>
+        <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold truncate">{label}</div>
         <div className={cn("font-mono text-[18px] font-bold mt-1 tabular whitespace-nowrap", TONE[tone])}>
           {count ? <CountValue c={count} /> : value}
         </div>
@@ -55,7 +55,7 @@ export function KpiCard({ label, value, sub, delta, deltaSuffix = "%", goodUp = 
               {deltaSuffix}
             </span>
           )}
-          {sub && <span className="text-[10.5px] text-ink-subtle truncate">{sub}</span>}
+          {sub && <span className="text-[11px] text-ink-subtle truncate">{sub}</span>}
         </div>
       </CardBody>
     </Card>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Only Finance / CFO / CEO can manage the AOP cycle." }, { status: 403 });
   }
 
-  const body = (await req.json()) as { fiscal_year?: string; action?: string; days?: number };
+  const body = (await req.json()) as { fiscal_year?: string; action?: string; due_on?: string };
   const fy = body.fiscal_year?.trim();
   const action = body.action;
   if (!fy) return NextResponse.json({ error: "fiscal_year required" }, { status: 400 });
@@ -42,15 +43,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, active: false });
   }
 
-  // open (or re-open) — window of `days` (default 10)
-  const days = Math.max(1, Math.min(60, Number(body.days) || 10));
-  const opens = new Date();
-  const due = new Date(opens.getTime() + days * 86400000);
+  // Open it, or move the due date of one that is already open.
+  const today = istDate();
+  const due = body.due_on ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(due)) || due < today) {
+    return NextResponse.json({ error: "Choose a due date from today onwards." }, { status: 400 });
+  }
+  const { data: cur } = await supabase.from("aop_cycles").select("opens_on, active").eq("org_id", orgId).eq("fiscal_year", fy).maybeSingle();
   const row = {
     org_id: orgId,
     fiscal_year: fy,
-    opens_on: opens.toISOString().slice(0, 10),
-    due_on: due.toISOString().slice(0, 10),
+    opens_on: (cur as any)?.active ? (cur as any).opens_on : today,
+    due_on: due,
     active: true,
     created_by: user.id,
   };
@@ -58,6 +62,6 @@ export async function POST(req: NextRequest) {
     .from("aop_cycles").upsert(row, { onConflict: "org_id,fiscal_year" });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  await logAudit(supabase, { orgId, user, role, action: "aop.cycle_open", entity: "aop_cycles", summary: `Opened AOP cycle ${fy} (${days}-day window)`, metadata: { fiscal_year: fy, days, due_on: row.due_on } });
+  await logAudit(supabase, { orgId, user, role, action: "aop.cycle_open", entity: "aop_cycles", summary: `AOP cycle ${fy}: due ${due}`, metadata: { fiscal_year: fy, due_on: due } });
   return NextResponse.json({ ok: true, active: true, opens_on: row.opens_on, due_on: row.due_on });
 }

@@ -6,6 +6,8 @@ import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import MoMTrendChart from "@/components/mom/mom-trend-chart";
 import MoMDetailedPL from "@/components/mom/mom-detailed-pl";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
+import { istDate } from "@/lib/dept-costs/timeline";
+import { useRouter } from "next/navigation";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
 type Monthly = {
@@ -37,6 +39,7 @@ export default function MoMTrackerClient({
   revenueByAccount,
   expenseByAccount,
   aopByAccount,
+  vertical = "",
   lockVertical = false,
 }: {
   periods: Period[];
@@ -47,13 +50,15 @@ export default function MoMTrackerClient({
   revenueByAccount: Bucket;
   expenseByAccount: Bucket;
   aopByAccount: Bucket;
+  /** The vertical this page is showing, "" for the whole company. */
+  vertical?: string;
   lockVertical?: boolean;
 }) {
   const currency = useCurrency();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDate();
   const [selectedMonth, setSelectedMonth] = useState<string | "all">("all");
-  const [vertical, setVertical] = useState<string>(lockVertical && bus[0] ? bus[0].id : "");
-  const [company, setCompany] = useState<string>("");
+  const router = useRouter();
+  const [company, setCompany] = useState<string>(bus.find((b) => b.id === vertical)?.company_id ?? "");
 
   const monthlyByPeriod = new Map<string, Monthly>();
   monthly.forEach((m) => monthlyByPeriod.set(m.period_id, m));
@@ -61,17 +66,16 @@ export default function MoMTrackerClient({
   // Build per-month rows
   const rows = periods.map((p) => {
     const data = monthlyByPeriod.get(p.id);
-    const isFuture = p.end_date > today;
+    const isFuture = p.start_date > today;
     const isCurrent = p.start_date <= today && p.end_date >= today;
-    const revenue = Number(data?.revenue ?? 0);
-    const expense = Number(data?.expense ?? 0);
+    const revenue = isFuture ? 0 : Number(data?.revenue ?? 0);
+    const expense = isFuture ? 0 : Number(data?.expense ?? 0);
+    const ended = p.end_date < today;
     const ebitda = revenue - expense;
     const aop = monthlyBudget[p.id] ?? 0;
     const revPct = aop > 0 ? (revenue / aop) * 100 : 0;
     const margin = revenue > 0 ? (ebitda / revenue) * 100 : 0;
-    // 3-month moving average for "AVG%" used for tier
-    const avgPct = revPct; // simplified; real avg over last 3 would be richer
-    const tier = tierFromAchievement(avgPct);
+    const tier = tierFromAchievement(revPct);
     const pool = revenue * VPB_POOL_PCT;
     const earned = pool * (tier.vpb / 100);
 
@@ -81,12 +85,12 @@ export default function MoMTrackerClient({
       shortLabel: p.period_label.split(" ")[0]!,
       isCurrent,
       isFuture,
+      ended,
       revenue,
       aop,
       revPct,
       ebitda,
       margin,
-      avgPct,
       tier,
       pool,
       earned,
@@ -95,15 +99,15 @@ export default function MoMTrackerClient({
 
   const filteredRows = selectedMonth === "all" ? rows : rows.filter((r) => r.period_id === selectedMonth);
 
-  const totalEarned = rows.filter((r) => !r.isFuture).reduce((s, r) => s + r.earned, 0);
-  const totalPool = rows.filter((r) => !r.isFuture).reduce((s, r) => s + r.pool, 0);
+  const totalEarned = rows.filter((r) => r.ended).reduce((s, r) => s + r.earned, 0);
+  const totalPool = rows.filter((r) => r.ended).reduce((s, r) => s + r.pool, 0);
 
   return (
     <div className="space-y-4">
       {/* Month select chips */}
       <Card>
         <CardBody className="py-3 flex items-center gap-2 flex-wrap">
-          <span className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle mr-1">
+          <span className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle mr-1">
             Select Month:
           </span>
           {rows.map((r) => (
@@ -121,8 +125,7 @@ export default function MoMTrackerClient({
               }`}
             >
               {r.shortLabel}
-              {r.isFuture && <sup className="ml-0.5 text-[8px] opacity-70">LE</sup>}
-              {r.isCurrent && selectedMonth !== r.period_id && <span className="ml-1 text-[8px]">●</span>}
+              {r.isCurrent && selectedMonth !== r.period_id && <span className="ml-1 text-[11px]">●</span>}
             </button>
           ))}
           <button
@@ -146,7 +149,7 @@ export default function MoMTrackerClient({
             verticals={bus}
             value={vertical}
             company={company}
-            onChange={setVertical}
+            onChange={(id) => router.push(id ? `/mom?bu=${id}` : "/mom", { scroll: false })}
             onCompanyChange={setCompany}
             consolidatedLabel="Consolidated"
             disabled={lockVertical}
@@ -157,8 +160,7 @@ export default function MoMTrackerClient({
       {/* VPB Tracker */}
       <Card>
         <CardHeader
-          title="🏆 Variable Pay (VPB) — Month-on-Month Tracker"
-          tag={{ label: "Performance Linked · Click figures to drill down", tone: "purple" }}
+          title="Variable Pay (VPB), month by month"
         />
         <CardBody className="p-0">
           <div className="overflow-x-auto">
@@ -171,7 +173,6 @@ export default function MoMTrackerClient({
                   <th className="r">REV%</th>
                   <th className="r">EBITDA</th>
                   <th className="r">EBITDA%</th>
-                  <th className="r">AVG%</th>
                   <th>VPB TIER</th>
                   <th className="r">VPB%</th>
                   <th className="r">POOL</th>
@@ -183,8 +184,7 @@ export default function MoMTrackerClient({
                   <tr key={r.period_id}>
                     <td className={`font-semibold ${r.isCurrent ? "text-navy" : "text-ink-muted"}`}>
                       {r.shortLabel}
-                      {r.isCurrent && <span className="ml-1 text-[9px] text-edgreen">●</span>}
-                      {r.isFuture && <sup className="ml-1 text-[9px] text-edgreen">LE</sup>}
+                      {r.isCurrent && <span className="ml-1 text-[11px] text-edgreen">●</span>}
                     </td>
                     <td className="r font-mono font-bold text-navy">
                       {r.revenue ? formatCurrencyLakhs(r.revenue, currency) : "—"}
@@ -193,7 +193,7 @@ export default function MoMTrackerClient({
                       {r.aop ? formatCurrencyLakhs(r.aop, currency) : "—"}
                     </td>
                     <td className={`r font-mono font-bold ${r.aop ? (r.revPct >= 100 ? "text-edgreen" : "text-edred") : "text-ink-subtle"}`}>
-                      {r.aop ? `${r.revPct.toFixed(1)}%` : "—"}
+                      {r.aop && !r.isFuture ? `${r.revPct.toFixed(1)}%` : "—"}
                     </td>
                     <td className={`r font-mono font-bold ${r.ebitda >= 0 ? "text-edgreen" : "text-edred"}`}>
                       {r.revenue ? formatCurrencyLakhs(r.ebitda, currency) : "—"}
@@ -201,11 +201,10 @@ export default function MoMTrackerClient({
                     <td className="r font-mono text-ink-muted">
                       {r.revenue > 0 ? `${r.margin.toFixed(1)}%` : "—"}
                     </td>
-                    <td className={`r font-mono font-bold ${r.avgPct >= 100 ? "text-edgreen" : r.avgPct >= 80 ? "text-gold" : "text-edred"}`}>
-                      {r.aop ? `${r.avgPct.toFixed(1)}%` : "—"}
-                    </td>
                     <td>
-                      {r.aop ? (
+                      {r.isFuture ? (
+                        <span className="text-ink-subtle text-[11px]">To come</span>
+                      ) : r.aop ? (
                         <span className={`pill pill-${r.tier.tone === "purple" ? "navy" : r.tier.tone}`}>
                           {r.tier.label}
                         </span>
@@ -214,7 +213,7 @@ export default function MoMTrackerClient({
                       )}
                     </td>
                     <td className={`r font-mono font-bold ${r.tier.vpb >= 75 ? "text-edpurple" : "text-ink-muted"}`}>
-                      {r.aop ? `${r.tier.vpb}%` : "—"}
+                      {r.aop && !r.isFuture ? `${r.tier.vpb}%` : "—"}
                     </td>
                     <td className="r font-mono">{formatCurrencyLakhs(r.pool, currency)}</td>
                     <td className="r font-mono font-bold text-gold">
@@ -225,8 +224,8 @@ export default function MoMTrackerClient({
                 {/* Totals row */}
                 {selectedMonth === "all" && (
                   <tr className="bg-navy-50/60 border-t-2 border-navy/30 font-bold">
-                    <td className="text-navy uppercase text-[11px]">YTD Total</td>
-                    <td colSpan={8} />
+                    <td className="text-navy uppercase text-[11px]">Total, months ended</td>
+                    <td colSpan={7} />
                     <td className="r font-mono text-navy">{formatCurrencyLakhs(totalPool, currency)}</td>
                     <td className="r font-mono text-gold">{formatCurrencyLakhs(totalEarned, currency)}</td>
                   </tr>
@@ -237,32 +236,32 @@ export default function MoMTrackerClient({
         </CardBody>
       </Card>
 
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
+      <div className="text-[11px] text-ink-subtle italic px-2">
         VPB pool = 4.2% of revenue. Tier ladder: Stretch ≥110% · Above Target ≥100% · On Target ≥90% · Threshold ≥80%.
         Earned VPB = Pool × Tier %. Set up budget in{" "}
-        <a href="/budget-aop" className="text-navy font-semibold hover:underline">Budget / AOP</a> to populate AOP and Rev% columns.
+        <a href="/aop-builder" className="text-navy font-semibold hover:underline">Budget / AOP</a> to populate AOP and Rev% columns.
       </div>
 
       {/* Monthly Revenue vs Expense Trend chart */}
       <MoMTrendChart
         revenueData={periods.map((p) => {
           const data = monthlyByPeriod.get(p.id);
-          const isFuture = p.end_date > today;
+          const isFuture = p.start_date > today;
           const isCurrent = p.start_date <= today && p.end_date >= today;
           return {
             month: p.period_label.split(" ")[0]!,
-            value: Math.round(Number(data?.revenue ?? 0) / 1e5),
+            value: isFuture ? 0 : Math.round(Number(data?.revenue ?? 0) / 1e5),
             isFuture,
             isCurrent,
           };
         })}
         expenseData={periods.map((p) => {
           const data = monthlyByPeriod.get(p.id);
-          const isFuture = p.end_date > today;
+          const isFuture = p.start_date > today;
           const isCurrent = p.start_date <= today && p.end_date >= today;
           return {
             month: p.period_label.split(" ")[0]!,
-            value: Math.round(Number(data?.expense ?? 0) / 1e5),
+            value: isFuture ? 0 : Math.round(Number(data?.expense ?? 0) / 1e5),
             isFuture,
             isCurrent,
           };

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
+import { ownVertical } from "@/lib/own-vertical";
+import { replaceRows } from "@/lib/replace-rows";
+import { committedBrokerage } from "@/lib/aop/economics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,13 +44,7 @@ export async function POST(req: NextRequest) {
 
   let buId = body.business_unit_id ?? null;
   if (role === "bh") {
-    const { data: myBu } = await supabase
-      .from("business_units")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    buId = (myBu as any)?.id ?? null;
+    buId = (await ownVertical(supabase, orgId, user.id))?.id ?? null;
     if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
   } else if (role !== "owner") {
     // The Business Head owns the plan; Admin (owner) may correct any vertical.
@@ -93,14 +90,6 @@ export async function POST(req: NextRequest) {
     versionId = (created as any).id;
   }
 
-  // Replace this vertical's lines for the FY
-  await supabase
-    .from("aop_plan_lines")
-    .delete()
-    .eq("org_id", orgId)
-    .eq("business_unit_id", buId)
-    .eq("fiscal_year", fy);
-
   const rows = (body.lines ?? [])
     .filter((l) => l && l.included !== false)
     .map((l) => ({
@@ -123,22 +112,14 @@ export async function POST(req: NextRequest) {
       planned_premium: Number(l.planned_premium) || 0,
       brokerage_pct: Number(l.brokerage_pct) || 0,
       irdai_pct: Number(l.irdai_pct) || 0,
-      conversion_pct: Number(l.conversion_pct) || 100,
+      conversion_pct: Number.isFinite(Number(l.conversion_pct ?? NaN)) ? Number(l.conversion_pct) : 100,
       included: true,
     }));
 
-  if (rows.length) {
-    const { error: insErr } = await supabase.from("aop_plan_lines").insert(rows);
-    if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 });
-  }
+  const failed = await replaceRows(supabase, "aop_plan_lines", (q) => q.eq("org_id", orgId).eq("business_unit_id", buId).eq("fiscal_year", fy), rows);
+  if (failed) return NextResponse.json({ error: `Not saved, your earlier plan is unchanged. ${failed}` }, { status: 500 });
 
-  const plannedBrokerage = rows
-    .filter((r) => r.basis === "renewal" || r.conversion_pct >= 60)
-    .reduce((s, r) => {
-      // IRDAI consultation paper adjusts the effective brokerage rate.
-      const effPct = r.brokerage_pct * (1 + r.irdai_pct / 100);
-      return s + (r.planned_premium * effPct) / 100;
-    }, 0);
+  const plannedBrokerage = rows.reduce((s, r) => s + committedBrokerage(r), 0);
 
   await logAudit(supabase, {
     orgId,

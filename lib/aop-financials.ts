@@ -175,6 +175,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
   let prevRecv = o.receivables;
   let prevPay = o.payables;
   let prevVpbProv = 0;
+  let cumPbt = 0, taxSoFar = 0;
   const monthly: MonthRow[] = FY_MONTHS.map((mm, i) => {
     const rev = revenue * w[i];
     const comm = commission * w[i];
@@ -187,7 +188,9 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
     const fc = financeCost / 12;
     const excM = exceptional / 12;
     const pbtM = eb - dep - fc - excM;
-    const ctax = pbtM > 0 ? (pbtM * o.tax_rate) / 100 : 0;
+    cumPbt += pbtM;
+    const ctax = (Math.max(0, cumPbt) * o.tax_rate) / 100 - taxSoFar; // a loss month gives tax back
+    taxSoFar += ctax;
     const dtax = deferredTax / 12;
     const patM = pbtM - ctax - dtax;
     cumPat += patM;

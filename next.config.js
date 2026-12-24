@@ -16,6 +16,16 @@ const nextConfig = {
     unoptimized: true,
   },
   experimental: { typedRoutes: false },
+  // Pages that were merged into others. Old links and bookmarks keep working.
+  async redirects() {
+    return [
+      { source: "/budget-aop", destination: "/aop-builder", permanent: false },
+      { source: "/aop-financials", destination: "/aop-pl", permanent: false },
+      { source: "/balance-sheet", destination: "/aop-bs", permanent: false },
+      { source: "/reconciliation", destination: "/reconciliation-fs", permanent: false },
+      { source: "/auth/callback", destination: "/callback", permanent: false },
+    ];
+  },
 };
 
 module.exports = nextConfig;

@@ -18,7 +18,7 @@ export default async function ProductLabPage() {
         <AIInsightsCard
           page="product-lab"
           density="wide"
-          title="🤖 FINMIND Product Advisor"
+          title="FINMIND Product Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             focus: "blue-ocean, India-relevant insurance products built to go viral — parametric income protection, UPI scam cover, weather/heat parametric, exam-day, deepfake, event cancellation, pet reunion; viral edge = instant parametric trigger + shareable story",

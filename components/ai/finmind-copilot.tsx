@@ -24,6 +24,17 @@ export default function FinmindCopilot() {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, busy]);
 
+  // The search box hands a question over; Esc closes the panel.
+  const ask = useRef<(t: string) => void>(() => {});
+  ask.current = (t) => { setOpen(true); if (t) void send(t); };
+  useEffect(() => {
+    const onAsk = (e: Event) => ask.current(String((e as CustomEvent).detail ?? ""));
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("fm:aria", onAsk);
+    window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("fm:aria", onAsk); window.removeEventListener("keydown", esc); };
+  }, []);
+
   async function send(text?: string) {
     const content = (text ?? input).trim();
     if (!content || busy) return;
@@ -59,11 +70,11 @@ export default function FinmindCopilot() {
       {!open && (
         <button
           onClick={() => setOpen(true)}
-          className="fixed bottom-6 right-6 z-[190] flex items-center gap-2 pl-3.5 pr-4 py-3 rounded-full bg-gradient-to-br from-navy to-navy-800 text-white shadow-deep hover:brightness-110 transition group"
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[80] print:hidden flex items-center gap-2 pl-3.5 pr-4 py-3 rounded-full bg-gradient-to-br from-navy to-navy-800 text-white shadow-deep hover:brightness-110 transition group"
           title="Ask Aria"
         >
           <span className="relative flex items-center justify-center w-6 h-6">
-            <span className="absolute inset-0 rounded-full bg-edgreen/40 animate-ping" />
+            
             <span className="relative text-[15px]">✦</span>
           </span>
           <span className="text-[13px] font-bold tracking-tight">Aria</span>
@@ -76,7 +87,7 @@ export default function FinmindCopilot() {
           <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" />
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg bg-bg shadow-deep flex flex-col h-screen animate-fade-up"
+            className="relative w-full max-w-lg bg-bg shadow-deep flex flex-col h-dvh animate-fade-up"
           >
             {/* Header */}
             <div className="px-5 py-4 border-b border-[var(--border)] bg-gradient-to-br from-navy to-navy-800 text-white flex items-center gap-3">

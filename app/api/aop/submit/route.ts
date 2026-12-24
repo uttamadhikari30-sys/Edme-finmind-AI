@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
 import { computeVerticalEconomics, priorFiscalYear } from "@/lib/aop/economics";
+import { ownVertical } from "@/lib/own-vertical";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,13 +40,7 @@ export async function POST(req: NextRequest) {
   // Resolve the vertical: BHs submit their own; the owner may pass one.
   let buId = body.business_unit_id ?? null;
   if (role === "bh") {
-    const { data: myBu } = await supabase
-      .from("business_units")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    buId = (myBu as any)?.id ?? null;
+    buId = (await ownVertical(supabase, orgId, user.id))?.id ?? null;
     if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
   } else if (role !== "owner") {
     return NextResponse.json({ error: "Only the vertical's Business Head can submit its plan." }, { status: 403 });
@@ -66,6 +61,11 @@ export async function POST(req: NextRequest) {
       { error: `This vertical's plan is already ${curStatus.replace("_", " ")}.` },
       { status: 409 }
     );
+  }
+
+  const { data: ver } = await supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", fy).maybeSingle();
+  if (["frozen", "approved"].includes((ver as any)?.status)) {
+    return NextResponse.json({ error: `AOP ${fy} is locked.` }, { status: 409 });
   }
 
   const econ = await computeVerticalEconomics(supabase, orgId, buId, fy, priorFiscalYear(fy));

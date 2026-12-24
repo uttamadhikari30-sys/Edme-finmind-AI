@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
+import { ownVertical } from "@/lib/own-vertical";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,26 +36,13 @@ export async function POST(req: NextRequest) {
 
   let buId = body.business_unit_id ?? null;
   if (role === "bh") {
-    const { data: myBu } = await supabase
-      .from("business_units")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    buId = (myBu as any)?.id ?? null;
+    buId = (await ownVertical(supabase, orgId, user.id))?.id ?? null;
     if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
   } else if (!["owner", "cfo", "ceo"].includes(role)) {
     return NextResponse.json({ error: "Not allowed." }, { status: 403 });
   }
   if (!buId) return NextResponse.json({ error: "business_unit_id required" }, { status: 400 });
 
-  // Replace the LE lines for this vertical + FY
-  await supabase
-    .from("le_forecast_lines")
-    .delete()
-    .eq("org_id", orgId)
-    .eq("business_unit_id", buId)
-    .eq("fiscal_year", fy);
 
   const rows = (body.lines ?? [])
     .filter((l) => l && l.period_label && (l.premium || l.pipeline))
@@ -70,10 +58,15 @@ export async function POST(req: NextRequest) {
       entered_by: role === "bh" ? "bh" : "finance",
     }));
 
+  // One row per month: write the months given, then clear the ones left empty.
   if (rows.length) {
-    const { error: insErr } = await supabase.from("le_forecast_lines").insert(rows);
-    if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 });
+    const { error } = await supabase.from("le_forecast_lines").upsert(rows, { onConflict: "org_id,business_unit_id,fiscal_year,period_label" });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   }
+  let clear = supabase.from("le_forecast_lines").delete().eq("org_id", orgId).eq("business_unit_id", buId).eq("fiscal_year", fy);
+  if (rows.length) clear = clear.not("period_label", "in", `(${rows.map((r) => `"${r.period_label.replace(/["\\]/g, "")}"`).join(",")})`);
+  const { error: clearErr } = await clear;
+  if (clearErr) return NextResponse.json({ error: clearErr.message }, { status: 500 });
 
   // LE committed revenue from these future months
   const leRevenue = rows.reduce(

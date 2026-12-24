@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
+import { istDate } from "@/lib/dept-costs/timeline";
+import { csvRows, num } from "@/lib/csv";
 
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
@@ -89,7 +91,7 @@ export default function LedgerUploadClient({
   const router = useRouter();
   const supabase = createClient();
   const currency = useCurrency();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDate();
   const currentPeriod = periods.find((p) => p.start_date <= today && p.end_date >= today);
 
   const [mode, setMode] = useState<Mode>("sunsystem");
@@ -111,16 +113,6 @@ export default function LedgerUploadClient({
   );
   const buByCode = useMemo(() => new Map(bus.map((b) => [b.code.toUpperCase(), b])), [bus]);
 
-  function parseCSV(text: string): string[][] {
-    const lines = text.split(/\r?\n/).filter((l) => l.trim());
-    const sep = lines[0]?.includes("\t") ? "\t" : ",";
-    return lines.map((line) =>
-      line
-        .split(sep)
-        .map((c) => c.trim().replace(/^"|"$/g, ""))
-    );
-  }
-
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     setErr(null);
     setSuccess(null);
@@ -129,11 +121,18 @@ export default function LedgerUploadClient({
     setFilename(file.name);
     const text = await file.text();
     try {
-      const rows = parseCSV(text);
+      const rows = csvRows(text);
       if (rows.length < 2) {
         setErr("File appears empty.");
         return;
       }
+      const bad: string[] = [];
+      const amount = (t?: string) => {
+        if (!t?.trim() || t.trim() === "-") return 0;
+        const v = num(t);
+        if (v === null) bad.push(t);
+        return v ?? 0;
+      };
       const headers = rows[0]!.map((h) => h.toLowerCase());
       const dataRows = rows.slice(1);
 
@@ -154,8 +153,8 @@ export default function LedgerUploadClient({
           .map((r): SunRow | null => {
             const code = r[colCode]?.trim() ?? "";
             if (!code) return null;
-            const debit = parseFloat((r[colDebit] ?? "0").replace(/[,]/g, "")) || 0;
-            const credit = parseFloat((r[colCredit] ?? "0").replace(/[,]/g, "")) || 0;
+            const debit = amount(r[colDebit]);
+            const credit = amount(r[colCredit]);
             if (debit === 0 && credit === 0) return null;
             const acct = accountByCode.get(code);
             return {
@@ -170,6 +169,7 @@ export default function LedgerUploadClient({
             };
           })
           .filter((r): r is SunRow => r !== null);
+        if (bad.length) return setErr(`These are not numbers: ${bad.slice(0, 5).join(", ")}. Correct the file and upload it again.`);
         setSunRows(parsed);
         setRevRows([]);
       } else {
@@ -190,9 +190,9 @@ export default function LedgerUploadClient({
           .map((r): RevRow | null => {
             const code = (colVert >= 0 ? r[colVert] : "")?.trim().toUpperCase() ?? "";
             if (!code) return null;
-            const brok = parseFloat((r[colBrok] ?? "0").replace(/[,]/g, "")) || 0;
-            const trail = colTrail >= 0 ? parseFloat((r[colTrail] ?? "0").replace(/[,]/g, "")) || 0 : 0;
-            const adv = colAdv >= 0 ? parseFloat((r[colAdv] ?? "0").replace(/[,]/g, "")) || 0 : 0;
+            const brok = amount(r[colBrok]);
+            const trail = colTrail >= 0 ? amount(r[colTrail]) : 0;
+            const adv = colAdv >= 0 ? amount(r[colAdv]) : 0;
             if (brok === 0 && trail === 0 && adv === 0) return null;
             return {
               date: colDate >= 0 ? r[colDate]?.trim() : undefined,
@@ -206,6 +206,7 @@ export default function LedgerUploadClient({
             };
           })
           .filter((r): r is RevRow => r !== null);
+        if (bad.length) return setErr(`These are not numbers: ${bad.slice(0, 5).join(", ")}. Correct the file and upload it again.`);
         setRevRows(parsed);
         setSunRows([]);
       }
@@ -329,6 +330,7 @@ export default function LedgerUploadClient({
     return { total, byVertical, unmapped };
   }, [revRows]);
 
+  const unmapped = mode === "sunsystem" ? sunSummary.unmapped : revSummary.unmapped;
   const rowsParsed = mode === "sunsystem" ? sunRows.length : revRows.length;
 
   return (
@@ -359,7 +361,7 @@ export default function LedgerUploadClient({
             return (
               <button
                 key={m}
-                onClick={() => setMode(m)}
+                onClick={() => { setMode(m); setSunRows([]); setRevRows([]); setFilename(null); setErr(null); }}
                 className={`text-left rounded-xl border-2 p-4 transition ${
                   isActive
                     ? info.tone === "navy"
@@ -390,7 +392,7 @@ export default function LedgerUploadClient({
           <CardBody>
             <div className="space-y-3">
               <div>
-                <label className="text-[10px] uppercase tracking-[1.5px] font-bold text-ink-subtle">Period</label>
+                <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">Period</label>
                 <select
                   value={periodId}
                   onChange={(e) => setPeriodId(e.target.value)}
@@ -419,11 +421,16 @@ export default function LedgerUploadClient({
               )}
               <button
                 onClick={processBatch}
-                disabled={busy || rowsParsed === 0 || (mode === "sunsystem" && !sunSummary.balanced)}
+                disabled={busy || rowsParsed === 0 || unmapped > 0 || (mode === "sunsystem" && !sunSummary.balanced)}
                 className="w-full rounded-lg bg-edgreen text-white font-semibold text-sm py-3 hover:brightness-110 disabled:opacity-50 shadow-soft"
               >
                 {busy ? "Processing…" : `✅ Process & Map to FINMIND${rowsParsed > 0 ? ` (${rowsParsed} rows)` : ""}`}
               </button>
+              {unmapped > 0 && (
+                <div className="mt-2 rounded-lg border border-edred/20 bg-edred-50 px-3 py-2 text-[11.5px] font-medium text-edred">
+                  {unmapped} {unmapped === 1 ? "row has a code" : "rows have codes"} that {unmapped === 1 ? "is" : "are"} not set up. Add {unmapped === 1 ? "it" : "them"} first, or correct the file, so nothing is left out.
+                </div>
+              )}
               {mode === "sunsystem" && sunRows.length > 0 && !sunSummary.balanced && (
                 <div className="text-[11px] font-medium text-edred">
                   ⚠ Debit ≠ Credit. Total Dr {formatCurrencyLakhs(sunSummary.dr, currency)} vs Cr{" "}
@@ -483,7 +490,7 @@ export default function LedgerUploadClient({
             <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
               {success.counts.map((c, i) => (
                 <div key={i} className="rounded-lg bg-card border border-edgreen/20 px-3 py-2.5">
-                  <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{c.left}</div>
+                  <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{c.left}</div>
                   <div className="font-mono text-[16px] font-bold text-navy mt-1">{c.right}</div>
                 </div>
               ))}
@@ -536,7 +543,7 @@ export default function LedgerUploadClient({
                             {r.account_name}
                           </td>
                           <td>
-                            {r.vertical_code ? <span className="pill pill-navy">{r.vertical_code}</span> : <span className="text-ink-subtle text-[10.5px]">—</span>}
+                            {r.vertical_code ? <span className="pill pill-navy">{r.vertical_code}</span> : <span className="text-ink-subtle text-[11px]">—</span>}
                           </td>
                           <td className="r font-mono">{r.debit ? formatCurrencyLakhs(r.debit, currency) : "—"}</td>
                           <td className="r font-mono">{r.credit ? formatCurrencyLakhs(r.credit, currency) : "—"}</td>

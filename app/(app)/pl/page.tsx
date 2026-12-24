@@ -6,6 +6,8 @@ import PLStatementClient from "@/components/pl/pl-statement-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { loadVerticalShares } from "@/lib/pl/shares";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { ownVertical } from "@/lib/own-vertical";
+import NoVertical from "@/components/ui/no-vertical";
 
 export const dynamic = "force-dynamic";
 
@@ -30,13 +32,9 @@ export default async function PLPage() {
 
   let scopeBuId: string | null = null;
   if (role === "bh" && user) {
-    const { data: myBu } = await supabase
-      .from("business_units")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    scopeBuId = (myBu as any)?.id ?? null;
+    const mine = await ownVertical(supabase, orgId, user.id);
+    if (!mine) return <NoVertical />;
+    scopeBuId = mine.id;
   }
 
   // All periods + accounts

@@ -18,7 +18,6 @@ type Row = {
   actual: number | null;
   le: number | null;
   aop: number;
-  py: number;
   isFuture: boolean;
 };
 
@@ -29,7 +28,7 @@ export default function LERevenueChart({ data, periodLabel }: { data: Row[]; per
     <div className="bg-card rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)]">
         <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">
-          📊 Revenue vs AOP vs Prior Year — Full Year
+          Revenue against AOP, full year (₹ lakhs)
         </h3>
         <span className="text-[11px] text-ink-subtle">{periodLabel}</span>
       </div>
@@ -49,7 +48,6 @@ export default function LERevenueChart({ data, periodLabel }: { data: Row[]; per
               <Bar dataKey="actual" name="Actual" fill="#1C3687" radius={[4, 4, 0, 0]} barSize={28} />
               <Bar dataKey="le" name="LE" fill="#00a878" radius={[4, 4, 0, 0]} barSize={28} fillOpacity={0.55} />
               <Line dataKey="aop" name="AOP" stroke="#ED1B2F" strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3, fill: "#ED1B2F" }} />
-              <Line dataKey="py" name="Prior Year" stroke="#7888aa" strokeWidth={1.5} strokeDasharray="3 3" dot={{ r: 2, fill: "#7888aa" }} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>

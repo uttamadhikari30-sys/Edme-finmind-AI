@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { useCurrency, formatCurrencyLakhs, compactLakhs } from "@/lib/currency";
+import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 
 type Line = {
@@ -68,7 +68,7 @@ export default function FYPLLeCard({ lines, fyLabel }: { lines: Line[]; fyLabel:
                     {l.aop > 0 ? formatCurrencyLakhs(l.aop, currency) : "—"}
                   </td>
                   <td className={`r font-mono font-bold ${gapColor}`}>
-                    {l.aop === 0 ? "—" : `${gap >= 0 ? "+" : ""}${compactLakhs(gap, currency)} ${currency.symbol}L`}
+                    {l.aop === 0 ? "—" : `${gap >= 0 ? "+" : ""}${formatCurrencyLakhs(gap, currency)}`}
                   </td>
                   <td className={`r font-mono font-bold ${gapColor}`}>
                     {l.aop === 0 ? "—" : `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`}

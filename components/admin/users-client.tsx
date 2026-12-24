@@ -284,20 +284,25 @@ export default function UsersClient({
     }
   }
 
+  const owners = members.filter((m) => m.role === "owner").length;
+
   async function changeRole(member: Member, newRole: string) {
+    if (member.role === "owner" && newRole !== "owner" && owners < 2) return setErr("This is the only Owner. Make someone else an Owner first.");
     setBusy(true);
     setErr(null);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("org_members")
       .update({ role: newRole })
       .eq("org_id", member.org_id)
-      .eq("user_id", member.user_id);
+      .eq("user_id", member.user_id)
+      .select("user_id");
     setBusy(false);
-    if (error) setErr(error.message);
+    if (error || !data?.length) setErr(error?.message ?? "Nothing was changed. Only the Owner or CFO can change roles.");
     router.refresh();
   }
 
   async function removeMember(member: Member) {
+    if (member.role === "owner" && owners < 2) return setErr("This is the only Owner. Make someone else an Owner first.");
     if (!confirm(`Remove ${member.email} from the workspace?`)) return;
     setBusy(true);
     setErr(null);
@@ -445,7 +450,7 @@ export default function UsersClient({
                 {/* Vertical selector — only shown for Business Head role */}
                 {inv.role === "bh" && (
                   <div className="rounded-xl border-2 border-navy/30 bg-navy-50/40 px-4 py-3.5">
-                    <div className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-navy mb-1.5">
+                    <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-navy mb-1.5">
                       🏢 Assign Vertical · <span className="text-edred">required for BH</span>
                     </div>
                     <select
@@ -467,7 +472,7 @@ export default function UsersClient({
                           );
                         })}
                     </select>
-                    <div className="text-[10.5px] text-ink-muted mt-1.5">
+                    <div className="text-[11px] text-ink-muted mt-1.5">
                       On accept, the invitee becomes Manager of this vertical and sees only their
                       vertical&apos;s P&amp;L / performance / VPB. If the vertical already has a
                       manager, this new BH replaces them.
@@ -515,27 +520,27 @@ export default function UsersClient({
                   ) : null}
                   <div className="space-y-2.5 bg-card border border-edgreen/30 rounded-lg p-3 font-mono text-[12px]">
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] uppercase tracking-wider text-ink-subtle w-24">Email</span>
+                      <span className="text-[11px] uppercase tracking-wider text-ink-subtle w-24">Email</span>
                       <code className="flex-1">{directSuccess.email}</code>
                       <button
                         onClick={() => navigator.clipboard?.writeText(directSuccess.email)}
-                        className="text-[10px] font-bold px-2 py-1 rounded bg-navy text-white"
+                        className="text-[11px] font-bold px-2 py-1 rounded bg-navy text-white"
                       >
                         Copy
                       </button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] uppercase tracking-wider text-ink-subtle w-24">Temp Password</span>
+                      <span className="text-[11px] uppercase tracking-wider text-ink-subtle w-24">Temp Password</span>
                       <code className="flex-1 font-bold text-edred select-all">{directSuccess.temp_password}</code>
                       <button
                         onClick={() => navigator.clipboard?.writeText(directSuccess.temp_password)}
-                        className="text-[10px] font-bold px-2 py-1 rounded bg-edred text-white"
+                        className="text-[11px] font-bold px-2 py-1 rounded bg-edred text-white"
                       >
                         Copy
                       </button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] uppercase tracking-wider text-ink-subtle w-24">Login URL</span>
+                      <span className="text-[11px] uppercase tracking-wider text-ink-subtle w-24">Login URL</span>
                       <code className="flex-1 text-[11px] truncate">
                         {typeof window !== "undefined" ? window.location.origin : ""}/login
                       </code>
@@ -543,7 +548,7 @@ export default function UsersClient({
                         onClick={() =>
                           navigator.clipboard?.writeText(`${window.location.origin}/login`)
                         }
-                        className="text-[10px] font-bold px-2 py-1 rounded bg-navy text-white"
+                        className="text-[11px] font-bold px-2 py-1 rounded bg-navy text-white"
                       >
                         Copy
                       </button>
@@ -581,7 +586,7 @@ export default function UsersClient({
                       and adds them to your workspace with the selected role.
                     </div>
                   )}
-                  <div className="text-[10.5px] uppercase tracking-wider font-bold text-edgreen mb-1.5">
+                  <div className="text-[11px] uppercase tracking-wider font-bold text-edgreen mb-1.5">
                     Backup link (valid until accepted)
                   </div>
                   <div className="flex items-center gap-2">
@@ -822,7 +827,7 @@ export default function UsersClient({
             {/* Reset password */}
             <div className="px-5 pb-5">
               <div className="rounded-xl border border-edred/20 bg-edred-50/50 p-4">
-                <div className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-edred mb-2">
+                <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-edred mb-2">
                   Reset password
                 </div>
                 <div className="flex items-center gap-2">
@@ -846,8 +851,8 @@ export default function UsersClient({
                     ✓ Password set to <code className="font-mono bg-card px-1.5 py-0.5 rounded border border-edgreen/30">{resetResult}</code> — share it with the user.
                   </div>
                 )}
-                <div className="mt-2 text-[10.5px] text-ink-muted leading-relaxed">
-                  Sets the member&apos;s password immediately. They can change it later in Settings.
+                <div className="mt-2 text-[11px] text-ink-muted leading-relaxed">
+                  Sets the password now. They choose their own the next time they sign in.
                 </div>
               </div>
             </div>
@@ -864,7 +869,7 @@ const inpCls =
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="text-[10px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
+      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import type { ScoreRow } from "@/components/dashboard/performer-board";
+import Money from "@/components/ui/money";
 
 // Color-graded vertical performance heatmap — ported from the v8 dashboard artifact.
 function grade(rp: number) {
@@ -10,7 +11,7 @@ function grade(rp: number) {
   return { c: "#c0392b", bg: "rgba(192,57,43,.07)" };                 // Below
 }
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(1)}L`;
+const L = (v: number | string) => <Money v={v} />;
 
 export default function VerticalHeatmap({ rows }: { rows: ScoreRow[] }) {
   if (!rows.length) return null;
@@ -23,7 +24,7 @@ export default function VerticalHeatmap({ rows }: { rows: ScoreRow[] }) {
       <CardHeader
         title="Vertical Performance"
         right={
-          <div className="flex gap-3 text-[9px] font-bold flex-wrap">
+          <div className="flex gap-3 text-[11px] font-bold flex-wrap">
             <span style={{ color: "#6c3483" }}>■ Stretch</span>
             <span style={{ color: "#00875a" }}>■ Above</span>
             <span style={{ color: "#d68910" }}>■ Target</span>
@@ -43,7 +44,7 @@ export default function VerticalHeatmap({ rows }: { rows: ScoreRow[] }) {
               style={{ transition: "background .12s" }}
             >
               <span
-                className="text-[10.5px] font-bold text-navy truncate"
+                className="text-[11px] font-bold text-navy truncate"
                 style={{ minWidth: 92 }}
                 title={v.bu_name}
               >
@@ -55,7 +56,7 @@ export default function VerticalHeatmap({ rows }: { rows: ScoreRow[] }) {
                   style={{ width: `${bar}%`, background: g.c, opacity: 0.9, transition: "width .55s" }}
                 />
               </div>
-              <span className="font-mono text-[10px] text-ink-subtle hidden sm:inline" style={{ minWidth: 58, textAlign: "right" }}>
+              <span className="font-mono text-[11px] text-ink-subtle hidden sm:inline" style={{ minWidth: 58, textAlign: "right" }}>
                 {L(Number(v.actual_revenue))}
               </span>
               <span className="font-mono text-[11px] font-bold" style={{ color: g.c, minWidth: 38, textAlign: "right" }}>

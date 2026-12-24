@@ -1,10 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
-import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import VerticalMatrixClient from "@/components/vertical/vertical-matrix-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import BehindTargetAdvisor from "@/components/ai/behind-target-advisor";
+import { ownVertical } from "@/lib/own-vertical";
+import NoVertical from "@/components/ui/no-vertical";
+import { loadPerformance } from "@/lib/performance";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +29,9 @@ export default async function VerticalPage() {
 
   let scopeBuId: string | null = null;
   if (role === "bh" && user) {
-    const { data: myBu } = await supabase
-      .from("business_units")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    scopeBuId = (myBu as any)?.id ?? null;
+    const mine = await ownVertical(supabase, orgId, user.id);
+    if (!mine) return <NoVertical />;
+    scopeBuId = mine.id;
   }
 
   const [{ data: bus }, { data: members }, { data: companiesList }] = await Promise.all([
@@ -53,74 +51,9 @@ export default async function VerticalPage() {
       .order("sort_order"),
   ]);
 
-  // Posted JE lines bucketed by BU + account_type (paged past the 1000-row cap)
-  const jelRows = await fetchAll((from, to) =>
-    supabase
-      .from("journal_entry_lines")
-      .select(`
-        id, debit_amount, credit_amount, business_unit_id,
-        chart_of_accounts!inner(account_type),
-        journal_entries!inner(status, org_id, period_id)
-      `)
-      .eq("journal_entries.status", "posted")
-      .eq("journal_entries.org_id", orgId)
-      .order("id", { ascending: true })
-      .range(from, to)
-  );
-
-  const today = new Date().toISOString().slice(0, 10);
-  const { data: currentPeriod } = await supabase
-    .from("fiscal_periods")
-    .select("id, period_label")
-    .eq("org_id", orgId)
-    .lte("start_date", today)
-    .gte("end_date", today)
-    .maybeSingle();
-
-  // Aggregate per BU
-  type Aggr = { revenue: number; expense: number; revAOP: number };
-  const byBu = new Map<string, Aggr>();
-  (jelRows ?? []).forEach((row: any) => {
-    const buId: string | null = row.business_unit_id;
-    if (!buId) return;
-    const t = row.chart_of_accounts?.account_type;
-    const cur = byBu.get(buId) ?? { revenue: 0, expense: 0, revAOP: 0 };
-    if (t === "revenue") cur.revenue += Number(row.credit_amount) - Number(row.debit_amount);
-    if (t === "expense") cur.expense += Number(row.debit_amount) - Number(row.credit_amount);
-    byBu.set(buId, cur);
-  });
-
-  // Optional budget (AOP) per BU for revenue
-  const { data: budgets } = await supabase
-    .from("budgets")
-    .select("id")
-    .eq("org_id", orgId)
-    .limit(1);
-
-  if (budgets?.[0]) {
-    const bl = await fetchAll((from, to) =>
-      supabase
-        .from("budget_lines")
-        .select(`
-          id, amount, business_unit_id,
-          chart_of_accounts!inner(account_type)
-        `)
-        .eq("budget_id", budgets[0].id)
-        .order("id", { ascending: true })
-        .range(from, to)
-    );
-    (bl ?? []).forEach((row: any) => {
-      if (!row.business_unit_id) return;
-      if (row.chart_of_accounts.account_type === "revenue") {
-        const cur = byBu.get(row.business_unit_id) ?? { revenue: 0, expense: 0, revAOP: 0 };
-        cur.revAOP += Number(row.amount);
-        byBu.set(row.business_unit_id, cur);
-      }
-    });
-  }
+  const perf = await loadPerformance(supabase, orgId);
 
   const verticals = (bus ?? []).map((b: any) => {
-    const v = byBu.get(b.id) ?? { revenue: 0, expense: 0, revAOP: 0 };
     const manager = (members ?? []).find((m: any) => m.user_id === b.manager_user_id);
     return {
       id: b.id,
@@ -128,8 +61,7 @@ export default async function VerticalPage() {
       name: b.name,
       company_id: b.company_id ?? null,
       headName: manager?.full_name ?? `${b.name} Lead`,
-      hc: 0, // headcount per vertical — placeholder until we track it
-      ...v,
+      ...perf.of(b.id),
     };
   });
 
@@ -148,14 +80,15 @@ export default async function VerticalPage() {
       <VerticalMatrixClient
         verticals={shownVerticals}
         companies={(companiesList as any[]) ?? []}
-        currentPeriodLabel={currentPeriod?.period_label ?? "—"}
+        currentPeriodLabel={perf.label}
       />
 
       {/* Behind-target strategy advisor — flags shortfalls vs AOP and shows how to recover */}
       <div className="mt-4">
         <BehindTargetAdvisor
-          verticals={shownVerticals.map((v) => ({ code: v.code, name: v.name, revenue: v.revenue, revAOP: v.revAOP }))}
-          period={currentPeriod?.period_label ?? "FY 2026-27"}
+          verticals={shownVerticals.map((v) => ({ code: v.code, name: v.name, revenue: v.revenue, revAOP: v.revAOP, fyAOP: v.fyRevAOP }))}
+          period={perf.label}
+          monthsElapsed={perf.months}
           scoped={!!scopeBuId}
         />
       </div>
@@ -166,9 +99,9 @@ export default async function VerticalPage() {
           density="wide"
           context={{
             org: "Edme Insurance Brokers Limited",
-            period: currentPeriod?.period_label,
-            vertical_count: verticals.length,
-            verticals_summary: verticals
+            period: `${perf.label}, actual and AOP for the same months`,
+            vertical_count: shownVerticals.length,
+            verticals_summary: [...shownVerticals]
               .sort((a, b) => b.revenue - a.revenue)
               .slice(0, 5)
               .map((v) => ({
@@ -179,7 +112,7 @@ export default async function VerticalPage() {
                 rev_aop_inr: v.revAOP,
                 achievement_pct: v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : null,
               })),
-            note: "17 EIBLCC verticals. Insurance broking concentration risk: top vertical should not exceed 35% of revenue.",
+            note: "Insurance broking concentration risk: top vertical should not exceed 35% of revenue.",
           }}
         />
       </div>

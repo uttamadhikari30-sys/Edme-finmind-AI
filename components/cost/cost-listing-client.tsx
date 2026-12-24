@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrency, formatCurrencyLakhs, compactLakhs } from "@/lib/currency";
+import Stat from "@/components/ui/stat";
 
 type Account = {
   id: string;
@@ -135,19 +136,17 @@ export default function CostListingClient({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        <Tile label={`${title} Total`} value={formatCurrencyLakhs(total, currency)} tone="navy" emoji={emoji} />
-        <Tile
+        <Stat label={`${title} Total`} value={formatCurrencyLakhs(total, currency)} tone="navy" />
+        <Stat
           label="Accounts in scope"
           value={filteredAccounts.length}
           tone="gold"
-          emoji="📂"
           sub={`${filterCategories.map((c) => CATEGORY_LABEL[c]).join(" · ")}`}
         />
-        <Tile
+        <Stat
           label="MIS Allocation Rules"
           value={rules.length}
           tone="purple"
-          emoji="⚙️"
           sub={rules.length === 0 ? "No rules configured" : `${rules.filter((r) => r.is_active).length} active`}
         />
       </div>
@@ -226,14 +225,14 @@ export default function CostListingClient({
                         <td className="r font-mono font-bold text-edred">
                           {spend > 0 ? formatCurrencyLakhs(spend, currency) : "—"}
                         </td>
-                        <td className="text-[10.5px] text-ink-muted">
+                        <td className="text-[11px] text-ink-muted">
                           {Object.keys(dist).length === 0 ? (
                             <span className="text-ink-subtle">—</span>
                           ) : (
                             Object.entries(dist)
                               .map(([buId, amt]) => {
                                 const bu = bus.find((b) => b.id === buId);
-                                return `${bu?.code ?? "?"}: ${compactLakhs(amt, currency)}${currency.symbol}L`;
+                                return `${bu?.code ?? "?"}: ${formatCurrencyLakhs(amt, currency)}`;
                               })
                               .join(" · ")
                           )}
@@ -284,47 +283,10 @@ export default function CostListingClient({
         </Card>
       )}
 
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
+      <div className="text-[11px] text-ink-subtle italic px-2">
         {subtitle}. Allocations use the live <a href="/allocation-rules" className="text-navy font-semibold hover:underline">MIS Allocation Rules</a> — change the rule book to re-distribute these costs across verticals.
       </div>
     </div>
   );
 }
 
-function Tile({
-  label,
-  value,
-  tone,
-  emoji,
-  sub,
-}: {
-  label: string;
-  value: string | number;
-  tone: "navy" | "green" | "red" | "gold" | "purple";
-  emoji?: string;
-  sub?: string;
-}) {
-  return (
-    <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden">
-      <div className={`kpi-accent ${tone}`} />
-      {emoji && (
-        <div className="absolute right-3 bottom-3 text-[44px] opacity-[0.07] pointer-events-none leading-none select-none">
-          {emoji}
-        </div>
-      )}
-      <div className="text-[10px] font-bold uppercase tracking-[1px] text-ink-subtle mb-2">{label}</div>
-      <div
-        className={`font-mono text-[24px] font-bold leading-none ${
-          tone === "green" ? "text-edgreen"
-          : tone === "red" ? "text-edred"
-          : tone === "gold" ? "text-gold"
-          : tone === "purple" ? "text-edpurple"
-          : "text-navy"
-        }`}
-      >
-        {value}
-      </div>
-      {sub && <div className="mt-2 text-[10.5px] text-ink-subtle">{sub}</div>}
-    </div>
-  );
-}

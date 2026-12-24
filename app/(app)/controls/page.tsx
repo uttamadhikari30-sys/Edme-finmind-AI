@@ -4,6 +4,7 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import ControlsClient from "@/components/controls/controls-client";
 import { scanControls, type JE, type JEL } from "@/lib/controls/scan";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,7 @@ export default async function ControlsPage() {
     .eq("org_id", orgId);
   const buName = new Map<string, string>((bus ?? []).map((b: any) => [b.id, `${b.code} · ${b.name}`]));
 
-  const entries: JE[] = (entryRows ?? []).map((e: any) => ({
+  const entries: JE[] = (entryRows ?? []).filter((e: any) => e.status === "draft" || e.status === "posted").map((e: any) => ({
     id: e.id,
     entry_number: e.entry_number,
     entry_date: e.entry_date,
@@ -78,7 +79,7 @@ export default async function ControlsPage() {
     account_type: l.chart_of_accounts?.account_type ?? "",
   }));
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDate();
   const { alerts, stats } = scanControls(entries, lines, { today, buName });
 
   return (

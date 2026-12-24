@@ -418,17 +418,17 @@ export default function ProductLabClient() {
                 <div className="flex items-center gap-2">
                   <span className="text-[18px]">{p.icon}</span>
                   <span className="text-[13px] font-bold text-navy">{p.name}</span>
-                  <span className="ml-auto text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">World-first</span>
+                  <span className="ml-auto text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">World-first</span>
                 </div>
                 <div className="text-[12px] italic text-ink mt-1.5 leading-snug">{p.hook}</div>
                 <p className="text-[11.5px] text-ink-muted mt-1.5 leading-snug">{p.how}</p>
                 <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--border)]">
-                  <span className="text-[10px] text-ink-subtle">Target: <span className="font-semibold text-navy">{p.target}</span></span>
-                  <span className="text-[10.5px] font-bold text-navy group-hover:underline">View details & premium →</span>
+                  <span className="text-[11px] text-ink-subtle">Target: <span className="font-semibold text-navy">{p.target}</span></span>
+                  <span className="text-[11px] font-bold text-navy group-hover:underline">View details & premium →</span>
                 </div>
-                <div className="text-[10px] text-edgreen font-semibold mt-1 leading-snug">★ {p.first}</div>
+                <div className="text-[11px] text-edgreen font-semibold mt-1 leading-snug">★ {p.first}</div>
                 {GTM[p.name] && (
-                  <div className="text-[10px] text-ink-subtle mt-1 leading-snug">📣 Reach: <span className="text-ink-muted">{GTM[p.name].reach}</span></div>
+                  <div className="text-[11px] text-ink-subtle mt-1 leading-snug">📣 Reach: <span className="text-ink-muted">{GTM[p.name].reach}</span></div>
                 )}
               </button>
             ))}
@@ -477,10 +477,10 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-serif text-[18px] font-bold text-navy">{p.name}</h3>
-              <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">World-first</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">World-first</span>
             </div>
             <div className="text-[12.5px] italic text-ink mt-0.5">{p.hook}</div>
-            <div className="text-[10.5px] text-ink-subtle mt-1">{p.structure} · Target: <span className="font-semibold text-navy">{p.target}</span></div>
+            <div className="text-[11px] text-ink-subtle mt-1">{p.structure} · Target: <span className="font-semibold text-navy">{p.target}</span></div>
           </div>
           <button onClick={onClose} className="text-ink-subtle hover:text-navy text-[20px] leading-none px-1">✕</button>
         </div>
@@ -494,7 +494,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
             <ol className="space-y-1.5">
               {p.steps.map((s, i) => (
                 <li key={i} className="flex gap-2.5 text-[12px] text-ink-muted leading-snug">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-navy text-white text-[10px] font-bold flex items-center justify-center">{i + 1}</span>
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-navy text-white text-[11px] font-bold flex items-center justify-center">{i + 1}</span>
                   <span>{s}</span>
                 </li>
               ))}
@@ -510,7 +510,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
                 <GtmRow icon="🤝" label="Embedding partners" value={GTM[p.name].partner} />
                 <GtmRow icon="🔁" label="Viral loop" value={GTM[p.name].loop} />
               </div>
-              <p className="text-[10px] text-ink-subtle mt-2.5 leading-snug">
+              <p className="text-[11px] text-ink-subtle mt-2.5 leading-snug">
                 Edme's edge is distribution: co-design the cover with an insurer under a Design / Run / Service model, then embed it at the exact moment of need through these partners — the parametric payout is the marketing.
               </p>
             </div>
@@ -533,7 +533,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
           <div className="rounded-xl border border-navy/20 bg-navy/[0.03] p-4">
             <div className="flex items-center gap-2 mb-3">
               <span className="text-[13px] font-bold text-navy">Premium calculator</span>
-              <span className="text-[10px] text-ink-subtle">underwriter's indicative quote</span>
+              <span className="text-[11px] text-ink-subtle">underwriter's indicative quote</span>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -545,7 +545,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
                     <span className="font-mono text-navy">{INR(si)} {c.siUnit !== "₹" ? c.siUnit.replace("₹", "") : ""}</span>
                   </div>
                   <input type="range" min={c.min} max={c.max} step={c.step} value={si} onChange={(e) => setSi(Number(e.target.value))} className="w-full accent-navy" />
-                  <div className="flex justify-between text-[9.5px] text-ink-subtle"><span>{INR(c.min)}</span><span>{INR(c.max)}</span></div>
+                  <div className="flex justify-between text-[11px] text-ink-subtle"><span>{INR(c.min)}</span><span>{INR(c.max)}</span></div>
                 </div>
                 <div>
                   <div className="text-[11px] font-semibold text-ink-muted mb-1">Risk tier</div>
@@ -575,9 +575,9 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
 
               {/* Output */}
               <div className="rounded-lg bg-card border border-[var(--border)] p-3.5">
-                <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Indicative annual premium</div>
+                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Indicative annual premium</div>
                 <div className="font-mono text-[30px] font-bold text-navy leading-tight">{INR(quote.gross)}</div>
-                <div className="text-[10px] text-ink-subtle mb-2">incl. 18% GST · {quote.tier.label}{c.periods.length > 1 ? ` · ${quote.period.label}` : ""}</div>
+                <div className="text-[11px] text-ink-subtle mb-2">incl. 18% GST · {quote.tier.label}{c.periods.length > 1 ? ` · ${quote.period.label}` : ""}</div>
                 <div className="space-y-1 text-[11.5px] border-t border-[var(--border)] pt-2">
                   <QRow label="Risk premium" value={INR(quote.riskPremium)} />
                   <QRow label="Expense loading (15%)" value={INR(quote.expenseLoad)} />
@@ -591,12 +591,12 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
                 </div>
               </div>
             </div>
-            <p className="text-[10px] text-ink-subtle mt-3 leading-snug">
+            <p className="text-[11px] text-ink-subtle mt-3 leading-snug">
               Indicative only. Risk premium = sum insured × base rate ({c.baseRatePct}%/yr) × tier × period, plus standard expense and margin loadings and 18% GST. Final pricing requires reinsurer capacity, experience data and IRDAI product approval.
             </p>
           </div>
 
-          <div className="text-[10px] text-edgreen font-semibold">★ {p.first}</div>
+          <div className="text-[11px] text-edgreen font-semibold">★ {p.first}</div>
         </div>
       </div>
     </div>
@@ -606,7 +606,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
 function GtmRow({ icon, label, value }: { icon: string; label: string; value: string }) {
   return (
     <div>
-      <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle flex items-center gap-1">
+      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle flex items-center gap-1">
         <span>{icon}</span>
         {label}
       </div>
@@ -618,7 +618,7 @@ function GtmRow({ icon, label, value }: { icon: string; label: string; value: st
 function UwRow({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
       <div className="text-[11.5px] text-ink-muted leading-snug">{value}</div>
     </div>
   );

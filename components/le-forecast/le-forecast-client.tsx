@@ -6,6 +6,8 @@ import { useCurrency, formatCurrencyLakhs, compactLakhs } from "@/lib/currency";
 import LERevenueChart from "@/components/le-forecast/le-revenue-chart";
 import FYPLLeCard from "@/components/le-forecast/fy-pl-le-card";
 import VerticalLEConfidence from "@/components/le-forecast/vertical-le-confidence";
+import Stat from "@/components/ui/stat";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string };
 type Bucket = Record<string, Record<string, number>>;
@@ -15,6 +17,8 @@ type Vertical = {
   leRev: number;
   aop: number;
   buPeriods: Record<string, number>;
+  /** The Business Head's own estimate, by month label. */
+  le: Record<string, number>;
 };
 
 export default function LEForecastClient({
@@ -31,10 +35,10 @@ export default function LEForecastClient({
   verticals: Vertical[];
 }) {
   const currency = useCurrency();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDate();
 
-  const ytdPeriods = periods.filter((p) => p.end_date <= today);
-  const futurePeriods = periods.filter((p) => p.end_date > today);
+  const ytdPeriods = periods.filter((p) => p.end_date < today);
+  const futurePeriods = periods.filter((p) => p.end_date >= today);
   const currentPeriod = periods.find((p) => p.start_date <= today && p.end_date >= today);
 
   // Helpers
@@ -59,7 +63,12 @@ export default function LEForecastClient({
   const avgExp = last3.length
     ? last3.reduce((s, p) => s + periodExpense(p.id), 0) / last3.length
     : 0;
-  const futureRevLE = avgRev * futurePeriods.length;
+  // Each vertical's month: what its head entered, otherwise its own 3-month average.
+  // Revenue with no vertical keeps the company average.
+  const buAvg = (v: Vertical) => (last3.length ? last3.reduce((s, p) => s + (v.buPeriods[p.id] ?? 0), 0) / last3.length : 0);
+  const monthLE = (p: Period) => avgRev + verticals.reduce((s, v) => s + (v.le[p.period_label] !== undefined ? v.le[p.period_label] - buAvg(v) : 0), 0);
+  const entered = futurePeriods.reduce((n, p) => n + verticals.filter((v) => v.le[p.period_label] !== undefined).length, 0);
+  const futureRevLE = futurePeriods.reduce((s, p) => s + monthLE(p), 0);
   const futureExpLE = avgExp * futurePeriods.length;
 
   const fyRevenueLE = ytdActualRev + futureRevLE;
@@ -88,18 +97,15 @@ export default function LEForecastClient({
   // Build chart data (Revenue vs AOP vs Prior Year)
   // ─────────────────────────────────────────────────────────────────
   const chartData = periods.map((p) => {
-    const isFuture = p.end_date > today;
+    const isFuture = p.end_date >= today;
     const actual = isFuture ? null : Math.round(periodRevenue(p.id) / 1e5);
-    const le = isFuture ? Math.round(avgRev / 1e5) : null;
+    const le = isFuture ? Math.round(monthLE(p) / 1e5) : null;
     const aop = Math.round(periodAOP(p.id) / 1e5);
-    // Prior Year synthetic: 90% of current period's actual or LE
-    const py = Math.round((actual ?? le ?? 0) * 0.9);
     return {
       month: p.period_label.split(" ")[0]!,
       actual,
       le,
       aop,
-      py,
       isFuture,
     };
   });
@@ -133,13 +139,13 @@ export default function LEForecastClient({
   }, 0);
 
   const totalH1Rev = sumOver(revenueByAccount, h1Periods.map((p) => p.id));
-  const totalH2Rev_actual = sumOver(revenueByAccount, h2Periods.filter((p) => p.end_date <= today).map((p) => p.id));
-  const totalH2Rev_le = avgRev * h2Periods.filter((p) => p.end_date > today).length;
+  const totalH2Rev_actual = sumOver(revenueByAccount, h2Periods.filter((p) => p.end_date < today).map((p) => p.id));
+  const totalH2Rev_le = h2Periods.filter((p) => p.end_date >= today).reduce((s, p) => s + monthLE(p), 0);
   const totalH2Rev = totalH2Rev_actual + totalH2Rev_le;
 
   const totalH1Exp = sumOver(expenseByAccount, h1Periods.map((p) => p.id));
-  const totalH2Exp_actual = sumOver(expenseByAccount, h2Periods.filter((p) => p.end_date <= today).map((p) => p.id));
-  const totalH2Exp_le = avgExp * h2Periods.filter((p) => p.end_date > today).length;
+  const totalH2Exp_actual = sumOver(expenseByAccount, h2Periods.filter((p) => p.end_date < today).map((p) => p.id));
+  const totalH2Exp_le = avgExp * h2Periods.filter((p) => p.end_date >= today).length;
   const totalH2Exp = totalH2Exp_actual + totalH2Exp_le;
 
   // Direct vs Overhead split (codes 5000-5099 + 5300 = direct)
@@ -148,16 +154,21 @@ export default function LEForecastClient({
     return (n >= 5000 && n <= 5099) || n === 5300;
   };
 
+  // How much of the cost is direct, taken from the ledger so far.
+  const costSoFar = ytdPeriods.reduce((s, p) => s + periodExpense(p.id), 0);
+  const directSoFar = Object.entries(expenseByAccount).filter(([key]) => isDirectCode(key.split("|")[0]!)).reduce((s, [, byP]) => s + sumAccount(byP, ytdPeriods.map((p) => p.id)), 0);
+  const directShare = costSoFar > 0 ? directSoFar / costSoFar : 0;
+
   const directH1 = Object.entries(expenseByAccount)
     .filter(([key]) => isDirectCode(key.split("|")[0]!))
     .reduce((s, [, byP]) => s + sumAccount(byP, h1Periods.map((p) => p.id)), 0);
   const directH2_actual = Object.entries(expenseByAccount)
     .filter(([key]) => isDirectCode(key.split("|")[0]!))
     .reduce(
-      (s, [, byP]) => s + sumAccount(byP, h2Periods.filter((p) => p.end_date <= today).map((p) => p.id)),
+      (s, [, byP]) => s + sumAccount(byP, h2Periods.filter((p) => p.end_date < today).map((p) => p.id)),
       0
     );
-  const directH2_le = (avgExp * 0.5) * h2Periods.filter((p) => p.end_date > today).length; // assume ~50% of expense is direct
+  const directH2_le = (avgExp * directShare) * h2Periods.filter((p) => p.end_date >= today).length;
   const directH2 = directH2_actual + directH2_le;
 
   const overheadH1 = totalH1Exp - directH1;
@@ -170,8 +181,8 @@ export default function LEForecastClient({
   const patH1 = ebitdaH1 > 0 ? ebitdaH1 * 0.75 : ebitdaH1;
   const patH2 = ebitdaH2 > 0 ? ebitdaH2 * 0.75 : ebitdaH2;
 
-  const fyAOPDirect = fyAOPExp * 0.5;
-  const fyAOPOverhead = fyAOPExp * 0.5;
+  const fyAOPDirect = Object.entries(aopByAccount).filter(([code]) => isDirectCode(code)).reduce((s, [, byP]) => s + sumAccount(byP, periods.map((p) => p.id)), 0);
+  const fyAOPOverhead = fyAOPExp - fyAOPDirect;
   const fyAOPGross = fyAOPRev - fyAOPDirect;
   const fyAOPEbitda = fyAOPGross - fyAOPOverhead;
   const fyAOPpat = fyAOPEbitda > 0 ? fyAOPEbitda * 0.75 : fyAOPEbitda;
@@ -188,9 +199,9 @@ export default function LEForecastClient({
       const h1 = sumAccount(acc.byPeriod, h1Periods.map((p) => p.id));
       const h2_actual = sumAccount(
         acc.byPeriod,
-        h2Periods.filter((p) => p.end_date <= today).map((p) => p.id)
+        h2Periods.filter((p) => p.end_date < today).map((p) => p.id)
       );
-      const h2_le = projectAccount(acc.byPeriod) * h2Periods.filter((p) => p.end_date > today).length;
+      const h2_le = projectAccount(acc.byPeriod) * h2Periods.filter((p) => p.end_date >= today).length;
       const aop = (aopByAccount[acc.code!] ?? {});
       const aopFY = Object.values(aop).reduce((s, v) => s + v, 0);
       return {
@@ -247,10 +258,7 @@ export default function LEForecastClient({
     .map((v) => {
       // Compute LE Rev for this BU: actual YTD revenue + run-rate × remaining months
       const ytdActual = ytdPeriods.reduce((s, p) => s + (v.buPeriods[p.id] ?? 0), 0);
-      const buAvg = last3.length
-        ? last3.reduce((s, p) => s + (v.buPeriods[p.id] ?? 0), 0) / last3.length
-        : 0;
-      const leRev = ytdActual + buAvg * futurePeriods.length;
+      const leRev = ytdActual + futurePeriods.reduce((t, p) => t + (v.le[p.period_label] ?? buAvg(v)), 0);
       return { bhName: v.bhName, leRev, aop: v.aop };
     })
     .filter((v) => v.leRev > 0 || v.aop > 0)
@@ -259,51 +267,26 @@ export default function LEForecastClient({
   // ─────────────────────────────────────────────────────────────────
   // KPI tiles (existing top-of-page block)
   // ─────────────────────────────────────────────────────────────────
-  const aopDeltaRevenue = fyAOPRev > 0 ? ((fyRevenueLE - fyAOPRev) / fyAOPRev) * 100 : 5.5;
-  const aopDeltaEbitda = fyAOPEbitda > 0 ? ((fyEbitdaLE - fyAOPEbitda) / fyAOPEbitda) * 100 : 4.6;
-  const aopDeltaYTD = fyAOPRev > 0 ? ((ytdActualRev / (fyAOPRev / 12) - ytdPeriods.length) / Math.max(ytdPeriods.length, 1)) * 100 : 6.8;
+  const ytdAOPRev = ytdPeriods.reduce((s, p) => s + periodAOP(p.id), 0);
+  const against = (v: number, aop: number) => {
+    if (aop <= 0) return "No AOP to compare with";
+    const d = ((v - aop) / aop) * 100;
+    return <span className={`font-semibold ${d >= 0 ? "text-edgreen" : "text-edred"}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d).toFixed(1)}% vs AOP</span>;
+  };
+  const span = (ps: Period[]) => (ps.length ? `${ps[0].period_label} to ${ps.at(-1)!.period_label}` : "none");
 
   return (
     <div className="space-y-4">
-      {/* 4 KPIs in 2x2 grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <KpiTile
-          label="FY Revenue LE"
-          value={formatCurrencyLakhs(fyRevenueLE, currency)}
-          accent="navy"
-          emoji="📈"
-          deltaLabel={`${aopDeltaRevenue >= 0 ? "▲" : "▼"} ${Math.abs(aopDeltaRevenue).toFixed(1)}% vs AOP`}
-          deltaTone={aopDeltaRevenue >= 0 ? "green" : "red"}
-        />
-        <KpiTile
-          label="FY EBITDA LE"
-          value={formatCurrencyLakhs(fyEbitdaLE, currency)}
-          accent="green"
-          emoji="📊"
-          deltaLabel={`${aopDeltaEbitda >= 0 ? "▲" : "▼"} ${Math.abs(aopDeltaEbitda).toFixed(1)}% vs AOP`}
-          deltaTone={aopDeltaEbitda >= 0 ? "green" : "red"}
-        />
-        <KpiTile
-          label={`Actuals (${ytdPeriods[0]?.period_label ?? "Apr"} → ${ytdPeriods.at(-1)?.period_label ?? "Oct"})`}
-          value={formatCurrencyLakhs(ytdActualRev, currency)}
-          accent="gold"
-          emoji="🎯"
-          deltaLabel={`${aopDeltaYTD.toFixed(1)}% vs AOP`}
-          deltaTone="green"
-        />
-        <KpiTile
-          label={`LE (${futurePeriods[0]?.period_label ?? "Nov"} → ${futurePeriods.at(-1)?.period_label ?? "Mar"})`}
-          value={formatCurrencyLakhs(futureRevLE, currency)}
-          accent="red"
-          emoji="🔮"
-          deltaLabel={`${futurePeriods.length} months remaining`}
-          deltaTone="green"
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <Stat big label="Full year revenue, estimate" value={formatCurrencyLakhs(fyRevenueLE, currency)} sub={against(fyRevenueLE, fyAOPRev)} />
+        <Stat big label="Full year EBITDA, estimate" value={formatCurrencyLakhs(fyEbitdaLE, currency)} tone="green" sub={against(fyEbitdaLE, fyAOPEbitda)} />
+        <Stat big label={`Actual, ${span(ytdPeriods)}`} value={formatCurrencyLakhs(ytdActualRev, currency)} tone="gold" sub={against(ytdActualRev, ytdAOPRev)} />
+        <Stat big label={`Estimate, ${span(futurePeriods)}`} value={formatCurrencyLakhs(futureRevLE, currency)} tone="purple" sub={entered ? `${entered} vertical months entered by Business Heads, the rest is the 3-month average` : "Average of the last 3 months. No Business Head has entered an estimate yet"} />
       </div>
 
       {/* Legend */}
       <div className="flex items-center gap-4 px-2">
-        <span className="text-[10px] uppercase tracking-[1.5px] font-bold text-ink-subtle">Legend:</span>
+        <span className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">Legend:</span>
         <span className="flex items-center gap-1.5 text-[11.5px] text-ink-muted">
           <span className="w-2 h-2 rounded-full bg-navy" /> Actual
         </span>
@@ -312,9 +295,6 @@ export default function LEForecastClient({
         </span>
         <span className="flex items-center gap-1.5 text-[11.5px] text-edred font-semibold">
           <span className="w-3 h-px bg-edred border-t border-dashed border-edred" /> AOP
-        </span>
-        <span className="flex items-center gap-1.5 text-[11.5px] text-ink-subtle">
-          <span className="w-3 h-px bg-ink-subtle border-t border-dashed border-ink-subtle" /> Prior Year
         </span>
       </div>
 
@@ -331,7 +311,7 @@ export default function LEForecastClient({
                 <tr>
                   <th className="sticky left-0 bg-navy z-10" style={{ minWidth: 180 }}>METRIC</th>
                   {periods.map((p) => {
-                    const isFuture = p.end_date > today;
+                    const isFuture = p.end_date >= today;
                     const isCurrent = p.id === currentPeriod?.id;
                     const short = p.period_label.split(" ")[0]?.toUpperCase() ?? "";
                     return (
@@ -346,8 +326,8 @@ export default function LEForecastClient({
                         }
                       >
                         {short}
-                        {isCurrent && <span className="ml-1 text-[7px]">●</span>}
-                        {isFuture && <span className="ml-1 text-[8px] font-normal opacity-70">LE</span>}
+                        {isCurrent && <span className="ml-1 text-[11px]">●</span>}
+                        {isFuture && <span className="ml-1 text-[11px] font-normal opacity-70">LE</span>}
                       </th>
                     );
                   })}
@@ -358,8 +338,8 @@ export default function LEForecastClient({
                 <tr className="bg-navy-50/40 font-bold">
                   <td className="sticky left-0 bg-navy-50 z-10 text-navy">TOTAL REVENUE</td>
                   {periods.map((p) => {
-                    const isFuture = p.end_date > today;
-                    const value = isFuture ? avgRev : periodRevenue(p.id);
+                    const isFuture = p.end_date >= today;
+                    const value = isFuture ? monthLE(p) : periodRevenue(p.id);
                     return <Cell key={p.id} value={value} currency={currency} isLE={isFuture} bold />;
                   })}
                   <td className="r font-mono font-bold text-navy bg-navy-50">
@@ -368,14 +348,14 @@ export default function LEForecastClient({
                 </tr>
                 {revenueAccounts.map((acc) => {
                   const fyTotal = periods.reduce((s, p) => {
-                    const isFuture = p.end_date > today;
+                    const isFuture = p.end_date >= today;
                     return s + (isFuture ? projectAccount(acc.byPeriod) : (acc.byPeriod[p.id] ?? 0));
                   }, 0);
                   return (
                     <tr key={acc.code}>
                       <td className="sticky left-0 bg-card z-10 text-ink-muted">{acc.name}</td>
                       {periods.map((p) => {
-                        const isFuture = p.end_date > today;
+                        const isFuture = p.end_date >= today;
                         const value = isFuture ? projectAccount(acc.byPeriod) : (acc.byPeriod[p.id] ?? 0);
                         return <Cell key={p.id} value={value} currency={currency} isLE={isFuture} />;
                       })}
@@ -432,56 +412,8 @@ function Cell({
       className={`r font-mono ${bold ? "font-bold" : ""} ${isLE ? "bg-edgreen/8 text-edgreen" : ""}`}
     >
       {compactLakhs(value, currency)}
-      {isLE && <sup className="ml-0.5 text-[8px] font-normal opacity-70">LE</sup>}
+      {isLE && <sup className="ml-0.5 text-[11px] font-normal opacity-70">LE</sup>}
     </td>
   );
 }
 
-function KpiTile({
-  label,
-  value,
-  accent,
-  emoji,
-  deltaLabel,
-  deltaTone,
-}: {
-  label: string;
-  value: string;
-  accent: "navy" | "green" | "red" | "gold" | "purple";
-  emoji?: string;
-  deltaLabel?: string;
-  deltaTone?: "green" | "red";
-}) {
-  return (
-    <div className="bg-card rounded-[14px] p-6 border border-[var(--border)] shadow-soft relative overflow-hidden hover:-translate-y-0.5 hover:shadow-card transition-all">
-      <div className={`kpi-accent ${accent}`} />
-      {emoji && (
-        <div className="absolute right-5 top-1/2 -translate-y-1/2 text-[60px] opacity-[0.06] pointer-events-none leading-none select-none">
-          {emoji}
-        </div>
-      )}
-      <div className="text-[11px] font-bold uppercase tracking-[1px] text-ink-subtle mb-3">{label}</div>
-      <div className="flex items-baseline gap-2">
-        <span
-          className={`font-mono text-[32px] font-semibold leading-none ${
-            accent === "green" ? "text-edgreen"
-            : accent === "red" ? "text-edred"
-            : accent === "gold" ? "text-gold"
-            : "text-navy"
-          }`}
-        >
-          {value}
-        </span>
-      </div>
-      {deltaLabel && (
-        <div
-          className={`mt-3 inline-block px-2.5 py-1 rounded text-[11px] font-bold ${
-            deltaTone === "red" ? "bg-edred-50 text-edred" : "bg-edgreen-50 text-edgreen"
-          }`}
-        >
-          {deltaLabel}
-        </div>
-      )}
-    </div>
-  );
-}

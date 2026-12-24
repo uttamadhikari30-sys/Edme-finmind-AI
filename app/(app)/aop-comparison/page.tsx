@@ -3,13 +3,20 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
+import { ownVertical } from "@/lib/own-vertical";
+import NoVertical from "@/components/ui/no-vertical";
+import { fyFor } from "@/lib/dept-costs/model";
+import { committedBrokerage } from "@/lib/aop/economics";
+import { loadPlanLines } from "@/lib/aop/plan-lines";
+import { loadPerformance } from "@/lib/performance";
 
 export const dynamic = "force-dynamic";
 
-const CY_FY = "FY 2026-27"; // approved budget + actuals
-const NY_FY = "FY 2027-28"; // new AOP plan being built
-const CONV = 60;
-const L = (v: number) => `₹${(v / 1e5).toFixed(1)}L`;
+const CY_FY = fyFor(0); // approved budget + actuals
+const NY_FY = fyFor(1); // new AOP plan being built
+const L = (v: number | string) => <Money v={v} />;
 const pct = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
 
 export default async function AOPComparisonPage() {
@@ -26,63 +33,44 @@ export default async function AOPComparisonPage() {
 
   let scopeBuId: string | null = null;
   if (role === "bh" && user) {
-    const { data: myBu } = await supabase
-      .from("business_units").select("id").eq("org_id", orgId).eq("manager_user_id", user.id).maybeSingle();
-    scopeBuId = (myBu as any)?.id ?? null;
+    const mine = await ownVertical(supabase, orgId, user.id);
+    if (!mine) return <NoVertical />;
+    scopeBuId = mine.id;
   }
 
-  const SENTINEL = "00000000-0000-0000-0000-000000000000";
-  const [{ data: bus }, { data: cmp }, { data: planLines }] = await Promise.all([
+  const [{ data: bus }, perf, planLines] = await Promise.all([
     supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"),
-    // Server-side aggregate (posted JE + budget lines both exceed the 1000-row
-    // API cap, so summing raw rows client-side under-counts).
-    supabase.rpc("fn_aop_vs_actual", { p_org_id: orgId, p_cy_fy: CY_FY }),
-    supabase.from("aop_plan_lines")
-      .select("business_unit_id, planned_premium, brokerage_pct, conversion_pct, basis")
-      .eq("org_id", orgId).eq("fiscal_year", NY_FY),
+    loadPerformance(supabase, orgId),
+    loadPlanLines(supabase, orgId, NY_FY),
   ]);
 
-  // FY26-27 AOP vs Actual per BU + company totals (sentinel row)
-  const cyAct = new Map<string, number>();
-  const cyAop = new Map<string, number>();
-  let actRevAll = 0, actExpAll = 0, aopRevAll = 0, aopExpAll = 0;
-  (cmp ?? []).forEach((r: any) => {
-    if (r.business_unit_id === SENTINEL) {
-      actRevAll = Number(r.actual_revenue); actExpAll = Number(r.actual_expense);
-      aopRevAll = Number(r.aop_revenue); aopExpAll = Number(r.aop_expense);
-    } else if (r.business_unit_id) {
-      cyAct.set(r.business_unit_id, Number(r.actual_revenue));
-      cyAop.set(r.business_unit_id, Number(r.aop_revenue));
-    }
-  });
+  const { revenue: actRevAll, expense: actExpAll, revAOP: aopRevAll, expAOP: aopExpAll } = perf.company;
 
   // FY27-28 new AOP revenue per BU (same rule as the financial engine loader)
   const nyAop = new Map<string, number>();
   const nyBuSet = new Set<string>();
   (planLines ?? []).forEach((p: any) => {
-    const counts = p.basis === "renewal" || Number(p.conversion_pct) >= CONV;
-    if (!counts || !p.business_unit_id) return;
+    if (!p.business_unit_id) return;
     nyBuSet.add(p.business_unit_id);
-    nyAop.set(p.business_unit_id, (nyAop.get(p.business_unit_id) ?? 0) + (Number(p.planned_premium) * Number(p.brokerage_pct)) / 100);
+    nyAop.set(p.business_unit_id, (nyAop.get(p.business_unit_id) ?? 0) + committedBrokerage(p));
   });
 
   let rows = (bus ?? [])
     .map((b: any) => {
-      const aop = cyAop.get(b.id) ?? 0;
-      const act = cyAct.get(b.id) ?? 0;
+      const { revAOP: aop, revenue: act, fyRevAOP: fy } = perf.of(b.id);
       const ny = nyAop.get(b.id) ?? 0;
       const delivery = pct(act, aop);
-      const growth = act > 0 && ny > 0 ? ((ny - act) / act) * 100 : null;
+      const growth = fy > 0 && ny > 0 ? ((ny - fy) / fy) * 100 : null;
       const dStatus = aop === 0 ? "—" : delivery >= 100 ? "Above plan" : delivery >= 95 ? "On plan" : delivery >= 85 ? "Slightly under" : "Below plan";
-      return { id: b.id, code: b.code, name: b.name, aop, act, ny, delivery, growth, dStatus, planned: ny > 0 };
+      return { id: b.id, code: b.code, name: b.name, aop, act, fy, ny, delivery, growth, dStatus, planned: ny > 0 };
     })
     .filter((r) => r.aop > 0 || r.act > 0 || r.ny > 0);
   if (scopeBuId) rows = rows.filter((r) => r.id === scopeBuId);
   rows.sort((a, b) => b.aop - a.aop);
 
   const tot = rows.reduce(
-    (t, r) => ({ aop: t.aop + r.aop, act: t.act + r.act, ny: t.ny + r.ny }),
-    { aop: 0, act: 0, ny: 0 }
+    (t, r) => ({ aop: t.aop + r.aop, act: t.act + r.act, fy: t.fy + r.fy, ny: t.ny + r.ny, base: t.base + (r.ny > 0 ? r.fy : 0) }),
+    { aop: 0, act: 0, fy: 0, ny: 0, base: 0 }
   );
   const totDelivery = pct(tot.act, tot.aop);
   const plannedCount = rows.filter((r) => r.planned).length;
@@ -103,8 +91,8 @@ export default async function AOPComparisonPage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
-        <Stat label={`${CY_FY} AOP`} value={L(tot.aop)} tone="gold" sub="planned revenue" />
-        <Stat label={`${CY_FY} Actual`} value={L(tot.act)} tone="navy" sub="delivered revenue" />
+        <Stat label="AOP to date" value={L(tot.aop)} tone="gold" sub={perf.label} />
+        <Stat label="Actual to date" value={L(tot.act)} tone="navy" sub="same months" />
         <Stat label="Delivery" value={`${totDelivery.toFixed(0)}%`} tone={totDelivery >= 95 ? "green" : "red"} sub="actual ÷ AOP" />
         <Stat label={`${NY_FY} AOP`} value={L(tot.ny)} tone="gold" sub="new draft plan" />
         <Stat label="Plan Progress" value={`${plannedCount}/${rows.length}`} tone={plannedCount === rows.length ? "green" : "gold"} sub="verticals drafted" />
@@ -118,12 +106,13 @@ export default async function AOPComparisonPage() {
               <thead>
                 <tr>
                   <th>Vertical</th>
-                  <th className="r">{CY_FY} AOP</th>
-                  <th className="r">{CY_FY} Actual</th>
+                  <th className="r">AOP to date</th>
+                  <th className="r">Actual to date</th>
                   <th className="r">Delivery</th>
                   <th>Status</th>
+                  <th className="r">{CY_FY} AOP, full year</th>
                   <th className="r">{NY_FY} AOP</th>
-                  <th className="r">Growth vs Actual</th>
+                  <th className="r">Growth on this year's AOP</th>
                 </tr>
               </thead>
               <tbody>
@@ -134,13 +123,14 @@ export default async function AOPComparisonPage() {
                     <td className="r">{L(r.act)}</td>
                     <td className={`r font-semibold ${r.delivery >= 95 ? "text-edgreen" : "text-edred"}`}>{r.aop > 0 ? `${r.delivery.toFixed(0)}%` : "—"}</td>
                     <td>{r.dStatus === "—" ? <span className="text-ink-muted text-[11px]">—</span> : <span className={`pill ${DSTAT[r.dStatus]}`}>{r.dStatus}</span>}</td>
+                    <td className="r text-ink-subtle">{L(r.fy)}</td>
                     <td className="r">{r.ny > 0 ? L(r.ny) : <span className="text-ink-muted text-[11px]">to plan</span>}</td>
                     <td className={`r font-semibold ${r.growth == null ? "" : r.growth >= 0 ? "text-edgreen" : "text-edred"}`}>
                       {r.growth == null ? "—" : `${r.growth >= 0 ? "+" : ""}${r.growth.toFixed(0)}%`}
                     </td>
                   </tr>
                 ))}
-                {rows.length === 0 && <tr><td colSpan={7} className="text-center text-ink-subtle py-6">No AOP or actuals loaded yet.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={8} className="text-center text-ink-subtle py-6">No AOP or actuals loaded yet.</td></tr>}
               </tbody>
               {rows.length > 0 && (
                 <tfoot>
@@ -150,8 +140,9 @@ export default async function AOPComparisonPage() {
                     <td className="r">{L(tot.act)}</td>
                     <td className="r">{totDelivery.toFixed(0)}%</td>
                     <td></td>
+                    <td className="r">{L(tot.fy)}</td>
                     <td className="r">{L(tot.ny)}</td>
-                    <td className="r">{tot.act > 0 && tot.ny > 0 ? `${((tot.ny - tot.act) / tot.act) * 100 >= 0 ? "+" : ""}${(((tot.ny - tot.act) / tot.act) * 100).toFixed(0)}%` : "—"}</td>
+                    <td className="r">{tot.base > 0 ? `${tot.ny >= tot.base ? "+" : ""}${(((tot.ny - tot.base) / tot.base) * 100).toFixed(0)}%` : "—"}</td>
                   </tr>
                 </tfoot>
               )}
@@ -162,14 +153,14 @@ export default async function AOPComparisonPage() {
 
       {!scopeBuId && (
         <Card className="mt-4">
-          <CardHeader title={`Company P&L — ${CY_FY} AOP vs Actual`} tag={{ label: "all postings", tone: "gold" }} />
+          <CardHeader title={`Company P&L, ${perf.label}`} tag={{ label: "all postings", tone: "gold" }} />
           <CardBody className="p-0">
             <table className="fm-table">
               <thead>
                 <tr>
                   <th>Line</th>
-                  <th className="r">{CY_FY} AOP</th>
-                  <th className="r">{CY_FY} Actual</th>
+                  <th className="r">AOP to date</th>
+                  <th className="r">Actual to date</th>
                   <th className="r">Variance</th>
                   <th className="r">Var %</th>
                 </tr>
@@ -191,16 +182,15 @@ export default async function AOPComparisonPage() {
       )}
 
       <p className="text-[11px] text-ink-muted mt-2">
-        Per-vertical figures are brokerage revenue by business head. Delivery = {CY_FY} actual ÷ AOP. The {NY_FY} column is the new AOP
-        being built in AOP / Budget ({plannedCount} of {rows.length} verticals drafted so far); Growth vs Actual shows the stretch the
-        draft plan sets over what each vertical is delivering this year. The company P&L adds operating cost to show plan-vs-actual EBITDA.
+        Delivery compares the months that have ended ({perf.label}) with the AOP for the same months. Growth compares the {NY_FY} plan with this
+        year&apos;s full AOP, for the {plannedCount} of {rows.length} verticals that have a plan so far.
       </p>
 
       <div className="mt-4">
         <AIInsightsCard
           page="budget-aop"
           density="wide"
-          title="🤖 FINMIND AOP Advisor"
+          title="FINMIND AOP Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             view: "AOP comparison",
@@ -237,15 +227,3 @@ function PLRow({ label, aop, act, good, bold }: { label: string; aop: number; ac
   );
 }
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "gold" | "red" }) {
-  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[20px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
-  );
-}

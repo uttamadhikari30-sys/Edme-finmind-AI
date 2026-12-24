@@ -1,4 +1,4 @@
-import { countLate } from "@/lib/dept-costs/server";
+import { loadTasks } from "@/lib/tasks";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -13,6 +13,10 @@ import VerticalHeatmap from "@/components/dashboard/vertical-heatmap";
 import SegmentMix from "@/components/dashboard/segment-mix";
 import BhTargetPopup from "@/components/dashboard/bh-target-popup";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import { ownVertical } from "@/lib/own-vertical";
+import NoVertical from "@/components/ui/no-vertical";
+import { istDate } from "@/lib/dept-costs/timeline";
+import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +65,7 @@ export default async function DashboardPage({
     "Team";
 
   // Current period
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDate();
   const { data: periodToday } = await supabase
     .from("fiscal_periods")
     .select("id, period_label, start_date")
@@ -75,13 +79,9 @@ export default async function DashboardPage({
   let scopeBU: { id: string; name: string } | null = null;
   let bhLocked = false;
   if (role === "bh" && user) {
-    const { data: bu } = await supabase
-      .from("business_units")
-      .select("id, name")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    if (bu) { scopeBU = bu as { id: string; name: string }; bhLocked = true; }
+    scopeBU = await ownVertical(supabase, orgId, user.id);
+    if (!scopeBU) return <NoVertical />;
+    bhLocked = true;
   } else if (searchParams?.bu) {
     const sel = ((verticalsList as any[]) ?? []).find((v) => v.id === searchParams.bu);
     if (sel) scopeBU = { id: sel.id, name: sel.name };
@@ -136,7 +136,7 @@ export default async function DashboardPage({
     .from("policies")
     .select("brokerage_amt, product_lines(code, name)")
     .eq("org_id", orgId)
-    .eq("fiscal_year", "FY 2026-27");
+    .eq("fiscal_year", fyFor(0));
   if (scopeBU) prodQ = prodQ.eq("business_unit_id", scopeBU.id);
   const { data: prodRows } = await prodQ;
   const prodMap = new Map<string, number>();
@@ -177,13 +177,9 @@ export default async function DashboardPage({
 
   // Aria highlights — grounded "what changed & why"
   const insights: Insight[] = [];
-  if (["owner", "cfo", "finance"].includes(role) && !scopeBU) {
-    const { count } = await supabase.from("dept_cost_sheets").select("department", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "hod_approved");
-    if (count) insights.push({ tone: "warn", icon: "🧾", text: `${count} department cost${count === 1 ? "" : "s"} waiting for CFO approval`, href: "/department-costs" });
-  }
-  if (["owner", "cfo", "ceo", "finance"].includes(role) && !scopeBU) {
-    const late = await countLate(supabase, orgId);
-    if (late) insights.push({ tone: "warn", icon: "⏰", text: `${late} department cost${late === 1 ? " is" : "s are"} past the due date`, href: "/department-costs" });
+  if (!scopeBU || bhLocked) {
+    for (const t of await loadTasks(supabase, { orgId, role, userId: user!.id }))
+      insights.push({ tone: t.urgent ? "warn" : "info", icon: t.urgent ? "⏰" : "📥", text: t.title, href: t.href });
   }
   if (revenue > 0) {
     if (isCompanyView && best) {

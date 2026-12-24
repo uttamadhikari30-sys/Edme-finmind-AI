@@ -2,8 +2,10 @@
 
 import { useEffect } from "react";
 import type { AopDetail } from "@/lib/aop-details";
+import Money from "@/components/ui/money";
+import { formatCurrencyLakhs } from "@/lib/currency";
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 const CAT_LABEL: Record<string, string> = {
   hiring: "Hiring / people",
   direct: "Direct cost",
@@ -47,7 +49,7 @@ export default function AopVerticalDetail({
         {/* Header */}
         <div className="flex items-start gap-3 px-5 py-4 border-b border-[var(--border)]">
           <div className="min-w-0">
-            <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">AOP drill-down · Edme Platform MIS</div>
+            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">AOP drill-down · Edme Platform MIS</div>
             <h3 className="text-[17px] font-extrabold text-navy leading-tight truncate">{title}</h3>
             {subtitle && <div className="text-[11px] text-ink-muted">{subtitle}</div>}
           </div>
@@ -71,11 +73,11 @@ export default function AopVerticalDetail({
               <table className="w-full text-[12.5px]">
                 <tbody>
                   <PLRow label="Committed Brokerage" value={L(detail.brokerage)} tone="green" bold />
-                  <PLRow label="less: BH / own cost" value={`(${L(detail.ownCost)})`} indent />
+                  <PLRow label="less: BH / own cost" value={<>({L(detail.ownCost)})</>} indent />
                   <PLRow label="CM1 (Contribution Margin)" value={L(detail.cm1)} subtotal />
-                  <PLRow label="less: Mid Office Cost" value={`(${L(detail.midOffice)})`} indent />
+                  <PLRow label="less: Mid Office Cost" value={<>({L(detail.midOffice)})</>} indent />
                   <PLRow label="CM2 (Contribution Margin)" value={L(detail.cm2)} subtotal />
-                  <PLRow label="less: Support Expenses" value={`(${L(detail.support)})`} indent />
+                  <PLRow label="less: Support Expenses" value={<>({L(detail.support)})</>} indent />
                   <PLRow label="Operating Profit" value={L(detail.profit)} tone={detail.profit >= 0 ? "navy" : "red"} bold total />
                   <tr className="border-t border-[var(--border-2)]">
                     <td className="px-4 py-2 text-ink-muted">Operating margin</td>
@@ -85,7 +87,7 @@ export default function AopVerticalDetail({
                   </tr>
                 </tbody>
               </table>
-              <div className="px-4 py-2 border-t border-[var(--border)] text-[10px] text-ink-subtle">
+              <div className="px-4 py-2 border-t border-[var(--border)] text-[11px] text-ink-subtle">
                 {detail.clientCount} client lines · planned premium {L(detail.premiumTotal)}
               </div>
             </div>
@@ -102,12 +104,12 @@ export default function AopVerticalDetail({
           {/* Customer Details */}
           <div className="rounded-xl border border-[var(--border)] overflow-hidden">
             <div className="px-4 py-2.5 bg-bg-alt/50 border-b border-[var(--border)] text-[12.5px] font-bold text-navy flex items-center gap-2">
-              👥 Customer Details <span className="text-[10px] font-semibold text-ink-subtle">({detail.customers.length} lines)</span>
+              👥 Customer Details <span className="text-[11px] font-semibold text-ink-subtle">({detail.customers.length} lines)</span>
             </div>
             <div className="overflow-x-auto max-h-[320px] overflow-y-auto">
               <table className="w-full text-[12px]">
                 <thead className="sticky top-0 bg-card">
-                  <tr className="text-ink-subtle text-[10px] uppercase tracking-wider border-b border-[var(--border-2)]">
+                  <tr className="text-ink-subtle text-[11px] uppercase tracking-wider border-b border-[var(--border-2)]">
                     <th className="text-left py-2 px-4 font-bold">Client</th>
                     <th className="text-left py-2 px-3 font-bold">Product</th>
                     <th className="text-left py-2 px-3 font-bold">Basis</th>
@@ -128,7 +130,7 @@ export default function AopVerticalDetail({
                       <td className="py-2 px-3 text-right font-mono text-ink-subtle">{L(c.premium)}</td>
                       <td className="py-2 px-3 text-right font-mono">{c.brokPct}%</td>
                       <td className="py-2 px-3 text-right font-mono">
-                        {c.conversionPct}%{!c.counts && <span className="ml-1 text-[9px] text-edred font-bold" title="Below 60% — excluded from committed brokerage">✕</span>}
+                        {c.conversionPct}%{!c.counts && <span className="ml-1 text-[11px] text-edred font-bold" title="Below 60% — excluded from committed brokerage">✕</span>}
                       </td>
                       <td className="py-2 px-4 text-right font-mono font-semibold text-edgreen">{L(c.brokerage)}</td>
                     </tr>
@@ -144,12 +146,12 @@ export default function AopVerticalDetail({
           {/* Cost Details */}
           <div className="rounded-xl border border-[var(--border)] overflow-hidden">
             <div className="px-4 py-2.5 bg-bg-alt/50 border-b border-[var(--border)] text-[12.5px] font-bold text-navy flex items-center gap-2">
-              💸 Cost Details <span className="text-[10px] font-semibold text-ink-subtle">({detail.costs.length} lines)</span>
+              💸 Cost Details <span className="text-[11px] font-semibold text-ink-subtle">({detail.costs.length} lines)</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-[12px]">
                 <thead>
-                  <tr className="text-ink-subtle text-[10px] uppercase tracking-wider border-b border-[var(--border-2)]">
+                  <tr className="text-ink-subtle text-[11px] uppercase tracking-wider border-b border-[var(--border-2)]">
                     <th className="text-left py-2 px-4 font-bold">Cost line</th>
                     <th className="text-left py-2 px-3 font-bold">Category</th>
                     <th className="text-right py-2 px-3 font-bold">Headcount</th>
@@ -183,7 +185,7 @@ export default function AopVerticalDetail({
             </div>
           </div>
 
-          <p className="text-[10px] text-ink-subtle">
+          <p className="text-[11px] text-ink-subtle">
             Committed brokerage counts renewal lines and new business with conversion ≥ 60%. CM1 = brokerage − BH/own cost; CM2 = CM1 − mid office cost; Operating Profit = CM2 − support expenses. Figures from the vertical&apos;s AOP plan &amp; cost entries.
           </p>
         </div>
@@ -197,7 +199,7 @@ function OVERHEAD(cat: string) {
 }
 
 function PLRow({ label, value, tone, bold, indent, subtotal, total }: {
-  label: string; value: string; tone?: "green" | "navy" | "red"; bold?: boolean; indent?: boolean; subtotal?: boolean; total?: boolean;
+  label: string; value: React.ReactNode; tone?: "green" | "navy" | "red"; bold?: boolean; indent?: boolean; subtotal?: boolean; total?: boolean;
 }) {
   const color = tone === "green" ? "text-edgreen" : tone === "red" ? "text-edred" : tone === "navy" ? "text-navy" : "text-ink";
   return (
@@ -216,12 +218,12 @@ function PLCompositionBar({ brokerage, ownCost, midOffice, support, profit }: { 
   return (
     <div>
       <div className="h-7 w-full rounded-lg overflow-hidden flex bg-bg-alt/60 border border-[var(--border-2)]">
-        <div className="h-full bg-edred/80 flex items-center justify-center" style={{ width: seg(ownCost) }} title={`BH cost ${L(ownCost)}`} />
-        <div className="h-full bg-gold flex items-center justify-center" style={{ width: seg(midOffice) }} title={`Mid office ${L(midOffice)}`} />
-        <div className="h-full bg-edpurple/80 flex items-center justify-center" style={{ width: seg(support) }} title={`Support ${L(support)}`} />
-        {!lossProfit && <div className="h-full bg-edgreen flex items-center justify-center" style={{ width: seg(profit) }} title={`Profit ${L(profit)}`} />}
+        <div className="h-full bg-edred/80 flex items-center justify-center" style={{ width: seg(ownCost) }} title={`BH cost ${formatCurrencyLakhs(ownCost)}`} />
+        <div className="h-full bg-gold flex items-center justify-center" style={{ width: seg(midOffice) }} title={`Mid office ${formatCurrencyLakhs(midOffice)}`} />
+        <div className="h-full bg-edpurple/80 flex items-center justify-center" style={{ width: seg(support) }} title={`Support ${formatCurrencyLakhs(support)}`} />
+        {!lossProfit && <div className="h-full bg-edgreen flex items-center justify-center" style={{ width: seg(profit) }} title={`Profit ${formatCurrencyLakhs(profit)}`} />}
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[10.5px]">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[11px]">
         <Legend color="bg-edred/80" label="BH cost" value={L(ownCost)} />
         <Legend color="bg-gold" label="Mid office" value={L(midOffice)} />
         <Legend color="bg-edpurple/80" label="Support" value={L(support)} />
@@ -230,7 +232,7 @@ function PLCompositionBar({ brokerage, ownCost, midOffice, support, profit }: { 
     </div>
   );
 }
-function Legend({ color, label, value }: { color: string; label: string; value: string }) {
+function Legend({ color, label, value }: { color: string; label: string; value: React.ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-ink-muted">
       <span className={`w-2.5 h-2.5 rounded-sm ${color}`} /> {label} <b className="font-mono text-ink">{value}</b>

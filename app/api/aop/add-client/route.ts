@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
+import { ownVertical } from "@/lib/own-vertical";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,13 +38,7 @@ export async function POST(req: NextRequest) {
 
   let buId = body.business_unit_id ?? null;
   if (role === "bh") {
-    const { data: myBu } = await supabase
-      .from("business_units")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    buId = (myBu as any)?.id ?? null;
+    buId = (await ownVertical(supabase, orgId, user.id))?.id ?? null;
     if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
   } else if (!["owner", "cfo", "ceo"].includes(role)) {
     return NextResponse.json({ error: "Not allowed." }, { status: 403 });

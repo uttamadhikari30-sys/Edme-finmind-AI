@@ -186,7 +186,7 @@ export default function AllocationRulesClient({
       {/* Purpose tab toggle */}
       <Card>
         <CardBody className="py-4 flex items-center gap-3 flex-wrap">
-          <span className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
+          <span className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
             Rule Book
           </span>
           {(["mis", "aop"] as Purpose[]).map((p) => {
@@ -306,7 +306,7 @@ export default function AllocationRulesClient({
               {(form.method === "percent" || form.method === "direct") && (
                 <div>
                   <div className="flex items-center mb-1.5">
-                    <label className="text-[10px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
+                    <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
                       Weights per Vertical {form.method === "percent" ? "(must total 100%)" : "(pick exactly one)"}
                     </label>
                     {form.method === "percent" && (
@@ -322,8 +322,8 @@ export default function AllocationRulesClient({
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
                     {bus.map((b) => (
                       <div key={b.id} className="rounded-lg border border-[var(--border)] p-2 bg-bg-alt">
-                        <div className="text-[10px] font-bold text-navy">{b.code}</div>
-                        <div className="text-[10.5px] text-ink-subtle truncate" title={b.name}>{b.name}</div>
+                        <div className="text-[11px] font-bold text-navy">{b.code}</div>
+                        <div className="text-[11px] text-ink-subtle truncate" title={b.name}>{b.name}</div>
                         <input
                           type="number"
                           min={0}
@@ -462,7 +462,7 @@ const inpCls = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] p
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="text-[10px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
+      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );

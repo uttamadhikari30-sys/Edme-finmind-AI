@@ -1,5 +1,7 @@
 "use client";
 
+import { istDate } from "@/lib/dept-costs/timeline";
+
 /**
  * Lightweight export utilities — work without external libs by generating
  * Excel/CSV/PDF from any HTML table element. No npm packages required.
@@ -52,7 +54,7 @@ export function exportTableToCSV(reportName: string, table: HTMLTableElement | n
         .join(",")
     )
     .join("\n");
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = istDate();
   downloadBlob(csv, `${reportName}-${stamp}.csv`, "text/csv;charset=utf-8");
 }
 
@@ -68,7 +70,8 @@ export function exportTableToExcel(reportName: string, table: HTMLTableElement |
       (r) =>
         `<Row>${r
           .map((cell) => {
-            const num = cell.replace(/[₹$£,\sLCrM]/g, "");
+            // Only a bare number becomes a number. "₹12.50 L" or "8.2%" keeps its unit as text.
+            const num = cell.replace(/,/g, "").replace("−", "-");
             const isNum = num !== "" && !isNaN(Number(num)) && /^-?\d/.test(num);
             const type = isNum ? "Number" : "String";
             const value = isNum ? Number(num) : cell.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -85,11 +88,11 @@ export function exportTableToExcel(reportName: string, table: HTMLTableElement |
  xmlns:x="urn:schemas-microsoft-com:office:excel"
  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
  xmlns:html="http://www.w3.org/TR/REC-html40">
- <Worksheet ss:Name="${reportName.slice(0, 30)}">
+ <Worksheet ss:Name="${reportName.replace(/[\\/?*:[\]]/g, " ").slice(0, 30).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")}">
   <Table>${xmlRows}</Table>
  </Worksheet>
 </Workbook>`;
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = istDate();
   downloadBlob(xml, `${reportName}-${stamp}.xls`, "application/vnd.ms-excel");
 }
 

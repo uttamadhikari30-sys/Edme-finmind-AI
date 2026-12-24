@@ -4,11 +4,14 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import BoardPackClient, { type DeckData } from "@/components/aop/board-pack-client";
 import { computeFinancials, DEFAULT_OPENING, OPENING_KEYS, type Opening } from "@/lib/aop-financials";
+import { fyFor } from "@/lib/dept-costs/model";
+import { committedBrokerage } from "@/lib/aop/economics";
+import { loadPlanLines } from "@/lib/aop/plan-lines";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_FY = "FY 2027-28";
-const BASIS_FY = "FY 2026-27";
+const PLAN_FY = fyFor(1);
+const BASIS_FY = fyFor(0);
 const CONV = 60;
 
 const SCN_MULT: Record<string, { mult: number; label: string }> = {
@@ -44,10 +47,10 @@ export default async function BoardPackPage({
   if (role === "bh") redirect("/dashboard");
   const orgId = member.org_id;
 
-  const [{ data: bus }, { data: plan }, { data: costs }, { data: basisPol }, { data: ver }, { data: ob }] =
+  const [{ data: bus }, plan, { data: costs }, { data: basisPol }, { data: ver }, { data: ob }] =
     await Promise.all([
       supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("is_active", true).order("code"),
-      supabase.from("aop_plan_lines").select("business_unit_id, planned_premium, brokerage_pct, conversion_pct, basis").eq("org_id", orgId).eq("fiscal_year", PLAN_FY),
+      loadPlanLines(supabase, orgId, PLAN_FY),
       supabase.from("aop_cost_lines").select("business_unit_id, category, amount").eq("org_id", orgId).eq("fiscal_year", PLAN_FY),
       supabase.from("policies").select("business_unit_id, brokerage_amt").eq("org_id", orgId).eq("fiscal_year", BASIS_FY),
       supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", PLAN_FY).maybeSingle(),
@@ -56,8 +59,7 @@ export default async function BoardPackPage({
 
   const brok = new Map<string, number>();
   (plan ?? []).forEach((p: any) => {
-    const counts = p.basis === "renewal" || Number(p.conversion_pct) >= CONV;
-    if (counts) brok.set(p.business_unit_id, (brok.get(p.business_unit_id) ?? 0) + (Number(p.planned_premium) * Number(p.brokerage_pct)) / 100);
+    brok.set(p.business_unit_id, (brok.get(p.business_unit_id) ?? 0) + committedBrokerage(p));
   });
   const bhC = new Map<string, number>(), ovh = new Map<string, number>();
   (costs ?? []).forEach((c: any) => {

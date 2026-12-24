@@ -6,6 +6,7 @@ import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 import TierRulesEditor, { type Tier as DbTier } from "@/components/vpb/tier-rules-editor";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
+import Stat from "@/components/ui/stat";
 
 type Vertical = {
   id: string;
@@ -16,9 +17,11 @@ type Vertical = {
   revenue: number;
   expense: number;
   revAOP: number;
+  expAOP: number;
+  fyRevAOP: number;
 };
 
-type Tab = "calculator" | "mom" | "tier-rules" | "fy-projection";
+type Tab = "calculator" | "tier-rules" | "fy-projection";
 
 const VPB_POOL_PCT = 4.2 / 100;
 
@@ -28,12 +31,15 @@ export default function VPBClient({
   orgId,
   tiers,
   canEditTiers,
+  months,
 }: {
   verticals: Vertical[];
   companies?: FilterCompany[];
   orgId: string;
   tiers: DbTier[];
   canEditTiers: boolean;
+  /** Months of the year that have ended. */
+  months: number;
 }) {
   const currency = useCurrency();
   const tableRef = useRef<HTMLDivElement>(null);
@@ -44,28 +50,26 @@ export default function VPBClient({
 
   const activeTiers = (tiers ?? []).filter((t) => t.is_active).sort((a, b) => a.priority - b.priority);
 
-  function tierFor(pct: number) {
-    return (
-      activeTiers.find((t) => pct >= Number(t.min_pct) && pct < Number(t.max_pct)) ??
-      activeTiers[activeTiers.length - 1] ?? {
-        label: "Below Threshold", min_pct: 0, max_pct: 80, vpb_pct: 0, tone: "red",
-      }
-    );
+  // Below the lowest tier nothing is earned. Above the highest, the highest applies.
+  const NONE = { label: "Below threshold", min_pct: 0, max_pct: 0, vpb_pct: 0, tone: "red" } as unknown as DbTier;
+  function tierFor(pct: number): DbTier {
+    const top = [...activeTiers].sort((a, b) => Number(b.min_pct) - Number(a.min_pct));
+    return top.find((t) => pct >= Number(t.min_pct)) ?? NONE;
   }
 
   const calc = verticals.map((v) => {
     const ebitda = v.revenue - v.expense;
-    const ebitdaAOP = v.revAOP * 0.11; // ~11% target EBITDA margin on AOP
+    const ebitdaAOP = v.revAOP - v.expAOP;
     const revPct = v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : 0;
     const ebitdaPct = ebitdaAOP > 0 ? (ebitda / ebitdaAOP) * 100 : 0;
     const avgPct = (revPct + ebitdaPct) / 2;
-    const tier = tierFor(avgPct);
+    const tier = v.revAOP > 0 ? tierFor(avgPct) : NONE;
     const pool = v.revenue * VPB_POOL_PCT;
     const earned = pool * (Number(tier!.vpb_pct) / 100);
     const remaining = pool - earned;
 
     // Compute next tier gap
-    const nextTier = activeTiers.find((t) => Number(t.min_pct) > avgPct);
+    const nextTier = [...activeTiers].sort((a, b) => Number(a.min_pct) - Number(b.min_pct)).find((t) => Number(t.min_pct) > avgPct);
     const gap = nextTier ? Number(nextTier.min_pct) - avgPct : 0;
 
     return {
@@ -103,19 +107,19 @@ export default function VPBClient({
 
       {/* 3 KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <KpiTile
-          label={`Earned (current period)`}
+        <Stat
+          label={`Earned to date`}
           value={formatCurrencyLakhs(totalEarned, currency)}
           sub={totalPool > 0 ? `${((totalEarned / totalPool) * 100).toFixed(0)}% of pool` : "—"}
           tone="green"
         />
-        <KpiTile
+        <Stat
           label="Above AOP"
           value={`${aboveAOP}/${verticals.length}`}
           sub="Verticals qualifying"
           tone="purple"
         />
-        <KpiTile
+        <Stat
           label="Needs Attention"
           value={`${needsAttention} BHs`}
           sub={`${needsAttention === 0 ? "All above threshold" : "0% VPB — below threshold"}`}
@@ -126,10 +130,9 @@ export default function VPBClient({
       {/* Tabs */}
       <div className="flex gap-2 p-1 rounded-xl bg-bg-alt border border-[var(--border)] overflow-x-auto">
         {([
-          { id: "calculator", label: "📊 Calculator" },
-          { id: "mom", label: "📅 Month-on-Month" },
-          { id: "tier-rules", label: "🏆 Tier Rules" },
-          { id: "fy-projection", label: "📈 FY Projection" },
+          { id: "calculator", label: "Calculator" },
+          { id: "tier-rules", label: "Tier rules" },
+          { id: "fy-projection", label: "Full year projection" },
         ] as { id: Tab; label: string }[]).map((t) => (
           <button
             key={t.id}
@@ -147,7 +150,7 @@ export default function VPBClient({
       {tab === "calculator" && (
         <Card>
           <CardHeader
-            title="🏆 Business Heads · Current Period"
+            title="Business Heads, year to date"
             tag={{ label: `Pool = ${(VPB_POOL_PCT * 100).toFixed(1)}% of Revenue`, tone: "purple" }}
             right={<ExportButtons reportName="VPB Calculator" containerRef={tableRef} />}
           />
@@ -184,12 +187,12 @@ export default function VPBClient({
                       <tr key={c.id}>
                         <td>
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-navy text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0">
+                            <div className="w-7 h-7 rounded-full bg-navy text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0">
                               {initials}
                             </div>
                             <div>
                               <div className="font-semibold text-navy text-[12px]">{c.headName}</div>
-                              <div className="text-[9.5px] text-ink-subtle">{c.code}</div>
+                              <div className="text-[11px] text-ink-subtle">{c.code}</div>
                             </div>
                           </div>
                         </td>
@@ -223,7 +226,7 @@ export default function VPBClient({
                         <td className="r font-mono">{formatCurrencyLakhs(c.pool, currency)}</td>
                         <td className="r font-mono font-bold text-gold">{formatCurrencyLakhs(c.earned, currency)}</td>
                         <td className="r font-mono text-ink-muted">{formatCurrencyLakhs(c.remaining, currency)}</td>
-                        <td className="text-[10.5px] text-ink-muted">
+                        <td className="text-[11px] text-ink-muted">
                           {c.nextTier && c.revAOP > 0
                             ? `Need avg ≥${Number(c.nextTier.min_pct)}% for ${c.nextTier.label} — gap: ${c.gap.toFixed(1)}pp`
                             : "—"}
@@ -232,7 +235,7 @@ export default function VPBClient({
                     );
                   })}
                   <tr className="bg-navy-50/60 border-t-2 border-navy/30 font-bold">
-                    <td colSpan={10} className="text-right uppercase text-[11px] text-navy">YTD Total</td>
+                    <td colSpan={10} className="text-right uppercase text-[11px] text-navy">Total to date</td>
                     <td className="r font-mono text-navy">{formatCurrencyLakhs(totalPool, currency)}</td>
                     <td className="r font-mono text-gold">{formatCurrencyLakhs(totalEarned, currency)}</td>
                     <td colSpan={2}></td>
@@ -244,32 +247,37 @@ export default function VPBClient({
         </Card>
       )}
 
-      {tab === "mom" && (
-        <Card>
-          <CardHeader title="Month-on-Month VPB Tracker" />
-          <CardBody>
-            <p className="text-[13px] text-ink-muted">
-              See <a href="/mom" className="text-navy font-semibold hover:underline">Month-on-Month P&L</a>{" "}
-              for the full monthly VPB tracker by company. This tab will show per-Business-Head monthly VPB once
-              monthly business-unit data is decomposed.
-            </p>
-          </CardBody>
-        </Card>
-      )}
-
       {tab === "tier-rules" && (
         <TierRulesEditor orgId={orgId} tiers={tiers} canEdit={canEditTiers} />
       )}
 
       {tab === "fy-projection" && (
         <Card>
-          <CardHeader title="📈 FY Projection" tag={{ label: "Year-end estimate", tone: "navy" }} />
-          <CardBody>
-            <p className="text-[13px] text-ink-muted">
-              Year-end VPB earnings projection per Business Head, using their current run-rate. Wires to{" "}
-              <a href="/le-forecast" className="text-navy font-semibold hover:underline">LE & Forecast</a>{" "}
-              data once the BH-level forecast is broken out.
-            </p>
+          <CardHeader title="If the year continues at today's pace" tag={{ label: `${months} of 12 months`, tone: "navy" }} />
+          <CardBody className="p-0">
+            <div className="overflow-x-auto">
+              <table className="fm-table">
+                <thead>
+                  <tr><th>Business Head</th><th className="r">Revenue, full year</th><th className="r">AOP, full year</th><th className="r">Reaches</th><th>Tier today</th><th className="r">Variable pay, full year</th></tr>
+                </thead>
+                <tbody>
+                  {calc.map((c) => {
+                    const fy = months ? (c.revenue / months) * 12 : 0;
+                    return (
+                      <tr key={c.id}>
+                        <td className="font-semibold">{c.headName}</td>
+                        <td className="r font-mono">{formatCurrencyLakhs(fy, currency)}</td>
+                        <td className="r font-mono text-ink-subtle">{c.fyRevAOP > 0 ? formatCurrencyLakhs(c.fyRevAOP, currency) : "—"}</td>
+                        <td className="r font-mono">{c.fyRevAOP > 0 ? `${((fy / c.fyRevAOP) * 100).toFixed(0)}%` : "—"}</td>
+                        <td>{c.revAOP > 0 ? c.tier.label : "No AOP"}</td>
+                        <td className="r font-mono font-bold text-gold">{formatCurrencyLakhs(months ? (c.earned / months) * 12 : 0, currency)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="px-5 py-3 text-[11px] text-ink-subtle">Average month so far times 12, at the tier each head is in today.</p>
           </CardBody>
         </Card>
       )}
@@ -277,37 +285,3 @@ export default function VPBClient({
   );
 }
 
-function KpiTile({
-  label,
-  value,
-  sub,
-  tone,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  tone: "navy" | "green" | "red" | "gold" | "purple";
-}) {
-  return (
-    <div className="bg-card rounded-[14px] p-6 border border-[var(--border)] shadow-soft relative overflow-hidden text-center">
-      <div className={`kpi-accent ${tone}`} />
-      <div className="text-[11px] font-bold uppercase tracking-[1px] text-ink-subtle mb-3">{label}</div>
-      <div
-        className={`font-mono text-[36px] font-bold leading-none ${
-          tone === "green"
-            ? "text-edgreen"
-            : tone === "red"
-            ? "text-edred"
-            : tone === "purple"
-            ? "text-edpurple"
-            : tone === "gold"
-            ? "text-gold"
-            : "text-navy"
-        }`}
-      >
-        {value}
-      </div>
-      {sub && <div className="mt-3 text-[11.5px] text-ink-subtle">{sub}</div>}
-    </div>
-  );
-}

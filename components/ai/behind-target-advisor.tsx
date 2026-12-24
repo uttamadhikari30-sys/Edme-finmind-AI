@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import Money from "@/components/ui/money";
 
 /* ============================================================================
  * Behind-target strategy advisor
@@ -11,27 +12,21 @@ import AIInsightsCard from "@/components/ai/ai-insights-card";
  * computed run-rate recovery plan on top.
  * ========================================================================== */
 
-export type AdvisorVertical = { code: string; name: string; revenue: number; revAOP: number };
+export type AdvisorVertical = { code: string; name: string; revenue: number; revAOP: number; fyAOP: number };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(1)} L`;
+const L = (v: number | string) => <Money v={v} />;
 const Cr = (v: number) => `₹${(v / 1e7).toFixed(2)} Cr`;
 const money = (v: number) => (Math.abs(v) >= 1e7 ? Cr(v) : L(v));
-
-// FY (Apr–Mar) months elapsed / remaining from today.
-function fyMonths(): { elapsed: number; left: number } {
-  const m = new Date().getMonth(); // 0=Jan
-  const fyMonth = (m - 3 + 12) % 12; // Apr=0
-  const elapsed = fyMonth + 1;
-  return { elapsed, left: Math.max(1, 12 - elapsed) };
-}
 
 export default function BehindTargetAdvisor({
   verticals,
   period,
+  monthsElapsed,
   scoped,
 }: {
   verticals: AdvisorVertical[];
   period: string;
+  monthsElapsed: number;
   scoped: boolean;
 }) {
   const behind = useMemo(() => {
@@ -53,7 +48,7 @@ export default function BehindTargetAdvisor({
     return (
       <div className="fm-glass rounded-[16px] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[var(--border-2)] bg-gradient-to-r from-edgreen-50/50 to-transparent flex items-center gap-2.5">
-          <span className="font-serif text-[15.5px] font-bold text-navy flex-1">🎯 Behind-target strategy advisor</span>
+          <span className="font-serif text-[15.5px] font-bold text-navy flex-1">Behind-target advisor</span>
           <span className="pill pill-green">On track</span>
         </div>
         <div className="p-5 text-[12.5px] text-ink-muted">
@@ -63,17 +58,17 @@ export default function BehindTargetAdvisor({
     );
   }
 
-  const { elapsed, left } = fyMonths();
+  const elapsed = Math.max(1, monthsElapsed), left = Math.max(1, 12 - monthsElapsed);
   const currentMonthly = focus.revenue / elapsed;
-  const neededMonthly = focus.gap / left; // extra per month to close the gap
-  const requiredRunRate = focus.revAOP / 12; // flat monthly target
-  const upliftPct = currentMonthly > 0 ? (neededMonthly / currentMonthly) * 100 : 0;
+  const neededMonthly = Math.max(0, focus.fyAOP - focus.revenue) / left; // to finish the year on AOP
+  const upliftPct = currentMonthly > 0 ? (neededMonthly / currentMonthly - 1) * 100 : 0;
+  const extra = Math.max(0, neededMonthly - currentMonthly);
 
   return (
     <div className="space-y-3">
       <div className="fm-glass rounded-[16px] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[var(--border-2)] bg-gradient-to-r from-edred-50/50 to-transparent flex items-center gap-2.5 flex-wrap">
-          <span className="font-serif text-[15.5px] font-bold text-navy flex-1">🎯 Behind-target strategy advisor</span>
+          <span className="font-serif text-[15.5px] font-bold text-navy flex-1">Behind-target advisor</span>
           <span className="pill pill-red">{behind.length} behind target</span>
           <span className="pill pill-green">{onTrackCount} on track</span>
         </div>
@@ -108,25 +103,25 @@ export default function BehindTargetAdvisor({
               className="absolute inset-y-0 left-0 bg-gradient-to-r from-edred to-[#ff6b78] flex items-center"
               style={{ width: `${Math.min(100, focus.ach * 100)}%` }}
             >
-              <span className="text-[10px] font-mono font-bold text-white pl-2 truncate">Actual {money(focus.revenue)}</span>
+              <span className="text-[11px] font-mono font-bold text-white pl-2 truncate">Actual {money(focus.revenue)}</span>
             </div>
             <div className="absolute inset-y-0 right-2 flex items-center">
-              <span className="text-[10px] font-mono font-bold text-navy">Target {money(focus.revAOP)}</span>
+              <span className="text-[11px] font-mono font-bold text-navy">Target {money(focus.revAOP)}</span>
             </div>
           </div>
 
           {/* Recovery metrics */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-            <Metric label="Gap to target" value={money(focus.gap)} tone="red" sub={`${Math.round((1 - focus.ach) * 100)}% behind`} />
+            <Metric label="Gap to date" value={money(focus.gap)} tone="red" sub={`${Math.round((1 - focus.ach) * 100)}% behind`} />
             <Metric label="Months left in FY" value={`${left}`} tone="navy" sub={`${elapsed} elapsed`} />
             <Metric label="Current run-rate" value={`${money(currentMonthly)}/mo`} tone="navy" sub="actual to date" />
-            <Metric label="Run-rate needed" value={`${money(requiredRunRate + neededMonthly)}/mo`} tone="gold" sub={`+${upliftPct.toFixed(0)}% uplift`} />
+            <Metric label="Run-rate needed" value={`${money(neededMonthly)}/mo`} tone="gold" sub={`${upliftPct >= 0 ? "+" : ""}${upliftPct.toFixed(0)}% on today's pace`} />
           </div>
 
           <div className="mt-3 text-[12px] text-ink-muted bg-navy/[0.04] rounded-lg px-3 py-2.5 leading-relaxed">
-            To hit the AOP target, {focus.name} must add <b className="text-edred">{money(focus.gap)}</b> over the remaining{" "}
-            <b>{left} months</b> — about <b className="text-navy">{money(neededMonthly)}/month</b> above the flat target run-rate,
-            a <b className="text-gold">{upliftPct.toFixed(0)}%</b> lift on the current pace. The AI plan below turns that into concrete moves.
+            {focus.name} is <b className="text-edred">{money(focus.gap)}</b> behind its AOP for {period}. To finish the year on its AOP of{" "}
+            <b className="text-navy">{money(focus.fyAOP)}</b> it needs <b className="text-navy">{money(neededMonthly)}</b> a month for the remaining <b>{left} months</b>,
+            against <b>{money(currentMonthly)}</b> a month so far. The plan below turns that into concrete moves.
           </div>
         </div>
       </div>
@@ -135,7 +130,7 @@ export default function BehindTargetAdvisor({
       <AIInsightsCard
         page="behind-target"
         density="wide"
-        title="🤖 AI strategy to hit the target"
+        title="How to reach the target"
         context={{
           org: "Edme Insurance Brokers Limited",
           vertical: focus.name,
@@ -146,7 +141,8 @@ export default function BehindTargetAdvisor({
           gap_lakh: +(focus.gap / 1e5).toFixed(1),
           achievement_pct: Math.round(focus.ach * 100),
           months_left_in_fy: left,
-          needed_extra_per_month_lakh: +(neededMonthly / 1e5).toFixed(1),
+          full_year_target_lakh: +(focus.fyAOP / 1e5).toFixed(1),
+          needed_extra_per_month_lakh: +(extra / 1e5).toFixed(1),
           current_run_rate_per_month_lakh: +(currentMonthly / 1e5).toFixed(1),
           note: "Business owner is BEHIND their AOP revenue target. Give a concrete, numbers-grounded recovery strategy to close the gap before year-end: pull-forward renewals, convert pipeline above the 60% conversion threshold, cross-sell top accounts, win-back lapsed clients, and protect the base. Quote the gap and the per-month uplift.",
         }}
@@ -155,13 +151,13 @@ export default function BehindTargetAdvisor({
   );
 }
 
-function Metric({ label, value, sub, tone }: { label: string; value: string; sub: string; tone: "navy" | "red" | "gold" }) {
+function Metric({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub: React.ReactNode; tone: "navy" | "red" | "gold" }) {
   const c = { navy: "text-navy", red: "text-edred", gold: "text-gold" }[tone];
   return (
     <div className="rounded-xl border border-[var(--border)] p-3">
-      <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
       <div className={`font-mono text-[18px] font-extrabold leading-tight mt-0.5 ${c}`}>{value}</div>
-      <div className="text-[10px] text-ink-subtle mt-0.5">{sub}</div>
+      <div className="text-[11px] text-ink-subtle mt-0.5">{sub}</div>
     </div>
   );
 }

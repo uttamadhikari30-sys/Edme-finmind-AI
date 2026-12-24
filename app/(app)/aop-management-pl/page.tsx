@@ -5,11 +5,12 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import AopHeadPLClient from "@/components/pl/aop-head-pl-client";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_FY = "FY 2027-28";
-const BASIS_FY = "FY 2026-27";
+const PLAN_FY = fyFor(1);
+const BASIS_FY = fyFor(0);
 
 export default async function AopManagementPLPage() {
   await requireUser();
@@ -66,7 +67,7 @@ export default async function AopManagementPLPage() {
     <>
       <PageHeader
         title="AOP P&L — Management"
-        subtitle={`${PLAN_FY} operating plan · contribution-margin head structure · basis ${BASIS_FY} actual`}
+        subtitle={`${PLAN_FY} management estimate, modelled on ${BASIS_FY}. For the plans the verticals submitted, see Board Review`}
       />
       <AopHeadPLClient
         planFy={PLAN_FY}

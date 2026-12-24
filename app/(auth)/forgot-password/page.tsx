@@ -48,7 +48,7 @@ export default function ForgotPasswordPage() {
       {!done ? (
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle">Email</label>
+            <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">Email</label>
             <input
               type="email"
               value={email}

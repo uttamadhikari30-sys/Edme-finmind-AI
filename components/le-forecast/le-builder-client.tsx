@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Money from "@/components/ui/money";
+import { formatCurrencyLakhs } from "@/lib/currency";
 
 export type LeMonth = {
   label: string;
@@ -11,7 +13,7 @@ export type LeMonth = {
 };
 export type LeEntry = { premium: number; brokerage_pct: number; conversion_pct: number; pipeline: number };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 
 function leRevenue(e: LeEntry) {
   return ((e.premium + (e.pipeline * e.conversion_pct) / 100) * e.brokerage_pct) / 100;
@@ -76,7 +78,7 @@ export default function LeBuilderClient({
     });
     const data = await res.json();
     setSaving(false);
-    setMsg(res.ok ? `✓ Saved — future LE revenue ${L(data.le_future_revenue)}` : `⚠ ${data.error}`);
+    setMsg(res.ok ? `✓ Saved — future LE revenue ${formatCurrencyLakhs(Number(data.le_future_revenue))}` : `⚠ ${data.error}`);
   }
 
   const numInp = "w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
@@ -187,12 +189,12 @@ export default function LeBuilderClient({
   );
 }
 
-function Metric({ label, value, tone }: { label: string; value: string; tone: "navy" | "green" | "gold" | "red" }) {
+function Metric({ label, value, tone }: { label: string; value: React.ReactNode; tone: "navy" | "green" | "gold" | "red" }) {
   const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
   return (
     <Card>
       <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
         <div className={`font-mono text-[19px] font-bold mt-0.5 ${color}`}>{value}</div>
       </CardBody>
     </Card>

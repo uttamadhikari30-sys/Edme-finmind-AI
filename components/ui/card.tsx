@@ -14,7 +14,7 @@ export function CardHeader({
   right,
 }: {
   title: string;
-  tag?: { label: string; tone?: "navy" | "green" | "red" | "gold" | "purple" };
+  tag?: { label: React.ReactNode; tone?: "navy" | "green" | "red" | "gold" | "purple" };
   right?: React.ReactNode;
 }) {
   const toneCls = {

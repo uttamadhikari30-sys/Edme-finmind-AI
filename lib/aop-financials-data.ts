@@ -1,7 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_OPENING, OPENING_KEYS, type Opening, type AopInputs } from "@/lib/aop-financials";
+import { fyFor } from "@/lib/dept-costs/model";
+import { committedBrokerage } from "@/lib/aop/economics";
+import { loadPlanLines } from "@/lib/aop/plan-lines";
 
-export const PLAN_FY = "FY 2027-28";
+export const PLAN_FY = fyFor(1);
 const CONV = 60;
 export { DEFAULT_OPENING };
 
@@ -29,15 +32,8 @@ export async function loadAopFinancials(): Promise<AopFinancialsData | null> {
   const isBH = role === "bh";
   const canEdit = ["owner", "cfo", "ceo", "finance"].includes(role);
 
-  const { data: plan } = await supabase
-    .from("aop_plan_lines")
-    .select("planned_premium, brokerage_pct, conversion_pct, basis")
-    .eq("org_id", orgId)
-    .eq("fiscal_year", PLAN_FY);
-  const revenue = (plan ?? []).reduce((s: number, p: any) => {
-    const counts = p.basis === "renewal" || Number(p.conversion_pct) >= CONV;
-    return counts ? s + (Number(p.planned_premium) * Number(p.brokerage_pct)) / 100 : s;
-  }, 0);
+  const plan = await loadPlanLines(supabase, orgId, PLAN_FY);
+  const revenue = plan.reduce((s, p) => s + committedBrokerage(p), 0);
 
   const { data: costs } = await supabase
     .from("aop_cost_lines").select("category, amount").eq("org_id", orgId).eq("fiscal_year", PLAN_FY);

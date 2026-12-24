@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
 
-  if (role === "bh") {
+  if (!["owner", "cfo", "ceo", "finance"].includes(role)) {
     return NextResponse.json({ error: "Only Finance can freeze overhead." }, { status: 403 });
   }
 

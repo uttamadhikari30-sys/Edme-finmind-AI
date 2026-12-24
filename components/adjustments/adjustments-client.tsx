@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
+import Stat from "@/components/ui/stat";
+import Link from "next/link";
 
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
 type Period = { id: string; period_label: string; status: string };
@@ -52,12 +54,11 @@ export default function AdjustmentsClient({
   const router = useRouter();
   const supabase = createClient();
   const currency = useCurrency();
-  const [tab, setTab] = useState<"revenue" | "cost">("revenue");
+  const [tab, setTab] = useState<"revenue" | "cost" | "all">("all");
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const today = new Date().toISOString().slice(0, 10);
   const defaultPeriod = periods.find((p) => p.status !== "closed")?.id ?? periods[0]?.id ?? "";
 
   const [form, setForm] = useState({
@@ -72,9 +73,9 @@ export default function AdjustmentsClient({
   });
 
   // Sync form type with active tab
-  function setActiveTab(t: "revenue" | "cost") {
+  function setActiveTab(t: "revenue" | "cost" | "all") {
     setTab(t);
-    setForm({ ...form, adjustment_type: t });
+    if (t !== "all") setForm({ ...form, adjustment_type: t, account_id: "" });
   }
 
   async function save(e: React.FormEvent) {
@@ -105,7 +106,7 @@ export default function AdjustmentsClient({
       period_id: defaultPeriod,
       account_id: "",
       business_unit_id: "",
-      adjustment_type: tab,
+      adjustment_type: tab === "all" ? "revenue" : tab,
       description: "",
       reason: "",
       amount: 0,
@@ -115,12 +116,13 @@ export default function AdjustmentsClient({
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this adjustment entry? This affects all downstream reports.")) return;
-    await supabase.from("adjustment_entries").delete().eq("id", id);
+    if (!confirm("Delete this adjustment?")) return;
+    const { data, error } = await supabase.from("adjustment_entries").delete().eq("id", id).select("id");
+    if (error || !data?.length) return setErr(error?.message ?? "Not deleted. Your role may not be allowed to.");
     router.refresh();
   }
 
-  const filtered = adjustments.filter((a) => a.adjustment_type === tab);
+  const filtered = tab === "all" ? adjustments : adjustments.filter((a) => a.adjustment_type === tab);
 
   // KPIs
   const revTotal = adjustments
@@ -133,9 +135,9 @@ export default function AdjustmentsClient({
 
   // Account list filtered by tab
   const filteredAccounts =
-    tab === "revenue"
-      ? accounts.filter((a) => a.account_type === "revenue")
-      : accounts.filter((a) => a.account_type === "expense");
+    form.adjustment_type === "revenue" ? accounts.filter((a) => a.account_type === "revenue")
+      : form.adjustment_type === "cost" ? accounts.filter((a) => a.account_type === "expense")
+        : accounts;
 
   return (
     <div className="space-y-4">
@@ -146,27 +148,26 @@ export default function AdjustmentsClient({
           <div className="text-[12px] text-ink-muted flex-1">
             <span className="font-semibold text-edpurple">Restricted</span> — only Finance, CFO and
             Owner can view and post adjustments. You&apos;re currently logged in as{" "}
-            <span className="pill pill-navy">{role}</span>. All adjustments are auto-applied to P&L,
-            MIS reports and the dashboard.
+            <span className="pill pill-navy">{role}</span>. This is a working list and does not change the reports by itself. When an adjustment is agreed,{" "}
+            <Link href="/journal-entries/new" className="font-semibold text-navy underline underline-offset-2">post it as a journal entry</Link>.
           </div>
         </CardBody>
       </Card>
 
       {/* KPI tiles */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        <Tile label="Revenue Adjustments" value={formatCurrencyLakhs(revTotal, currency)} tone={revTotal >= 0 ? "green" : "red"} emoji="📈" />
-        <Tile label="Cost Adjustments" value={formatCurrencyLakhs(costTotal, currency)} tone="red" emoji="📉" />
-        <Tile
-          label="Net P&L Impact"
+        <Stat label="Revenue Adjustments" value={formatCurrencyLakhs(revTotal, currency)} tone={revTotal >= 0 ? "green" : "red"} />
+        <Stat label="Cost Adjustments" value={formatCurrencyLakhs(costTotal, currency)} tone="red" />
+        <Stat
+          label="Net effect if posted"
           value={formatCurrencyLakhs(netImpact, currency)}
           tone={netImpact >= 0 ? "green" : "red"}
-          emoji="⚖️"
         />
       </div>
 
       {/* Tabs */}
       <div className="flex gap-2 p-1 rounded-lg bg-bg-alt border border-[var(--border)]">
-        {(["revenue", "cost"] as const).map((t) => (
+        {(["all", "revenue", "cost"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setActiveTab(t)}
@@ -174,20 +175,20 @@ export default function AdjustmentsClient({
               tab === t ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
             }`}
           >
-            {t === "revenue" ? "📈 Revenue Adjustments" : "📉 Cost Adjustments"}
+            {t === "all" ? "All" : t === "revenue" ? "Revenue" : "Cost"}
           </button>
         ))}
       </div>
 
       <Card>
         <CardHeader
-          title={`${tab === "revenue" ? "📈 Revenue" : "📉 Cost"} Adjustments`}
-          tag={{ label: `${filtered.length} entries`, tone: tab === "revenue" ? "green" : "red" }}
+          title={tab === "all" ? "All adjustments" : tab === "revenue" ? "Revenue adjustments" : "Cost adjustments"}
+          tag={{ label: `${filtered.length} entries`, tone: "navy" }}
           right={
             <button
               onClick={() => setShowForm((v) => !v)}
               className={`px-3 py-1.5 rounded-lg text-white text-xs font-semibold ${
-                tab === "revenue" ? "bg-edgreen hover:brightness-110" : "bg-edred hover:bg-edred-600"
+                "bg-navy hover:bg-navy-800"
               }`}
             >
               {showForm ? "Cancel" : "+ New Adjustment"}
@@ -223,7 +224,7 @@ export default function AdjustmentsClient({
                 </select>
               </Field>
               <Field label="Adjustment Type">
-                <select value={form.adjustment_type} onChange={(e) => setForm({ ...form, adjustment_type: e.target.value as any })} className={inp}>
+                <select value={form.adjustment_type} onChange={(e) => setForm({ ...form, adjustment_type: e.target.value as any, account_id: "" })} className={inp}>
                   <option value="revenue">Revenue</option>
                   <option value="cost">Cost</option>
                   <option value="accrual">Accrual</option>
@@ -251,10 +252,10 @@ export default function AdjustmentsClient({
                   type="submit"
                   disabled={busy}
                   className={`px-4 py-2 rounded-lg text-white font-semibold text-sm shadow-soft ${
-                    tab === "revenue" ? "bg-edgreen hover:brightness-110" : "bg-edred hover:bg-edred-600"
+                    "bg-navy hover:bg-navy-800"
                   } disabled:opacity-60`}
                 >
-                  {busy ? "Posting…" : "Post Adjustment"}
+                  {busy ? "Saving…" : "Save adjustment"}
                 </button>
                 {err && (
                   <span className="text-[11.5px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
@@ -268,7 +269,7 @@ export default function AdjustmentsClient({
         <CardBody className="p-0">
           {filtered.length === 0 ? (
             <div className="px-5 py-8 text-center text-sm text-ink-subtle">
-              No {tab} adjustments yet. Click <b>+ New Adjustment</b> to post one.
+              No adjustments here yet. Click <b>+ New Adjustment</b> to add one.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -303,7 +304,7 @@ export default function AdjustmentsClient({
                           {a.business_units?.code ? (
                             <span className="pill pill-navy">{a.business_units.code}</span>
                           ) : (
-                            <span className="text-ink-subtle text-[10.5px]">Co.</span>
+                            <span className="text-ink-subtle text-[11px]">Co.</span>
                           )}
                         </td>
                         <td>
@@ -340,7 +341,7 @@ export default function AdjustmentsClient({
         </CardBody>
       </Card>
 
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
+      <div className="text-[11px] text-ink-subtle italic px-2">
         Adjustments are kept separate from regular journal entries in the audit trail but flow through to
         all P&L / MIS / Dashboard / LE reports via the <code>v_posted_with_adjustments</code> view. Use
         them for accruals, prepayments, write-backs, and year-end corrections that fall outside the
@@ -356,43 +357,9 @@ const inp =
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? "md:col-span-3" : ""}>
-      <label className="text-[10px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
+      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );
 }
 
-function Tile({
-  label,
-  value,
-  tone,
-  emoji,
-}: {
-  label: string;
-  value: string;
-  tone: "navy" | "green" | "red" | "gold" | "purple";
-  emoji?: string;
-}) {
-  return (
-    <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden">
-      <div className={`kpi-accent ${tone}`} />
-      {emoji && (
-        <div className="absolute right-3 bottom-3 text-[44px] opacity-[0.07] pointer-events-none leading-none select-none">
-          {emoji}
-        </div>
-      )}
-      <div className="text-[10px] font-bold uppercase tracking-[1px] text-ink-subtle mb-2">{label}</div>
-      <div
-        className={`font-mono text-[22px] font-bold leading-none ${
-          tone === "green" ? "text-edgreen"
-          : tone === "red" ? "text-edred"
-          : tone === "gold" ? "text-gold"
-          : tone === "purple" ? "text-edpurple"
-          : "text-navy"
-        }`}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}

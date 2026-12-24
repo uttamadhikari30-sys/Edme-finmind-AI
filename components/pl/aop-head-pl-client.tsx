@@ -94,7 +94,7 @@ export default function AopHeadPLClient({
         {kpis.map((k) => (
           <Card key={k.label}>
             <CardBody className="py-3 px-4">
-              <div className="text-[10px] uppercase tracking-[1.5px] text-ink-subtle font-bold">{k.label}</div>
+              <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold">{k.label}</div>
               <div className="font-mono text-[20px] font-bold text-navy mt-1">
                 {k.pct != null ? `${k.pct.toFixed(1)}%` : formatCurrencyLakhs(k.value ?? 0, currency)}
               </div>
@@ -125,7 +125,7 @@ export default function AopHeadPLClient({
         </Card>
       </div>
 
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
+      <div className="text-[11px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}. The AOP management P&amp;L phases the {planFy} plan into Edme&apos;s
         contribution-margin head structure, against {basisFy} actual and AOP. Pick a vertical to see its slice of the
         plan. The statutory{" "}

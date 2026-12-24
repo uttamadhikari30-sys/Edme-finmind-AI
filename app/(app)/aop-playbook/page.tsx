@@ -5,11 +5,12 @@ import PageHeader from "@/components/ui/page-header";
 import AopPlaybookClient, { type PlaybookRow } from "@/components/aop/aop-playbook-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { AOP_CONV_THRESHOLD } from "@/lib/aop/economics";
+import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_FY = "FY 2027-28";
-const BASIS_FY = "FY 2026-27";
+const PLAN_FY = fyFor(1);
+const BASIS_FY = fyFor(0);
 
 // The scenario playbook is a Finance / CFO tool only.
 const PLAYBOOK_ROLES = ["owner", "cfo", "finance"];
@@ -107,7 +108,7 @@ export default async function AopPlaybookPage() {
         <AIInsightsCard
           page="aop-playbook"
           density="wide"
-          title="🤖 FINMIND AOP Advisor"
+          title="FINMIND AOP Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             plan_fy: PLAN_FY,

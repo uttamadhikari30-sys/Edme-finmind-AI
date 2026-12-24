@@ -91,7 +91,7 @@ export default function AuditTrail({ rows }: { rows: AuditRow[] }) {
       <CardHeader
         title="Audit Trail"
         tag={{ label: `${rows.length} events`, tone: "navy" }}
-        right={<span className="text-[10.5px] text-ink-subtle">Append-only · admin-visible</span>}
+        right={<span className="text-[11px] text-ink-subtle">Append-only · admin-visible</span>}
       />
       <CardBody>
         {/* Controls */}
@@ -116,7 +116,7 @@ export default function AuditTrail({ rows }: { rows: AuditRow[] }) {
           <div className="overflow-x-auto">
             <table className="w-full text-[12px] border-collapse">
               <thead>
-                <tr className="text-[10px] uppercase tracking-wider text-ink-subtle text-left border-b border-[var(--border)]">
+                <tr className="text-[11px] uppercase tracking-wider text-ink-subtle text-left border-b border-[var(--border)]">
                   <th className="py-2 pr-3 font-bold">When</th>
                   <th className="py-2 pr-3 font-bold">Who</th>
                   <th className="py-2 pr-3 font-bold">Action</th>
@@ -137,17 +137,17 @@ export default function AuditTrail({ rows }: { rows: AuditRow[] }) {
                       >
                         <td className="py-2 pr-3 whitespace-nowrap">
                           <div className="font-semibold text-ink">{mounted ? relTime(r.created_at) : fmtAbs(r.created_at)}</div>
-                          <div className="text-[10px] text-ink-subtle">{fmtAbs(r.created_at)}</div>
+                          <div className="text-[11px] text-ink-subtle">{fmtAbs(r.created_at)}</div>
                         </td>
                         <td className="py-2 pr-3">
                           <div className="font-semibold text-ink">{r.actor_name || r.actor_email || "—"}</div>
-                          <div className="text-[10px] text-ink-subtle">
+                          <div className="text-[11px] text-ink-subtle">
                             {r.actor_email && r.actor_name ? r.actor_email : ""}
                             {r.actor_role ? <span className="ml-1 uppercase">· {r.actor_role}</span> : ""}
                           </div>
                         </td>
                         <td className="py-2 pr-3">
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded text-white whitespace-nowrap" style={{ background: g.color }}>
+                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded text-white whitespace-nowrap" style={{ background: g.color }}>
                             {r.action}
                           </span>
                         </td>

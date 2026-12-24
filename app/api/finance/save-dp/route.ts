@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
-  if (role === "bh") return NextResponse.json({ error: "Debtors & Payables are managed by Finance." }, { status: 403 });
+  if (!["owner", "cfo", "finance"].includes(role)) return NextResponse.json({ error: "Debtors & Payables are managed by Finance." }, { status: 403 });
 
   const body = (await req.json()) as { op?: string; item?: any };
   const op = body.op ?? "save";
@@ -29,8 +29,8 @@ export async function POST(req: NextRequest) {
 
   if (op === "delete") {
     if (!it.id) return NextResponse.json({ error: "id required" }, { status: 400 });
-    const { error } = await supabase.from("debtor_payable").delete().eq("org_id", orgId).eq("id", it.id);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const { data: gone, error } = await supabase.from("debtor_payable").delete().eq("org_id", orgId).eq("id", it.id).select("id");
+    if (error || !gone?.length) return NextResponse.json({ error: error?.message ?? "Nothing was deleted." }, { status: 409 });
     await logAudit(supabase, {
       orgId, user, role,
       action: "dp.delete",
@@ -61,8 +61,8 @@ export async function POST(req: NextRequest) {
   if (!row.party) return NextResponse.json({ error: "Party name required" }, { status: 400 });
 
   if (it.id) {
-    const { error } = await supabase.from("debtor_payable").update(row).eq("org_id", orgId).eq("id", it.id);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const { data: saved, error } = await supabase.from("debtor_payable").update(row).eq("org_id", orgId).eq("id", it.id).select("id");
+    if (error || !saved?.length) return NextResponse.json({ error: error?.message ?? "Nothing was saved." }, { status: 409 });
     await logAudit(supabase, {
       orgId, user, role,
       action: "dp.update",

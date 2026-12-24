@@ -152,7 +152,7 @@ function ReportTile({
         >
           {loading ? "Generating…" : `⚡ Generate ${format}`}
         </button>
-        <span className="text-[10.5px] text-ink-subtle">~ {format === "PPTX" ? "5" : format === "PDF" ? "3" : "2"} sec</span>
+        <span className="text-[11px] text-ink-subtle">~ {format === "PPTX" ? "5" : format === "PDF" ? "3" : "2"} sec</span>
       </div>
     </div>
   );

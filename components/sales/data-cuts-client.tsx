@@ -230,7 +230,7 @@ function Seg({ value, onChange, options }: { value: string; onChange: (v: string
 function Select({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="block mb-1 text-[10.5px] font-semibold text-ink-subtle">{label}</span>
+      <span className="block mb-1 text-[11px] font-semibold text-ink-subtle">{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[180px] rounded-lg border border-[var(--border)] bg-card px-2.5 py-1.5 text-[12px] font-semibold text-ink">{children}</select>
     </label>
   );

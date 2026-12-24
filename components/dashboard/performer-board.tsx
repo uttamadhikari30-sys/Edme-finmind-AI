@@ -1,4 +1,5 @@
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Money from "@/components/ui/money";
 
 export type ScoreRow = {
   bu_id: string;
@@ -13,7 +14,7 @@ export type ScoreRow = {
   rev_attainment_pct: number | string;
 };
 
-const L = (v: number | string) => `₹${(Number(v) / 1e5).toFixed(1)}L`;
+const L = (v: number | string) => <Money v={v} />;
 
 function Row({ r, rank, tone }: { r: ScoreRow; rank: number; tone: "top" | "bottom" }) {
   const pct = Number(r.rev_attainment_pct);
@@ -29,7 +30,7 @@ function Row({ r, rank, tone }: { r: ScoreRow; rank: number; tone: "top" | "bott
       </span>
       <div className="flex-1 min-w-0">
         <div className="text-[12.5px] font-semibold text-ink truncate">{r.bu_name}</div>
-        <div className="text-[10.5px] text-ink-subtle">
+        <div className="text-[11px] text-ink-subtle">
           Rev {L(r.actual_revenue)} · Profit {L(r.actual_profit)}
         </div>
       </div>

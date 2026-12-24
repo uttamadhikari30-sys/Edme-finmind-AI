@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export type PolicyRow = {
   id: string;
@@ -20,7 +21,7 @@ export type PolicyRow = {
   renewal_probability: number; // 0-100
 };
 
-const TODAY = new Date("2026-12-09T00:00:00Z");
+const TODAY = new Date(istDate() + "T00:00:00Z");
 
 function daysTo(dateStr: string | null): number {
   if (!dateStr) return 99999;
@@ -135,7 +136,7 @@ export default function RenewalRadarClient({ policies, isBH }: { policies: Polic
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-4 mt-3 text-[10.5px] text-ink-subtle">
+          <div className="flex items-center gap-4 mt-3 text-[11px] text-ink-subtle">
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-navy/80 inline-block" /> Brokerage up for renewal</span>
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-edred/70 inline-block" /> Revenue at risk</span>
             <span className="ml-auto">Right columns: brokerage · at-risk · # policies</span>
@@ -219,7 +220,7 @@ export default function RenewalRadarClient({ policies, isBH }: { policies: Polic
         </CardBody>
       </Card>
 
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
+      <div className="text-[11px] text-ink-subtle italic px-2">
         Revenue at risk = brokerage × (1 − renewal probability). Renewal probability is a per-policy score; High &lt; 55%, Medium 55–74%, Low ≥ 75%.
         Figures are in {currency.code}. Demo policy book — replace with your live policy register before go-live.
       </div>
@@ -235,7 +236,7 @@ function Kpi({ label, value, sub, tone }: { label: string; value: string; sub: s
       <CardBody className="py-4">
         <div className="flex items-center gap-2 mb-1">
           <span className={`w-1.5 h-4 rounded ${bar}`} />
-          <span className="text-[10.5px] uppercase tracking-wider text-ink-subtle font-semibold">{label}</span>
+          <span className="text-[11px] uppercase tracking-wider text-ink-subtle font-semibold">{label}</span>
         </div>
         <div className={`text-[24px] font-bold ${txt} font-mono leading-tight`}>{value}</div>
         <div className="text-[11px] text-ink-subtle mt-0.5">{sub}</div>

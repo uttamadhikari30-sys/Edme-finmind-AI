@@ -7,13 +7,18 @@ import FreezeControl from "@/components/aop/freeze-control";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import AopBoardTable from "@/components/aop/aop-board-table";
 import { fetchAopDetails } from "@/lib/aop-details";
+import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
+import { fyFor } from "@/lib/dept-costs/model";
+import { committedBrokerage } from "@/lib/aop/economics";
+import { loadPlanLines } from "@/lib/aop/plan-lines";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_FY = "FY 2027-28";
-const BASIS_FY = "FY 2026-27";
+const PLAN_FY = fyFor(1);
+const BASIS_FY = fyFor(0);
 const CONV_THRESHOLD = 60;
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 
 export default async function AopBoardPage() {
   await requireUser();
@@ -41,11 +46,7 @@ export default async function AopBoardPage() {
     .eq("is_active", true)
     .order("code");
 
-  const { data: plan } = await supabase
-    .from("aop_plan_lines")
-    .select("business_unit_id, planned_premium, brokerage_pct, conversion_pct, basis")
-    .eq("org_id", orgId)
-    .eq("fiscal_year", PLAN_FY);
+  const plan = await loadPlanLines(supabase, orgId, PLAN_FY);
 
   const { data: costs } = await supabase
     .from("aop_cost_lines")
@@ -71,9 +72,7 @@ export default async function AopBoardPage() {
 
   const brok = new Map<string, number>();
   (plan ?? []).forEach((p: any) => {
-    const counts = p.basis === "renewal" || Number(p.conversion_pct) >= CONV_THRESHOLD;
-    if (!counts) return;
-    brok.set(p.business_unit_id, (brok.get(p.business_unit_id) ?? 0) + (Number(p.planned_premium) * Number(p.brokerage_pct)) / 100);
+    brok.set(p.business_unit_id, (brok.get(p.business_unit_id) ?? 0) + committedBrokerage(p));
   });
   // BH cost = hiring + direct; overhead = mid-office + back-office (Finance)
   const people = new Map<string, number>();
@@ -138,7 +137,7 @@ export default async function AopBoardPage() {
         <AIInsightsCard
           page="budget-aop"
           density="wide"
-          title="🤖 FINMIND Board Advisor"
+          title="FINMIND Board Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             plan_fy: PLAN_FY,
@@ -156,14 +155,3 @@ export default async function AopBoardPage() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone: "navy" | "green" | "gold" | "red" }) {
-  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[22px] font-bold mt-0.5 ${color}`}>{value}</div>
-      </CardBody>
-    </Card>
-  );
-}

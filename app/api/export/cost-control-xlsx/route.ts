@@ -7,6 +7,7 @@ import { costControlMatrix, COST_CATS } from "@/lib/pl/cost-control";
 import { buildCostControlWorkbook } from "@/lib/pl/cost-control-workbook";
 import type { Dataset } from "@/lib/pl/head-data";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,7 +72,7 @@ export async function GET(req: NextRequest) {
 
   const wb = buildCostControlWorkbook({ datasetLabel, companyName, cats, logo });
   const buf = await wb.xlsx.writeBuffer();
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = istDate();
   return new NextResponse(buf, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

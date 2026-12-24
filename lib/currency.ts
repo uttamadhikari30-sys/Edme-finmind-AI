@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 export type Currency = {
   code: string;
   symbol: string;
   rate: number;
+  /** The unit chosen in the header. Comes with the currency from useCurrency(). */
+  unit?: Unit;
 };
 
 export type Unit = "actual" | "lakhs" | "crores" | "millions";
@@ -39,60 +41,66 @@ const UNIT_DECIMALS: Record<Unit, number> = {
   millions: 1,
 };
 
-export function getCurrencyFromStorage(): Currency {
-  if (typeof window === "undefined") return CURRENCIES.INR!;
-  const code = localStorage.getItem("fm_currency") ?? "INR";
-  return CURRENCIES[code] ?? CURRENCIES.INR!;
+/* One choice of currency and unit for the whole app. Every screen starts from
+ * the server's default and picks up the saved choice once it is running, so the
+ * page the server sent and the page the browser builds always agree. */
+type View = Currency & { unit: Unit };
+const START: View = { ...CURRENCIES.INR!, unit: "lakhs" };
+let view: View = START;
+let loaded = false;
+const listeners = new Set<() => void>();
+
+function readSaved() {
+  try {
+    const cur = CURRENCIES[localStorage.getItem("fm_currency") ?? ""] ?? CURRENCIES.INR!;
+    const u = localStorage.getItem("fm_unit") as Unit;
+    view = { ...cur, unit: u in UNIT_DIVISOR ? u : "lakhs" };
+  } catch {
+    /* storage is blocked: keep the default */
+  }
+}
+function subscribe(cb: () => void) {
+  if (!loaded) {
+    loaded = true;
+    readSaved();
+    // Another tab changed it.
+    window.addEventListener("storage", (e) => {
+      if (e.key === "fm_currency" || e.key === "fm_unit") { readSaved(); listeners.forEach((f) => f()); }
+    });
+  }
+  listeners.add(cb);
+  return () => void listeners.delete(cb);
 }
 
-export function getUnitFromStorage(): Unit {
-  if (typeof window === "undefined") return "lakhs";
-  const u = localStorage.getItem("fm_unit") as Unit | null;
-  return u ?? "lakhs";
+/** Change the currency or the unit everywhere, and remember it. */
+export function setView(next: { code?: string; unit?: Unit }) {
+  const cur = CURRENCIES[next.code ?? view.code] ?? CURRENCIES.INR!;
+  view = { ...cur, unit: next.unit ?? view.unit };
+  try {
+    localStorage.setItem("fm_currency", view.code);
+    localStorage.setItem("fm_unit", view.unit);
+  } catch {}
+  listeners.forEach((f) => f());
 }
 
-/** Hook: live currency, re-renders on currency OR unit changes (so callers re-format). */
-export function useCurrency(): Currency {
-  const [cur, setCur] = useState<Currency>(CURRENCIES.INR!);
-  useEffect(() => {
-    setCur(getCurrencyFromStorage());
-    const onCur = (e: Event) => setCur(CURRENCIES[(e as CustomEvent<string>).detail] ?? CURRENCIES.INR!);
-    const onUnit = () => setCur((c) => ({ ...c })); // force re-render
-    window.addEventListener("fm-currency-change", onCur);
-    window.addEventListener("fm-unit-change", onUnit);
-    return () => {
-      window.removeEventListener("fm-currency-change", onCur);
-      window.removeEventListener("fm-unit-change", onUnit);
-    };
-  }, []);
-  return cur;
+/** Hook: the chosen currency and unit. Re-renders when either changes. */
+export function useCurrency(): View {
+  return useSyncExternalStore(subscribe, () => view, () => START);
 }
 
-/** Hook: live unit (Actual/Lakhs/Crores/Millions). */
+/** Hook: the chosen unit (Actual / Lakhs / Crores / Millions). */
 export function useUnit(): Unit {
-  const [unit, setUnit] = useState<Unit>("lakhs");
-  useEffect(() => {
-    setUnit(getUnitFromStorage());
-    const onChange = (e: Event) => setUnit(((e as CustomEvent<string>).detail as Unit) ?? "lakhs");
-    window.addEventListener("fm-unit-change", onChange);
-    return () => window.removeEventListener("fm-unit-change", onChange);
-  }, []);
-  return unit;
+  return useCurrency().unit;
 }
 
-/** Format an INR value in the selected currency + selected unit. Reads unit from localStorage. */
-export function formatCurrencyLakhs(inrValue: number, currency: Currency = CURRENCIES.INR!): string {
-  if (inrValue == null || isNaN(inrValue)) return "—";
-  const unit = getUnitFromStorage();
-  const converted = inrValue * currency.rate;
-  const divisor = UNIT_DIVISOR[unit];
-  const suffix = UNIT_SUFFIX[unit];
-  const decimals = UNIT_DECIMALS[unit];
-  const formatted = (converted / divisor).toLocaleString("en-IN", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-  return `${currency.symbol}${formatted}${suffix ? " " + suffix : ""}`;
+/** An amount in rupees, shown in the chosen currency and unit. */
+export function formatCurrencyLakhs(inrValue: number, currency: Currency = view): string {
+  if (inrValue == null || !Number.isFinite(inrValue)) return "—";
+  const unit = currency.unit ?? view.unit;
+  const n = compactLakhs(Math.abs(inrValue), currency);
+  // No minus sign on something that rounds to zero.
+  const sign = inrValue < 0 && /[1-9]/.test(n) ? "-" : "";
+  return `${sign}${currency.symbol}${n}${UNIT_SUFFIX[unit] ? " " + UNIT_SUFFIX[unit] : ""}`;
 }
 
 export function formatCurrency(inrValue: number, currency: Currency = CURRENCIES.INR!): string {
@@ -104,15 +112,10 @@ export function formatCurrency(inrValue: number, currency: Currency = CURRENCIES
   return `${currency.symbol}${converted.toFixed(0)}`;
 }
 
-/** Compact display of value in current unit, NO currency symbol or suffix (for table cells). */
-export function compactLakhs(inrValue: number, currency: Currency = CURRENCIES.INR!): string {
-  if (inrValue == null || isNaN(inrValue)) return "—";
-  const unit = getUnitFromStorage();
-  const converted = inrValue * currency.rate;
-  const divisor = UNIT_DIVISOR[unit];
+/** The same number without symbol or suffix, for table cells. */
+export function compactLakhs(inrValue: number, currency: Currency = view): string {
+  if (inrValue == null || !Number.isFinite(inrValue)) return "—";
+  const unit = currency.unit ?? view.unit;
   const decimals = UNIT_DECIMALS[unit];
-  return (converted / divisor).toLocaleString("en-IN", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  return ((inrValue * currency.rate) / UNIT_DIVISOR[unit]).toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }

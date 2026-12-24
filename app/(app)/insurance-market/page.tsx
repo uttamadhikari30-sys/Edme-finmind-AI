@@ -46,7 +46,7 @@ export default async function InsuranceMarketPage() {
                     <div className="flex items-center mb-1">
                       <span className="text-[12px] font-semibold text-navy">{p.l}</span>
                       <span
-                        className={`ml-auto text-[10.5px] font-bold ${good ? "text-edgreen" : "text-gold"}`}
+                        className={`ml-auto text-[11px] font-bold ${good ? "text-edgreen" : "text-gold"}`}
                       >
                         Edme {p.edme}% vs Mkt {p.mkt}%
                       </span>
@@ -70,7 +70,7 @@ export default async function InsuranceMarketPage() {
                 );
               })}
             </div>
-            <p className="mt-4 text-[10.5px] text-ink-subtle italic">
+            <p className="mt-4 text-[11px] text-ink-subtle italic">
               Composite of: GWP share · client retention · new logo wins · pricing power · book quality.
             </p>
           </CardBody>
@@ -105,7 +105,7 @@ export default async function InsuranceMarketPage() {
         <AIInsightsCard
           page="insurance-market"
           density="wide"
-          title="🤖 FINMIND Market Intelligence"
+          title="FINMIND Market Intelligence"
           context={{
             org: "Edme Insurance Brokers Limited",
             focus: "India & global non-life insurance — growth lines, penetration gap, IRDAI conduct & solvency, reinsurance capacity",

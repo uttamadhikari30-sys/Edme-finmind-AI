@@ -59,7 +59,7 @@ export default function ForcePasswordChangeForm({ userEmail }: { userEmail: stri
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
+            <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
               New password
             </label>
             <div className="relative mt-1.5">
@@ -83,13 +83,13 @@ export default function ForcePasswordChangeForm({ userEmail }: { userEmail: stri
                 {showPwd ? "🙈" : "👁️"}
               </button>
             </div>
-            <div className="mt-1 text-[10.5px] text-ink-subtle">
+            <div className="mt-1 text-[11px] text-ink-subtle">
               Use 8+ characters with a mix of letters, numbers and a symbol.
             </div>
           </div>
 
           <div>
-            <label className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
+            <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
               Confirm password
             </label>
             <input
@@ -120,7 +120,7 @@ export default function ForcePasswordChangeForm({ userEmail }: { userEmail: stri
           </button>
         </form>
 
-        <div className="mt-5 text-[10.5px] text-ink-subtle text-center">
+        <div className="mt-5 text-[11px] text-ink-subtle text-center">
           Welcome to <span className="font-semibold text-navy">FINMIND AI</span> · Edme Insurance Brokers Limited
         </div>
       </div>

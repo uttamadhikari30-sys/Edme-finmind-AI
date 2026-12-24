@@ -1,14 +1,10 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { createContext, Fragment, useContext, useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import OpportunityGeo from "@/components/market/opportunity-geo";
 import type { SegEcon } from "@/lib/sales/geo";
-
-// Company base — FY 2026-27 actual brokerage revenue (₹ Cr). Planning anchor
-// for "where the company goes" if we enter a new market.
-const BASE_BROKERAGE_CR = 28.97; // ≈ ₹2896.5 L YTD actual
-const BASE_PROFIT_CR = 9.89; //   ≈ ₹988.8 L EBITDA
+import Stat from "@/components/ui/stat";
 
 export type Stance = "Conservative" | "Moderate" | "Aggressive";
 
@@ -135,7 +131,15 @@ function segPnl(s: Segment, capturePct: number, costMult: number) {
 
 const MAX_POOL = Math.max(...SEGMENTS.map((s) => s.pool));
 
-export default function MarketOpportunityClient() {
+type Base = { brokerage: number; profit: number; label: string };
+const BaseContext = createContext<Base>({ brokerage: 0, profit: 0, label: "" });
+
+export default function MarketOpportunityClient({ base }: { base: Base }) {
+  return <BaseContext.Provider value={base}><Opportunity /></BaseContext.Provider>;
+}
+
+function Opportunity() {
+  const base = useContext(BaseContext);
   const [scenario, setScenario] = useState<Stance>("Moderate");
   const [idx, setIdx] = useState(0);
   const seg = SEGMENTS[idx];
@@ -161,9 +165,9 @@ export default function MarketOpportunityClient() {
 
   // Company trajectory — where we land if we attack THIS market at this strategy.
   const traj = useMemo(() => {
-    const newBrokerage = BASE_BROKERAGE_CR + calc.brokerage;
-    const newProfit = BASE_PROFIT_CR + calc.profit;
-    const growthPct = (calc.brokerage / BASE_BROKERAGE_CR) * 100;
+    const newBrokerage = base.brokerage + calc.brokerage;
+    const newProfit = base.profit + calc.profit;
+    const growthPct = base.brokerage > 0 ? (calc.brokerage / base.brokerage) * 100 : 0;
     return { newBrokerage, newProfit, growthPct };
   }, [calc]);
 
@@ -180,8 +184,8 @@ export default function MarketOpportunityClient() {
     }
     const profit = brokerage - cost;
     const margin = brokerage > 0 ? (profit / brokerage) * 100 : 0;
-    const combined = BASE_BROKERAGE_CR + brokerage;
-    const multiple = combined / BASE_BROKERAGE_CR;
+    const combined = base.brokerage + brokerage;
+    const multiple = base.brokerage > 0 ? combined / base.brokerage : 1;
     return { pool, whitePool, whiteCount, premium, brokerage, cost, profit, margin, combined, multiple };
   }, [capturePct, sc.costMult]);
 
@@ -220,10 +224,10 @@ export default function MarketOpportunityClient() {
                   style={active ? { background: s.color } : undefined}>
                   <div className="flex items-center justify-between">
                     <span className={`text-[13px] font-bold ${active ? "text-white" : "text-navy"}`}>{k}</span>
-                    <span className={`text-[10px] font-mono font-bold ${active ? "text-white/90" : "text-ink-subtle"}`}>{s.capture}% capture</span>
+                    <span className={`text-[11px] font-mono font-bold ${active ? "text-white/90" : "text-ink-subtle"}`}>{s.capture}% capture</span>
                   </div>
                   <p className={`text-[11px] mt-1.5 leading-snug ${active ? "text-white/90" : "text-ink-muted"}`}>{s.blurb}</p>
-                  <div className={`text-[10px] mt-2 font-semibold ${active ? "text-white/80" : "text-ink-subtle"}`}>
+                  <div className={`text-[11px] mt-2 font-semibold ${active ? "text-white/80" : "text-ink-subtle"}`}>
                     Cost-to-serve ×{s.costMult.toFixed(2)} · scales in ~{s.years} yrs
                   </div>
                 </button>
@@ -241,16 +245,16 @@ export default function MarketOpportunityClient() {
         <CardHeader
           title="Total Market Opportunity — all targets combined"
           tag={{ label: `${scenario} · ${capturePct}%`, tone: scenario === "Aggressive" ? "red" : scenario === "Moderate" ? "green" : "navy" }}
-          right={<span className="text-[10.5px] text-ink-subtle">auto-updates with the capture slider</span>}
+          right={<span className="text-[11px] text-ink-subtle">auto-updates with the capture slider</span>}
         />
         <CardBody>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            <Tile label="Total addressable market" value={CrBig(portfolio.pool)} sub={`${SEGMENTS.length} target markets`} tone="navy" big />
-            <Tile label="Untapped market size" value={CrBig(portfolio.whitePool)} sub={`${portfolio.whiteCount} white-space markets`} tone="gold" big />
-            <Tile label="Premium at this capture" value={CrBig(portfolio.premium)} sub={`${capturePct}% of total pool`} tone="navy" big />
-            <Tile label="Brokerage scope" value={CrBig(portfolio.brokerage)} sub="revenue intermediated" tone="green" big />
-            <Tile label="Cost to serve" value={CrBig(portfolio.cost)} tone="red" big />
-            <Tile label="Profit" value={CrBig(portfolio.profit)} sub={`${portfolio.margin.toFixed(0)}% margin`} tone="gold" big />
+            <Stat label="Total addressable market" value={CrBig(portfolio.pool)} sub={`${SEGMENTS.length} target markets`} tone="navy" big />
+            <Stat label="Untapped market size" value={CrBig(portfolio.whitePool)} sub={`${portfolio.whiteCount} white-space markets`} tone="gold" big />
+            <Stat label="Premium at this capture" value={CrBig(portfolio.premium)} sub={`${capturePct}% of total pool`} tone="navy" big />
+            <Stat label="Brokerage scope" value={CrBig(portfolio.brokerage)} sub="revenue intermediated" tone="green" big />
+            <Stat label="Cost to serve" value={CrBig(portfolio.cost)} tone="red" big />
+            <Stat label="Profit" value={CrBig(portfolio.profit)} sub={`${portfolio.margin.toFixed(0)}% margin`} tone="gold" big />
           </div>
 
           {/* Where the whole company lands */}
@@ -258,20 +262,20 @@ export default function MarketOpportunityClient() {
             <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">Where the company lands if we attack the whole book</div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
               <div>
-                <div className="text-[10px] text-ink-subtle font-semibold">Brokerage today</div>
-                <div className="font-mono text-[16px] font-bold text-ink">{Cr(BASE_BROKERAGE_CR)}</div>
+                <div className="text-[11px] text-ink-subtle font-semibold">Brokerage today</div>
+                <div className="font-mono text-[16px] font-bold text-ink">{Cr(base.brokerage)}</div>
               </div>
               <div className="text-center">
                 <div className="text-[18px]" style={{ color: sc.color }}>→</div>
-                <div className="text-[10px] font-bold" style={{ color: sc.color }}>+{CrBig(portfolio.brokerage)} · {portfolio.multiple.toFixed(1)}×</div>
-                <div className="text-[9.5px] text-ink-subtle">over ~{sc.years} yrs (phased)</div>
+                <div className="text-[11px] font-bold" style={{ color: sc.color }}>+{CrBig(portfolio.brokerage)} · {portfolio.multiple.toFixed(1)}×</div>
+                <div className="text-[11px] text-ink-subtle">over ~{sc.years} yrs (phased)</div>
               </div>
               <div className="text-right">
-                <div className="text-[10px] text-ink-subtle font-semibold">Company brokerage after</div>
+                <div className="text-[11px] text-ink-subtle font-semibold">Company brokerage after</div>
                 <div className="font-mono text-[18px] font-bold text-edgreen">{CrBig(portfolio.combined)}</div>
               </div>
             </div>
-            <Bar base={BASE_BROKERAGE_CR} add={portfolio.brokerage} color={sc.color} />
+            <Bar base={base.brokerage} add={portfolio.brokerage} color={sc.color} />
           </div>
           <p className="text-[11px] text-ink-muted mt-3 leading-snug">
             Theoretical ceiling if every target is pursued at the current <b>{capturePct}%</b> capture — a planning upper bound, not a forecast. Drag the capture slider below (or switch strategy) and this overall P&L recomputes instantly. Realistically you phase into 2–4 markets at a time.
@@ -284,7 +288,7 @@ export default function MarketOpportunityClient() {
         <CardHeader
           title="Opportunity Map — India"
           tag={{ label: `${scenario} · ${capturePct}%`, tone: scenario === "Aggressive" ? "red" : scenario === "Moderate" ? "green" : "navy" }}
-          right={<span className="text-[10.5px] text-ink-subtle">click a state for its opportunity</span>}
+          right={<span className="text-[11px] text-ink-subtle">click a state for its opportunity</span>}
         />
         <CardBody>
           <OpportunityGeo rows={geoRows} scenarioLabel={scenario} sharePct={`${capturePct}%`} />
@@ -311,8 +315,8 @@ export default function MarketOpportunityClient() {
             <div className="lg:col-span-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="text-[15px] font-bold text-navy">{seg.name}</div>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style={{ background: STANCE_COLOR[seg.stance] }}>{seg.stance} fit</span>
-                {seg.white && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-edgreen/15 text-edgreen">Untapped in India</span>}
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style={{ background: STANCE_COLOR[seg.stance] }}>{seg.stance} fit</span>
+                {seg.white && <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-edgreen/15 text-edgreen">Untapped in India</span>}
               </div>
               <p className="text-[12px] text-ink-muted mt-1.5 leading-snug">{seg.scope}</p>
               <div className="mt-3 text-[11.5px] text-ink-muted bg-navy/[0.04] rounded-lg px-3 py-2 leading-snug">
@@ -325,12 +329,12 @@ export default function MarketOpportunityClient() {
                 🎯 How to target this market — go-to-market strategy →
               </button>
               <div className="mt-4">
-                <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-1">Share of pool you capture <span className="text-ink-muted normal-case font-semibold">— drag to auto-pick strategy</span></div>
+                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-1">Share of pool you capture <span className="text-ink-muted normal-case font-semibold">— drag to auto-pick strategy</span></div>
                 <div className="flex items-center gap-3">
                   <input type="range" min={1} max={30} value={capturePct} onChange={(e) => setCapture(Number(e.target.value))} className="flex-1 accent-navy" />
                   <span className="font-mono text-[13px] font-bold text-navy w-12 text-right">{capturePct}%</span>
                 </div>
-                <div className="text-[10.5px] text-ink-subtle mt-1">Addressable premium pool ≈ {Cr(seg.pool)}</div>
+                <div className="text-[11px] text-ink-subtle mt-1">Addressable premium pool ≈ {Cr(seg.pool)}</div>
               </div>
             </div>
 
@@ -338,13 +342,13 @@ export default function MarketOpportunityClient() {
             <div className="lg:col-span-2">
               <div className="flex items-center justify-between mb-2">
                 <div className="text-[12px] font-semibold text-ink-muted">P&amp;L impact — attacking <span className="text-navy font-bold">{seg.name}</span></div>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style={{ background: sc.color }}>{scenario} · {capturePct}%</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style={{ background: sc.color }}>{scenario} · {capturePct}%</span>
               </div>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <Tile label="Premium intermediated" value={Cr(calc.premium)} tone="navy" big />
-                <Tile label="Brokerage revenue" value={Cr(calc.brokerage)} sub={`${seg.brokPct}% of premium`} tone="green" big />
-                <Tile label="Cost to serve" value={Cr(calc.cost)} sub={`${seg.costPct}% ×${sc.costMult.toFixed(2)}`} tone="red" big />
-                <Tile label="Profit" value={Cr(calc.profit)} sub={`${calc.margin.toFixed(0)}% margin`} tone="gold" big />
+                <Stat label="Premium intermediated" value={Cr(calc.premium)} tone="navy" big />
+                <Stat label="Brokerage revenue" value={Cr(calc.brokerage)} sub={`${seg.brokPct}% of premium`} tone="green" big />
+                <Stat label="Cost to serve" value={Cr(calc.cost)} sub={`${seg.costPct}% ×${sc.costMult.toFixed(2)}`} tone="red" big />
+                <Stat label="Profit" value={Cr(calc.profit)} sub={`${calc.margin.toFixed(0)}% margin`} tone="gold" big />
               </div>
 
               {/* Where the company goes */}
@@ -352,20 +356,20 @@ export default function MarketOpportunityClient() {
                 <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">Where the company goes if we attack</div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
                   <div>
-                    <div className="text-[10px] text-ink-subtle font-semibold">Brokerage today</div>
-                    <div className="font-mono text-[16px] font-bold text-ink">{Cr(BASE_BROKERAGE_CR)}</div>
+                    <div className="text-[11px] text-ink-subtle font-semibold">Brokerage today</div>
+                    <div className="font-mono text-[16px] font-bold text-ink">{Cr(base.brokerage)}</div>
                   </div>
                   <div className="text-center">
                     <div className="text-[18px]" style={{ color: sc.color }}>→</div>
-                    <div className="text-[10px] font-bold" style={{ color: sc.color }}>+{Cr(calc.brokerage)} · {traj.growthPct.toFixed(0)}%</div>
-                    <div className="text-[9.5px] text-ink-subtle">over ~{sc.years} yrs</div>
+                    <div className="text-[11px] font-bold" style={{ color: sc.color }}>+{Cr(calc.brokerage)} · {traj.growthPct.toFixed(0)}%</div>
+                    <div className="text-[11px] text-ink-subtle">over ~{sc.years} yrs</div>
                   </div>
                   <div className="text-right">
-                    <div className="text-[10px] text-ink-subtle font-semibold">Brokerage after</div>
+                    <div className="text-[11px] text-ink-subtle font-semibold">Brokerage after</div>
                     <div className="font-mono text-[18px] font-bold text-edgreen">{Cr(traj.newBrokerage)}</div>
                   </div>
                 </div>
-                <Bar base={BASE_BROKERAGE_CR} add={calc.brokerage} color={sc.color} />
+                <Bar base={base.brokerage} add={calc.brokerage} color={sc.color} />
               </div>
 
               <div className="mt-3 rounded-lg border border-edgreen/20 bg-edgreen-50 px-4 py-2.5 text-[12px] text-ink-muted">
@@ -393,7 +397,7 @@ export default function MarketOpportunityClient() {
           <div className="overflow-x-auto">
             <table className="w-full text-[12px] border-collapse">
               <thead>
-                <tr className="text-[9.5px] uppercase tracking-wider text-ink-subtle text-left border-b border-[var(--border)]">
+                <tr className="text-[11px] uppercase tracking-wider text-ink-subtle text-left border-b border-[var(--border)]">
                   <th className="py-2 pr-3 font-bold">Market</th>
                   <th className="py-2 pr-3 font-bold w-[22%]">Addressable pool</th>
                   <th className="py-2 pr-3 font-bold text-right">Premium</th>
@@ -416,7 +420,7 @@ export default function MarketOpportunityClient() {
                           <div className="flex items-center gap-1.5">
                             {s.white && <span className="w-1.5 h-1.5 rounded-full bg-edgreen flex-shrink-0" title="Untapped in India" />}
                             <span className="font-semibold text-navy">{s.name}</span>
-                            {s.white && <span className="text-[8.5px] font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-edgreen/15 text-edgreen">Untapped</span>}
+                            {s.white && <span className="text-[11px] font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-edgreen/15 text-edgreen">Untapped</span>}
                           </div>
                         </td>
                         <td className="py-2 pr-3">
@@ -514,6 +518,7 @@ export default function MarketOpportunityClient() {
 }
 
 function StrategyModal({ segment: s, scenario, capturePct, costMult, years, color, onClose }: { segment: Segment; scenario: Stance; capturePct: number; costMult: number; years: number; color: string; onClose: () => void }) {
+  const base = useContext(BaseContext);
   const st = s.strategy;
   const extra = PLAYBOOK_EXTRA[s.name];
   const pnl = segPnl(s, capturePct, costMult);
@@ -525,8 +530,8 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
     { label: "Claims & underwriting support", amt: pnl.cost * 0.15 },
   ];
   // Where the company lands if we win this market.
-  const newBrokerage = BASE_BROKERAGE_CR + pnl.brokerage;
-  const newProfit = BASE_PROFIT_CR + pnl.profit;
+  const newBrokerage = base.brokerage + pnl.brokerage;
+  const newProfit = base.profit + pnl.profit;
   const costPctOfBrok = pnl.brokerage > 0 ? (pnl.cost / pnl.brokerage) * 100 : 0;
   const profitPctOfBrok = Math.max(0, 100 - costPctOfBrok);
   const rows: { icon: string; label: string; value: string }[] = [
@@ -542,11 +547,11 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
         <div className="px-5 py-4 border-b border-[var(--border)] flex items-start gap-3" style={{ background: "linear-gradient(135deg, rgba(28,54,135,0.06), rgba(0,135,90,0.06))" }}>
           <span className="text-[22px] leading-none">🎯</span>
           <div className="flex-1">
-            <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Go-to-market strategy</div>
+            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Go-to-market strategy</div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-serif text-[18px] font-bold text-navy">{s.name}</h3>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style={{ background: STANCE_COLOR[s.stance] }}>{s.stance} fit</span>
-              {s.white && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-edgreen/15 text-edgreen">Untapped in India</span>}
+              <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style={{ background: STANCE_COLOR[s.stance] }}>{s.stance} fit</span>
+              {s.white && <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-edgreen/15 text-edgreen">Untapped in India</span>}
             </div>
             <div className="text-[11px] text-ink-subtle mt-0.5">Pool ≈ {Cr(s.pool)} · brokerage {s.brokPct}% · cost-to-serve {s.costPct}%</div>
           </div>
@@ -557,7 +562,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
           {/* The big bet */}
           {extra && (
             <div className="rounded-xl p-3.5 text-white" style={{ background: `linear-gradient(135deg, ${color}, ${color}cc)` }}>
-              <div className="text-[9.5px] uppercase tracking-wider font-bold text-white/80">The big bet</div>
+              <div className="text-[11px] uppercase tracking-wider font-bold text-white/80">The big bet</div>
               <div className="text-[14px] font-bold leading-snug mt-0.5">{extra.bigBet}</div>
             </div>
           )}
@@ -566,12 +571,12 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
           <div className="rounded-xl border border-navy/15 bg-card p-3.5">
             <div className="flex items-center justify-between mb-2.5">
               <div className="text-[11px] uppercase tracking-wider font-bold text-navy">Profit &amp; Loss — capturing {capturePct}% of {s.name}</div>
-              <span className="text-[9.5px] text-ink-subtle">{scenario} · ~{years} yr ramp</span>
+              <span className="text-[11px] text-ink-subtle">{scenario} · ~{years} yr ramp</span>
             </div>
             <div className="space-y-1 text-[12px]">
               <PLLine label="Premium intermediated" value={Cr(pnl.premium)} />
               <PLLine label={`Brokerage revenue (${s.brokPct}% of premium)`} value={Cr(pnl.brokerage)} strong tone="green" />
-              <div className="pt-2 mt-1 border-t border-[var(--border-2)] text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">Estimated cost to capture the market</div>
+              <div className="pt-2 mt-1 border-t border-[var(--border-2)] text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Estimated cost to capture the market</div>
               {costSplit.map((c) => (
                 <PLLine key={c.label} label={c.label} value={`(${Cr(c.amt)})`} indent tone="red" />
               ))}
@@ -582,24 +587,24 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
             <div className="mt-3">
               <div className="h-4 w-full rounded overflow-hidden flex bg-[var(--border)]">
                 <div className="h-full bg-edred/80 flex items-center" style={{ width: `${costPctOfBrok}%` }}>
-                  <span className="text-[9px] text-white font-bold pl-1.5 truncate">Cost {Cr(pnl.cost)}</span>
+                  <span className="text-[11px] text-white font-bold pl-1.5 truncate">Cost {Cr(pnl.cost)}</span>
                 </div>
                 <div className="h-full bg-edgreen flex items-center justify-end" style={{ width: `${profitPctOfBrok}%` }}>
-                  <span className="text-[9px] text-white font-bold pr-1.5 truncate">Profit {Cr(pnl.profit)}</span>
+                  <span className="text-[11px] text-white font-bold pr-1.5 truncate">Profit {Cr(pnl.profit)}</span>
                 </div>
               </div>
-              <div className="text-[9.5px] text-ink-subtle mt-1">Of every ₹100 of brokerage, ₹{costPctOfBrok.toFixed(0)} is cost-to-serve and ₹{profitPctOfBrok.toFixed(0)} is profit.</div>
+              <div className="text-[11px] text-ink-subtle mt-1">Of every ₹100 of brokerage, ₹{costPctOfBrok.toFixed(0)} is cost-to-serve and ₹{profitPctOfBrok.toFixed(0)} is profit.</div>
             </div>
           </div>
 
           {/* Where the company lands — revenue & profit jump */}
           <div className="rounded-xl border border-edgreen/25 bg-edgreen-50/40 p-3.5">
-            <div className="text-[10px] uppercase tracking-wider font-bold text-edgreen mb-2.5">📈 Where Edme jumps to if we win this market</div>
+            <div className="text-[11px] uppercase tracking-wider font-bold text-edgreen mb-2.5">📈 Where Edme jumps to if we win this market</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <JumpBar label="Brokerage revenue" today={BASE_BROKERAGE_CR} after={newBrokerage} tone="navy" />
-              <JumpBar label="Operating profit" today={BASE_PROFIT_CR} after={newProfit} tone="gold" />
+              <JumpBar label="Brokerage revenue" today={base.brokerage} after={newBrokerage} tone="navy" />
+              <JumpBar label="Operating profit" today={base.profit} after={newProfit} tone="gold" />
             </div>
-            <p className="text-[10px] text-ink-subtle mt-2.5 leading-snug">From today&apos;s <b>{Cr(BASE_BROKERAGE_CR)}</b> brokerage and <b>{Cr(BASE_PROFIT_CR)}</b> profit (FY 2026-27 actual). This one market alone takes the company to <b className="text-navy">{Cr(newBrokerage)}</b> revenue and <b className="text-gold">{Cr(newProfit)}</b> profit at {capturePct}% capture.</p>
+            <p className="text-[11px] text-ink-subtle mt-2.5 leading-snug">From today&apos;s <b>{Cr(base.brokerage)}</b> brokerage and <b>{Cr(base.profit)}</b> profit ({base.label}). This one market alone takes the company to <b className="text-navy">{Cr(newBrokerage)}</b> revenue and <b className="text-gold">{Cr(newProfit)}</b> profit at {capturePct}% capture.</p>
           </div>
 
           <p className="text-[12.5px] text-ink-muted leading-snug">{s.scope}</p>
@@ -608,13 +613,13 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {extra && (
               <div className="rounded-xl border border-gold/30 bg-gold-50/50 p-3">
-                <div className="text-[10px] uppercase tracking-wider font-bold text-gold flex items-center gap-1.5">⏳ Why now</div>
+                <div className="text-[11px] uppercase tracking-wider font-bold text-gold flex items-center gap-1.5">⏳ Why now</div>
                 <div className="text-[11.5px] text-ink-muted leading-snug mt-1">{extra.whyNow}</div>
               </div>
             )}
             {extra && (
               <div className="rounded-xl border border-edgreen/30 bg-edgreen-50 p-3">
-                <div className="text-[10px] uppercase tracking-wider font-bold text-edgreen flex items-center gap-1.5">🏁 Win condition — 12 months</div>
+                <div className="text-[11px] uppercase tracking-wider font-bold text-edgreen flex items-center gap-1.5">🏁 Win condition — 12 months</div>
                 <div className="text-[11.5px] text-ink-muted leading-snug mt-1">{extra.win}</div>
               </div>
             )}
@@ -622,14 +627,14 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
 
           {/* Unfair advantage (moat) — elevated */}
           <div className="rounded-xl border border-navy/20 bg-navy/[0.04] p-3.5">
-            <div className="text-[10px] uppercase tracking-wider font-bold text-navy flex items-center gap-1.5">⚡ Unfair advantage — how we defend it</div>
+            <div className="text-[11px] uppercase tracking-wider font-bold text-navy flex items-center gap-1.5">⚡ Unfair advantage — how we defend it</div>
             <div className="text-[12.5px] text-ink leading-snug mt-1 font-semibold">{st.moat}</div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {rows.map((r) => (
               <div key={r.label} className="rounded-xl border border-[var(--border)] p-3">
-                <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle flex items-center gap-1.5"><span>{r.icon}</span>{r.label}</div>
+                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle flex items-center gap-1.5"><span>{r.icon}</span>{r.label}</div>
                 <div className="text-[11.5px] text-ink-muted leading-snug mt-1">{r.value}</div>
               </div>
             ))}
@@ -641,7 +646,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
               <ol className="space-y-1.5">
                 {st.moves.map((m, i) => (
                   <li key={i} className="flex gap-2 text-[12px] text-ink-muted leading-snug">
-                    <span className="flex-shrink-0 w-5 h-5 rounded-full bg-navy text-white text-[10px] font-bold flex items-center justify-center">{i + 1}</span>
+                    <span className="flex-shrink-0 w-5 h-5 rounded-full bg-navy text-white text-[11px] font-bold flex items-center justify-center">{i + 1}</span>
                     <span>{m}</span>
                   </li>
                 ))}
@@ -660,7 +665,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
             </div>
           </div>
 
-          <p className="text-[10px] text-ink-subtle leading-snug">
+          <p className="text-[11px] text-ink-subtle leading-snug">
             Strategy is an illustrative planning playbook for a broker-led entry (Design / Run / Service). Addressable pool and economics are estimates, not advice; any product needs insurer/reinsurer capacity and IRDAI approval.
           </p>
         </div>
@@ -711,13 +716,13 @@ function JumpBar({ label, today, after, tone }: { label: string; today: number; 
       </div>
       <div className="h-5 w-full rounded-md overflow-hidden flex bg-[var(--border)]">
         <div className="h-full flex items-center" style={{ width: `${todayW}%`, background: barColor, opacity: 0.4 }}>
-          <span className="text-[9px] text-white font-bold pl-1.5 truncate">today</span>
+          <span className="text-[11px] text-white font-bold pl-1.5 truncate">today</span>
         </div>
         <div className="h-full flex items-center justify-end" style={{ width: `${100 - todayW}%`, background: barColor }}>
-          <span className="text-[9px] text-white font-bold pr-1.5 truncate">+{Cr(jump)}</span>
+          <span className="text-[11px] text-white font-bold pr-1.5 truncate">+{Cr(jump)}</span>
         </div>
       </div>
-      <div className="text-[10px] font-bold mt-0.5" style={{ color: barColor }}>▲ +{jumpPct.toFixed(0)}% {tone === "navy" ? "revenue" : "profit"}</div>
+      <div className="text-[11px] font-bold mt-0.5" style={{ color: barColor }}>▲ +{jumpPct.toFixed(0)}% {tone === "navy" ? "revenue" : "profit"}</div>
     </div>
   );
 }
@@ -726,21 +731,9 @@ function MiniStat({ label, value, tone }: { label: string; value: string; tone: 
   const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
   return (
     <div className="rounded-lg bg-card border border-[var(--border)] px-2.5 py-2">
-      <div className="text-[9px] uppercase tracking-wider font-bold text-ink-subtle leading-tight">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle leading-tight">{label}</div>
       <div className={`font-mono font-bold text-[15px] mt-0.5 ${color}`}>{value}</div>
     </div>
   );
 }
 
-function Tile({ label, value, sub, tone, big }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "red" | "gold"; big?: boolean }) {
-  const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
-  return (
-    <Card>
-      <CardBody className={big ? "py-4" : "py-3"}>
-        <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono font-bold mt-0.5 ${color} ${big ? "text-[26px] lg:text-[30px] leading-tight" : "text-[18px]"}`}>{value}</div>
-        {sub && <div className="text-[9.5px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
-  );
-}

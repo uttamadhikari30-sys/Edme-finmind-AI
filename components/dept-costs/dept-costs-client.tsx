@@ -234,7 +234,7 @@ function Months({ year, department, sheets }: { year: Years["actual"][number]; d
   if (!list.length) return <span className="text-[12px] text-ink-subtle">No month has ended yet</span>;
   return (
     <>
-      <div className="flex gap-1" aria-hidden>{list.map(({ m, s }) => <span key={m} title={`${monthLabel(year.fy, m)}: ${statusOf(s, department).label}`} className={cn("grid h-5 w-8 place-items-center rounded text-[10.5px] font-semibold", tone[s])}>{monthName(m)}</span>)}</div>
+      <div className="flex gap-1" aria-hidden>{list.map(({ m, s }) => <span key={m} title={`${monthLabel(year.fy, m)}: ${statusOf(s, department).label}`} className={cn("grid h-5 w-8 place-items-center rounded text-[11px] font-semibold", tone[s])}>{monthName(m)}</span>)}</div>
       <div className="mt-1 text-[11.5px] text-ink-subtle">{words}</div>
     </>
   );

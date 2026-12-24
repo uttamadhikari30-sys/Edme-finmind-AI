@@ -10,6 +10,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const AOP_CONV_THRESHOLD = 60; // new business counts only at ≥ 60% conversion
 
+/** The label of a mid & support figure typed in Approvals instead of the Cost Planner. */
+export const OVERHEAD_LINE = "Mid & support cost";
+
+type Line = { planned_premium: any; brokerage_pct: any; irdai_pct?: any; conversion_pct: any; basis: any };
+/** Renewals always count; new business only from the threshold up. */
+export const isCommitted = (l: Pick<Line, "basis" | "conversion_pct">) => l.basis === "renewal" || Number(l.conversion_pct) >= AOP_CONV_THRESHOLD;
+/** Brokerage on a plan line, after the IRDAI adjustment to its rate. */
+export const lineBrokerage = (l: Line) => (Number(l.planned_premium) * Number(l.brokerage_pct) * (1 + (Number(l.irdai_pct) || 0) / 100)) / 100;
+/** What a plan line adds to committed brokerage. Every AOP page uses this. */
+export const committedBrokerage = (l: Line) => (isCommitted(l) ? lineBrokerage(l) : 0);
+
 export type Stance = "conservative" | "moderate" | "aggressive";
 
 export function stanceFromGrowth(growthPct: number): Stance {
@@ -53,13 +64,7 @@ export async function computeVerticalEconomics(
     .eq("business_unit_id", buId)
     .eq("fiscal_year", planFy);
 
-  let committedBrokerage = 0;
-  (plan ?? []).forEach((p: any) => {
-    const counts = p.basis === "renewal" || Number(p.conversion_pct) >= AOP_CONV_THRESHOLD;
-    if (!counts) return;
-    const effPct = Number(p.brokerage_pct) * (1 + (Number(p.irdai_pct) || 0) / 100);
-    committedBrokerage += (Number(p.planned_premium) * effPct) / 100;
-  });
+  const committed = (plan ?? []).reduce((t: number, p: any) => t + committedBrokerage(p), 0);
 
   const { data: costs } = await supabase
     .from("aop_cost_lines")
@@ -80,12 +85,12 @@ export async function computeVerticalEconomics(
     .eq("fiscal_year", basisFy);
 
   const lyBrok = (basisPol ?? []).reduce((s: number, p: any) => s + (Number(p.brokerage_amt) || 0), 0);
-  const growthPct = lyBrok > 0 ? ((committedBrokerage - lyBrok) / lyBrok) * 100 : 0;
+  const growthPct = lyBrok > 0 ? ((committed - lyBrok) / lyBrok) * 100 : 0;
 
   return {
-    committedBrokerage,
+    committedBrokerage: committed,
     ownCost,
-    operatingProfit: committedBrokerage - ownCost,
+    operatingProfit: committed - ownCost,
     growthPct,
     stance: stanceFromGrowth(growthPct),
     planLines: (plan ?? []).length,

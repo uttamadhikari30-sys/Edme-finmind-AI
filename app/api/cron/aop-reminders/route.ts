@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cronAllowed } from "@/lib/cron-auth";
 import { sendReminderEmail, individualReminder, consolidatedPendency } from "@/lib/email/aop-reminders";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,12 +20,9 @@ export const dynamic = "force-dynamic";
 
 const SUBMITTED = ["submitted", "finance_updated", "approved"];
 
-// Which leadership roles are CC'd at a given day of the window.
-function ccRolesForDay(day: number): string[] {
-  const roles = new Set<string>(["finance", "cfo", "fc"]); // always copied
-  if (day >= 7) { roles.add("ceo"); roles.add("strategy"); }
-  if (day >= 10) { roles.add("owner"); } // overdue → full leadership
-  return [...roles];
+// Who is copied, by the days left to the due date.
+function ccRolesFor(daysLeft: number): string[] {
+  return ["finance", "cfo", "fc", ...(daysLeft <= 3 ? ["ceo", "strategy"] : []), ...(daysLeft <= 0 ? ["owner"] : [])];
 }
 const LEADERSHIP_ROLES = ["owner", "finance", "cfo", "ceo", "fc", "strategy"];
 
@@ -43,7 +41,7 @@ export async function GET(req: NextRequest) {
   }
 
   const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
+  const todayStr = istDate(today);
 
   const { data: cycles } = await supabase.from("aop_cycles").select("*").eq("active", true);
   if (!cycles || !cycles.length) {
@@ -55,11 +53,9 @@ export async function GET(req: NextRequest) {
   for (const cyc of cycles as any[]) {
     const orgId = cyc.org_id as string;
     const fy = cyc.fiscal_year as string;
-    const opens = new Date(cyc.opens_on + "T00:00:00Z");
-    const due = new Date(cyc.due_on + "T00:00:00Z");
-    const dayMs = 86400000;
-    const daysPending = Math.max(0, Math.floor((today.getTime() - opens.getTime()) / dayMs));
-    const daysLeft = Math.ceil((due.getTime() - today.getTime()) / dayMs);
+    const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+    const daysPending = Math.max(0, days(cyc.opens_on, todayStr));
+    const daysLeft = days(todayStr, cyc.due_on);
     const overdue = daysLeft < 0;
 
     // Once-a-day dedupe per org.
@@ -70,7 +66,7 @@ export async function GET(req: NextRequest) {
         .eq("org_id", orgId)
         .eq("fiscal_year", fy)
         .eq("kind", "consolidated")
-        .gte("created_at", todayStr + "T00:00:00Z")
+        .gte("created_at", todayStr + "T00:00:00+05:30")
         .limit(1);
       if (already && already.length) {
         summary.push({ org_id: orgId, fy, skipped: "already ran today" });
@@ -79,12 +75,17 @@ export async function GET(req: NextRequest) {
     }
 
     // Verticals + submission status + members (service role bypasses RLS).
-    const [{ data: bus }, { data: subs }, { data: members }, authList] = await Promise.all([
+    const [busQ, subsQ, membersQ, authList] = await Promise.all([
       supabase.from("business_units").select("id, code, name, manager_user_id, reporting_manager_user_id").eq("org_id", orgId).eq("is_active", true),
       supabase.from("aop_submissions").select("business_unit_id, status").eq("org_id", orgId).eq("fiscal_year", fy),
       supabase.from("org_members").select("user_id, role, full_name").eq("org_id", orgId),
       supabase.auth.admin.listUsers({ page: 1, perPage: 1000 }),
     ]);
+
+    // Never chase people on half the facts: if anything could not be read, stop.
+    const failed = busQ.error ?? subsQ.error ?? membersQ.error ?? authList.error;
+    if (failed) { summary.push({ org_id: orgId, fy, error: failed.message }); continue; }
+    const bus = busQ.data, subs = subsQ.data, members = membersQ.data;
 
     // Emails come from the Auth admin API (the RLS email view is user-scoped).
     const emailById = new Map<string, string>();
@@ -103,7 +104,7 @@ export async function GET(req: NextRequest) {
     const emailsForRoles = (roles: string[]) => [...new Set(roles.flatMap((r) => byRole.get(r) ?? []))];
 
     const pending = (bus ?? []).filter((b: any) => !submitted.has(b.id));
-    const ccRoles = ccRolesForDay(daysPending);
+    const ccRoles = ccRolesFor(daysLeft);
     const ccEmails = emailsForRoles(ccRoles);
 
     let attempted = 0, sent = 0;
@@ -127,7 +128,7 @@ export async function GET(req: NextRequest) {
       if (r.sent) sent++;
       logRows.push({
         org_id: orgId, fiscal_year: fy, business_unit_id: b.id, kind: "individual",
-        day_index: daysPending, escalation: overdue ? "board" : daysPending >= 7 ? "leaders" : "manager",
+        day_index: daysPending, escalation: overdue ? "board" : daysLeft <= 3 ? "leaders" : "manager",
         recipients: to, cc: ccEmails, provider: r.provider, sent: r.sent, detail: r.reason ?? r.message_id ?? null,
       });
     }

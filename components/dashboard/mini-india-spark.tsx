@@ -41,7 +41,7 @@ export default function MiniIndiaSpark({ values }: { values: Record<string, numb
         ))}
       </svg>
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] uppercase tracking-[1.5px] font-bold text-ink-subtle">Sales by state</div>
+        <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">Sales by state</div>
         <div className="mt-1 space-y-1">
           {top.map(([name, v]) => (
             <div key={name} className="flex items-center justify-between gap-2 text-[11.5px]">
@@ -50,7 +50,7 @@ export default function MiniIndiaSpark({ values }: { values: Record<string, numb
             </div>
           ))}
         </div>
-        <div className="mt-1.5 text-[10.5px] text-navy font-semibold group-hover:underline">Open map →</div>
+        <div className="mt-1.5 text-[11px] text-navy font-semibold group-hover:underline">Open map →</div>
       </div>
     </Link>
   );

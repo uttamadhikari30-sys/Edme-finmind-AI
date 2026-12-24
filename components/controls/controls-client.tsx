@@ -100,10 +100,10 @@ export default function ControlsClient({
                 <span className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${m.dot}`} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`pill border text-[10px] ${m.chip}`} style={{ fontWeight: 700 }}>{m.label}</span>
-                    <span className="text-[10.5px] uppercase tracking-wider text-ink-subtle font-semibold">{a.category}</span>
-                    {a.date && <span className="text-[10.5px] text-ink-subtle">· {a.date}</span>}
-                    {a.ref && <span className="text-[10.5px] text-ink-subtle font-mono">· {a.ref}</span>}
+                    <span className={`pill border text-[11px] ${m.chip}`} style={{ fontWeight: 700 }}>{m.label}</span>
+                    <span className="text-[11px] uppercase tracking-wider text-ink-subtle font-semibold">{a.category}</span>
+                    {a.date && <span className="text-[11px] text-ink-subtle">· {a.date}</span>}
+                    {a.ref && <span className="text-[11px] text-ink-subtle font-mono">· {a.ref}</span>}
                   </div>
                   <div className="text-[13.5px] font-semibold text-navy mt-0.5">{a.title}</div>
                   <div className="text-[12px] text-ink-muted mt-0.5">{a.detail}</div>
@@ -126,7 +126,7 @@ export default function ControlsClient({
         )}
       </div>
 
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
+      <div className="text-[11px] text-ink-subtle italic px-2">
         Rules: unbalanced entries, negative amounts, possible duplicates, outlier amounts (&gt;3× account average), unposted backlog,
         unallocated-to-vertical and future-dated postings. All checks run on posted data; this is a detective control, not a block on posting.
       </div>
@@ -147,7 +147,7 @@ function SevStat({ label, n, sev, active, onClick }: { label: string; n: number;
         <span className={`w-2 h-2 rounded-full ${m.dot}`} />
         <span className="text-[16px] font-bold text-navy">{n}</span>
       </div>
-      <div className="text-[10px] uppercase tracking-wider text-ink-subtle mt-0.5">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider text-ink-subtle mt-0.5">{label}</div>
     </button>
   );
 }

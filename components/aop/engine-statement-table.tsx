@@ -204,7 +204,7 @@ function StatementSection({ sec, view }: { sec: Section; view: string }) {
   return (
     <>
       <tr>
-        <td colSpan={14} className="bg-navy-50 text-[10.5px] font-bold uppercase tracking-[1.5px] text-navy py-2">{sec.label}</td>
+        <td colSpan={14} className="bg-navy-50 text-[11px] font-bold uppercase tracking-[1.5px] text-navy py-2">{sec.label}</td>
       </tr>
       {sec.lines.map((ln) => {
         const mode = ln.fy ?? (view === "bs" ? "last" : "sum");

@@ -129,8 +129,8 @@ export default function IndiaSalesMap({
         <span className="inline-flex items-center gap-1">
           {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className="w-3 h-3 rounded-sm" style={{ background: rgb(PALETTE[i]) }} />)}
         </span>
-        <span className="text-[10.5px] text-ink-subtle">Each state colour-coded · hover for revenue</span>
-        <span className="ml-auto inline-flex items-center gap-1 text-[10.5px] text-ink-subtle"><span className="w-3 h-3 rounded-sm" style={{ background: rgb(SCOPE) }} /> Scope — white-space (no business yet)</span>
+        <span className="text-[11px] text-ink-subtle">Each state colour-coded · hover for revenue</span>
+        <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-ink-subtle"><span className="w-3 h-3 rounded-sm" style={{ background: rgb(SCOPE) }} /> Scope — white-space (no business yet)</span>
       </div>
     </div>
   );

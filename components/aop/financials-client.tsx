@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { computeFinancials, type Opening, type AopInputs } from "@/lib/aop-financials";
 import EngineStatementTable from "@/components/aop/engine-statement-table";
+import Money from "@/components/ui/money";
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 
 const OPENING_FIELDS: { key: keyof Opening; label: string; group: "asset" | "liab" | "assum" | "sched"; suffix?: string }[] = [
   { key: "cash", label: "Cash & bank", group: "asset" },
@@ -223,7 +224,7 @@ function OpeningGroup({ title, fields, o, set, canEdit, numInp }: {
             <div className="flex items-center gap-1">
               <input type="number" disabled={!canEdit} className={numInp}
                 value={o[f.key]} onChange={(e) => set(f.key, Number(e.target.value))} />
-              {f.suffix && <span className="text-[10px] text-ink-subtle w-8">{f.suffix}</span>}
+              {f.suffix && <span className="text-[11px] text-ink-subtle w-8">{f.suffix}</span>}
             </div>
           </div>
         ))}
@@ -252,14 +253,14 @@ function Statement({ title, rows }: { title: string; rows: (readonly [string, nu
   );
 }
 
-function Metric({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: Tone }) {
+function Metric({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone: Tone }) {
   const color: Record<Tone, string> = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold", purple: "text-edpurple" };
   return (
     <Card>
       <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
         <div className={`font-mono text-[18px] font-bold mt-0.5 ${color[tone]}`}>{value}</div>
-        {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
+        {sub && <div className="text-[11px] text-ink-muted mt-0.5">{sub}</div>}
       </CardBody>
     </Card>
   );

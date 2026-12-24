@@ -4,11 +4,14 @@ import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import ReconBridge, { type BridgeRow } from "@/components/recon/recon-bridge";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
+import { fyFor } from "@/lib/dept-costs/model";
+import { loadPerformance } from "@/lib/performance";
 
 export const dynamic = "force-dynamic";
-const CY_FY = "FY 2026-27";
-const SENTINEL = "00000000-0000-0000-0000-000000000000";
-const L = (v: number) => `${v < 0 ? "−" : ""}₹${Math.abs(v / 1e5).toFixed(1)}L`;
+const CY_FY = fyFor(0);
+const L = (v: number | string) => <Money v={v} />;
 
 export default async function RevenueReconBridgePage() {
   await requireUser();
@@ -20,20 +23,15 @@ export default async function RevenueReconBridgePage() {
   if (!membership) return null;
   const orgId = membership.org_id;
 
-  const [{ data: accts }, { data: cmp }, { data: bus }] = await Promise.all([
-    supabase.rpc("fn_account_bridge", { p_org_id: orgId, p_cy_fy: CY_FY }),
-    supabase.rpc("fn_aop_vs_actual", { p_org_id: orgId, p_cy_fy: CY_FY }),
+  const [perf, { data: bus }] = await Promise.all([
+    loadPerformance(supabase, orgId),
     supabase.from("business_units").select("id, name").eq("org_id", orgId),
   ]);
 
-  const streams: BridgeRow[] = (accts ?? [])
-    .filter((a: any) => a.account_type === "revenue")
-    .map((a: any) => ({ label: a.account_name, aop: Number(a.aop), actual: Number(a.actual) }));
-
-  const buName = new Map((bus ?? []).map((b: any) => [b.id, b.name]));
-  const vertMovers = (cmp ?? [])
-    .filter((r: any) => r.business_unit_id && r.business_unit_id !== SENTINEL)
-    .map((r: any) => ({ name: buName.get(r.business_unit_id) ?? "—", aop: Number(r.aop_revenue), actual: Number(r.actual_revenue), variance: Number(r.actual_revenue) - Number(r.aop_revenue) }))
+  const streams: BridgeRow[] = perf.accounts.filter((a) => a.type === "revenue").map((a) => ({ label: a.name, aop: a.aop, actual: a.actual }));
+  const vertMovers = (bus ?? [])
+    .map((b: any) => { const v = perf.of(b.id); return { name: b.name as string, aop: v.revAOP, actual: v.revenue, variance: v.revenue - v.revAOP }; })
+    .filter((v) => v.aop || v.actual)
     .sort((a, b) => Math.abs(b.variance) - Math.abs(a.variance))
     .slice(0, 6);
 
@@ -43,12 +41,12 @@ export default async function RevenueReconBridgePage() {
 
   return (
     <>
-      <PageHeader title="Revenue Recon Bridge" subtitle={`How ${CY_FY} AOP revenue walks to actual — by revenue stream`} />
+      <PageHeader title="Revenue Recon Bridge" subtitle={`From AOP to actual by revenue stream · ${perf.label}`} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <Stat label="AOP Revenue" value={L(opening)} tone="gold" />
         <Stat label="Actual Revenue" value={L(closing)} tone="navy" />
-        <Stat label="Net Variance" value={`${net >= 0 ? "+" : ""}${L(net)}`} tone={net >= 0 ? "green" : "red"} sub={net >= 0 ? "favourable" : "adverse"} />
+        <Stat label="Net Variance" value={<Money v={net} plus />} tone={net >= 0 ? "green" : "red"} sub={net >= 0 ? "favourable" : "adverse"} />
         <Stat label="Attainment" value={`${opening > 0 ? ((closing / opening) * 100).toFixed(0) : 0}%`} tone="green" sub="actual ÷ AOP" />
       </div>
 
@@ -86,11 +84,12 @@ export default async function RevenueReconBridgePage() {
         <AIInsightsCard
           page="variance"
           density="wide"
-          title="🤖 FINMIND Revenue Bridge Advisor"
+          title="FINMIND Revenue Bridge Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             view: "revenue reconciliation bridge (AOP → actual)",
             fy: CY_FY,
+            period: `${perf.label}, AOP and actual for the same months`,
             aop_revenue_lakh: +(opening / 1e5).toFixed(1),
             actual_revenue_lakh: +(closing / 1e5).toFixed(1),
             net_variance_lakh: +(net / 1e5).toFixed(1),
@@ -103,15 +102,3 @@ export default async function RevenueReconBridgePage() {
   );
 }
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "gold" | "red" }) {
-  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[20px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
-  );
-}

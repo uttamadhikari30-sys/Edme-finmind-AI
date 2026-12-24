@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { useOrg } from "@/components/shell/org-context";
 import { HOME, NAV_SECTIONS, navFor } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/client";
+import { setAppearance, THEMES } from "@/lib/ui/appearance";
+import { useMyPages } from "@/lib/ui/my-pages";
+import { okToLeave } from "@/lib/ui/unsaved";
 
 /* ============================================================================
- * ⌘K Command Palette — instant global search & navigation across every page,
+ * Ctrl+K search — instant global search & navigation across every page,
  * a drill-in to any business vertical, and quick actions (theme, sign out).
- * Open with ⌘K / Ctrl+K (or the header search button). Keyboard-driven.
+ * Open with Ctrl+K (or the header search button). Keyboard-driven.
  * ========================================================================== */
 
 type Page = { label: string; href: string; group: string; kw?: string };
@@ -24,21 +27,13 @@ const pagesFor = (role: string): Page[] => [
   ),
 ];
 
-const THEMES = [
-  { id: "original", label: "Edme (Original)", swatch: "#1C3687" },
-  { id: "emerald", label: "Emerald", swatch: "#047857" },
-  { id: "purple", label: "Royal Purple", swatch: "#6d28d9" },
-  { id: "slate", label: "Slate", swatch: "#334155" },
-  { id: "teal", label: "Ocean Teal", swatch: "#0f766e" },
-  { id: "crimson", label: "Crimson", swatch: "#9f1239" },
-];
-
-const GROUP_ORDER = ["Overview", ...NAV_SECTIONS.map((s) => s.label), "Verticals", "Actions"];
+const GROUP_ORDER = ["Pinned", "Recent", "Overview", ...NAV_SECTIONS.map((s) => s.label), "Verticals", "Actions"];
 
 type Item = { id: string; label: string; sub?: string; group: string; icon: string; swatch?: string; run: () => void };
 
 export default function CommandPalette() {
   const router = useRouter();
+  const mine = useMyPages();
   const { orgId, role } = useOrg();
   const isBH = (role || "").toLowerCase() === "bh";
 
@@ -55,14 +50,6 @@ export default function CommandPalette() {
     setQuery("");
     setActive(0);
   }, []);
-
-  function applyTheme(id: string) {
-    if (id === "original") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", id);
-    try {
-      localStorage.setItem("fm-theme", id);
-    } catch {}
-  }
 
   async function signOut() {
     const supabase = createClient();
@@ -138,7 +125,7 @@ export default function CommandPalette() {
       icon: "🎨",
       swatch: t.swatch,
       run: () => {
-        applyTheme(t.id);
+        setAppearance({ theme: t.id });
         close();
       },
     }));
@@ -153,22 +140,35 @@ export default function CommandPalette() {
         signOut();
       },
     };
-    return [...pages, ...verts, ...themeActions, signOutAction];
+    const again = (hrefs: string[], group: string) =>
+      hrefs.flatMap((h) => {
+        const p = pages.find((x) => x.id === `page:${h}`);
+        return p ? [{ ...p, id: `${group}:${h}`, group, sub: p.group }] : [];
+      });
+    return [...again(mine.pins, "Pinned"), ...again(mine.recent.filter((h) => !mine.pins.includes(h)), "Recent"), ...pages, ...verts, ...themeActions, signOutAction];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verticals, role]);
+  }, [verticals, role, mine]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const matched = !q
-      ? items
-      : items.filter((it) => `${it.label} ${it.sub ?? ""} ${it.group}`.toLowerCase().includes(q));
-    return matched.sort((a, b) => {
-      const ga = GROUP_ORDER.indexOf(a.group);
-      const gb = GROUP_ORDER.indexOf(b.group);
-      if (ga !== gb) return ga - gb;
-      return 0;
-    });
-  }, [items, query]);
+    if (!q) return [...items].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+    // Best match first: name starts with it, a word starts with it, name has it, then keywords.
+    const words = q.split(/\s+/);
+    const score = (it: Item) => {
+      const name = it.label.toLowerCase(), all = `${name} ${it.sub ?? ""} ${it.group}`.toLowerCase();
+      if (!words.every((w) => all.includes(w))) return -1;
+      return name.startsWith(q) ? 0 : name.split(/[^a-z0-9]+/).some((x) => x.startsWith(q)) ? 1 : name.includes(q) ? 2 : words.every((w) => name.includes(w)) ? 3 : 4;
+    };
+    const hits = items
+      .filter((it) => it.group !== "Pinned" && it.group !== "Recent")
+      .map((it, i) => ({ it, i, s: score(it) }))
+      .filter((x) => x.s >= 0)
+      .sort((a, b) => a.s - b.s || a.i - b.i)
+      .map((x) => x.it);
+    const ask: Item = { id: "ask", label: `Ask Aria: ${query.trim()}`, sub: "Answer from your MIS and AOP figures", group: "Aria", icon: "✦", run: () => { window.dispatchEvent(new CustomEvent("fm:aria", { detail: query.trim() })); close(); } };
+    // A question goes to Aria first; a page name goes to the page.
+    return words.length > 3 || q.endsWith("?") ? [ask, ...hits] : [...hits, ask];
+  }, [items, query, close]);
 
   // Keep active index in range + scroll it into view.
   useEffect(() => {
@@ -198,7 +198,7 @@ export default function CommandPalette() {
   const rows: { header?: string; item?: Item; idx?: number }[] = [];
   let lastGroup = "";
   filtered.forEach((it, i) => {
-    if (it.group !== lastGroup) {
+    if (!query.trim() && it.group !== lastGroup) {
       rows.push({ header: it.group });
       lastGroup = it.group;
     }
@@ -211,6 +211,9 @@ export default function CommandPalette() {
       onClick={close}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search"
         className="w-full max-w-xl bg-card rounded-2xl shadow-deep border border-[var(--border)] overflow-hidden animate-fade-up"
         onClick={(e) => e.stopPropagation()}
       >
@@ -225,22 +228,20 @@ export default function CommandPalette() {
               setActive(0);
             }}
             onKeyDown={onInputKey}
-            placeholder="Search pages, verticals, actions…"
+            placeholder="Find a page or vertical, or ask a question"
+            aria-label="Search"
             className="flex-1 bg-transparent outline-none text-[14px] text-ink placeholder:text-ink-subtle"
           />
-          <kbd className="text-[10px] font-semibold text-ink-subtle bg-bg-alt border border-[var(--border)] rounded px-1.5 py-0.5">
+          <kbd className="text-[11px] font-semibold text-ink-subtle bg-bg-alt border border-[var(--border)] rounded px-1.5 py-0.5">
             Esc
           </kbd>
         </div>
 
         {/* Results */}
         <div ref={listRef} className="max-h-[52vh] overflow-y-auto py-1.5">
-          {filtered.length === 0 && (
-            <div className="px-4 py-8 text-center text-[12.5px] text-ink-subtle">No matches for “{query}”.</div>
-          )}
           {rows.map((r, i) =>
             r.header ? (
-              <div key={`h-${i}`} className="px-4 pt-2.5 pb-1 text-[9.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
+              <div key={`h-${i}`} className="px-4 pt-2.5 pb-1 text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
                 {r.header}
               </div>
             ) : (
@@ -263,10 +264,10 @@ export default function CommandPalette() {
                   <span className={`block text-[13px] font-semibold truncate ${r.idx === active ? "text-navy" : "text-ink"}`}>
                     {r.item!.label}
                   </span>
-                  {r.item!.sub && <span className="block text-[10.5px] text-ink-subtle truncate">{r.item!.sub}</span>}
+                  {r.item!.sub && <span className="block text-[11px] text-ink-subtle truncate">{r.item!.sub}</span>}
                 </span>
                 {r.idx === active && (
-                  <kbd className="flex-shrink-0 text-[10px] font-semibold text-navy bg-navy/10 rounded px-1.5 py-0.5">↵</kbd>
+                  <kbd className="flex-shrink-0 text-[11px] font-semibold text-navy bg-navy/10 rounded px-1.5 py-0.5">↵</kbd>
                 )}
               </button>
             )
@@ -274,11 +275,11 @@ export default function CommandPalette() {
         </div>
 
         {/* Footer hint */}
-        <div className="flex items-center gap-3 px-4 py-2 border-t border-[var(--border)] bg-bg-alt/50 text-[10px] text-ink-subtle">
+        <div className="flex items-center gap-3 px-4 py-2 border-t border-[var(--border)] bg-bg-alt/50 text-[11px] text-ink-subtle">
           <span><kbd className="font-semibold">↑↓</kbd> navigate</span>
           <span><kbd className="font-semibold">↵</kbd> open</span>
           <span><kbd className="font-semibold">Esc</kbd> close</span>
-          <span className="ml-auto font-semibold text-navy">FINMIND Command</span>
+          
         </div>
       </div>
     </div>

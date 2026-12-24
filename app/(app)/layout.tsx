@@ -7,6 +7,8 @@ import FinmindCopilot from "@/components/ai/finmind-copilot";
 import PageTabs from "@/components/shell/page-tabs";
 import DeptShell from "@/components/shell/dept-shell";
 import { OrgProvider } from "@/components/shell/org-context";
+import { loadTasks } from "@/lib/tasks";
+import UnsavedGuard from "@/components/shell/unsaved-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -31,13 +33,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     redirect("/onboarding");
   }
 
-  // Costs waiting for a decision, shown as a badge to those who review them.
-  let waiting = 0;
-  if (["owner", "cfo", "finance"].includes(membership.role)) {
-    const { count } = await supabase.from("dept_cost_sheets").select("department", { count: "exact", head: true }).eq("status", "hod_approved");
-    waiting = count ?? 0;
-  }
-
   const org = (membership.organizations as unknown) as { id: string; name: string; slug: string; currency: string };
   const fullName =
     membership.full_name ||
@@ -45,16 +40,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     user.email ||
     "User";
 
+  const tasks = await loadTasks(supabase, { orgId: org.id, role: (membership.role || "").toLowerCase(), userId: user.id });
+
   return (
     <OrgProvider value={{ orgId: org.id, orgName: org.name, role: membership.role, userName: fullName }}>
-      <Sidebar userName={fullName} userRole={membership.role} badges={{ "department-costs": waiting }} />
-      <Header title="FINMIND AI" orgName={org.name} />
-      <main className="ml-[256px] pt-[66px] min-h-screen">
-        <div className="p-6 page-in">
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[400] focus:rounded-lg focus:bg-navy focus:px-4 focus:py-2 focus:text-white">Skip to the page</a>
+      <Sidebar userName={fullName} userRole={(membership.role || "").toLowerCase()} tasks={tasks} />
+      <Header tasks={tasks} />
+      <main id="content" className="min-h-screen pt-[58px] lg:ml-[256px] print:ml-0 print:pt-0">
+        <div className="page-in mx-auto max-w-[1680px] p-4 pb-24 sm:p-6 sm:pb-24">
           <PageTabs />
           {children}
         </div>
       </main>
+      <UnsavedGuard />
       <CommandPalette />
       <FinmindCopilot />
     </OrgProvider>

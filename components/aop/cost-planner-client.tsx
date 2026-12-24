@@ -2,7 +2,11 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { parseCSV, pick, downloadText } from "@/lib/csv";
+import { useRouter } from "next/navigation";
+import { parseCSV, pick, num, downloadText } from "@/lib/csv";
+import { useUnsaved } from "@/lib/ui/unsaved";
+import Money from "@/components/ui/money";
+import { formatCurrencyLakhs } from "@/lib/currency";
 
 export type CostLine = {
   category: "hiring" | "direct";
@@ -14,7 +18,7 @@ export type CostLine = {
   amount: number;
 };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 
 function blankHiring(): CostLine {
   return { category: "hiring", label: "", headcount: 1, ctc_fixed: 0, ctc_variable: 0, ctc_annual: 0, amount: 0 };
@@ -45,6 +49,9 @@ export default function CostPlannerClient({
   const [lines, setLines] = useState<CostLine[]>(
     initialLines.length || !canEdit ? initialLines : [blankHiring()]
   );
+  const [saved, setSaved] = useState(lines);
+  const router = useRouter();
+  useUnsaved(lines !== saved);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -111,14 +118,14 @@ export default function CostPlannerClient({
         rows.forEach((r) => {
           const cat = pick(r, "category").toLowerCase();
           if (cat !== "hiring" && cat !== "direct") return;
-          const headcount = Number(pick(r, "headcount", "count")) || 0;
+          const headcount = num(pick(r, "headcount", "count")) || 0;
           const fixed =
-            Number(pick(r, "fixed", "fixed ctc", "ctc_fixed")) ||
-            Number(pick(r, "ctc", "ctc_annual", "annual ctc")) ||
+            num(pick(r, "fixed", "fixed ctc", "ctc_fixed")) ||
+            num(pick(r, "ctc", "ctc_annual", "annual ctc")) ||
             0;
-          const variable = Number(pick(r, "variable", "variable ctc", "ctc_variable")) || 0;
+          const variable = num(pick(r, "variable", "variable ctc", "ctc_variable")) || 0;
           const ctc = fixed + variable;
-          const amount = cat === "hiring" ? headcount * ctc : Number(pick(r, "amount")) || 0;
+          const amount = cat === "hiring" ? headcount * ctc : num(pick(r, "amount")) || 0;
           imported.push({
             category: cat,
             label: pick(r, "label", "head", "cost head"),
@@ -142,6 +149,7 @@ export default function CostPlannerClient({
   }
 
   async function save() {
+    const sent = lines;
     setSaving(true);
     setMsg(null);
     const res = await fetch("/api/aop/save-costs", {
@@ -149,9 +157,10 @@ export default function CostPlannerClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: businessUnitId, lines }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({ error: "The server did not answer. Try again." }));
     setSaving(false);
-    setMsg(res.ok ? `✓ Saved — my cost ${L(data.total_cost)}` : `⚠ ${data.error}`);
+    if (res.ok) { setSaved(sent); router.refresh(); }
+    setMsg(res.ok ? `✓ Saved — my cost ${formatCurrencyLakhs(Number(data.total_cost))}` : `⚠ ${data.error}`);
   }
 
   const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none";
@@ -286,14 +295,14 @@ export default function CostPlannerClient({
 }
 
 function Section({ title, subtitle, total, onAdd, canAdd = true, children }: {
-  title: string; subtitle: string; total: string; onAdd: () => void; canAdd?: boolean; children: React.ReactNode;
+  title: string; subtitle: string; total: React.ReactNode; onAdd: () => void; canAdd?: boolean; children: React.ReactNode;
 }) {
   return (
     <div>
       <div className="flex items-end justify-between mb-2">
         <div>
           <div className="text-[13px] font-bold text-navy">{title}</div>
-          <div className="text-[10.5px] text-ink-muted">{subtitle}</div>
+          <div className="text-[11px] text-ink-muted">{subtitle}</div>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-[12px] font-mono font-semibold text-ink">{total}</div>
@@ -314,14 +323,14 @@ function EmptyRow({ cols, text }: { cols: number; text: string }) {
   return <tr><td colSpan={cols} className="text-center text-ink-subtle py-4 text-[12px]">{text}</td></tr>;
 }
 
-function Metric({ label, value, tone, sub }: { label: string; value: string; tone: "navy" | "green" | "gold" | "red"; sub?: string }) {
+function Metric({ label, value, tone, sub }: { label: string; value: React.ReactNode; tone: "navy" | "green" | "gold" | "red"; sub?: React.ReactNode }) {
   const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
   return (
     <Card>
       <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
         <div className={`font-mono text-[18px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[9.5px] text-ink-muted mt-0.5">{sub}</div>}
+        {sub && <div className="text-[11px] text-ink-muted mt-0.5">{sub}</div>}
       </CardBody>
     </Card>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { okToLeave } from "@/lib/ui/unsaved";
 
 /* Finance / leadership vertical picker for the AOP builder. Navigates to
    ?bu=<id> so the server re-renders that vertical's plan. BHs never see this
@@ -19,10 +20,10 @@ export default function VerticalSwitcher({
 
   return (
     <div className="flex items-center gap-2 mb-4 rounded-xl border border-[var(--border)] bg-card px-3 py-2">
-      <span className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Vertical</span>
+      <span className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Vertical</span>
       <select
         value={current}
-        onChange={(e) => router.push(`/aop-builder?bu=${e.target.value}`)}
+        onChange={(e) => okToLeave() && router.push(`/aop-builder?bu=${e.target.value}`)}
         className="rounded-md border border-[var(--border)] bg-card px-2.5 py-1.5 text-[12.5px] font-semibold text-navy focus:border-navy outline-none"
       >
         {verticals.map((v) => (

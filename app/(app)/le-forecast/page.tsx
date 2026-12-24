@@ -5,10 +5,14 @@ import PageHeader from "@/components/ui/page-header";
 import LEForecastClient from "@/components/le-forecast/le-forecast-client";
 import LeBuilderClient, { type LeMonth, type LeEntry } from "@/components/le-forecast/le-builder-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import { ownVertical } from "@/lib/own-vertical";
+import NoVertical from "@/components/ui/no-vertical";
+import { fyFor } from "@/lib/dept-costs/model";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export const dynamic = "force-dynamic";
 
-const LE_FY = "FY 2026-27";
+const LE_FY = fyFor(0);
 const MONTH_IX: Record<string, number> = {
   Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11,
 };
@@ -32,19 +36,14 @@ export default async function LEForecastPage() {
 
   // ───────────────── Business Head: vertical-scoped LE with future-month entry ─────────────────
   if (role === "bh" && user) {
-    const { data: bu } = await supabase
-      .from("business_units")
-      .select("id, code, name")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    if (!bu) return <PageHeader title="LE & Forecast" subtitle="No vertical assigned to you yet." />;
+    const bu = await ownVertical(supabase, orgId, user.id);
+    if (!bu) return <NoVertical />;
     const buId = (bu as any).id as string;
 
     const { data: monthly } = await supabase.rpc("fn_bu_monthly", { p_org_id: orgId, p_bu: buId });
 
-    const now = new Date();
-    const curIx = now.getFullYear() * 12 + now.getMonth();
+    const [y, mo] = istDate().split("-").map(Number);
+    const curIx = y * 12 + mo - 1;
     const months: LeMonth[] = (monthly ?? []).map((m: any) => {
       const [mon, yr] = String(m.period_label).split(" ");
       const ix = Number(yr) * 12 + (MONTH_IX[mon] ?? 0);
@@ -52,7 +51,7 @@ export default async function LEForecastPage() {
         label: m.period_label,
         actualRevenue: Number(m.revenue) || 0,
         actualExpense: Number(m.expense) || 0,
-        isFuture: ix > curIx,
+        isFuture: ix >= curIx, // a month counts as actual once it has ended
       };
     });
 
@@ -63,7 +62,7 @@ export default async function LEForecastPage() {
 
     // AOP target = latest budget's annual revenue for this vertical
     const { data: budgets } = await supabase
-      .from("budgets").select("id").eq("org_id", orgId).order("created_at", { ascending: false }).limit(1);
+      .from("budgets").select("id").eq("org_id", orgId).eq("fiscal_year", LE_FY).order("created_at", { ascending: false }).limit(1);
     let aopTarget = 0;
     if (budgets?.[0]) {
       const { data: bl } = await supabase
@@ -96,7 +95,7 @@ export default async function LEForecastPage() {
       <>
         <PageHeader
           title="📈 LE & Forecast"
-          subtitle={`${(bu as any).name} · ${LE_FY} · April–Nov actuals, Dec onwards Latest Estimate`}
+          subtitle={`${(bu as any).name} · ${LE_FY} · months that have ended are actual, the rest is your estimate`}
         />
         <LeBuilderClient
           fiscalYear={LE_FY}
@@ -161,14 +160,15 @@ export default async function LEForecastPage() {
   });
 
   // Business units + their managers
-  const [{ data: bus }, { data: members }, { data: budgets }] = await Promise.all([
+  const [{ data: bus }, { data: members }, { data: budgets }, { data: savedLE }] = await Promise.all([
     supabase
       .from("business_units")
       .select("id, code, name, manager_user_id")
       .eq("org_id", orgId)
       .order("code"),
     supabase.from("v_org_members_with_email").select("user_id, full_name"),
-    supabase.from("budgets").select("id").eq("org_id", orgId).order("created_at", { ascending: false }).limit(1),
+    supabase.from("budgets").select("id").eq("org_id", orgId).eq("fiscal_year", LE_FY).order("created_at", { ascending: false }).limit(1),
+    supabase.from("le_forecast_lines").select("business_unit_id, period_label, premium, brokerage_pct, conversion_pct, pipeline").eq("org_id", orgId).eq("fiscal_year", LE_FY),
   ]);
 
   // AOP per BU + per account
@@ -193,6 +193,12 @@ export default async function LEForecastPage() {
     });
   }
 
+  // What the Business Heads estimated themselves, by vertical and month.
+  const leByBU: Record<string, Record<string, number>> = {};
+  (savedLE ?? []).forEach((l: any) => {
+    (leByBU[l.business_unit_id] ??= {})[l.period_label] = ((Number(l.premium) + (Number(l.pipeline) * Number(l.conversion_pct)) / 100) * Number(l.brokerage_pct)) / 100;
+  });
+
   // Build BU-level data with manager names
   const verticalsLE = (bus ?? []).map((b: any) => {
     const manager = (members ?? []).find((m: any) => m.user_id === b.manager_user_id);
@@ -203,6 +209,7 @@ export default async function LEForecastPage() {
       leRev: 0, // computed in client
       aop: aopByBU[b.id] ?? 0,
       buPeriods,
+      le: leByBU[b.id] ?? {},
     };
   });
 
@@ -228,7 +235,7 @@ export default async function LEForecastPage() {
             total_periods: periods?.length ?? 12,
             revenue_accounts: Object.keys(revenueByAccount).length,
             expense_accounts: Object.keys(expenseByAccount).length,
-            note: "Latest Estimate for an Indian insurance broker. Forecast quality: 3-month moving average is solid. Q3 (Oct-Dec) renewals + Q4 new business = biggest upside window.",
+            note: "Latest Estimate for an Indian insurance broker. Months still to come use the Business Heads' own estimates where entered, otherwise the average of the last 3 months.",
           }}
         />
       </div>

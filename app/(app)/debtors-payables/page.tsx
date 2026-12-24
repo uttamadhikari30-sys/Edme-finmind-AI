@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import DebtorsPayablesClient, { type DP } from "@/components/finance/debtors-payables-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +21,15 @@ export default async function DebtorsPayablesPage() {
   if (role === "bh") redirect("/dashboard");
   const orgId = member.org_id;
 
-  const { data } = await supabase
-    .from("debtor_payable")
-    .select("id, kind, party, team, invoice_no, invoice_date, due_date, amount, collected, status, notes")
-    .eq("org_id", orgId)
-    .order("due_date", { ascending: true });
+  const data = await fetchAll<any>((a, b) =>
+    supabase
+      .from("debtor_payable")
+      .select("id, kind, party, team, invoice_no, invoice_date, due_date, amount, collected, status, notes")
+      .eq("org_id", orgId)
+      .order("due_date", { ascending: true })
+      .order("id")
+      .range(a, b)
+  );
 
   const items: DP[] = (data ?? []).map((r: any) => ({
     id: r.id, kind: r.kind, party: r.party, team: r.team,
@@ -52,7 +57,7 @@ export default async function DebtorsPayablesPage() {
       <PageHeader title="Debtors & Payables" subtitle="Receivables & payables tracking · auto collection report for Corporate & RI teams" />
       <DebtorsPayablesClient initial={items} />
       <div className="mt-4">
-        <AIInsightsCard page="debtors-payables" density="wide" title="🤖 FINMIND Collection Advisor" context={aiCtx} />
+        <AIInsightsCard page="debtors-payables" density="wide" title="FINMIND Collection Advisor" context={aiCtx} />
       </div>
     </>
   );

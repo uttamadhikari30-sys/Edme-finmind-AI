@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendTempPasswordEmail } from "@/lib/email/send-temp-password";
 import { logAudit } from "@/lib/audit";
+import { tempPassword } from "@/lib/temp-password";
 import { approverLabel, isApprover, isDept } from "@/lib/dept-costs/model";
 
 export const runtime = "nodejs";
@@ -74,6 +75,9 @@ export async function POST(req: NextRequest) {
   if (!["owner", "cfo", "ceo", "finance", "bh", "viewer", "dept", "hod"].includes(role)) {
     return NextResponse.json({ error: "Invalid role." }, { status: 400 });
   }
+  if (role === "owner" && callerMember.role !== "owner") {
+    return NextResponse.json({ error: "Only an Owner can add another Owner." }, { status: 403 });
+  }
   if (role === "bh" && !buId) {
     return NextResponse.json({ error: "Business Head requires a vertical." }, { status: 400 });
   }
@@ -92,7 +96,7 @@ export async function POST(req: NextRequest) {
   const portal = role === "dept" || role === "hod";
 
   // 2. Generate temp password — 10 chars, mixed case + digits + symbol
-  const tempPassword = generatePassword(10);
+  const password = tempPassword();
 
   // 3. Create the auth user via Supabase admin API (using service_role key)
   const createRes = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
@@ -104,7 +108,7 @@ export async function POST(req: NextRequest) {
     },
     body: JSON.stringify({
       email,
-      password: tempPassword,
+      password,
       email_confirm: true, // skip email verification — admin is vouching
       user_metadata: {
         full_name: fullName,
@@ -117,32 +121,44 @@ export async function POST(req: NextRequest) {
     }),
   });
 
-  if (!createRes.ok) {
+  const admin = createAdminClient();
+  let newUserId: string;
+  let existed = false;
+  if (createRes.ok) {
+    newUserId = (await createRes.json()).id as string;
+  } else {
     const errText = await createRes.text();
-    // Try to be helpful: if user already exists, return clean message
-    if (/already (been )?registered|already exists/i.test(errText)) {
-      return NextResponse.json(
-        {
-          error: `A user with email ${email} already exists. Use the "Members" list to change their role/vertical instead.`,
-        },
-        { status: 409 }
-      );
+    if (!/already (been )?registered|already exists/i.test(errText)) {
+      return NextResponse.json({ error: `Supabase create failed: ${errText.slice(0, 200)}` }, { status: 500 });
     }
-    return NextResponse.json(
-      { error: `Supabase create failed: ${errText.slice(0, 200)}` },
-      { status: 500 }
-    );
+    // The login exists. If it belongs to nobody any more (they were removed
+    // earlier), bring it back; otherwise it is managed in the Members list.
+    let found: string | null = null;
+    for (let page = 1; page <= 20 && !found; page++) {
+      const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+      found = (data?.users as any[] | undefined)?.find((u) => u.email?.toLowerCase() === email)?.id ?? null;
+      if (!data || data.users.length < 200) break;
+    }
+    const [m, d] = found
+      ? await Promise.all([admin.from("org_members").select("user_id").eq("user_id", found).limit(1), admin.from("dept_users").select("user_id").eq("user_id", found).limit(1)])
+      : [null, null];
+    if (!found || !m || !d || m.error || d.error || m.data.length || d.data.length) {
+      return NextResponse.json({ error: `${email} already has a login. Change their role or vertical in the Members list.` }, { status: 409 });
+    }
+    const { error } = await admin.auth.admin.updateUserById(found, {
+      password,
+      user_metadata: { full_name: fullName, must_change_password: true, portal: portal ? "department" : null },
+    });
+    if (error) return NextResponse.json({ error: `Could not bring this login back: ${error.message}` }, { status: 500 });
+    newUserId = found;
+    existed = true;
   }
-
-  const createdUser = await createRes.json();
-  const newUserId = createdUser.id as string;
 
   // 4. Add to org_members.
   //    Use the service-role (admin) client: the caller's RLS context only allows
   //    inserting a membership for themselves (`members_insert_self`), so inserting
   //    a row for the NEW user must bypass RLS — otherwise the auth user is created
   //    but left orphaned with no membership (invisible in the users list).
-  const admin = createAdminClient();
   // A department login is deliberately NOT a member: membership opens company data.
   const { error: memErr } =
     portal
@@ -150,7 +166,7 @@ export async function POST(req: NextRequest) {
       : await admin.from("org_members").insert({ org_id: callerMember.org_id, user_id: newUserId, role, full_name: fullName });
   if (memErr) {
     // Roll back the orphaned auth user so the admin can retry cleanly.
-    await fetch(`${supabaseUrl}/auth/v1/admin/users/${newUserId}`, {
+    if (!existed) await fetch(`${supabaseUrl}/auth/v1/admin/users/${newUserId}`, {
       method: "DELETE",
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
     }).catch(() => {});
@@ -160,13 +176,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let verticalNote = "";
   // 5. Assign as vertical manager if BH (admin client — bypasses RLS)
   if (role === "bh" && buId) {
-    await admin
-      .from("business_units")
-      .update({ manager_user_id: newUserId })
-      .eq("id", buId)
-      .eq("org_id", callerMember.org_id);
+    const { data: set, error } = await admin.from("business_units").update({ manager_user_id: newUserId }).eq("id", buId).eq("org_id", callerMember.org_id).select("id");
+    if (error || !set?.length) verticalNote = " The vertical could not be assigned: set it in the Members list.";
   }
 
   // 6. Auto-email the temp password to the new user.
@@ -181,7 +195,7 @@ export async function POST(req: NextRequest) {
   const emailResult = await sendTempPasswordEmail({
     to: email,
     fullName,
-    tempPassword,
+    tempPassword: password,
     loginUrl,
     createdBy: caller.email ?? null,
   });
@@ -203,34 +217,12 @@ export async function POST(req: NextRequest) {
     full_name: fullName,
     role,
     business_unit_id: buId,
-    temp_password: tempPassword,
+    temp_password: password,
     email_sent: emailResult.sent,
     email_provider: emailResult.provider,
     email_error: emailResult.sent ? null : emailResult.reason ?? null,
-    note: emailResult.sent
+    note: (emailResult.sent
       ? "Temp password emailed to the user. They must change it on first login."
-      : "Email delivery is not configured — share the temp password manually. The user must change it on first login.",
+      : "Email delivery is not configured — share the temp password manually. The user must change it on first login.") + verticalNote,
   });
-}
-
-function generatePassword(length: number): string {
-  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const lower = "abcdefghijkmnpqrstuvwxyz";
-  const digits = "23456789";
-  const symbols = "@#$&";
-  const all = upper + lower + digits + symbols;
-  // Guarantee at least one of each class
-  let pwd = [
-    upper[Math.floor(Math.random() * upper.length)],
-    lower[Math.floor(Math.random() * lower.length)],
-    digits[Math.floor(Math.random() * digits.length)],
-    symbols[Math.floor(Math.random() * symbols.length)],
-  ];
-  for (let i = pwd.length; i < length; i++) {
-    pwd.push(all[Math.floor(Math.random() * all.length)]);
-  }
-  // Shuffle
-  return pwd
-    .sort(() => Math.random() - 0.5)
-    .join("");
 }

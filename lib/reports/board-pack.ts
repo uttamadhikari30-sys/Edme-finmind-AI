@@ -1,7 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
-import { fetchAll } from "@/lib/supabase/fetch-all";
+import { loadPerformance } from "@/lib/performance";
 
 /**
  * Live data shape used by all three exports (PPT / PDF / Excel).
@@ -16,7 +16,6 @@ export type BoardData = {
   margin: number;
   expenseRatio: number;
   patEst: number;
-  jeCount: number;
   monthly: Array<{ period_label: string; revenue: number; expense: number; net_income: number }>;
   verticals: Array<{ code: string; name: string; revenue: number; expense: number; net: number; margin: number }>;
   topInsights: string[];
@@ -29,32 +28,17 @@ const CR = (n: number) => `₹${(n / 1e7).toFixed(2)} Cr`;
 export async function fetchBoardData(): Promise<BoardData> {
   const supabase = createClient();
 
+  const { data: { user } } = await supabase.auth.getUser();
   const { data: membership } = await supabase
     .from("org_members")
     .select("org_id, organizations(name)")
+    .eq("user_id", user?.id ?? "")
     .limit(1)
     .single();
   const orgId = (membership as any).org_id as string;
   const orgName = ((membership as any).organizations as any)?.name ?? "Edme Insurance Brokers Limited";
 
-  const today = new Date().toISOString().slice(0, 10);
-  const { data: periodNow } = await supabase
-    .from("fiscal_periods")
-    .select("id, period_label")
-    .eq("org_id", orgId)
-    .lte("start_date", today)
-    .gte("end_date", today)
-    .maybeSingle();
-
-  let kpis: any = null;
-  if (periodNow) {
-    const { data } = await supabase.rpc("fn_dashboard_kpis", {
-      p_org_id: orgId,
-      p_period_id: (periodNow as any).id,
-    });
-    kpis = data?.[0] ?? null;
-  }
-
+  const perf = await loadPerformance(supabase, orgId);
   const { data: monthly } = await supabase.rpc("fn_monthly_pl", { p_org_id: orgId });
 
   // Vertical breakdown
@@ -64,33 +48,8 @@ export async function fetchBoardData(): Promise<BoardData> {
     .eq("org_id", orgId)
     .order("code");
 
-  const jelRows = await fetchAll((from, to) =>
-    supabase
-      .from("journal_entry_lines")
-      .select(`
-        id, debit_amount, credit_amount, business_unit_id,
-        chart_of_accounts!inner(account_type),
-        journal_entries!inner(status, org_id)
-      `)
-      .eq("journal_entries.status", "posted")
-      .eq("journal_entries.org_id", orgId)
-      .order("id", { ascending: true })
-      .range(from, to)
-  );
-
-  const byBu = new Map<string, { revenue: number; expense: number }>();
-  (jelRows ?? []).forEach((r: any) => {
-    const buId = r.business_unit_id;
-    if (!buId) return;
-    const t = r.chart_of_accounts?.account_type;
-    const cur = byBu.get(buId) ?? { revenue: 0, expense: 0 };
-    if (t === "revenue") cur.revenue += Number(r.credit_amount) - Number(r.debit_amount);
-    if (t === "expense") cur.expense += Number(r.debit_amount) - Number(r.credit_amount);
-    byBu.set(buId, cur);
-  });
-
   const verticals = (bus ?? []).map((b: any) => {
-    const v = byBu.get(b.id) ?? { revenue: 0, expense: 0 };
+    const v = perf.of(b.id);
     const net = v.revenue - v.expense;
     return {
       code: b.code,
@@ -102,8 +61,8 @@ export async function fetchBoardData(): Promise<BoardData> {
     };
   });
 
-  const revenue = Number(kpis?.revenue ?? 0);
-  const expense = Number(kpis?.expense ?? 0);
+  const revenue = perf.company.revenue;
+  const expense = perf.company.expense;
   const ebitda = revenue - expense;
   const margin = revenue > 0 ? (ebitda / revenue) * 100 : 0;
   const expenseRatio = revenue > 0 ? (expense / revenue) * 100 : 0;
@@ -111,7 +70,7 @@ export async function fetchBoardData(): Promise<BoardData> {
 
   const insights: string[] = [];
   if (revenue > 0) {
-    insights.push(`Revenue this period: ${L(revenue)} with ${margin.toFixed(1)}% EBITDA margin.`);
+    insights.push(`Revenue to date: ${L(revenue)} with ${margin.toFixed(1)}% EBITDA margin.`);
     if (margin >= 20) insights.push(`Healthy margins — well above the 15% target threshold.`);
     else if (margin < 10) insights.push(`Margins below target — review overhead allocation.`);
     const topVertical = [...verticals].sort((a, b) => b.revenue - a.revenue)[0];
@@ -119,12 +78,12 @@ export async function fetchBoardData(): Promise<BoardData> {
       insights.push(`Top vertical: ${topVertical.name} at ${L(topVertical.revenue)} (${topVertical.margin.toFixed(1)}% margin).`);
     if (expenseRatio > 80) insights.push(`Expense ratio at ${expenseRatio.toFixed(1)}% — investigate top expense accounts.`);
   } else {
-    insights.push("No posted journal entries yet for the current period.");
+    insights.push("No posted journal entries yet for the months that have ended.");
   }
 
   return {
     orgName,
-    periodLabel: (periodNow as any)?.period_label ?? "—",
+    periodLabel: perf.label,
     generatedAt: new Date().toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short" }),
     revenue,
     expense,
@@ -132,8 +91,7 @@ export async function fetchBoardData(): Promise<BoardData> {
     margin,
     expenseRatio,
     patEst,
-    jeCount: kpis?.je_count_posted ?? 0,
-    monthly: (monthly ?? []).map((m: any) => ({
+    monthly: (monthly ?? []).slice(0, perf.months).map((m: any) => ({
       period_label: m.period_label,
       revenue: Number(m.revenue),
       expense: Number(m.expense),
@@ -479,7 +437,6 @@ export function generateBoardExcel(data: BoardData) {
     ["EBITDA Margin %", Number(data.margin.toFixed(2))],
     ["Expense Ratio %", Number(data.expenseRatio.toFixed(2))],
     ["PAT (Est.)", data.patEst / 1e5],
-    ["Posted JEs", data.jeCount],
   ];
 
   const monthlyRows = [

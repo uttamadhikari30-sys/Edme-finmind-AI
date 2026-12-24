@@ -6,6 +6,7 @@ import EmptyState from "@/components/ui/empty-state";
 import { formatINR, formatPct } from "@/lib/utils";
 import PeriodSelector from "@/components/ui/period-selector";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import { yearToDate } from "@/lib/periods";
 
 export const dynamic = "force-dynamic";
 
@@ -14,11 +15,12 @@ export default async function VariancePage({
 }: {
   searchParams: { period?: string; budget?: string };
 }) {
-  await requireUser();
+  const user = await requireUser();
   const supabase = createClient();
   const { data: membership } = await supabase
     .from("org_members")
     .select("org_id")
+    .eq("user_id", user.id)
     .limit(1)
     .single();
   if (!membership) return null;
@@ -27,7 +29,7 @@ export default async function VariancePage({
   const [{ data: periods }, { data: budgets }] = await Promise.all([
     supabase
       .from("fiscal_periods")
-      .select("id, period_label, start_date")
+      .select("id, period_label, start_date, end_date")
       .eq("org_id", orgId)
       .order("start_date"),
     supabase
@@ -37,8 +39,8 @@ export default async function VariancePage({
       .order("created_at", { ascending: false }),
   ]);
 
-  const today = new Date().toISOString().slice(0, 10);
-  const defaultPeriod = (periods ?? []).find((p) => p.start_date <= today)?.id;
+  const { ended, current, year } = yearToDate((periods as any[]) ?? []);
+  const defaultPeriod = (ended[ended.length - 1] ?? current ?? year[0] ?? periods?.[periods.length - 1])?.id;
   const periodId = searchParams.period || defaultPeriod;
   const budgetId = searchParams.budget || budgets?.[0]?.id;
 
@@ -112,7 +114,7 @@ export default async function VariancePage({
         <AIInsightsCard
           page="variance"
           density="wide"
-          title="🤖 FINMIND Advisor"
+          title="FINMIND Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             revenue_actual_lakh: +(totals.actualRev / 1e5).toFixed(1),
@@ -185,7 +187,7 @@ function KpiTile({ label, actual, budget, positiveIsGood }: { label: string; act
   return (
     <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden">
       <div className={`kpi-accent ${good ? "green" : "red"}`} />
-      <div className="text-[10px] font-bold uppercase tracking-[0.9px] text-ink-subtle">{label}</div>
+      <div className="text-[11px] font-bold uppercase tracking-[0.9px] text-ink-subtle">{label}</div>
       <div className="mt-2 font-mono text-[20px] font-semibold leading-none text-navy">
         {formatINR(actual, { compact: true })}
       </div>

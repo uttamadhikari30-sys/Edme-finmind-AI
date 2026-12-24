@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
+import Stat from "@/components/ui/stat";
 
 type Vertical = {
   id: string;
@@ -12,10 +13,10 @@ type Vertical = {
   name: string;
   company_id?: string | null;
   headName: string;
-  hc: number;
   revenue: number;
   expense: number;
   revAOP: number;
+  expAOP: number;
 };
 
 function tierFromPct(pct: number) {
@@ -29,7 +30,7 @@ function tierFromPct(pct: number) {
 function statusFromPct(pct: number) {
   if (pct >= 100) return { label: "On Track", dot: "bg-edgreen", color: "text-edgreen" };
   if (pct >= 90) return { label: "At Risk", dot: "bg-gold", color: "text-gold" };
-  return { label: "At Risk", dot: "bg-edred", color: "text-edred" };
+  return { label: "Behind", dot: "bg-edred", color: "text-edred" };
 }
 
 export default function VerticalMatrixClient({
@@ -68,34 +69,30 @@ export default function VerticalMatrixClient({
       )}
 
       {/* Top KPIs */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <KpiTile
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <Stat
           label="Total Verticals"
           value={`${verticals.length}`}
           sub="Active Business Heads"
           tone="navy"
-          emoji="👥"
         />
-        <KpiTile
+        <Stat
           label="Above AOP"
           value={`${aboveAOP}`}
           sub={`of ${verticals.length} verticals`}
           tone="green"
-          emoji="✅"
         />
-        <KpiTile
+        <Stat
           label="Total Revenue"
           value={formatCurrencyLakhs(totalRev, currency)}
-          sub={totalRevAOP > 0 ? `${overallVarPct >= 0 ? "+" : ""}${overallVarPct.toFixed(1)}% vs AOP` : "No AOP yet"}
+          sub={totalRevAOP > 0 ? `${overallVarPct >= 0 ? "+" : ""}${overallVarPct.toFixed(1)}% vs AOP to date` : "No AOP yet"}
           tone="gold"
-          emoji="💰"
         />
-        <KpiTile
+        <Stat
           label="Total EBITDA"
           value={formatCurrencyLakhs(totalEbitda, currency)}
           sub={totalRev > 0 ? `${ebitdaMargin.toFixed(1)}% margin` : "—"}
           tone={totalEbitda >= 0 ? "green" : "red"}
-          emoji="📊"
         />
       </div>
 
@@ -120,7 +117,6 @@ export default function VerticalMatrixClient({
                   <th className="r">EBITDA%</th>
                   <th className="r">Margin</th>
                   <th>VPB Tier</th>
-                  <th className="r">YoY</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -136,7 +132,7 @@ export default function VerticalMatrixClient({
                       .join("")
                       .toUpperCase();
                     const ebitda = v.revenue - v.expense;
-                    const ebitdaAOP = v.revAOP * 0.11; // ~11% target EBITDA margin on AOP
+                    const ebitdaAOP = v.revAOP - v.expAOP;
                     const margin = v.revenue > 0 ? (ebitda / v.revenue) * 100 : 0;
                     const revPct = v.revAOP > 0 ? ((v.revenue - v.revAOP) / v.revAOP) * 100 : 0;
                     const ebitdaPct = ebitdaAOP > 0 ? ((ebitda - ebitdaAOP) / ebitdaAOP) * 100 : 0;
@@ -152,8 +148,8 @@ export default function VerticalMatrixClient({
                             </div>
                             <div>
                               <div className="font-semibold text-navy">{v.headName}</div>
-                              <div className="text-[10px] text-ink-subtle">
-                                {v.name} · {v.hc} HC
+                              <div className="text-[11px] text-ink-subtle">
+                                {v.name}
                               </div>
                             </div>
                           </div>
@@ -192,7 +188,6 @@ export default function VerticalMatrixClient({
                             {tier.label}
                           </span>
                         </td>
-                        <td className="r font-mono text-ink-subtle">—</td>
                         <td>
                           <span className={`flex items-center gap-1.5 ${status.color} font-semibold text-[11px]`}>
                             <span className={`w-2 h-2 rounded-full ${status.dot}`} /> {status.label}
@@ -210,48 +205,3 @@ export default function VerticalMatrixClient({
   );
 }
 
-function KpiTile({
-  label,
-  value,
-  sub,
-  tone,
-  emoji,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  tone: "navy" | "green" | "red" | "gold" | "purple";
-  emoji?: string;
-}) {
-  return (
-    <div className="bg-card rounded-[14px] p-6 border border-[var(--border)] shadow-soft relative overflow-hidden hover:-translate-y-0.5 hover:shadow-card transition-all">
-      <div className={`kpi-accent ${tone}`} />
-      {emoji && (
-        <div className="absolute right-5 top-1/2 -translate-y-1/2 text-[60px] opacity-[0.06] pointer-events-none leading-none select-none">
-          {emoji}
-        </div>
-      )}
-      <div className="text-[11px] font-bold uppercase tracking-[1px] text-ink-subtle mb-3">{label}</div>
-      <div
-        className={`font-mono text-[32px] font-semibold leading-none ${
-          tone === "green"
-            ? "text-edgreen"
-            : tone === "red"
-            ? "text-edred"
-            : tone === "gold"
-            ? "text-gold"
-            : tone === "purple"
-            ? "text-edpurple"
-            : "text-navy"
-        }`}
-      >
-        {value}
-      </div>
-      {sub && (
-        <div className="mt-2.5 inline-block text-[11px] font-semibold px-2 py-1 rounded bg-edgreen-50 text-edgreen">
-          {sub}
-        </div>
-      )}
-    </div>
-  );
-}

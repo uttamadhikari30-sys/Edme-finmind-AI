@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { useCurrency, formatCurrencyLakhs, compactLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 type Period = { id: string; period_label: string; start_date: string; end_date: string };
 type Bucket = Record<string, Record<string, number>>;
@@ -20,7 +21,7 @@ export default function MoMDetailedPL({
 }) {
   const currency = useCurrency();
   const tableRef = useRef<HTMLDivElement>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDate();
 
   const revenueAccounts = Object.entries(revenueByAccount)
     .map(([key, byPeriod]) => {
@@ -42,29 +43,27 @@ export default function MoMDetailedPL({
     Object.values(expenseByAccount).reduce((s, byP) => s + (byP[pid] ?? 0), 0);
 
   // YTD
-  const ytdPeriods = periods.filter((p) => p.end_date <= today);
+  const ytdPeriods = periods.filter((p) => p.end_date < today);
   const accountYTD = (byPeriod: Record<string, number>) =>
     ytdPeriods.reduce((s, p) => s + (byPeriod[p.id] ?? 0), 0);
   const accountAOP = (code: string) => {
     const byP = aopByAccount[code] ?? {};
-    return periods.reduce((s, p) => s + (byP[p.id] ?? 0), 0);
+    return ytdPeriods.reduce((s, p) => s + (byP[p.id] ?? 0), 0);
   };
 
   const totalRevYTD = ytdPeriods.reduce((s, p) => s + periodRevenue(p.id), 0);
   const totalExpYTD = ytdPeriods.reduce((s, p) => s + periodExpense(p.id), 0);
-  const grossYTD = totalRevYTD - totalExpYTD;
-  const ebitdaYTD = grossYTD;
+  const ebitdaYTD = totalRevYTD - totalExpYTD;
   const patYTD = ebitdaYTD > 0 ? ebitdaYTD * 0.75 : ebitdaYTD;
   const ebitdaMarginYTD = totalRevYTD > 0 ? (ebitdaYTD / totalRevYTD) * 100 : 0;
 
   const totalRevAOP = Object.entries(aopByAccount)
     .filter(([code]) => code.startsWith("4"))
-    .reduce((s, [, byP]) => s + Object.values(byP).reduce((a, v) => a + v, 0), 0);
+    .reduce((s, [, byP]) => s + ytdPeriods.reduce((a, p) => a + (byP[p.id] ?? 0), 0), 0);
   const totalExpAOP = Object.entries(aopByAccount)
     .filter(([code]) => code.startsWith("5"))
-    .reduce((s, [, byP]) => s + Object.values(byP).reduce((a, v) => a + v, 0), 0);
-  const grossAOP = totalRevAOP - totalExpAOP;
-  const ebitdaAOP = grossAOP;
+    .reduce((s, [, byP]) => s + ytdPeriods.reduce((a, p) => a + (byP[p.id] ?? 0), 0), 0);
+  const ebitdaAOP = totalRevAOP - totalExpAOP;
   const patAOP = ebitdaAOP > 0 ? ebitdaAOP * 0.75 : ebitdaAOP;
 
   return (
@@ -85,7 +84,7 @@ export default function MoMDetailedPL({
                 return <th key={p.id} className="r">{short}</th>;
               })}
               <th className="r">YTD</th>
-              <th className="r">AOP</th>
+              <th className="r">YTD AOP</th>
               <th className="r">vs AOP</th>
             </tr>
           </thead>
@@ -142,17 +141,7 @@ export default function MoMDetailedPL({
               />
             ))}
 
-            {/* GROSS PROFIT, EBITDA, MARGIN, PAT */}
-            <SectionRow
-              label="GROSS PROFIT"
-              periods={periods}
-              valueFn={(pid) => periodRevenue(pid) - periodExpense(pid)}
-              ytd={grossYTD}
-              aop={grossAOP}
-              tone="navy"
-              currency={currency}
-              today={today}
-            />
+            {/* EBITDA, MARGIN, PAT */}
             <SectionRow
               label="EBITDA"
               periods={periods}
@@ -171,7 +160,7 @@ export default function MoMDetailedPL({
                 const r = periodRevenue(p.id);
                 const e = periodExpense(p.id);
                 const m = r > 0 ? ((r - e) / r) * 100 : 0;
-                const isFuture = p.end_date > today;
+                const isFuture = p.start_date > today;
                 return (
                   <td key={p.id} className={`r font-mono font-bold ${isFuture ? "text-ink-subtle" : "text-edgreen"}`}>
                     {r > 0 ? `${m.toFixed(1)}%` : "—"}
@@ -233,7 +222,7 @@ function SectionRow({
       <td className={`sticky left-0 bg-bg-alt z-10 ${colorClass} text-[12px]`}>{label}</td>
       {periods.map((p) => {
         const v = valueFn(p.id);
-        const isFuture = p.end_date > today;
+        const isFuture = p.start_date > today;
         return (
           <td key={p.id} className={`r font-mono font-bold ${isFuture ? "text-ink-subtle" : colorClass}`}>
             {isFuture ? "—" : compactLakhs(v, currency)}
@@ -247,7 +236,7 @@ function SectionRow({
         {aop > 0 ? formatCurrencyLakhs(aop, currency) : "—"}
       </td>
       <td className={`r font-mono font-bold ${aop === 0 ? "text-ink-subtle" : favorable ? "text-edgreen" : "text-edred"}`}>
-        {aop === 0 ? "—" : `${variance >= 0 ? "+" : ""}${compactLakhs(variance, currency)} ${currency.symbol}L`}
+        {aop === 0 ? "—" : `${variance >= 0 ? "+" : ""}${formatCurrencyLakhs(variance, currency)}`}
       </td>
     </tr>
   );
@@ -282,7 +271,7 @@ function DetailRow({
       <td className="sticky left-0 bg-card z-10 text-ink-muted">{label}</td>
       {periods.map((p) => {
         const v = valueFn(p.id);
-        const isFuture = p.end_date > today;
+        const isFuture = p.start_date > today;
         return (
           <td key={p.id} className={`r font-mono ${isFuture ? "text-ink-subtle" : colorClass}`}>
             {isFuture ? "—" : compactLakhs(v, currency)}
@@ -294,7 +283,7 @@ function DetailRow({
         {aop > 0 ? formatCurrencyLakhs(aop, currency) : "—"}
       </td>
       <td className={`r font-mono ${aop === 0 ? "text-ink-subtle" : favorable ? "text-edgreen" : "text-edred"}`}>
-        {aop === 0 ? "—" : `${variance >= 0 ? "+" : ""}${compactLakhs(variance, currency)} ${currency.symbol}L`}
+        {aop === 0 ? "—" : `${variance >= 0 ? "+" : ""}${formatCurrencyLakhs(variance, currency)}`}
       </td>
     </tr>
   );

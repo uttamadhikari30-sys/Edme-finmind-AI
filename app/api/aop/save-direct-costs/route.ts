@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
+import { replaceRows } from "@/lib/replace-rows";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,6 +52,11 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
   if (!bu) return NextResponse.json({ error: "Unknown vertical." }, { status: 400 });
 
+  const { data: ver } = await supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", fy).maybeSingle();
+  if (["frozen", "approved"].includes((ver as any)?.status)) {
+    return NextResponse.json({ error: `AOP ${fy} is locked.` }, { status: 409 });
+  }
+
   // Once Finance freezes overhead, it is locked for all verticals.
   const { data: oh } = await supabase
     .from("aop_overhead_status")
@@ -61,15 +67,6 @@ export async function POST(req: NextRequest) {
   if ((oh as any)?.frozen) {
     return NextResponse.json({ error: `Overhead for ${fy} is frozen.` }, { status: 409 });
   }
-
-  // Replace the mid/back-office lines for this vertical + FY
-  await supabase
-    .from("aop_cost_lines")
-    .delete()
-    .eq("org_id", orgId)
-    .eq("business_unit_id", buId)
-    .eq("fiscal_year", fy)
-    .in("category", FINANCE_CATEGORIES);
 
   const rows = (body.lines ?? [])
     .filter((l) => l && FINANCE_CATEGORIES.includes(l.category) && (l.label || l.amount))
@@ -85,10 +82,8 @@ export async function POST(req: NextRequest) {
       entered_by: "finance",
     }));
 
-  if (rows.length) {
-    const { error: insErr } = await supabase.from("aop_cost_lines").insert(rows);
-    if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 });
-  }
+  const failed = await replaceRows(supabase, "aop_cost_lines", (q) => q.eq("org_id", orgId).eq("business_unit_id", buId).eq("fiscal_year", fy).in("category", FINANCE_CATEGORIES), rows);
+  if (failed) return NextResponse.json({ error: `Not saved, the earlier cost lines are unchanged. ${failed}` }, { status: 500 });
 
   const total = rows.reduce((s, r) => s + r.amount, 0);
   await logAudit(supabase, {

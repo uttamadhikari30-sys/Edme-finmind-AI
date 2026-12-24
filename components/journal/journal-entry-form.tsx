@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { formatINR } from "@/lib/utils";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
@@ -40,7 +41,7 @@ export default function JournalEntryForm({
   const router = useRouter();
   const supabase = createClient();
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDate();
   const defaultPeriod = periods.find(
     (p) => p.start_date <= today && p.end_date >= today && p.status === "open"
   )?.id || periods[0]?.id || "";
@@ -62,6 +63,11 @@ export default function JournalEntryForm({
     return { dr, cr, diff: +(dr - cr).toFixed(2), balanced: +dr.toFixed(2) === +cr.toFixed(2) && dr > 0 };
   }, [lines]);
 
+  function pickDate(d: string) {
+    setEntryDate(d);
+    const p = periods.find((x) => x.start_date <= d && x.end_date >= d && x.status !== "closed");
+    if (p) setPeriodId(p.id);
+  }
   function updateLine(idx: number, patch: Partial<Line>) {
     setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
   }
@@ -74,6 +80,8 @@ export default function JournalEntryForm({
     if (lines.some((l) => !l.account_id)) return setError("Each line must have an account");
     if (lines.some((l) => Number(l.debit_amount) > 0 && Number(l.credit_amount) > 0))
       return setError("A line cannot have both a debit and a credit");
+    const period = periods.find((p) => p.id === periodId);
+    if (period && (entryDate < period.start_date || entryDate > period.end_date)) return setError(`The date is not in ${period.period_label}. Change the date or the period.`);
     if (post && !totals.balanced) return setError("Debits and credits must balance to post");
 
     setSubmitting(true);
@@ -109,6 +117,7 @@ export default function JournalEntryForm({
     }));
     const { error: linesErr } = await supabase.from("journal_entry_lines").insert(linesRows);
     if (linesErr) {
+      await supabase.from("journal_entries").delete().eq("id", created.id); // no empty draft left behind
       setSubmitting(false);
       return setError(linesErr.message);
     }
@@ -116,8 +125,10 @@ export default function JournalEntryForm({
     if (post) {
       const { error: postErr } = await supabase.rpc("fn_post_journal_entry", { p_je_id: created.id });
       if (postErr) {
-        setSubmitting(false);
-        return setError(postErr.message);
+        // It is saved as a draft: go to it, so pressing Post again cannot make a second one.
+        window.alert(`Saved as a draft, but not posted: ${postErr.message}`);
+        router.push(`/journal-entries/${created.id}`);
+        return;
       }
     }
 
@@ -132,7 +143,7 @@ export default function JournalEntryForm({
         <CardBody>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <Field label="Date">
-              <input type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} className={inp} />
+              <input type="date" value={entryDate} onChange={(e) => pickDate(e.target.value)} className={inp} />
             </Field>
             <Field label="Period">
               <select value={periodId} onChange={(e) => setPeriodId(e.target.value)} className={inp}>
@@ -272,7 +283,7 @@ const inpSm = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? "md:col-span-1" : ""}>
-      <label className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</label>
+      <label className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );

@@ -193,7 +193,7 @@ const inp = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? "md:col-span-2" : ""}>
-      <label className="text-[10px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
+      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );

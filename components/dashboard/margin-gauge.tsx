@@ -66,7 +66,7 @@ export default function MarginGauge({
           TARGET {target}%
         </text>
       </svg>
-      <div className="text-[10.5px] uppercase tracking-[1.5px] font-bold text-ink-subtle -mt-1">{label}</div>
+      <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle -mt-1">{label}</div>
     </div>
   );
 }

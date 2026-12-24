@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
+import { ownVertical } from "@/lib/own-vertical";
+import { replaceRows } from "@/lib/replace-rows";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,13 +42,7 @@ export async function POST(req: NextRequest) {
 
   let buId = body.business_unit_id ?? null;
   if (role === "bh") {
-    const { data: myBu } = await supabase
-      .from("business_units")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    buId = (myBu as any)?.id ?? null;
+    buId = (await ownVertical(supabase, orgId, user.id))?.id ?? null;
     if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
   } else if (role !== "owner") {
     return NextResponse.json({ error: "You have view-only access to this vertical's plan." }, { status: 403 });
@@ -80,15 +76,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `AOP ${fy} is locked.` }, { status: 409 });
   }
 
-  // Replace the BH-owned cost categories for this vertical + FY
-  await supabase
-    .from("aop_cost_lines")
-    .delete()
-    .eq("org_id", orgId)
-    .eq("business_unit_id", buId)
-    .eq("fiscal_year", fy)
-    .in("category", BH_CATEGORIES);
-
   const rows = (body.lines ?? [])
     .filter((l) => l && BH_CATEGORIES.includes(l.category) && (l.label || l.amount || l.headcount))
     .map((l) => {
@@ -114,10 +101,8 @@ export async function POST(req: NextRequest) {
       };
     });
 
-  if (rows.length) {
-    const { error: insErr } = await supabase.from("aop_cost_lines").insert(rows);
-    if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 });
-  }
+  const failed = await replaceRows(supabase, "aop_cost_lines", (q) => q.eq("org_id", orgId).eq("business_unit_id", buId).eq("fiscal_year", fy).in("category", BH_CATEGORIES), rows);
+  if (failed) return NextResponse.json({ error: `Not saved, the earlier cost lines are unchanged. ${failed}` }, { status: 500 });
 
   const total = rows.reduce((s, r) => s + r.amount, 0);
   await logAudit(supabase, {

@@ -57,9 +57,9 @@ export default function OpportunityGeo({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {KPIS.map((k) => (
           <div key={k.label} className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-card to-bg-alt/40">
-            <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle truncate">{k.label}</div>
+            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle truncate">{k.label}</div>
             <div className={`font-mono text-[24px] font-extrabold leading-tight ${k.tone}`}>{k.value}</div>
-            <div className="text-[10.5px] text-ink-muted mt-0.5 leading-snug">{k.sub}</div>
+            <div className="text-[11px] text-ink-muted mt-0.5 leading-snug">{k.sub}</div>
           </div>
         ))}
       </div>
@@ -89,13 +89,13 @@ export default function OpportunityGeo({
                   <Mini label="Pool" value={cr0(selO.pool)} tone="text-navy" />
                   <Mini label="Untapped" value={cr0(selO.untapped)} tone="text-gold" />
                 </div>
-                <div className="text-[10px] uppercase tracking-[1.5px] text-ink-subtle font-bold mt-3 mb-1">Top target markets here</div>
+                <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold mt-3 mb-1">Top target markets here</div>
                 {selO.topMarkets.map((m) => (
                   <div key={m.name} className="py-1 border-b border-[var(--border)] last:border-0">
                     <div className="flex items-center justify-between gap-2 text-[12px]">
                       <span className="text-ink-muted truncate">
                         {m.name}
-                        {m.white && <span className="ml-1.5 text-[8px] font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-gold/15 text-gold">White</span>}
+                        {m.white && <span className="ml-1.5 text-[11px] font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-gold/15 text-gold">White</span>}
                       </span>
                       <span className="font-mono text-navy font-semibold">{cr(m.revenue)}</span>
                     </div>
@@ -149,7 +149,7 @@ export default function OpportunityGeo({
 function Mini({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (
     <div className="rounded-lg border border-[var(--border)] px-3 py-2">
-      <div className="text-[9.5px] uppercase tracking-[1.2px] text-ink-subtle font-bold">{label}</div>
+      <div className="text-[11px] uppercase tracking-[1.2px] text-ink-subtle font-bold">{label}</div>
       <div className={`font-mono text-[15px] font-bold mt-0.5 ${tone}`}>{value}</div>
     </div>
   );

@@ -60,7 +60,7 @@ export default function BentoHero({
 
         <div className="relative z-10 px-7 pt-6 pb-2">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold tracking-wide text-white/75 backdrop-blur-sm">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-bold tracking-wide text-white/75 backdrop-blur-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-[#00d4a8]" style={{ animation: "blink 1.6s infinite" }} />
               LIVE
             </span>
@@ -72,19 +72,19 @@ export default function BentoHero({
 
           <div className="mt-4 flex items-end gap-7 flex-wrap">
             <div>
-              <div className="text-[10px] uppercase tracking-[1.5px] font-bold text-white/50">Revenue</div>
+              <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-white/50">Revenue</div>
               <div className="font-mono text-[40px] md:text-[46px] font-bold leading-none tabular mt-2.5" style={{ color: "#FFD580" }}>
                 {formatCurrencyLakhs(liveRev, currency)}
               </div>
             </div>
             <div className="pb-1">
-              <div className="text-[10px] uppercase tracking-[1.5px] font-bold text-white/50">EBITDA</div>
+              <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-white/50">EBITDA</div>
               <div className="font-mono text-[22px] font-bold leading-none tabular mt-1" style={{ color: ebitdaInr >= 0 ? "#00d4a8" : "#ff8b95" }}>
                 {formatCurrencyLakhs(liveEb, currency)}
               </div>
             </div>
             <div className="pb-1">
-              <div className="text-[10px] uppercase tracking-[1.5px] font-bold text-white/50">PAT (est.)</div>
+              <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-white/50">PAT (est.)</div>
               <div className="font-mono text-[22px] font-bold leading-none tabular mt-1" style={{ color: patInr >= 0 ? "#ffffff" : "#ff8b95" }}>
                 {formatCurrencyLakhs(livePat, currency)}
               </div>
@@ -101,7 +101,7 @@ export default function BentoHero({
       {/* Margin gauge */}
       <div className="lg:col-span-4 fm-glass fm-glass-hover rounded-2xl p-4 flex flex-col items-center justify-center">
         <MarginGauge value={marginPct} target={20} />
-        <p className="text-[10.5px] text-ink-subtle text-center mt-1 leading-snug">
+        <p className="text-[11px] text-ink-subtle text-center mt-1 leading-snug">
           {jeCount} posted entries · {orgName.split(" ")[0]} live book
         </p>
       </div>

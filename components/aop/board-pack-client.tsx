@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
 
 export type DeckData = {
   org: string;
@@ -17,7 +19,7 @@ export type DeckData = {
   hasFinancials: boolean;
 };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 const Lp = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 // Brand colors for the deck
 const NAVY = "1C3687", RED = "ED1B2F", GREEN = "00875A", GOLD = "D68910", INK = "0B1220", MUT = "64748B", BG = "F4F6FB";
@@ -143,7 +145,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
         ].map(([l, v], i) => [cell(l, { align: "left", bold: i === 3 }), cell(v, { align: "right", bold: i === 3, color: i === 3 ? NAVY : INK })]),
           { x: 7.0, y: 1.95, w: 5.5, colW: [3.5, 2.0], fontSize: 12, border: { type: "solid", color: "E2E8F5", pt: 1 }, rowH: 0.42 });
       } else {
-        s5.addText("Enter the opening balance sheet in AOP Financials to include the full Balance Sheet & Cash Flow here.", { x: 0.8, y: 2.3, w: 11.5, h: 1, fontSize: 15, color: MUT, italic: true });
+        s5.addText("Enter the opening balance sheet in AOP Balance Sheet to include the full Balance Sheet & Cash Flow here.", { x: 0.8, y: 2.3, w: 11.5, h: 1, fontSize: 15, color: MUT, italic: true });
       }
 
       // ── Slide 6: Approval ──
@@ -174,7 +176,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
             <div className="flex items-center gap-2 flex-wrap">
               <div className="text-[13.5px] font-bold text-navy">Board-approval deck · {deck.planFy}</div>
               {deck.scenario?.offPlan && (
-                <span className="px-2 py-0.5 rounded-full bg-navy/10 text-navy text-[10.5px] font-bold uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-navy/10 text-navy text-[11px] font-bold uppercase tracking-wider">
                   {deck.scenario.label} · brok {deck.scenario.brokUplift >= 0 ? "+" : ""}{deck.scenario.brokUplift}% · cost {deck.scenario.costAdj >= 0 ? "+" : ""}{deck.scenario.costAdj}%
                 </span>
               )}
@@ -193,10 +195,10 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
 
       {/* On-screen preview */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile label="Committed Brokerage" value={L(deck.totals.brokerage)} tone="green" />
-        <Tile label="Total Cost" value={L(deck.totals.cost)} tone="red" />
-        <Tile label="AOP Profit" value={L(deck.totals.profit)} tone="navy" sub={`${deck.totals.margin.toFixed(1)}% margin`} />
-        <Tile label={`Growth vs ${deck.basisFy}`} value={Lp(deck.totals.growth)} tone={deck.totals.growth >= 0 ? "green" : "red"} />
+        <Stat label="Committed Brokerage" value={L(deck.totals.brokerage)} tone="green" />
+        <Stat label="Total Cost" value={L(deck.totals.cost)} tone="red" />
+        <Stat label="AOP Profit" value={L(deck.totals.profit)} tone="navy" sub={`${deck.totals.margin.toFixed(1)}% margin`} />
+        <Stat label={`Growth vs ${deck.basisFy}`} value={Lp(deck.totals.growth)} tone={deck.totals.growth >= 0 ? "green" : "red"} />
       </div>
 
       <Card>
@@ -222,7 +224,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
 
       {!deck.hasFinancials && (
         <p className="text-[11.5px] text-ink-muted">
-          Tip: enter the opening balance sheet in <strong>AOP Financials</strong> to include the full Balance Sheet &amp; Cash Flow slide in the deck.
+          Tip: enter the opening balance sheet in <strong>AOP Balance Sheet</strong> to include the full Balance Sheet &amp; Cash Flow slide in the deck.
         </p>
       )}
     </div>
@@ -248,15 +250,3 @@ function slideTitle(p: any, s: any, title: string, sub: string) {
   s.addShape(p.ShapeType.rect, { x: 0.7, y: 1.05, w: 11.9, h: 0.03, fill: { color: RED } });
 }
 
-function Tile({ label, value, tone, sub }: { label: string; value: string; tone: "navy" | "green" | "red" | "gold"; sub?: string }) {
-  const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[20px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
-  );
-}

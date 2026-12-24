@@ -3,11 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import AopPresentationClient, { type PresRow } from "@/components/aop/aop-presentation-client";
 import { fetchAopDetails } from "@/lib/aop-details";
+import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_FY = "FY 2027-28";
-const BASIS_FY = "FY 2026-27";
+const PLAN_FY = fyFor(1);
+const BASIS_FY = fyFor(0);
 
 export default async function AopPresentationPage() {
   await requireUser();

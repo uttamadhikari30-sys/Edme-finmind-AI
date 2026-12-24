@@ -10,18 +10,12 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get(name: string) {
-          return request.cookies.get(name)?.value;
-        },
-        set(name: string, value: string, options: CookieOptions) {
-          request.cookies.set({ name, value, ...options });
+        getAll: () => request.cookies.getAll(),
+        // A refreshed session can span several cookies: keep them all.
+        setAll(list: { name: string; value: string; options: CookieOptions }[]) {
+          list.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
-          response.cookies.set({ name, value, ...options });
-        },
-        remove(name: string, options: CookieOptions) {
-          request.cookies.set({ name, value: "", ...options });
-          response = NextResponse.next({ request });
-          response.cookies.set({ name, value: "", ...options });
+          list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
     }
@@ -31,26 +25,28 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  /** Send them elsewhere without losing a session that was just refreshed. */
+  const go = (pathname: string) => {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname;
+    url.search = "";
+    const r = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => r.cookies.set(c));
+    return r;
+  };
+
   const path = request.nextUrl.pathname;
-  const isAuthPage =
-    path.startsWith("/login") ||
-    path.startsWith("/signup") ||
-    path.startsWith("/auth");
+  const isAuthPage = path.startsWith("/login") || path.startsWith("/signup");
+  // Reached from an emailed link, signed in or not.
+  const isLinkPage = ["/forgot-password", "/reset-password", "/accept-invite", "/callback", "/auth/callback"].includes(path);
   const isPublic =
     path === "/" || path.startsWith("/_next") || path.startsWith("/api/health") ||
     path.startsWith("/api/cron/"); // scheduled jobs check their own secret
 
-  if (!user && !isAuthPage && !isPublic) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
-  }
-
-  if (user && isAuthPage) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    return NextResponse.redirect(url);
-  }
+  if (isLinkPage) return response;
+  if (!user && path.startsWith("/api/") && !isPublic) return NextResponse.json({ error: "Your session has ended. Sign in again." }, { status: 401 });
+  if (!user && !isAuthPage && !isPublic) return go("/login");
+  if (user && isAuthPage) return go("/dashboard");
 
   // First-time login: force the user to set their own password before doing anything else
   if (
@@ -59,9 +55,7 @@ export async function updateSession(request: NextRequest) {
     !path.startsWith("/force-password-change") &&
     !path.startsWith("/api/")
   ) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/force-password-change";
-    return NextResponse.redirect(url);
+    return go("/force-password-change");
   }
 
   // Business Heads may only reach pages fully scoped to their vertical.
@@ -78,10 +72,7 @@ export async function updateSession(request: NextRequest) {
     // read is decided in the database, whatever address they type.
     if ((user.user_metadata as any)?.portal === "department") {
       if (path === "/department-costs") return response;
-      const url = request.nextUrl.clone();
-      url.pathname = "/department-costs";
-      url.search = "";
-      return NextResponse.redirect(url);
+      return go("/department-costs");
     }
     const allowed = BH_ALLOWED.some((p) => path === p || path.startsWith(p + "/"));
     if (!allowed) {
@@ -92,9 +83,7 @@ export async function updateSession(request: NextRequest) {
         .limit(1)
         .maybeSingle();
       if ((m as any)?.role === "bh") {
-        const url = request.nextUrl.clone();
-        url.pathname = "/dashboard";
-        return NextResponse.redirect(url);
+        return go("/dashboard");
       }
     }
   }

@@ -3,16 +3,18 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import CashFlowClient from "@/components/cash-flow/cash-flow-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export const dynamic = "force-dynamic";
 
 export default async function CashFlowPage() {
-  await requireUser();
+  const user = await requireUser();
   const supabase = createClient();
 
   const { data: membership } = (await supabase
     .from("org_members")
     .select("org_id")
+    .eq("user_id", user.id)
     .limit(1)
     .single()) as { data: { org_id: string } | null };
   if (!membership) return null;
@@ -24,7 +26,7 @@ export default async function CashFlowPage() {
     .eq("org_id", orgId)
     .order("start_date");
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDate();
   const currentPeriod = (periods ?? []).find((p) => p.start_date <= today && p.end_date >= today);
 
   let plRows: any[] = [];
@@ -49,7 +51,7 @@ export default async function CashFlowPage() {
     <>
       <PageHeader
         title="Cash Flow"
-        subtitle={`Operating, Investing & Financing · ${currentPeriod?.period_label ?? "—"}`}
+        subtitle={`Estimate from EBITDA · ${currentPeriod?.period_label ?? "—"}`}
       />
       <CashFlowClient
         periodLabel={currentPeriod?.period_label ?? "—"}
@@ -65,7 +67,7 @@ export default async function CashFlowPage() {
             revenue_inr: revenue,
             expense_inr: expense,
             ebitda_inr: ebitda,
-            note: "Insurance broker cash flow. Operating cash conversion benchmark: EBITDA to cash > 80%. Receivables > 60 days = collection risk.",
+            note: "Only EBITDA is actual; all other cash lines on this page are typical ratios, so do not present them as facts. Operating cash conversion benchmark: EBITDA to cash > 80%. Receivables > 60 days = collection risk.",
           }}
         />
       </div>

@@ -5,6 +5,7 @@ import { DATA_CUT_VIEWERS, requireMember } from "@/lib/sales/data-cuts-access";
 import { loadDataCuts } from "@/lib/sales/data-cuts-loader";
 import { buildDataCutsWorkbook } from "@/lib/sales/data-cuts-workbook";
 import type { CutDim, Filters } from "@/lib/sales/data-cuts";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
   return new NextResponse(buf, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="MIS-AOP-Data-Cuts-${new Date().toISOString().slice(0, 10)}.xlsx"`,
+      "Content-Disposition": `attachment; filename="MIS-AOP-Data-Cuts-${istDate()}.xlsx"`,
       "Cache-Control": "no-store",
     },
   });

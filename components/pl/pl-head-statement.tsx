@@ -54,7 +54,7 @@ function HeadLine({
       <tr>
         <td
           colSpan={columns.length + 1}
-          className="bg-navy-50 text-[10.5px] font-bold uppercase tracking-[1.5px] text-navy py-2"
+          className="bg-navy-50 text-[11px] font-bold uppercase tracking-[1.5px] text-navy py-2"
         >
           {row.label}
         </td>

@@ -42,7 +42,7 @@ export default function DataCutsIntelligence({ dc, heads, filters }: { dc: DataC
               {f.impact !== null && (
                 <div className="text-right whitespace-nowrap">
                   <div className="font-mono text-[15px] font-bold text-ink">{f.kind === "plan" ? S(f.impact) : C(f.impact)}</div>
-                  <div className="text-[10.5px] text-ink-subtle">{KIND[f.kind].amount}</div>
+                  <div className="text-[11px] text-ink-subtle">{KIND[f.kind].amount}</div>
                 </div>
               )}
             </li>

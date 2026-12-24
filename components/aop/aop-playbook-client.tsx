@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Money from "@/components/ui/money";
 
 export type PlaybookRow = {
   code: string;
@@ -12,7 +13,7 @@ export type PlaybookRow = {
   priorBrokerage: number;
 };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 const Lc = (v: number) => `₹${(v / 1e7).toFixed(2)} Cr`;
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
@@ -293,7 +294,7 @@ export default function AopPlaybookClient({
                 <FocusLine label="Company est. profit (base)" base={base.estimated} scen={base.estimated} muted />
                 <FocusLine label="Company est. profit (now)" base={base.estimated} scen={companyFocusEstimated} strong />
                 <div className="mt-3">
-                  <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Impact on company</div>
+                  <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Impact on company</div>
                   <div className={`font-mono text-[26px] font-bold leading-none mt-1 ${companyFocusDelta >= 0 ? "text-edgreen" : "text-edred"}`}>
                     {companyFocusDelta >= 0 ? "+" : ""}
                     {Lc(companyFocusDelta)}
@@ -375,7 +376,7 @@ function Slider({
         className="w-full accent-navy"
         style={{ accentColor: tone }}
       />
-      <div className="flex justify-between text-[9.5px] text-ink-subtle mt-0.5">
+      <div className="flex justify-between text-[11px] text-ink-subtle mt-0.5">
         <span>{min}%</span>
         <span>0</span>
         <span>+{max}%</span>
@@ -424,9 +425,9 @@ function MiniKpi({ label, base, scen, invert }: { label: string; base: number; s
   const favorable = invert ? delta <= 0 : delta >= 0;
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wider font-bold text-white/40">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider font-bold text-white/40">{label}</div>
       <div className="font-mono text-[16px] font-bold text-white mt-0.5">{Lc(scen)}</div>
-      <div className={`text-[10.5px] font-semibold ${delta === 0 ? "text-white/40" : favorable ? "text-edgreen" : "text-edred"}`}>
+      <div className={`text-[11px] font-semibold ${delta === 0 ? "text-white/40" : favorable ? "text-edgreen" : "text-edred"}`}>
         {delta >= 0 ? "+" : ""}{(delta / 1e7).toFixed(2)} Cr
       </div>
     </div>

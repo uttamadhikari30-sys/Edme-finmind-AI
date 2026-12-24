@@ -9,11 +9,12 @@ export const dynamic = "force-dynamic";
 const ADMIN_ROLES = ["owner", "cfo", "ceo"];
 
 export default async function AuditPage() {
-  await requireUser();
+  const user = await requireUser();
   const supabase = createClient();
   const { data: membership } = await supabase
     .from("org_members")
     .select("org_id, role")
+    .eq("user_id", user.id)
     .limit(1)
     .single();
 

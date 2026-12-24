@@ -14,6 +14,8 @@ import { DATA_CUT_VIEWERS } from "@/lib/sales/data-cuts-access";
 import { loadDataCuts } from "@/lib/sales/data-cuts-loader";
 import { findings } from "@/lib/sales/data-cuts-insights";
 import { cut, layerRows, measure, type CutDim, type Measures } from "@/lib/sales/data-cuts";
+import { loadPerformance } from "@/lib/performance";
+import { ownVertical } from "@/lib/own-vertical";
 
 const CR = 1e7;
 const cr = (v: number) => (v / CR).toFixed(0);
@@ -63,38 +65,22 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
     let buName: string | null = null;
     let buId: string | null = null;
     if (isBH) {
-      const { data: bu } = await supabase
-        .from("business_units")
-        .select("id, name")
-        .eq("org_id", orgId)
-        .eq("manager_user_id", user.id)
-        .maybeSingle();
-      buId = (bu as any)?.id ?? null;
-      buName = (bu as any)?.name ?? null;
+      const bu = await ownVertical(supabase, orgId, user.id);
+      buId = bu?.id ?? null;
+      buName = bu?.name ?? null;
+      if (!buId) return { text: "No vertical is assigned to this Business Head yet, so there are no figures to share. Tell them to ask the CFO to assign one in Business Verticals.", scope: { role, orgName, isBH, buName } };
     }
 
     // Per-vertical actuals from the ledger (company view).
     type VRow = { name: string; rev: number; exp: number };
+    let perf: Awaited<ReturnType<typeof loadPerformance>> | null = null;
     const vertById = new Map<string, VRow>();
     try {
-      const { data: rows } = await supabase
-        .from("journal_entry_lines")
-        .select(`business_unit_id, debit_amount, credit_amount, chart_of_accounts!inner(account_type), journal_entries!inner(status, org_id), business_units(name)`)
-        .eq("journal_entries.status", "posted")
-        .eq("journal_entries.org_id", orgId)
-        .limit(5000);
-      (rows ?? []).forEach((r: any) => {
-        const bu = r.business_unit_id;
-        if (!bu) return;
-        const t = r.chart_of_accounts?.account_type;
-        const row = vertById.get(bu) ?? { name: r.business_units?.name ?? "—", rev: 0, exp: 0 };
-        if (t === "revenue") {
-          const n = Number(r.credit_amount) - Number(r.debit_amount);
-          row.rev += n;
-        } else if (t === "expense") {
-          row.exp += Number(r.debit_amount) - Number(r.credit_amount);
-        }
-        vertById.set(bu, row);
+      perf = await loadPerformance(supabase, orgId);
+      const { data: names } = await supabase.from("business_units").select("id, name").eq("org_id", orgId);
+      (names ?? []).forEach((b: any) => {
+        const v = perf!.of(b.id);
+        if (v.revenue || v.expense) vertById.set(b.id, { name: b.name, rev: v.revenue, exp: v.expense });
       });
     } catch {
       /* ignore ledger errors */
@@ -124,6 +110,11 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
         : `ACCESS SCOPE: company-wide (CFO/CEO/Finance/Admin).`
     );
     lines.push(`Organization: ${orgName} — Indian insurance broker, ₹ INR, fiscal year April–March. Role: ${role}.`);
+    if (perf) {
+      const v = isBH && buId ? perf.of(buId) : perf.company;
+      lines.push(`LEDGER ACTUALS, posted, ${perf.label} (₹Cr): Revenue ${cr1(v.revenue)} vs AOP ${cr1(v.revAOP)} for the same months; cost ${cr1(v.expense)} vs AOP ${cr1(v.expAOP)}; EBITDA ${cr1(v.revenue - v.expense)}. Full-year AOP revenue ${cr1(v.fyRevAOP)}. Use these for any question about what has actually happened.`);
+    }
+    lines.push(`The management P&L, prior year and next-year plan lines below are the MODELLED management view, not postings. Say "management estimate" when you quote them.`);
     lines.push(headSummary("MIS P&L — FY2026-27 full year", actFY));
     lines.push(headSummary("MIS P&L — YTD (Apr→current)", actYTD));
     lines.push(
@@ -142,8 +133,8 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
       const ranked = [...vertById.values()]
         .map((v) => ({ ...v, ebitda: v.rev - v.exp, margin: v.rev > 0 ? ((v.rev - v.exp) / v.rev) * 100 : 0 }))
         .sort((a, b) => b.rev - a.rev);
-      const fmtV = (v: (typeof ranked)[number]) => `${v.name} ₹${cr(v.rev)}Cr @ ${v.margin.toFixed(1)}%`;
-      lines.push(`Verticals (${ranked.length}) by revenue — top: ${ranked.slice(0, 4).map(fmtV).join("; ")}.`);
+      const fmtV = (v: (typeof ranked)[number]) => `${v.name} ₹${cr1(v.rev)}Cr @ ${v.margin.toFixed(1)}%`;
+      lines.push(`Verticals (${ranked.length}) by posted revenue to date — top: ${ranked.slice(0, 4).map(fmtV).join("; ")}.`);
       lines.push(`Bottom verticals: ${ranked.slice(-3).map(fmtV).join("; ")}.`);
     }
 

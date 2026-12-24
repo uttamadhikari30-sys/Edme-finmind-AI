@@ -9,10 +9,11 @@ import { computeHead } from "@/lib/pl/head-structure";
 import { scopedValues, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import { teamShare, teamMembers, type TeamLite, type BuLite } from "@/lib/pl/teams";
 import type { HeadCol } from "@/lib/pl/head-render";
+import { fyFor } from "@/lib/dept-costs/model";
 
 const ALL = Array.from({ length: 12 }, (_, i) => i);
-const PLAN_FY = "FY 2027-28";
-const BASIS_FY = "FY 2026-27";
+const PLAN_FY = fyFor(1);
+const BASIS_FY = fyFor(0);
 
 export default function SalesTeamAopClient({
   bus,

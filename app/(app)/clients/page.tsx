@@ -3,12 +3,18 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
+import { ownVertical } from "@/lib/own-vertical";
+import NoVertical from "@/components/ui/no-vertical";
+import { fyFor } from "@/lib/dept-costs/model";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 
 export const dynamic = "force-dynamic";
 
-const CUR = "FY 2026-27";
-const PRIOR = "FY 2025-26";
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const CUR = fyFor(0);
+const PRIOR = fyFor(-1);
+const L = (v: number | string) => <Money v={v} />;
 
 export default async function ClientsPage() {
   await requireUser();
@@ -30,13 +36,9 @@ export default async function ClientsPage() {
 
   let scopeBuId: string | null = null;
   if (role === "bh" && user) {
-    const { data: myBu } = await supabase
-      .from("business_units")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    scopeBuId = (myBu as any)?.id ?? null;
+    const mine = await ownVertical(supabase, orgId, user.id);
+    if (!mine) return <NoVertical />;
+    scopeBuId = mine.id;
   }
 
   let clientsQ = supabase
@@ -47,12 +49,11 @@ export default async function ClientsPage() {
   if (scopeBuId) clientsQ = clientsQ.eq("business_unit_id", scopeBuId);
   const { data: clients } = await clientsQ;
 
-  let polQ = supabase
-    .from("policies")
-    .select("client_id, fiscal_year, basis, brokerage_amt, premium, product_lines(code)")
-    .eq("org_id", orgId);
-  if (scopeBuId) polQ = polQ.eq("business_unit_id", scopeBuId);
-  const { data: policies } = await polQ;
+  const policies = await fetchAll<any>((a, b) => {
+    let q = supabase.from("policies").select("id, client_id, fiscal_year, basis, brokerage_amt, premium, product_lines(code)").eq("org_id", orgId);
+    if (scopeBuId) q = q.eq("business_unit_id", scopeBuId);
+    return q.order("id").range(a, b);
+  });
 
   // Aggregate per client
   type Agg = { cur: number; prior: number; curPrem: number; products: Set<string>; hasNew: boolean };
@@ -122,7 +123,7 @@ export default async function ClientsPage() {
       <Card>
         <CardHeader
           title="Clients"
-          tag={{ label: `${L(totalBrok)} brokerage`, tone: "green" }}
+          tag={{ label: <>{L(totalBrok)} brokerage</>, tone: "green" }}
         />
         <CardBody className="p-0">
           <table className="fm-table">
@@ -167,7 +168,7 @@ export default async function ClientsPage() {
         <AIInsightsCard
           page="clients"
           density="wide"
-          title="🤖 FINMIND Advisor"
+          title="FINMIND Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             scope: scopeBuId ? "single vertical" : "company-wide",
@@ -183,19 +184,3 @@ export default async function ClientsPage() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone: "navy" | "green" | "gold" | "red" }) {
-  const color = {
-    navy: "text-navy",
-    green: "text-edgreen",
-    gold: "text-gold",
-    red: "text-edred",
-  }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[22px] font-bold mt-0.5 ${color}`}>{value}</div>
-      </CardBody>
-    </Card>
-  );
-}

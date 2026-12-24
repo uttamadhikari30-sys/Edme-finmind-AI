@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
+import { formatCurrencyLakhs } from "@/lib/currency";
 
 export type MTTRow = {
   id: string;
@@ -26,7 +29,7 @@ export type MTTTotals = {
   onTrack: number; count: number;
 };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(1)}L`;
+const L = (v: number | string) => <Money v={v} />;
 const PILL: Record<string, string> = { Ahead: "pill-green", "On track": "pill-navy", "At risk": "pill-gold", Behind: "pill-red" };
 const STATUS_HEX: Record<string, string> = { Ahead: "#00875a", "On track": "#1C3687", "At risk": "#D68910", Behind: "#ED1B2F" };
 const pctW = (n: number) => `${Math.max(0, Math.min(100, n))}%`;
@@ -64,15 +67,13 @@ export default function MarketToTargetClient({
   return (
     <div className="space-y-4">
       {/* KPI strip — revenue attainment + P&L */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <Stat label="Revenue (YTD)" value={L(totals.actual)} tone="navy" />
-        <Stat label="AOP Target" value={L(totals.target)} tone="gold" sub={`gap ${L(totals.gap)}`} />
+        <Stat label="AOP, full year" value={L(totals.target)} tone="gold" sub={<>gap {L(totals.gap)}</>} />
         <Stat label="Attainment" value={`${totals.attain.toFixed(0)}%`} tone={totals.attain >= pace * 100 ? "green" : "red"} sub={`pace ${(pace * 100).toFixed(0)}% · ${monthsElapsed}/12 mo`} />
         <Stat label="On Track" value={`${totals.onTrack}/${totals.count}`} tone="green" sub={`run-rate ${totals.proj.toFixed(0)}% of target`} />
         <Stat label="Cost to Serve (YTD)" value={L(totals.expense)} tone="red" />
         <Stat label="Profit (YTD)" value={L(totals.profit)} tone="green" sub={`${totals.margin.toFixed(0)}% margin`} />
-        <Stat label="Gap to Close" value={L(totals.gap)} tone="gold" />
-        <Stat label="Verticals" value={`${totals.count}`} tone="navy" sub={scoped ? "your vertical" : "company-wide"} />
       </div>
 
       {/* Growth playbook — play the market & profit */}
@@ -93,10 +94,10 @@ export default function MarketToTargetClient({
         />
         <CardBody>
           {/* Legend */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-ink-muted mb-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted mb-3">
             {view === "target" && (<>
               <Legend color="#1C3687" label="Actual (YTD)" />
-              <Legend color="#E7C86B" label="AOP Target" />
+              <Legend color="#E7C86B" label="AOP, full year" />
               <Legend color="#ED1B2F" label={`Pace line (${(pace * 100).toFixed(0)}%)`} line />
             </>)}
             {view === "pnl" && (<>
@@ -184,7 +185,7 @@ export default function MarketToTargetClient({
       </Card>
 
       <p className="text-[11px] text-ink-muted">
-        Revenue, cost &amp; profit are YTD posted actuals per vertical; margin = profit ÷ revenue. Attainment = YTD revenue ÷ full-year AOP target; the pace line marks the share of the year elapsed ({(pace * 100).toFixed(0)}%). Status flags Ahead / On track / At risk / Behind on the full-year run-rate.
+        Revenue, cost &amp; profit are posted actuals for the months that have ended; margin = profit ÷ revenue. Attainment = YTD revenue ÷ full-year AOP target; the pace line marks the share of the year elapsed ({(pace * 100).toFixed(0)}%). Status flags Ahead / On track / At risk / Behind on the full-year run-rate.
       </p>
     </div>
   );
@@ -228,7 +229,7 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
       <CardHeader
         title="📘 Growth Playbook — play the market & profit"
         tag={{ label: active ? active.name : "Custom", tone: "navy" }}
-        right={<span className="text-[10.5px] text-ink-subtle">pick a play · drag the levers</span>}
+        right={<span className="text-[11px] text-ink-subtle">pick a play · drag the levers</span>}
       />
       <CardBody>
         {/* Play tabs */}
@@ -243,8 +244,8 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
                   <span className="text-[15px]">{p.icon}</span>
                   <span className={`text-[12px] font-bold ${on ? "text-white" : "text-navy"}`}>{p.name}</span>
                 </div>
-                <div className={`text-[10px] mt-1 font-mono font-bold ${on ? "text-white/90" : "text-ink-subtle"}`}>+{p.u}% rev · −{p.e}% cost</div>
-                <p className={`text-[10.5px] mt-1 leading-snug ${on ? "text-white/90" : "text-ink-muted"}`}>{p.blurb}</p>
+                <div className={`text-[11px] mt-1 font-mono font-bold ${on ? "text-white/90" : "text-ink-subtle"}`}>+{p.u}% rev · −{p.e}% cost</div>
+                <p className={`text-[11px] mt-1 leading-snug ${on ? "text-white/90" : "text-ink-muted"}`}>{p.blurb}</p>
               </button>
             );
           })}
@@ -257,28 +258,28 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
               <span>📈 Revenue uplift</span><span className="font-mono text-navy">+{u}%</span>
             </div>
             <input type="range" min={0} max={30} value={u} onChange={(ev) => { setU(Number(ev.target.value)); setKey("custom"); }} className="w-full accent-navy" />
-            <div className="text-[10px] text-ink-subtle">adds {L(addRev)} of revenue</div>
+            <div className="text-[11px] text-ink-subtle">adds {L(addRev)} of revenue</div>
           </div>
           <div>
             <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted mb-1">
               <span>🤖 Cost-to-serve efficiency</span><span className="font-mono text-edgreen">−{e}%</span>
             </div>
             <input type="range" min={0} max={25} value={e} onChange={(ev) => { setE(Number(ev.target.value)); setKey("custom"); }} className="w-full accent-edgreen" />
-            <div className="text-[10px] text-ink-subtle">lowers cost via AI & automation</div>
+            <div className="text-[11px] text-ink-subtle">lowers cost via AI & automation</div>
           </div>
         </div>
 
         {/* Output */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-          <PlayTile label="Revenue" value={L(r1)} sub={`${u > 0 ? "+" : ""}${L(addRev)}`} tone="navy" />
-          <PlayTile label="Cost to serve" value={L(c1)} sub={`${(c1 - c0) <= 0 ? "" : "+"}${L(c1 - c0)}`} tone="red" />
-          <PlayTile label="Profit" value={L(p1)} sub={`${dProfit >= 0 ? "+" : ""}${L(dProfit)} · ${dProfitPct >= 0 ? "+" : ""}${dProfitPct.toFixed(0)}%`} tone="green" big />
+          <PlayTile label="Revenue" value={L(r1)} sub={<Money v={addRev} plus />} tone="navy" />
+          <PlayTile label="Cost to serve" value={L(c1)} sub={<Money v={c1 - c0} plus />} tone="red" />
+          <PlayTile label="Profit" value={L(p1)} sub={<><Money v={dProfit} plus /> · {dProfitPct >= 0 ? "+" : ""}{dProfitPct.toFixed(0)}%</>} tone="green" big />
           <PlayTile label="Margin" value={`${m1.toFixed(0)}%`} sub={`from ${(r0 > 0 ? (p0 / r0) * 100 : 0).toFixed(0)}%`} tone="gold" big />
         </div>
 
         {/* Baseline -> play profit bar */}
         <div className="mt-3 rounded-xl border border-navy/15 bg-navy/[0.03] p-3.5">
-          <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-2">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">
             <span>Baseline profit</span><span>With this play</span>
           </div>
           <div className="flex items-center gap-3">
@@ -294,7 +295,7 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
           </p>
         </div>
 
-        <p className="text-[10px] text-ink-subtle mt-3 leading-snug">
+        <p className="text-[11px] text-ink-subtle mt-3 leading-snug">
           Planning levers on the current book — new revenue is costed at the blended cost ratio ({(cr * 100).toFixed(0)}%); efficiency trims total cost-to-serve. Illustrative, not a forecast.
         </p>
       </CardBody>
@@ -302,13 +303,13 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
   );
 }
 
-function PlayTile({ label, value, sub, tone, big }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "red" | "gold"; big?: boolean }) {
+function PlayTile({ label, value, sub, tone, big }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone: "navy" | "green" | "red" | "gold"; big?: boolean }) {
   const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
   return (
     <div className="rounded-xl border border-[var(--border)] bg-card p-3">
-      <div className="text-[9.5px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
       <div className={`font-mono font-bold mt-0.5 ${color} ${big ? "text-[24px]" : "text-[18px]"}`}>{value}</div>
-      {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
+      {sub && <div className="text-[11px] text-ink-muted mt-0.5">{sub}</div>}
     </div>
   );
 }
@@ -327,7 +328,7 @@ function TargetBar({ r, maxVal, pace }: { r: MTTRow; maxVal: number; pace: numbe
       {r.target > 0 && <div className="absolute inset-y-0 w-[2px] bg-edred" style={{ left: pctW(paceLeft) }} title={`Pace target ${(pace * 100).toFixed(0)}%`} />}
       {/* value label */}
       <div className="absolute inset-y-0 right-1 flex items-center">
-        <span className="text-[10px] font-mono font-bold text-navy bg-card/70 rounded px-1">{L(r.actual)}{r.target > 0 ? ` · ${r.attain.toFixed(0)}%` : ""}</span>
+        <span className="text-[11px] font-mono font-bold text-navy bg-card/70 rounded px-1">{L(r.actual)}{r.target > 0 ? ` · ${r.attain.toFixed(0)}%` : ""}</span>
       </div>
     </div>
   );
@@ -340,10 +341,10 @@ function PnlBar({ r, maxRev }: { r: MTTRow; maxRev: number }) {
   return (
     <div className="flex items-center gap-2">
       <div className="relative h-5 rounded overflow-hidden flex" style={{ width: pctW(barW), minWidth: "16px" }}>
-        <div className="h-full bg-edred" style={{ width: pctW(costPct) }} title={`Cost ${L(r.expense)}`} />
-        <div className="h-full bg-edgreen" style={{ width: pctW(profitPct) }} title={`Profit ${L(r.profit)}`} />
+        <div className="h-full bg-edred" style={{ width: pctW(costPct) }} title={`Cost ${formatCurrencyLakhs(r.expense)}`} />
+        <div className="h-full bg-edgreen" style={{ width: pctW(profitPct) }} title={`Profit ${formatCurrencyLakhs(r.profit)}`} />
       </div>
-      <span className="text-[10px] font-mono text-ink-muted whitespace-nowrap">{L(r.actual)} · <b className="text-edgreen">{r.margin.toFixed(0)}%</b></span>
+      <span className="text-[11px] font-mono text-ink-muted whitespace-nowrap">{L(r.actual)} · <b className="text-edgreen">{r.margin.toFixed(0)}%</b></span>
     </div>
   );
 }
@@ -357,7 +358,7 @@ function AttainBar({ r, pace }: { r: MTTRow; pace: number }) {
         <div className="absolute inset-y-0 left-0 rounded" style={{ width: pctW((r.attain / SCALE) * 100), background: hex }} />
         <div className="absolute inset-y-0 w-[2px] bg-navy" style={{ left: pctW((pace * 100 / SCALE) * 100) }} title={`Pace ${(pace * 100).toFixed(0)}%`} />
         <div className="absolute inset-0 flex items-center pl-2">
-          <span className="text-[10px] font-bold text-white drop-shadow">{r.target > 0 ? `${r.attain.toFixed(0)}%` : "no target"}</span>
+          <span className="text-[11px] font-bold text-white drop-shadow">{r.target > 0 ? `${r.attain.toFixed(0)}%` : "no target"}</span>
         </div>
       </div>
       <span className={`pill ${PILL[r.status]} flex-shrink-0`}>{r.status}</span>
@@ -383,15 +384,3 @@ function Legend({ color, label, line }: { color: string; label: string; line?: b
   );
 }
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "gold" | "red" }) {
-  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[20px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
-  );
-}

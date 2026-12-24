@@ -3,6 +3,10 @@
  * Shared by the AOP Board and AOP Approvals pages. Server-side only.
  * ========================================================================== */
 
+import { isCommitted, lineBrokerage } from "@/lib/aop/economics";
+import { loadPlanLines } from "@/lib/aop/plan-lines";
+import { fetchAll } from "@/lib/supabase/fetch-all";
+
 export type AopCustomer = {
   client: string;
   product: string;
@@ -37,7 +41,6 @@ export type AopDetail = {
   clientCount: number;
 };
 
-const CONV_THRESHOLD = 60;
 const MID_OFFICE_CATS = new Set(["mid_office"]);
 const SUPPORT_CATS = new Set(["back_office"]);
 
@@ -47,18 +50,14 @@ export async function fetchAopDetails(
   orgId: string,
   fiscalYear: string
 ): Promise<Record<string, AopDetail>> {
-  const [{ data: plan }, { data: costs }, { data: clients }, { data: pls }] = await Promise.all([
-    supabase
-      .from("aop_plan_lines")
-      .select("business_unit_id, client_id, product_line_id, basis, included, planned_premium, brokerage_pct, conversion_pct")
-      .eq("org_id", orgId)
-      .eq("fiscal_year", fiscalYear),
+  const [plan, { data: costs }, clients, { data: pls }] = await Promise.all([
+    loadPlanLines(supabase, orgId, fiscalYear),
     supabase
       .from("aop_cost_lines")
       .select("business_unit_id, category, label, headcount, amount")
       .eq("org_id", orgId)
       .eq("fiscal_year", fiscalYear),
-    supabase.from("clients").select("id, name").eq("org_id", orgId),
+    fetchAll<any>((a, b) => supabase.from("clients").select("id, name").eq("org_id", orgId).order("id").range(a, b)),
     supabase.from("product_lines").select("id, name"),
   ]);
 
@@ -76,10 +75,10 @@ export async function fetchAopDetails(
     if (p.included === false) return;
     const d = ensure(p.business_unit_id);
     const premium = Number(p.planned_premium) || 0;
-    const brokPct = Number(p.brokerage_pct) || 0;
+    const brokPct = (Number(p.brokerage_pct) || 0) * (1 + (Number(p.irdai_pct) || 0) / 100); // after IRDAI
     const conversionPct = Number(p.conversion_pct) || 0;
-    const brokerage = (premium * brokPct) / 100;
-    const counts = p.basis === "renewal" || conversionPct >= CONV_THRESHOLD;
+    const brokerage = lineBrokerage(p);
+    const counts = isCommitted(p);
     d.customers.push({
       client: (p.client_id && clientName.get(p.client_id)) || "Unnamed line",
       product: (p.product_line_id && plName.get(p.product_line_id)) || "—",

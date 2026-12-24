@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { ALLOCATED_LABEL, canEnter, canRevise, deptLabel, EXPENSE_HEADS, headOf, isHidden, lineKey, lineProblem, totals, type Actor, type DeptId, type Line, type Sheet, type StoredLine, type Vertical, type Allocation } from "@/lib/dept-costs/model";
 import { Notice, statusOf, when } from "@/components/dept-costs/dept-costs-client";
+import { useUnsaved } from "@/lib/ui/unsaved";
 
 type Row = Omit<Line, "amount_inr"> & { amount_inr: string; id: number };
 let seq = 0;
@@ -44,12 +45,7 @@ export default function CostSheet({ actor, department, fy, sheet, lines, previou
   const [note, setNote] = useState("");
 
   const setDirty = (d: boolean) => { setDirtyState(d); onDirty(d); };
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsaved(dirty);
 
   const prevByKey = useMemo(() => {
     const m = new Map<string, number>();

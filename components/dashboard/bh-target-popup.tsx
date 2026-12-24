@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Money from "@/components/ui/money";
 
 type Row = {
   bu_id: string;
@@ -13,7 +14,7 @@ type Row = {
   rev_attainment_pct: number | string;
 };
 
-const L = (v: number | string) => `₹${(Number(v) / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 
 export default function BhTargetPopup({
   row,
@@ -49,7 +50,7 @@ export default function BhTargetPopup({
     const ok = a >= b;
     return (
       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
         <div className="font-mono text-[18px] font-bold text-ink mt-0.5">{L(actual)}</div>
         <div className={`text-[11px] font-semibold mt-0.5 ${ok ? "text-edgreen" : "text-edred"}`}>
           {ok ? "▲" : "▼"} AOP {L(aop)}
@@ -94,7 +95,7 @@ export default function BhTargetPopup({
           }`}>
             {ahead
               ? "✅ VPB eligibility: on track — you're at or above 100% of AOP."
-              : `🎯 VPB eligibility: ${pct.toFixed(0)}% of AOP — close ${L(gap)} revenue (${L(profitGap)} profit) to hit target.`}
+              : <>🎯 VPB eligibility: {pct.toFixed(0)}% of AOP — close {L(gap)} revenue ({L(profitGap)} profit) to hit target.</>}
           </div>
           <button
             onClick={() => setOpen(false)}

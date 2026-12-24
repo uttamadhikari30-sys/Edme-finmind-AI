@@ -4,12 +4,13 @@ import JournalEntryForm from "@/components/journal/journal-entry-form";
 import PageHeader from "@/components/ui/page-header";
 
 export default async function NewJournalEntryPage() {
-  await requireUser();
+  const user = await requireUser();
   const supabase = createClient();
 
   const { data: membership } = await supabase
     .from("org_members")
     .select("org_id")
+    .eq("user_id", user.id)
     .limit(1)
     .single();
   if (!membership) return null;

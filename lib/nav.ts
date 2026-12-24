@@ -1,75 +1,78 @@
 /**
  * The one menu definition. The sidebar, the page tabs under the header and the
- * ⌘K search all read from here, so a page is listed once and never drifts.
+ * Ctrl K search all read from here, so a page is listed once and never drifts.
  *
  * Pages that belong together (e.g. the three reconciliations) share one menu
  * item and appear as tabs at the top of the page.
  */
 
 export type NavPage = { href: string; label: string; kw?: string };
-export type NavItem = { id: string; label: string; icon: string; pages: NavPage[] };
-export type NavSection = { id: string; label: string; icon: string; items: NavItem[] };
+export type NavItem = { id: string; label: string; pages: NavPage[]; hideFrom?: string[] };
+export type NavSection = { id: string; label: string; items: NavItem[] };
 
 export const HOME: NavPage = { href: "/dashboard", label: "Dashboard", kw: "home kpi" };
 
-const one = (id: string, label: string, icon: string, href: string, kw?: string): NavItem => ({ id, label, icon, pages: [{ href, label, kw }] });
+const one = (id: string, label: string, href: string, kw?: string): NavItem => ({ id, label, pages: [{ href, label, kw }] });
+
+const hide = (hideFrom: string[], item: NavItem): NavItem => ({ ...item, hideFrom });
 
 export const NAV_SECTIONS: NavSection[] = [
   {
     id: "intelligence",
     label: "Intelligence",
-    icon: "💡",
     items: [
       {
         id: "market-opportunity",
         label: "Market Opportunity",
-        icon: "🚀",
         pages: [
           { href: "/market-opportunity", label: "Opportunity", kw: "market opportunity tam segments markets" },
           { href: "/market-opportunity/playbook", label: "Go-to-Market Playbook", kw: "dealer specialty target cost to hit distribution" },
           { href: "/market-opportunity/product-lab", label: "Product Lab", kw: "viral world first products" },
         ],
       },
-      one("insurance-market", "Insurance Market", "🏛", "/insurance-market", "news irdai regulator global"),
+      one("insurance-market", "Insurance Market", "/insurance-market", "news irdai regulator global"),
     ],
   },
   {
     id: "mis",
     label: "MIS",
-    icon: "📋",
     items: [
       {
         id: "pl",
         label: "P&L",
-        icon: "📋",
         pages: [
           { href: "/pl", label: "P&L Statement", kw: "pnl profit loss ftm ytd" },
           { href: "/mom", label: "Month on Month", kw: "mom p&l trend" },
+          { href: "/cash-flow", label: "Cash Flow", kw: "cash movement" },
         ],
       },
-      one("le-forecast", "LE & Forecast", "🔮", "/le-forecast", "latest estimate"),
+      one("le-forecast", "LE & Forecast", "/le-forecast", "latest estimate"),
       {
         id: "reconciliation",
         label: "Reconciliation",
-        icon: "🔗",
         pages: [
           { href: "/revenue-recon-bridge", label: "Revenue Bridge", kw: "reconciliation recon" },
           { href: "/cost-bridge", label: "Cost Bridge", kw: "reconciliation cost" },
-          { href: "/reconciliation-fs", label: "With Financial Statements", kw: "reconciliation fs tie out" },
+          { href: "/reconciliation-fs", label: "MIS to Statutory", kw: "reconciliation fs tie out" },
         ],
       },
-      one("mis-deck", "MIS Deck", "📊", "/mis-deck", "ppt presentation slides"),
+      {
+        id: "mis-deck",
+        label: "Reports",
+        pages: [
+          { href: "/mis-deck", label: "MIS Deck", kw: "ppt presentation slides" },
+          { href: "/board-reports", label: "Monthly Report", kw: "board pack pdf excel download" },
+        ],
+      },
     ],
   },
   {
     id: "aop",
     label: "AOP",
-    icon: "🎯",
     items: [
       {
         id: "aop-build",
         label: "Build",
-        icon: "🏗️",
         pages: [
           { href: "/aop-builder", label: "Builder & Budget", kw: "aop annual operating plan" },
           { href: "/aop-costs", label: "Cost Planner", kw: "aop cost finance" },
@@ -79,7 +82,6 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         id: "aop-approve",
         label: "Review & Approve",
-        icon: "✅",
         pages: [
           { href: "/aop-approvals", label: "Approvals", kw: "aop submit finance board reminder cycle pendency" },
           { href: "/aop-board", label: "Board Review", kw: "aop approval" },
@@ -89,7 +91,6 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         id: "aop-fin",
         label: "Financials",
-        icon: "📁",
         pages: [
           { href: "/management-pl-mom", label: "Management P&L (MOM)", kw: "aop monthly" },
           { href: "/aop-management-pl", label: "Management P&L (Yearly)", kw: "aop cm1 cm2" },
@@ -101,7 +102,6 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         id: "aop-present",
         label: "Present",
-        icon: "🎤",
         pages: [
           { href: "/aop-playbook", label: "Playbook", kw: "aop scenario simulator what-if drivers" },
           { href: "/aop-presentation", label: "Presentation", kw: "aop slides" },
@@ -113,14 +113,12 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: "analytics",
     label: "Analytics",
-    icon: "📈",
     items: [
-      one("data-cuts", "MIS & AOP Data Cuts", "🧮", "/data-cuts", "new renewal lob geography branch premium brokerage reward yield rm ctc kpi reinsurance corporate retail what-if"),
-      one("sales-map", "Sales Map", "🗺️", "/sales-map", "india geography state untapped"),
+      one("data-cuts", "MIS & AOP Data Cuts", "/data-cuts", "new renewal lob geography branch premium brokerage reward yield rm ctc kpi reinsurance corporate retail what-if"),
+      one("sales-map", "Sales Map", "/sales-map", "india geography state untapped"),
       {
         id: "performance",
         label: "Performance",
-        icon: "🏆",
         pages: [
           { href: "/vertical", label: "Vertical", kw: "performance business unit scorecard" },
           { href: "/branch-performance", label: "Branch", kw: "performance office city" },
@@ -130,36 +128,40 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         id: "sales-teams",
         label: "Sales Teams",
-        icon: "🧑‍💼",
         pages: [
           { href: "/sales-team-mis", label: "Team MIS", kw: "sales actual" },
           { href: "/sales-team-aop", label: "Team AOP", kw: "sales plan" },
         ],
       },
-      one("variance", "Variance", "⚖️", "/variance", "aop vs actual analysis"),
+      one("variance", "Variance", "/variance", "aop vs actual analysis"),
       {
         id: "targets",
         label: "Targets & Variable Pay",
-        icon: "💜",
         pages: [
           { href: "/market-to-target", label: "Market to Target", kw: "attainment gap" },
           { href: "/vpb", label: "Variable Pay (VPB)", kw: "incentive bonus payout" },
         ],
       },
-      one("renewal-radar", "Renewal Radar", "📡", "/renewal-radar", "expiry retention"),
+      {
+        id: "renewal-radar",
+        label: "Clients & Renewals",
+        pages: [
+          { href: "/renewal-radar", label: "Renewal Radar", kw: "expiry retention" },
+          { href: "/clients", label: "Clients", kw: "customers book status" },
+          { href: "/client-movement", label: "New & Lost Clients", kw: "movement added lapsed" },
+        ],
+      },
     ],
   },
   {
     id: "finance",
     label: "Finance Desk",
-    icon: "🎚️",
     items: [
-      one("cost-control", "Cost Control", "🎚️", "/cost-control", "payroll travel admin cost heads"),
-      one("department-costs", "Department Costs", "🧾", "/department-costs", "non payroll vendor admin marketing hr legal compliance it research strategy finance common cost approval"),
+      one("cost-control", "Cost Control", "/cost-control", "payroll travel admin cost heads"),
+      hide(["viewer", "ceo"], one("department-costs", "Department Costs", "/department-costs", "non payroll vendor admin marketing hr legal compliance it research strategy finance common cost approval")),
       {
         id: "expense-listing",
         label: "Expense Listing",
-        icon: "🏢",
         pages: [
           { href: "/admin-expenses", label: "Admin Expenses", kw: "overheads" },
           { href: "/salary-costs", label: "Salary Cost", kw: "payroll headcount" },
@@ -168,35 +170,37 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         id: "ledger",
         label: "Ledger",
-        icon: "⬆️",
         pages: [
           { href: "/ledger-upload", label: "Ledger Upload", kw: "import" },
-          { href: "/adjustments", label: "Adjustment Sheet", kw: "journal" },
+          { href: "/journal-entries", label: "Journal Entries", kw: "posting voucher" },
+          { href: "/adjustments", label: "Adjustment Sheet", kw: "accrual prepaid" },
+          { href: "/debtors-payables", label: "Debtors & Payables", kw: "receivables ageing outstanding" },
+          { href: "/chart-of-accounts", label: "Chart of Accounts", kw: "gl codes" },
         ],
       },
-      one("controls", "Control Alerts", "🛡️", "/controls", "checks"),
+      one("controls", "Control Alerts", "/controls", "checks"),
     ],
   },
   {
     id: "admin",
     label: "Admin",
-    icon: "⚙️",
     items: [
-      one("users", "Users & Roles", "👤", "/users", "members team permissions department login"),
-      one("business-units", "Business Verticals", "🏢", "/business-units", "bu setup"),
-      one("audit", "Audit Trail", "📜", "/audit", "log history"),
-      one("settings", "Settings", "⚙️", "/settings", "preferences org"),
+      one("users", "Users & Roles", "/users", "members team permissions department login"),
+      one("business-units", "Business Verticals", "/business-units", "bu setup"),
+      hide(["finance", "viewer"], one("audit", "Audit Trail", "/audit", "log history")),
+      one("settings", "Settings", "/settings", "preferences org"),
     ],
   },
 ];
 
 /** Business Heads only see pages fully scoped to their own vertical. The
  *  middleware enforces the same list on the server. */
-export const BH_ALLOWED = ["/dashboard", "/pl", "/mom", "/vertical", "/clients", "/client-movement", "/budget-aop", "/aop-builder", "/le-forecast", "/renewal-radar"];
+export const BH_ALLOWED = ["/dashboard", "/pl", "/mom", "/vertical", "/clients", "/client-movement", "/aop-builder", "/le-forecast", "/renewal-radar"];
 
 /** The menu as this role sees it: empty items and sections are dropped. */
 export function navFor(role: string): NavSection[] {
-  if ((role || "").toLowerCase() !== "bh") return NAV_SECTIONS;
+  const r = (role || "").toLowerCase();
+  if (r !== "bh") return NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => !i.hideFrom?.includes(r)) }));
   return NAV_SECTIONS.map((s) => ({
     ...s,
     items: s.items

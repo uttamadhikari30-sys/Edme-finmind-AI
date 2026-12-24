@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
+import { tempPassword } from "@/lib/temp-password";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
 
   // Target must be a member of the caller's org
   const [{ data: asMember }, { data: asDept }] = await Promise.all([
-    supabase.from("org_members").select("user_id, full_name").eq("org_id", callerMember.org_id).eq("user_id", userId).maybeSingle(),
+    supabase.from("org_members").select("user_id, full_name, role").eq("org_id", callerMember.org_id).eq("user_id", userId).maybeSingle(),
     supabase.from("dept_users").select("user_id, full_name").eq("org_id", callerMember.org_id).eq("user_id", userId).maybeSingle(),
   ]);
   const target = asMember ?? asDept;
@@ -53,11 +54,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "User is not a member of your workspace." }, { status: 404 });
   }
 
+  if ((asMember as any)?.role === "owner" && callerMember.role !== "owner") {
+    return NextResponse.json({ error: "Only an Owner can reset an Owner's password." }, { status: 403 });
+  }
+
   const supplied = body.new_password?.trim();
   if (supplied && supplied.length < 8) {
     return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
   }
-  const newPassword = supplied && supplied.length >= 8 ? supplied : generatePassword(10);
+  const newPassword = supplied && supplied.length >= 8 ? supplied : tempPassword();
 
   const res = await fetch(`${supabaseUrl}/auth/v1/admin/users/${userId}`, {
     method: "PUT",
@@ -66,7 +71,8 @@ export async function POST(req: NextRequest) {
       Authorization: `Bearer ${serviceKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ password: newPassword }),
+    // Metadata is merged, so their other details stay. They choose their own next.
+    body: JSON.stringify({ password: newPassword, ...(userId === caller.id ? {} : { user_metadata: { must_change_password: true } }) }),
   });
 
   if (!res.ok) {
@@ -85,20 +91,4 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, password: newPassword });
-}
-
-function generatePassword(length: number): string {
-  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const lower = "abcdefghijkmnpqrstuvwxyz";
-  const digits = "23456789";
-  const symbols = "@#$&";
-  const all = upper + lower + digits + symbols;
-  const pwd = [
-    upper[Math.floor(Math.random() * upper.length)],
-    lower[Math.floor(Math.random() * lower.length)],
-    digits[Math.floor(Math.random() * digits.length)],
-    symbols[Math.floor(Math.random() * symbols.length)],
-  ];
-  for (let i = pwd.length; i < length; i++) pwd.push(all[Math.floor(Math.random() * all.length)]);
-  return pwd.sort(() => Math.random() - 0.5).join("");
 }

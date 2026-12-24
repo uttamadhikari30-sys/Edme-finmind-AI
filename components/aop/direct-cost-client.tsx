@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Money from "@/components/ui/money";
+import { formatCurrencyLakhs } from "@/lib/currency";
 
 export type OverheadLine = { category: "mid_office" | "back_office"; label: string; amount: number };
 export type VerticalCost = {
@@ -14,7 +16,7 @@ export type VerticalCost = {
   lines: OverheadLine[]; // mid + back office (entered by Finance)
 };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 
 export default function DirectCostClient({
   fiscalYear,
@@ -65,7 +67,7 @@ export default function DirectCostClient({
     });
     const data = await res.json();
     setSaving(false);
-    setMsg(res.ok ? `✓ Saved — overhead ${L(data.total_cost)}` : `⚠ ${data.error}`);
+    setMsg(res.ok ? `✓ Saved — overhead ${formatCurrencyLakhs(Number(data.total_cost))}` : `⚠ ${data.error}`);
   }
 
   async function freezeAction(action: "freeze" | "reopen") {
@@ -166,7 +168,7 @@ export default function DirectCostClient({
 }
 
 function OverheadSection({ title, subtitle, rows, total, frozen, inp, numInp, onAdd, update, remove }: {
-  title: string; subtitle: string; rows: { l: OverheadLine; i: number }[]; total: string; frozen: boolean;
+  title: string; subtitle: string; rows: { l: OverheadLine; i: number }[]; total: React.ReactNode; frozen: boolean;
   inp: string; numInp: string; onAdd: () => void; update: (i: number, p: Partial<OverheadLine>) => void; remove: (i: number) => void;
 }) {
   return (
@@ -174,7 +176,7 @@ function OverheadSection({ title, subtitle, rows, total, frozen, inp, numInp, on
       <div className="flex items-end justify-between mb-2">
         <div>
           <div className="text-[13px] font-bold text-navy">{title}</div>
-          <div className="text-[10.5px] text-ink-muted">{subtitle}</div>
+          <div className="text-[11px] text-ink-muted">{subtitle}</div>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-[12px] font-mono font-semibold text-ink">{total}</div>
@@ -200,12 +202,12 @@ function OverheadSection({ title, subtitle, rows, total, frozen, inp, numInp, on
   );
 }
 
-function Metric({ label, value, tone }: { label: string; value: string; tone: "navy" | "green" | "gold" | "red" }) {
+function Metric({ label, value, tone }: { label: string; value: React.ReactNode; tone: "navy" | "green" | "gold" | "red" }) {
   const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
   return (
     <Card>
       <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
         <div className={`font-mono text-[18px] font-bold mt-0.5 ${color}`}>{value}</div>
       </CardBody>
     </Card>

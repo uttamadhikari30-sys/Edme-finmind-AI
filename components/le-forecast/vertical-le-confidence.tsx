@@ -1,6 +1,6 @@
 "use client";
 
-import { useCurrency, formatCurrencyLakhs, compactLakhs } from "@/lib/currency";
+import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 
 type Row = {
   bhName: string;
@@ -53,7 +53,7 @@ export default function VerticalLEConfidence({ rows }: { rows: Row[] }) {
                     {r.aop > 0 ? formatCurrencyLakhs(r.aop, currency) : "—"}
                   </td>
                   <td className={`r font-mono font-bold ${gap >= 0 ? "text-edgreen" : "text-edred"}`}>
-                    {r.aop === 0 ? "—" : `${gap >= 0 ? "+" : ""}${compactLakhs(gap, currency)} ${currency.symbol}L`}
+                    {r.aop === 0 ? "—" : `${gap >= 0 ? "+" : ""}${formatCurrencyLakhs(gap, currency)}`}
                   </td>
                   <td>
                     <span className={`flex items-center gap-1.5 font-semibold text-[11.5px] ${

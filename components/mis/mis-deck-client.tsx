@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
 
 export type MisDeck = {
   org: string;
@@ -17,7 +19,7 @@ export type MisDeck = {
   costLines: { name: string; aop: number; actual: number }[];
 };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(1)}L`;
+const L = (v: number | string) => <Money v={v} />;
 const NAVY = "1C3687", RED = "ED1B2F", GREEN = "00875A", GOLD = "D68910", INK = "0B1220", MUT = "64748B", BG = "F4F6FB";
 
 export default function MisDeckClient({ deck }: { deck: MisDeck }) {
@@ -187,10 +189,10 @@ export default function MisDeckClient({ deck }: { deck: MisDeck }) {
       </Card>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile label="Revenue (YTD)" value={L(c.revenue)} tone="navy" />
-        <Tile label="EBITDA" value={L(c.ebitda)} tone="green" sub={`${c.margin.toFixed(1)}% margin`} />
-        <Tile label="PAT (est.)" value={L(c.pat)} tone="navy" sub={`after ${c.taxRate.toFixed(0)}% tax`} />
-        <Tile label="Attainment vs AOP" value={`${attain.toFixed(0)}%`} tone={attain >= 95 ? "green" : "red"} sub={`${onPlan}/${deck.verticals.length} verticals on plan`} />
+        <Stat label="Revenue (YTD)" value={L(c.revenue)} tone="navy" />
+        <Stat label="EBITDA" value={L(c.ebitda)} tone="green" sub={`${c.margin.toFixed(1)}% margin`} />
+        <Stat label="PAT (est.)" value={L(c.pat)} tone="navy" sub={`after ${c.taxRate.toFixed(0)}% tax`} />
+        <Stat label="Attainment vs AOP" value={`${attain.toFixed(0)}%`} tone={attain >= 95 ? "green" : "red"} sub={`${onPlan}/${deck.verticals.length} verticals on plan`} />
       </div>
 
       <Card>
@@ -234,15 +236,3 @@ function slideTitle(p: any, s: any, title: string, sub: string) {
   s.addShape(p.ShapeType.rect, { x: 0.7, y: 1.05, w: 11.9, h: 0.03, fill: { color: RED } });
 }
 
-function Tile({ label, value, tone, sub }: { label: string; value: string; tone: "navy" | "green" | "red" | "gold"; sub?: string }) {
-  const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[20px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
-  );
-}

@@ -4,8 +4,10 @@ import { useState } from "react";
 import { CardBody, CardHeader, Card } from "@/components/ui/card";
 import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
 import type { AopDetail } from "@/lib/aop-details";
+import Money from "@/components/ui/money";
+import { fyFor } from "@/lib/dept-costs/model";
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 
 export type BoardRow = { id: string; name: string; cb: number; pc: number; dc: number; profit: number; growth: number; margin: number };
 
@@ -32,7 +34,7 @@ export default function AopBoardTable({
       <CardHeader
         title="AOP by Vertical"
         tag={{ label: `${rows.length} verticals`, tone: "navy" }}
-        right={<span className="text-[10.5px] text-ink-subtle">click a vertical for customer, cost &amp; P&amp;L detail</span>}
+        right={<span className="text-[11px] text-ink-subtle">click a vertical for customer, cost &amp; P&amp;L detail</span>}
       />
       <CardBody className="p-0">
         <table className="fm-table">
@@ -88,7 +90,7 @@ export default function AopBoardTable({
 
       <AopVerticalDetail
         title={openRow?.name ?? ""}
-        subtitle="AOP Board · FY 2027-28"
+        subtitle={`AOP Board · ${fyFor(1)}`}
         detail={openId ? details[openId] ?? EMPTY : null}
         onClose={() => setOpenId(null)}
       />

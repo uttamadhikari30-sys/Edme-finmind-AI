@@ -5,6 +5,7 @@ import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
 import { COST_CATS, COST_HEADS, BUCKET_LABEL } from "@/lib/pl/cost-control";
 import { loadCostConfig, headRupees } from "@/lib/pl/cost-config";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -94,7 +95,7 @@ export async function GET(_req: NextRequest) {
   }
 
   const buf = await wb.xlsx.writeBuffer();
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = istDate();
   return new NextResponse(buf, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

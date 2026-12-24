@@ -98,7 +98,7 @@ export default function MomHeadClient({
         </Card>
       </div>
 
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
+      <div className="text-[11px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}. The management P&amp;L across all 12 fiscal months (Apr→Mar) in Edme&apos;s
         contribution-margin head structure. Pick a vertical to see its slice. See{" "}
         <a href="/aop-management-pl" className="text-navy font-semibold hover:underline not-italic">Management P&amp;L (Yearly)</a>{" "}

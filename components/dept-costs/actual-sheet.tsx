@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { ALLOCATED_LABEL, canEnter, canRevise, deptLabel, EXPENSE_HEADS, headOf, isHidden, lineKey, lineProblem, monthLabel, monthName, monthsLabel, parseSheet, toGrid, totals, type Actor, type DeptId, type GridRow, type Sheet, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import { Notice, when } from "@/components/dept-costs/dept-costs-client";
 import { Btn, ChargeTo, Stat, field, grouped, rs, typed } from "@/components/dept-costs/cost-sheet";
+import { useUnsaved } from "@/lib/ui/unsaved";
 
 /** `plan` marks a vendor brought in from the AOP; it is not stored until it has a cost. */
 type Row = Omit<GridRow, "amounts"> & { cells: string[]; plan: boolean; id: number };
@@ -60,12 +61,7 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
   const [picked, setPicked] = useState<number[]>([]);
   const [note, setNote] = useState("");
   const setDirty = (d: boolean) => { setDirtyState(d); onDirty(d); };
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsaved(dirty);
 
   const num = (s: string) => Number(s) || 0;
   const rowTotal = (r: Row) => r.cells.reduce((t, c) => t + num(c), 0);

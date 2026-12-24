@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import Money from "@/components/ui/money";
 
 /* ============================================================================
  * AOP Presentation — a live board cockpit. Move any lever (scenario, brokerage
@@ -22,7 +23,7 @@ export type PresRow = {
 };
 
 const Cr = (v: number) => `₹${(v / 1e7).toFixed(2)} Cr`;
-const L = (v: number) => `₹${(v / 1e5).toFixed(1)} L`;
+const L = (v: number | string) => <Money v={v} />;
 const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
 const SCENARIOS: { key: "cons" | "base" | "aggr"; label: string; mult: number; tone: string }[] = [
@@ -79,10 +80,10 @@ export default function AopPresentationClient({
       {/* ── Masthead ── */}
       <div className="flex items-center gap-3 flex-wrap">
         <div>
-          <div className="text-[10px] uppercase tracking-[2px] font-bold text-ink-subtle">{org} · Board Presentation</div>
+          <div className="text-[11px] uppercase tracking-[2px] font-bold text-ink-subtle">{org} · Board Presentation</div>
           <h1 className="text-[24px] font-serif font-extrabold text-navy leading-tight">Annual Operating Plan · {planFy}</h1>
         </div>
-        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${status === "approved" ? "bg-edgreen/15 text-edgreen" : status === "frozen" ? "bg-navy/10 text-navy" : "bg-gold/15 text-[#b45309]"}`}>
+        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${status === "approved" ? "bg-edgreen/15 text-edgreen" : status === "frozen" ? "bg-navy/10 text-navy" : "bg-gold/15 text-[#b45309]"}`}>
           {status}
         </span>
         <div className="ml-auto flex items-center gap-2">
@@ -132,7 +133,7 @@ export default function AopPresentationClient({
           </div>
           <Slider label="Brokerage uplift" value={brokUplift} min={-20} max={30} onChange={setBrokUplift} suffix="%" tone="#00875A" />
           <Slider label="Cost efficiency" value={costAdj} min={-20} max={20} onChange={setCostAdj} suffix="%" tone="#ED1B2F" invertGood />
-          <p className="text-[10px] text-ink-subtle mt-3 leading-snug">
+          <p className="text-[11px] text-ink-subtle mt-3 leading-snug">
             Uplift scales committed brokerage; cost efficiency scales total cost (negative = savings). Changes apply to every vertical and chart instantly.
           </p>
         </div>
@@ -149,10 +150,10 @@ export default function AopPresentationClient({
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.tone }} />
                     <span className="text-[11px] font-bold text-ink">{s.label}</span>
-                    {on && <span className="ml-auto text-[8.5px] font-bold uppercase tracking-wider text-ink-subtle">viewing</span>}
+                    {on && <span className="ml-auto text-[11px] font-bold uppercase tracking-wider text-ink-subtle">viewing</span>}
                   </div>
                   <div className="mt-2 font-mono text-[18px] font-extrabold text-navy tabular-nums">{Cr(s.brokerage)}</div>
-                  <div className="text-[10px] text-ink-subtle">committed brokerage</div>
+                  <div className="text-[11px] text-ink-subtle">committed brokerage</div>
                   <div className="mt-1.5 flex items-baseline justify-between text-[11px]">
                     <span className="text-ink-muted">profit</span>
                     <span className="font-mono font-bold text-edgreen tabular-nums">{Cr(s.profit)}</span>
@@ -184,7 +185,7 @@ export default function AopPresentationClient({
       <div className="rounded-2xl border border-[var(--border)] p-5">
         <div className="flex items-center gap-2 mb-4">
           <div className="text-[13px] font-bold text-navy">Vertical contribution — live</div>
-          <span className="ml-auto text-[10.5px] text-ink-subtle">top {topVerts.length} by committed brokerage · bars move with the levers</span>
+          <span className="ml-auto text-[11px] text-ink-subtle">top {topVerts.length} by committed brokerage · bars move with the levers</span>
         </div>
         <div className="space-y-2.5">
           {topVerts.map((v) => {
@@ -199,10 +200,10 @@ export default function AopPresentationClient({
                 <div className="h-6 rounded-md bg-bg-alt/60 overflow-hidden transition-all duration-500 ease-out" style={{ width: `${Math.max(w, 6)}%`, minWidth: "30%" }}>
                   <div className="h-full flex">
                     <div className="h-full bg-edred/75 flex items-center transition-all duration-500" style={{ width: `${Math.min(costPct, 100)}%` }}>
-                      <span className="text-[9px] text-white font-mono font-bold pl-1.5 truncate">{L(v.cost)}</span>
+                      <span className="text-[11px] text-white font-mono font-bold pl-1.5 truncate">{L(v.cost)}</span>
                     </div>
                     <div className="h-full bg-edgreen flex items-center justify-end transition-all duration-500" style={{ width: `${Math.max(100 - costPct, 0)}%` }}>
-                      <span className="text-[9px] text-white font-mono font-bold pr-1.5 truncate">{L(v.profit)}</span>
+                      <span className="text-[11px] text-white font-mono font-bold pr-1.5 truncate">{L(v.profit)}</span>
                     </div>
                   </div>
                 </div>
@@ -210,13 +211,13 @@ export default function AopPresentationClient({
             );
           })}
         </div>
-        <div className="flex items-center gap-4 mt-3 text-[10.5px] text-ink-muted">
+        <div className="flex items-center gap-4 mt-3 text-[11px] text-ink-muted">
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edred/75" />Cost</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edgreen" />Operating profit</span>
         </div>
       </div>
 
-      <p className="text-[10px] text-ink-subtle">
+      <p className="text-[11px] text-ink-subtle">
         Live scenario modelling on the committed {planFy} AOP. Brokerage counts renewals and new business above the conversion threshold. Illustrative — levers do not change the booked plan until it is re-entered and approved.
       </p>
     </div>
@@ -230,7 +231,7 @@ function HeroKpi({ label, value, delta, deltaPts, accent }: { label: string; val
   const up = (delta ?? deltaPts ?? 0) >= 0;
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wider font-bold text-white/55">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider font-bold text-white/55">{label}</div>
       <div className="font-mono text-[28px] sm:text-[34px] font-extrabold leading-none mt-1 tabular-nums whitespace-nowrap transition-colors" style={{ color: accent }}>
         {value}
       </div>
@@ -259,7 +260,7 @@ function Slider({ label, value, min, max, onChange, suffix, tone, invertGood }: 
       </div>
       <input type="range" min={min} max={max} step={1} value={value} onChange={(e) => onChange(Number(e.target.value))}
         className="w-full accent-navy cursor-pointer" style={{ accentColor: tone }} />
-      <div className="flex justify-between text-[9px] text-ink-subtle mt-0.5">
+      <div className="flex justify-between text-[11px] text-ink-subtle mt-0.5">
         <span>{min}{suffix}</span><span>0</span><span>+{max}{suffix}</span>
       </div>
     </div>

@@ -3,6 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import RenewalRadarClient, { type PolicyRow } from "@/components/renewal/renewal-radar-client";
+import { ownVertical } from "@/lib/own-vertical";
+import NoVertical from "@/components/ui/no-vertical";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +29,9 @@ export default async function RenewalRadarPage() {
   // Business Heads see only their own vertical.
   let scopeBuId: string | null = null;
   if (role === "bh" && user) {
-    const { data: myBu } = await supabase
-      .from("business_units")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    scopeBuId = (myBu as any)?.id ?? null;
+    const mine = await ownVertical(supabase, orgId, user.id);
+    if (!mine) return <NoVertical />;
+    scopeBuId = mine.id;
   }
 
   const rows = await fetchAll((from, to) => {
@@ -46,7 +44,7 @@ export default async function RenewalRadarPage() {
       )
       .eq("org_id", orgId);
     if (scopeBuId) q = q.eq("business_unit_id", scopeBuId);
-    return q.order("expiry_date", { ascending: true }).range(from, to);
+    return q.order("expiry_date", { ascending: true }).order("id").range(from, to);
   });
 
   const policies: PolicyRow[] = (rows ?? []).map((r: any) => ({

@@ -188,7 +188,7 @@ export default function InsuranceMarketClient({
 
         <div className="relative flex items-start gap-4 flex-wrap">
           <div className="flex-1 min-w-[220px]">
-            <div className="flex items-center gap-2 text-[10px] uppercase tracking-[2px] font-bold text-white/55">
+            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[2px] font-bold text-white/55">
               <span className="relative flex h-2 w-2">
                 <span className={`absolute inline-flex h-full w-full rounded-full ${live ? "bg-edgreen" : "bg-white/40"} ${live ? "animate-ping" : ""} opacity-75`} />
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${live ? "bg-edgreen" : "bg-white/40"}`} />
@@ -218,7 +218,7 @@ export default function InsuranceMarketClient({
         <div className="relative grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
           {heroStats.map((s) => (
             <div key={s.label} className="rounded-xl bg-white/[0.06] border border-white/10 p-3 backdrop-blur-sm">
-              <div className="text-[9.5px] uppercase tracking-wider font-bold text-white/45">{s.label}</div>
+              <div className="text-[11px] uppercase tracking-wider font-bold text-white/45">{s.label}</div>
               <div className="mt-1 flex items-baseline gap-1.5">
                 <span className="font-mono text-[24px] font-extrabold leading-none text-gold tabular-nums">{s.value}</span>
                 {s.trend && (
@@ -227,7 +227,7 @@ export default function InsuranceMarketClient({
                   </span>
                 )}
               </div>
-              <div className="text-[10px] text-white/55 mt-1 leading-snug">{s.sub}</div>
+              <div className="text-[11px] text-white/55 mt-1 leading-snug">{s.sub}</div>
             </div>
           ))}
         </div>
@@ -247,12 +247,12 @@ export default function InsuranceMarketClient({
                 className="relative rounded-xl border border-[var(--border)] p-3.5 pt-4 bg-card overflow-hidden hover:shadow-soft transition"
               >
                 <div className={`kpi-accent ${accents[i % accents.length]}`} />
-                <div className="text-[10px] font-bold uppercase tracking-wider text-ink-subtle">{s.label}</div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-ink-subtle">{s.label}</div>
                 <div className="mt-1.5 flex items-baseline gap-1.5">
                   <span className="font-mono text-[23px] font-extrabold text-navy leading-none tabular-nums">{s.value}</span>
                   {s.trend && (
                     <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                      className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${
                         s.trend === "up" ? "bg-edgreen/12 text-edgreen" : s.trend === "down" ? "bg-edred/12 text-edred" : "bg-ink/10 text-ink-subtle"
                       }`}
                     >
@@ -264,7 +264,7 @@ export default function InsuranceMarketClient({
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[10px] text-ink-subtle italic">
+          <p className="mt-3 text-[11px] text-ink-subtle italic">
             Indicative industry figures for orientation (IRDAI / Swiss Re sigma / Sigma-style estimates). Headlines below are live.
           </p>
         </CardBody>
@@ -276,7 +276,7 @@ export default function InsuranceMarketClient({
           title={`📰 ${region} Insurance News`}
           tag={{ label: live ? "Auto-published" : "Unavailable", tone: live ? "green" : "red" }}
           right={
-            <span className="text-[10.5px] text-ink-subtle inline-flex items-center gap-1.5">
+            <span className="text-[11px] text-ink-subtle inline-flex items-center gap-1.5">
               {live && <span className="maya-dot" style={{ background: "#ED1B2F" }} />}
               <span className="font-semibold">{live ? "LIVE" : "OFFLINE"}</span> · Google News · hourly
             </span>
@@ -361,12 +361,12 @@ function RegCard({ r }: { r: Regulator }) {
       className={`block rounded-xl border p-3 transition hover:shadow-soft ${ring[r.tone]}`}
     >
       <div className="flex items-center gap-2">
-        <span className={`text-[10px] font-bold px-2 py-0.5 rounded text-white ${badge[r.tone]}`}>{r.code}</span>
-        <span className="text-[10px] text-ink-subtle ml-auto">{r.jurisdiction}</span>
+        <span className={`text-[11px] font-bold px-2 py-0.5 rounded text-white ${badge[r.tone]}`}>{r.code}</span>
+        <span className="text-[11px] text-ink-subtle ml-auto">{r.jurisdiction}</span>
       </div>
       <div className="text-[12.5px] font-bold text-navy mt-2 leading-snug">{r.name}</div>
       <div className="text-[11.5px] text-ink-muted mt-1 leading-relaxed">{r.role}</div>
-      <div className="text-[10.5px] text-navy font-semibold mt-1.5">{r.site} ↗</div>
+      <div className="text-[11px] text-navy font-semibold mt-1.5">{r.site} ↗</div>
     </a>
   );
 }

@@ -6,13 +6,15 @@ import CostPlannerClient, { type CostLine } from "@/components/aop/cost-planner-
 import AopSubmitBar, { type SubmissionStatus } from "@/components/aop/aop-submit-bar";
 import VerticalSwitcher from "@/components/aop/vertical-switcher";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
-
-const CONV_THRESHOLD = 60;
+import { ownVertical } from "@/lib/own-vertical";
+import NoVertical from "@/components/ui/no-vertical";
+import { AOP_CONV_THRESHOLD, committedBrokerage, isCommitted, lineBrokerage } from "@/lib/aop/economics";
+import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_FY = "FY 2027-28";
-const BASIS_FY = "FY 2026-27";
+const PLAN_FY = fyFor(1);
+const BASIS_FY = fyFor(0);
 
 export default async function AopBuilderPage({
   searchParams,
@@ -42,13 +44,8 @@ export default async function AopBuilderPage({
   let bu: { id: string; code: string; name: string } | null = null;
   let allVerticals: { id: string; code: string; name: string }[] = [];
   if (role === "bh" && user) {
-    const { data } = await supabase
-      .from("business_units")
-      .select("id, code, name")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    bu = data as any;
+    bu = await ownVertical(supabase, orgId, user.id);
+    if (!bu) return <NoVertical />;
   } else {
     const { data } = await supabase
       .from("business_units")
@@ -72,7 +69,7 @@ export default async function AopBuilderPage({
 
   const { data: pols } = await supabase
     .from("policies")
-    .select("client_id, product_line_id, premium, brokerage_pct, basis, clients(name), product_lines(code, name)")
+    .select("client_id, product_line_id, premium, brokerage_pct, brokerage_amt, basis, clients(name), product_lines(code, name)")
     .eq("org_id", orgId)
     .eq("business_unit_id", bu.id)
     .eq("fiscal_year", BASIS_FY)
@@ -119,7 +116,10 @@ export default async function AopBuilderPage({
   // Build lines from the UNION of last-year policies and saved plan lines, so
   // clients added straight into AOP Builder (no prior policy) still appear.
   // Viewers see only what the Business Head saved, never the suggested numbers.
+  // Last year's book is only a starting point. Once a plan is saved, a client
+  // left out of it stays out: it is offered to add back, never added silently.
   const lineMap = new Map<string, PlanLine>();
+  const leftOut: PlanLine[] = [];
   (pols ?? []).forEach((p: any) => {
     const key = `${p.client_id}|${p.product_line_id}`;
     const s = savedMap.get(key);
@@ -129,7 +129,7 @@ export default async function AopBuilderPage({
     const months = s
       ? { est_dec: Number(s.est_dec) || 0, est_jan: Number(s.est_jan) || 0, est_feb: Number(s.est_feb) || 0, est_mar: Number(s.est_mar) || 0 }
       : splitFour(Math.max(0, curBooks - ytd));
-    lineMap.set(key, {
+    const line: PlanLine = {
       client_id: p.client_id,
       product_line_id: p.product_line_id,
       client: p.clients?.name ?? clientName.get(p.client_id) ?? "—",
@@ -144,7 +144,9 @@ export default async function AopBuilderPage({
       irdai_pct: s ? Number(s.irdai_pct) : 0,
       conversion_pct: s ? Number(s.conversion_pct) : p.basis === "new" ? 70 : 100,
       included: true,
-    });
+    };
+    if (s || savedMap.size === 0) lineMap.set(key, line);
+    else leftOut.push(line);
   });
   (saved ?? []).forEach((s: any) => {
     const key = `${s.client_id}|${s.product_line_id}`;
@@ -171,14 +173,7 @@ export default async function AopBuilderPage({
   });
   const lines: PlanLine[] = [...lineMap.values()];
 
-  // Effective brokerage rate after the IRDAI consultation-paper adjustment.
-  const effBrok = (l: PlanLine) => l.brokerage_pct * (1 + l.irdai_pct / 100);
-
-  // Committed brokerage from the saved plan (renewal always counts; new counts only ≥ 60%).
-  const committedBrokerage = lines.reduce((sum, l) => {
-    const counts = l.basis === "renewal" || l.conversion_pct >= CONV_THRESHOLD;
-    return counts ? sum + (l.planned_premium * effBrok(l)) / 100 : sum;
-  }, 0);
+  const committed = lines.reduce((sum, l) => sum + committedBrokerage(l), 0);
 
   const { data: costs } = await supabase
     .from("aop_cost_lines")
@@ -228,15 +223,14 @@ export default async function AopBuilderPage({
   const sub = submission as any;
   const subStatus = (sub?.status ?? "draft") as SubmissionStatus;
   const canSubmit = canEdit;
+  // In review or approved: the plan can be read, not typed into.
+  const canType = canEdit && !["submitted", "finance_updated", "approved"].includes(subStatus);
 
   // ---- AI advisor context (plan summary) ---------------------------------
   const plannedPremium = lines.reduce((s, l) => s + (l.included ? l.planned_premium : 0), 0);
-  const pipelineBrok = lines.reduce((s, l) => {
-    const counts = l.basis === "renewal" || l.conversion_pct >= CONV_THRESHOLD;
-    return !counts && l.included ? s + (l.planned_premium * effBrok(l)) / 100 : s;
-  }, 0);
-  const lyBrok = lines.reduce((s, l) => s + (l.last_year_premium * effBrok(l)) / 100, 0);
-  const growthPct = lyBrok > 0 ? ((committedBrokerage - lyBrok) / lyBrok) * 100 : 0;
+  const pipelineBrok = lines.reduce((s, l) => s + (isCommitted(l) ? 0 : lineBrokerage(l)), 0);
+  const lyBrok = (pols ?? []).reduce((s: number, p: any) => s + (Number(p.brokerage_amt) || 0), 0);
+  const growthPct = lyBrok > 0 ? ((committed - lyBrok) / lyBrok) * 100 : 0;
   const myCost = costLines.reduce((s, c) => s + c.amount, 0);
   const Lk = (v: number) => +(v / 1e5).toFixed(1);
   const aiContext = {
@@ -244,7 +238,7 @@ export default async function AopBuilderPage({
     vertical: bu.name,
     plan_fy: PLAN_FY,
     basis_fy: BASIS_FY,
-    committed_brokerage_lakh: Lk(committedBrokerage),
+    committed_brokerage_lakh: Lk(committed),
     planned_premium_lakh: Lk(plannedPremium),
     pipeline_brokerage_lakh: Lk(pipelineBrok),
     growth_vs_last_year_pct: +growthPct.toFixed(1),
@@ -253,11 +247,11 @@ export default async function AopBuilderPage({
     renewal_lines: lines.filter((l) => l.basis === "renewal").length,
     my_cost_lakh: Lk(myCost),
     overhead_frozen: overheadFrozen,
-    conversion_threshold_pct: CONV_THRESHOLD,
+    conversion_threshold_pct: AOP_CONV_THRESHOLD,
   };
 
   // Submit-bar economics: live while draft, snapshot once submitted.
-  const liveOperating = committedBrokerage - myCost;
+  const liveOperating = committed - myCost;
   const barOperating = subStatus === "draft" ? liveOperating : Number(sub?.operating_profit) || liveOperating;
   const barOverhead = Number(sub?.overhead_cost) || 0;
   const barEstimated =
@@ -273,6 +267,7 @@ export default async function AopBuilderPage({
         <VerticalSwitcher verticals={allVerticals} current={bu.id} canEdit={canEdit} />
       )}
       <AopSubmitBar
+        key={`bar-${bu.id}`}
         fiscalYear={PLAN_FY}
         businessUnitId={bu.id}
         status={subStatus}
@@ -282,18 +277,21 @@ export default async function AopBuilderPage({
         overheadCost={barOverhead}
         decisionNote={(sub?.decision_note as string) ?? null}
         canSubmit={canSubmit}
-        committedBrokerage={committedBrokerage}
+        committedBrokerage={committed}
         priorYearBrokerage={lyBrok}
         ownCost={myCost}
         growthPct={growthPct}
       />
       <AopBuilderClient
+        key={`plan-${bu.id}-${canType}`}
+        leftOut={leftOut}
+        priorBrokerage={lyBrok}
         fiscalYear={PLAN_FY}
         basisYear={BASIS_FY}
         verticalName={bu.name}
         initialLines={lines}
         products={products}
-        canEdit={canEdit}
+        canEdit={canType}
         businessUnitId={bu.id}
       />
 
@@ -305,19 +303,20 @@ export default async function AopBuilderPage({
             : "Hiring and direct costs entered by the Business Head."}
         </p>
         <CostPlannerClient
+          key={`cost-${bu.id}-${canType}`}
           fiscalYear={PLAN_FY}
           businessUnitId={bu.id}
           verticalName={bu.name}
-          committedBrokerage={committedBrokerage}
+          committedBrokerage={committed}
           overheadCost={overheadCost}
           overheadFrozen={overheadFrozen}
           initialLines={costLines}
-          canEdit={canEdit}
+          canEdit={canType}
         />
       </div>
 
       <div className="mt-6">
-        <AIInsightsCard page="aop-builder" density="wide" title="🤖 FINMIND AOP Advisor" context={aiContext} />
+        <AIInsightsCard page="aop-builder" density="wide" title="FINMIND AOP Advisor" context={aiContext} />
       </div>
     </>
   );

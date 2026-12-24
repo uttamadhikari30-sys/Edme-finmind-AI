@@ -8,6 +8,7 @@ import { scopedValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
 import { headCell, type HeadCol } from "@/lib/pl/head-render";
 import { buildHeadWorkbook, type WbScope, type BlockKinds, type WbBlock } from "@/lib/pl/head-workbook";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,7 +80,8 @@ export async function GET(req: NextRequest) {
   let scopeList: { name: string; share: number; id?: string }[] = [{ name: "Edme Platform", share: 1 }];
   if (role === "bh") {
     const mine = (bus ?? []).find((b: any) => b.manager_user_id === user.id);
-    scopeList = mine ? [{ name: (mine as any).name, share: shareOf((mine as any).id), id: (mine as any).id }] : scopeList;
+    if (!mine) return new NextResponse("No vertical is assigned to you yet.", { status: 403 });
+    scopeList = [{ name: (mine as any).name, share: shareOf((mine as any).id), id: (mine as any).id }];
   } else {
     for (const b of bus ?? []) scopeList.push({ name: (b as any).name, share: shareOf((b as any).id), id: (b as any).id });
   }
@@ -154,7 +156,7 @@ export async function GET(req: NextRequest) {
   const wb = buildHeadWorkbook({ title, subtitle, companyName, companyNames, blocks, kinds, scopes, logo });
 
   const buf = await wb.xlsx.writeBuffer();
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = istDate();
   const fname = `${kind === "aop" ? "AOP" : kind === "mom" ? "MOM" : "MIS"}-PL-Head-${stamp}.xlsx`;
   return new NextResponse(buf, {
     headers: {

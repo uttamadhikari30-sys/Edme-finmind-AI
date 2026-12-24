@@ -8,12 +8,13 @@ import BoardReportsClient from "@/components/reports/board-reports-client";
 export const dynamic = "force-dynamic";
 
 export default async function BoardReportsPage() {
-  await requireUser();
+  const user = await requireUser();
   const supabase = createClient();
 
   const { data: membership } = (await supabase
     .from("org_members")
     .select("org_id")
+    .eq("user_id", user.id)
     .limit(1)
     .single()) as { data: { org_id: string } | null };
   if (!membership) return null;

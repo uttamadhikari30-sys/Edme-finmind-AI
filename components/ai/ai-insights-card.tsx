@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Insight = {
   icon: string;
@@ -14,7 +14,7 @@ type Source = "claude" | "rule-based" | "rule-based-fallback";
 export default function AIInsightsCard({
   page,
   context,
-  title = "🤖 FINMIND Intelligence",
+  title = "Aria insights",
   density = "compact",
 }: {
   page: string;
@@ -27,7 +27,9 @@ export default function AIInsightsCard({
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
+  const latest = useRef(0);
   async function load() {
+    const mine = ++latest.current; // a slow answer for the old page never replaces the new one
     setLoading(true);
     setErr(null);
     try {
@@ -37,12 +39,13 @@ export default function AIInsightsCard({
         body: JSON.stringify({ page, context }),
       });
       const data = await res.json();
+      if (mine !== latest.current) return;
       setInsights(data.insights ?? []);
       setSource(data.source ?? "rule-based");
     } catch (e: any) {
-      setErr(e?.message ?? "Could not load insights");
+      if (mine === latest.current) setErr(e?.message ?? "Could not load insights");
     } finally {
-      setLoading(false);
+      if (mine === latest.current) setLoading(false);
     }
   }
 
@@ -56,8 +59,8 @@ export default function AIInsightsCard({
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)] bg-gradient-to-r from-edpurple-50/60 to-card">
         <span className="font-serif text-[15.5px] font-bold text-navy flex-1">{title}</span>
         <span className="pill" style={{ background: "#7c3aed", color: "#fff" }}>AI</span>
-        {source === "claude" && <span className="pill pill-green">Live · Claude</span>}
-        {source && source !== "claude" && <span className="pill pill-gold">Rule-based</span>}
+        {source === "claude" && <span className="pill pill-green">Live</span>}
+        {source && source !== "claude" && <span className="pill pill-gold">General guidance</span>}
         <button
           onClick={load}
           title="Regenerate insights"

@@ -18,7 +18,7 @@ export default async function DistributionPlaybookPage() {
         <AIInsightsCard
           page="distribution-playbook"
           density="wide"
-          title="🤖 FINMIND Distribution Advisor"
+          title="FINMIND Distribution Advisor"
           context={{
             org: "Edme Platform — Edme Insurance Brokers Limited (EIBL), Edme Services Private Limited (ESPL), Edme Global Capital IFSC Private Limited (EGCL)",
             focus: "entering 20 new insurance markets (creator economy, gig, EV & solar, SME-embedded, cyber, parametric agri & white-space lines) via three go-to-market motions mapped to the three entities — embedded (EIBL), aggregator-led (ESPL) and reinsurer-backed programmes (EGCL)",

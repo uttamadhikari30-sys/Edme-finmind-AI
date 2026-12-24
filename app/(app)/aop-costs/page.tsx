@@ -3,10 +3,13 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import DirectCostClient, { type VerticalCost, type OverheadLine } from "@/components/aop/direct-cost-client";
+import { fyFor } from "@/lib/dept-costs/model";
+import { committedBrokerage } from "@/lib/aop/economics";
+import { loadPlanLines } from "@/lib/aop/plan-lines";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_FY = "FY 2027-28";
+const PLAN_FY = fyFor(1);
 const CONV_THRESHOLD = 60;
 
 export default async function AopCostsPage() {
@@ -35,11 +38,7 @@ export default async function AopCostsPage() {
     .eq("is_active", true)
     .order("code");
 
-  const { data: plan } = await supabase
-    .from("aop_plan_lines")
-    .select("business_unit_id, planned_premium, brokerage_pct, conversion_pct, basis")
-    .eq("org_id", orgId)
-    .eq("fiscal_year", PLAN_FY);
+  const plan = await loadPlanLines(supabase, orgId, PLAN_FY);
 
   const { data: costs } = await supabase
     .from("aop_cost_lines")
@@ -49,9 +48,7 @@ export default async function AopCostsPage() {
 
   const brokByBu = new Map<string, number>();
   (plan ?? []).forEach((p: any) => {
-    const counts = p.basis === "renewal" || Number(p.conversion_pct) >= CONV_THRESHOLD;
-    if (!counts) return;
-    const b = (Number(p.planned_premium) * Number(p.brokerage_pct)) / 100;
+    const b = committedBrokerage(p);
     brokByBu.set(p.business_unit_id, (brokByBu.get(p.business_unit_id) ?? 0) + b);
   });
 

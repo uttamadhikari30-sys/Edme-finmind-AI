@@ -51,7 +51,7 @@ ${context || "(Live data unavailable right now — answer from finance/MIS first
         model: MODEL,
         max_tokens: 1600,
         system,
-        messages: messages.slice(-10).map((m) => ({ role: m.role, content: m.content })),
+        messages: messages.slice(-10).filter((m, i, all) => i > 0 || all[0].role === "user").map((m) => ({ role: m.role, content: m.content })),
       }),
     });
 

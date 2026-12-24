@@ -281,9 +281,9 @@ export default function CostControlClient({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card>
           <CardBody className="py-3 px-4">
-            <div className="text-[10px] uppercase tracking-[1.5px] text-ink-subtle font-bold">{catMeta.label} · Company</div>
+            <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold">{catMeta.label} · Company</div>
             <div className="font-mono text-[20px] font-bold text-navy mt-1">{C(company.total)}</div>
-            <div className="text-[10.5px] text-ink-subtle mt-0.5">{fy}</div>
+            <div className="text-[11px] text-ink-subtle mt-0.5">{fy}</div>
           </CardBody>
         </Card>
         {[
@@ -293,9 +293,9 @@ export default function CostControlClient({
         ].map((k) => (
           <Card key={k.label}>
             <CardBody className="py-3 px-4">
-              <div className="text-[10px] uppercase tracking-[1.5px] text-ink-subtle font-bold">{k.label}</div>
+              <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold">{k.label}</div>
               <div className={`font-mono text-[20px] font-bold mt-1 ${k.tone}`}>{C(k.v)}</div>
-              <div className="text-[10.5px] text-ink-subtle mt-0.5">{pct(k.v).toFixed(1)}% of {catMeta.label.toLowerCase()}</div>
+              <div className="text-[11px] text-ink-subtle mt-0.5">{pct(k.v).toFixed(1)}% of {catMeta.label.toLowerCase()}</div>
             </CardBody>
           </Card>
         ))}
@@ -363,7 +363,7 @@ export default function CostControlClient({
                     return (
                       <Fragment key={bk}>
                         <tr className="bg-navy-50/40">
-                          <td colSpan={2} className={`uppercase tracking-[0.5px] text-[10.5px] font-bold ${toneCell}`}>{BUCKET_LABEL[bk]}</td>
+                          <td colSpan={2} className={`uppercase tracking-[0.5px] text-[11px] font-bold ${toneCell}`}>{BUCKET_LABEL[bk]}</td>
                           <td className="r font-mono font-bold text-navy">{C(editTotals[bk])}</td>
                         </tr>
                         {hs.map((h) => (
@@ -482,7 +482,7 @@ export default function CostControlClient({
                     return (
                       <Fragment key={bk}>
                         <tr className="bg-navy-50/40">
-                          <td colSpan={4} className={`uppercase tracking-[0.5px] text-[10.5px] font-bold ${tone}`}>{BUCKET_LABEL[bk]}</td>
+                          <td colSpan={4} className={`uppercase tracking-[0.5px] text-[11px] font-bold ${tone}`}>{BUCKET_LABEL[bk]}</td>
                         </tr>
                         {hs.map((h) => {
                           const open = openHeads.has(h.code);
@@ -525,7 +525,7 @@ export default function CostControlClient({
         </Card>
       )}
 
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
+      <div className="text-[11px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}. {catMeta.note} Direct cost sits with the Front Office vertical that incurs it;
         Mid-office and Support (Common) cost are allocated to each vertical by its revenue share. Finance can edit any head
         (or upload the template) — a change here flows to the MIS P&L, AOP management P&L, MoM and Aria. Toggle MIS actuals

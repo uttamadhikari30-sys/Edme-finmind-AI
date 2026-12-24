@@ -6,21 +6,24 @@ import PageHeader from "@/components/ui/page-header";
 import EmptyState from "@/components/ui/empty-state";
 import { formatINR } from "@/lib/utils";
 
-export default async function JournalEntriesPage() {
+const SIZE = 100;
+
+export default async function JournalEntriesPage({ searchParams }: { searchParams?: { page?: string } }) {
+  const page = Math.max(1, Math.floor(Number(searchParams?.page)) || 1);
   await requireUser();
   const supabase = createClient();
 
-  const { data: entries } = await supabase
+  const { data: entries, count } = await supabase
     .from("journal_entries")
     .select(`
       id, entry_number, entry_date, description, status, posted_at,
       fiscal_periods(period_label),
       business_units(code, name),
       journal_entry_lines(debit_amount)
-    `)
+    `, { count: "exact" })
     .order("entry_date", { ascending: false })
     .order("entry_number", { ascending: false })
-    .limit(100);
+    .range((page - 1) * SIZE, page * SIZE - 1);
 
   const rows = (entries ?? []).map((e: any) => ({
     id: e.id,
@@ -52,7 +55,7 @@ export default async function JournalEntriesPage() {
       />
 
       <Card>
-        <CardHeader title="All entries" tag={{ label: `${rows.length} entries`, tone: "navy" }} />
+        <CardHeader title="All entries" tag={{ label: `${(count ?? rows.length).toLocaleString("en-IN")} entries`, tone: "navy" }} />
         <CardBody className="p-0">
           {rows.length === 0 ? (
             <EmptyState
@@ -101,6 +104,13 @@ export default async function JournalEntriesPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {(count ?? 0) > SIZE && (
+            <div className="flex items-center justify-between px-5 py-3 text-[12px] text-ink-muted">
+              {page > 1 ? <Link href={`/journal-entries?page=${page - 1}`} className="font-semibold text-navy hover:underline">← Newer</Link> : <span />}
+              <span>Page {page} of {Math.ceil((count ?? 0) / SIZE)}</span>
+              {page * SIZE < (count ?? 0) ? <Link href={`/journal-entries?page=${page + 1}`} className="font-semibold text-navy hover:underline">Older →</Link> : <span />}
             </div>
           )}
         </CardBody>

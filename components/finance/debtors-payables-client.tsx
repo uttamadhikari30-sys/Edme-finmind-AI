@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { parseCSV, pick, downloadText } from "@/lib/csv";
+import { parseCSV, pick, num, downloadText } from "@/lib/csv";
+import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
+import { istDate } from "@/lib/dept-costs/timeline";
 
 export type DP = {
   id: string;
@@ -19,7 +22,7 @@ export type DP = {
   notes: string | null;
 };
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 const BUCKETS = ["Not due", "0–30", "31–60", "61–90", "90+"] as const;
 type Bucket = (typeof BUCKETS)[number];
 
@@ -42,6 +45,7 @@ function blank(): DP {
 export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
   const router = useRouter();
   const [items, setItems] = useState<DP[]>(initial);
+  useEffect(() => setItems(initial), [initial]); // show what was just saved
   const [form, setForm] = useState<DP | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -89,8 +93,9 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
   async function remove(id: string) {
     if (!confirm("Delete this entry?")) return;
     setBusy(true);
-    await fetch("/api/finance/save-dp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "delete", item: { id } }) });
+    const res = await fetch("/api/finance/save-dp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "delete", item: { id } }) });
     setBusy(false);
+    if (!res.ok) { setMsg(`⚠ ${(await res.json().catch(() => ({}))).error ?? "Not deleted"}`); return; }
     setItems((xs) => xs.filter((x) => x.id !== id));
   }
 
@@ -101,7 +106,7 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
       [TEAM_LABEL[i.team], i.party, i.invoice_no ?? "", i.due_date ?? "", (out(i)).toFixed(0), bucketOf(i.due_date), (i.notes ?? "").replace(/,/g, ";")]
         .map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")
     );
-    downloadText(`collection-report-${new Date().toISOString().slice(0, 10)}.csv`, `${header}\n${lines.join("\n")}`);
+    downloadText(`collection-report-${istDate()}.csv`, `${header}\n${lines.join("\n")}`);
   }
 
   function downloadTemplate() {
@@ -118,6 +123,7 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
     try {
       const rows = parseCSV(await file.text()).filter((r) => pick(r, "party"));
       let saved = 0;
+      const failed: string[] = [];
       for (const r of rows) {
         const item: Partial<DP> = {
           kind: pick(r, "kind").toLowerCase() === "payable" ? "payable" : "debtor",
@@ -126,14 +132,16 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
           invoice_no: pick(r, "invoice", "invoice no", "invoice_no"),
           invoice_date: pick(r, "invoice date", "invoice_date"),
           due_date: pick(r, "due date", "due_date"),
-          amount: Number(pick(r, "amount")) || 0,
-          collected: Number(pick(r, "collected")) || 0,
+          amount: num(pick(r, "amount")) ?? 0,
+          collected: num(pick(r, "collected")) ?? 0,
           notes: pick(r, "notes"),
         };
+        if (num(pick(r, "amount")) === null) { failed.push(`${item.party}: the amount is not a number`); continue; }
         const res = await fetch("/api/finance/save-dp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "save", item }) });
         if (res.ok) saved++;
+        else failed.push(`${item.party}: ${(await res.json().catch(() => ({}))).error ?? "not saved"}`);
       }
-      setMsg(`✓ Imported ${saved} entr${saved === 1 ? "y" : "ies"}`);
+      setMsg(`${failed.length ? "⚠" : "✓"} Imported ${saved} of ${rows.length}${failed.length ? `. Not imported: ${failed.slice(0, 5).join("; ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}` : ""}`);
       router.refresh();
     } catch (e: any) {
       setMsg(`⚠ ${e?.message ?? "Could not read file"}`);
@@ -147,10 +155,10 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
     <div className="space-y-4">
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile label="Receivables (Outstanding)" value={L(totals.recv)} tone="green" />
-        <Tile label="Overdue Receivables" value={L(totals.overdue)} tone="red" />
-        <Tile label="Payables (Outstanding)" value={L(totals.pay)} tone="gold" />
-        <Tile label="Net Position" value={L(totals.net)} tone={totals.net >= 0 ? "navy" : "red"} />
+        <Stat label="Receivables (Outstanding)" value={L(totals.recv)} tone="green" />
+        <Stat label="Overdue Receivables" value={L(totals.overdue)} tone="red" />
+        <Stat label="Payables (Outstanding)" value={L(totals.pay)} tone="gold" />
+        <Stat label="Net Position" value={L(totals.net)} tone={totals.net >= 0 ? "navy" : "red"} />
       </div>
 
       {/* Collection report */}
@@ -257,7 +265,7 @@ function EntryModal({ form, setForm, save, busy }: { form: DP; setForm: (f: DP |
   const f = form;
   const set = (p: Partial<DP>) => setForm({ ...f, ...p });
   const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-1.5 text-[12.5px] focus:border-navy outline-none";
-  const lbl = "text-[10px] uppercase tracking-wider font-bold text-ink-subtle mb-1";
+  const lbl = "text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-1";
   return (
     <div className="fixed inset-0 z-[9000] bg-navy/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => { if (e.target === e.currentTarget) setForm(null); }}>
       <div className="bg-card rounded-2xl shadow-2xl w-full max-w-lg p-6">
@@ -286,14 +294,3 @@ function EntryModal({ form, setForm, save, busy }: { form: DP; setForm: (f: DP |
   );
 }
 
-function Tile({ label, value, tone }: { label: string; value: string; tone: "navy" | "green" | "red" | "gold" }) {
-  const color = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[20px] font-bold mt-0.5 ${color}`}>{value}</div>
-      </CardBody>
-    </Card>
-  );
-}

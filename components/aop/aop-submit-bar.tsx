@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Money from "@/components/ui/money";
+import { stanceFromGrowth } from "@/lib/aop/economics";
+import { useAnyUnsaved } from "@/lib/ui/unsaved";
 
 export type SubmissionStatus =
   | "draft"
@@ -10,7 +13,7 @@ export type SubmissionStatus =
   | "approved"
   | "changes_requested";
 
-const L = (v: number) => `₹${(v / 1e5).toFixed(2)} L`;
+const L = (v: number | string) => <Money v={v} />;
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
 const STANCE_STYLE: Record<string, { label: string; c: string; bg: string }> = {
@@ -19,12 +22,6 @@ const STANCE_STYLE: Record<string, { label: string; c: string; bg: string }> = {
   aggressive: { label: "Aggressive", c: "#ED1B2F", bg: "rgba(237,27,47,0.08)" },
 };
 
-// Growth of committed brokerage vs prior-year actual → stance (mirrors lib/aop/economics).
-function stanceFromGrowth(growthPct: number): "conservative" | "moderate" | "aggressive" {
-  if (growthPct < 5) return "conservative";
-  if (growthPct <= 18) return "moderate";
-  return "aggressive";
-}
 const STANCE_RATIONALE: Record<string, string> = {
   conservative: "Plan brokerage is roughly flat to the prior year (growth < 5%) — a safe, protect-the-book target.",
   moderate: "Plan brokerage grows 5–18% over the prior year — a balanced, defensible stretch.",
@@ -75,6 +72,7 @@ export default function AopSubmitBar({
   growthPct: number;
 }) {
   const router = useRouter();
+  const unsaved = useAnyUnsaved();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -113,9 +111,9 @@ export default function AopSubmitBar({
         <span className="text-[12px] text-ink-muted flex-1 min-w-[200px]">{(!canSubmit && VIEWER_DESC[status]) || st.desc}</span>
 
         {canAct ? (
-          <button onClick={submit} disabled={busy}
+          <button onClick={submit} disabled={busy || unsaved}
             className="px-4 py-2 rounded-lg bg-edred text-white text-[12.5px] font-semibold hover:bg-edred-600 disabled:opacity-60 shadow-soft">
-            {busy ? "Submitting…" : status === "changes_requested" ? "Resubmit for review" : "Submit for review"}
+            {busy ? "Submitting…" : unsaved ? "Save your changes first" : status === "changes_requested" ? "Resubmit for review" : "Submit for review"}
           </button>
         ) : locked ? (
           <span className="text-[11px] text-ink-subtle">🔒 Locked for review</span>
@@ -167,12 +165,12 @@ export default function AopSubmitBar({
               />
               <Snap label="Cost taken" value={L(ownCost)} sub="hiring + direct (own)" />
               <div>
-                <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">Growth vs prior year</div>
+                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Growth vs prior year</div>
                 <div className="font-mono text-[16px] font-bold mt-0.5" style={{ color: vs?.c ?? "#1C3687" }}>
                   {hasPrior ? signed(growthPct) : "n/a"}
                 </div>
-                <div className="text-[9.5px] text-ink-muted mt-0.5">
-                  {hasPrior ? `${revDelta >= 0 ? "+" : ""}${L(revDelta)} vs last year` : "no basis to compare"}
+                <div className="text-[11px] text-ink-muted mt-0.5">
+                  {hasPrior ? <><Money v={revDelta} plus /> vs last year</> : "no basis to compare"}
                 </div>
               </div>
             </div>
@@ -198,12 +196,12 @@ export default function AopSubmitBar({
   );
 }
 
-function Snap({ label, value, sub }: { label: string; value: string; sub: string }) {
+function Snap({ label, value, sub }: { label: string; value: React.ReactNode; sub: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
       <div className="font-mono text-[16px] font-bold text-navy mt-0.5">{value}</div>
-      <div className="text-[9.5px] text-ink-muted mt-0.5">{sub}</div>
+      <div className="text-[11px] text-ink-muted mt-0.5">{sub}</div>
     </div>
   );
 }

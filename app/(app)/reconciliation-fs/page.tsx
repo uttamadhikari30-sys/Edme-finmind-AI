@@ -3,12 +3,15 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
+import { fyFor } from "@/lib/dept-costs/model";
+import { loadPerformance } from "@/lib/performance";
 
 export const dynamic = "force-dynamic";
-const CY_FY = "FY 2026-27";
-const SENTINEL = "00000000-0000-0000-0000-000000000000";
+const CY_FY = fyFor(0);
 const TAX = 0.25;
-const L = (v: number) => `${v < 0 ? "−" : ""}₹${Math.abs(v / 1e5).toFixed(1)}L`;
+const L = (v: number | string) => <Money v={v} />;
 
 export default async function ReconciliationFSPage() {
   await requireUser();
@@ -20,16 +23,14 @@ export default async function ReconciliationFSPage() {
   if (!membership) return null;
   const orgId = membership.org_id;
 
-  const { data: cmp } = await supabase.rpc("fn_aop_vs_actual", { p_org_id: orgId, p_cy_fy: CY_FY });
-  const company = (cmp ?? []).find((r: any) => r.business_unit_id === SENTINEL);
-  const revenue = Number(company?.actual_revenue ?? 0);
-  const opex = Number(company?.actual_expense ?? 0);
+  const perf = await loadPerformance(supabase, orgId);
+  const { revenue, expense: opex } = perf.company;
   const ebitda = revenue - opex;
 
   // No depreciation / finance cost / other-income accounts in the current ledger → nil adjustments.
   const depreciation = 0, financeCost = 0, otherIncome = 0;
   const pbt = ebitda - depreciation - financeCost + otherIncome;
-  const tax = pbt * TAX;
+  const tax = Math.max(0, pbt) * TAX;
   const pat = pbt - tax;
 
   const walk: { label: string; amount: number; kind?: "sub" | "total"; note?: string }[] = [
@@ -44,26 +45,24 @@ export default async function ReconciliationFSPage() {
     { label: "Profit after tax (PAT)", amount: pat, kind: "total" },
   ];
 
-  // MIS ↔ FS tie-out (FS mirrors the MIS ledger — no mapping differences yet)
-  const tieout = [
-    { line: "Revenue from operations", mis: revenue, fs: revenue },
-    { line: "Operating expenses", mis: opex, fs: opex },
-    { line: "EBITDA", mis: ebitda, fs: ebitda },
-    { line: "Profit before tax", mis: pbt, fs: pbt },
-    { line: "Profit after tax", mis: pat, fs: pat },
+  const diff = perf.ledger.debits - perf.ledger.credits;
+  const checks = [
+    { label: "Ledger balances", detail: <>Debits {L(perf.ledger.debits)}, credits {L(perf.ledger.credits)}</>, ok: Math.abs(diff) < 1, bad: <>Out by {L(diff)}</> },
+    { label: "All revenue has a vertical", detail: "So the vertical P&Ls add up to the company", ok: Math.abs(perf.unallocated.revenue) < 1, bad: <>{L(perf.unallocated.revenue)} has none</> },
+    { label: "All cost has a vertical", detail: "Shared cost stays here until it is allocated", ok: Math.abs(perf.unallocated.expense) < 1, bad: <>{L(perf.unallocated.expense)} is not allocated</> },
   ];
-  const allTied = tieout.every((t) => Math.abs(t.mis - t.fs) < 1);
+  const passed = checks.filter((c) => c.ok).length;
 
   return (
     <>
-      <PageHeader title="Reconciliation with FS" subtitle={`Tie the ${CY_FY} MIS actuals to the Ind-AS statutory statements`} />
+      <PageHeader title="MIS to Statutory P&L" subtitle={`From the MIS result to profit after tax · ${perf.label}`} />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
         <Stat label="MIS Revenue" value={L(revenue)} tone="navy" />
         <Stat label="MIS EBITDA" value={L(ebitda)} tone="navy" sub={`${revenue > 0 ? ((ebitda / revenue) * 100).toFixed(1) : 0}% margin`} />
         <Stat label="Statutory PBT" value={L(pbt)} tone="gold" />
         <Stat label="PAT" value={L(pat)} tone="green" sub={`after ${(TAX * 100).toFixed(0)}% tax`} />
-        <Stat label="Tie-out" value={allTied ? "Tied ✓" : "Diff"} tone={allTied ? "green" : "red"} sub="MIS = FS" />
+        <Stat label="Checks passed" value={`${passed} of ${checks.length}`} tone={passed === checks.length ? "green" : "gold"} />
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
@@ -77,7 +76,7 @@ export default async function ReconciliationFSPage() {
                   <tr key={r.label} className={r.kind === "total" ? "font-bold border-t border-[var(--border)]" : ""}>
                     <td className={r.kind === "sub" ? "pl-6 text-ink-subtle" : "font-semibold"}>
                       {r.label}
-                      {r.note && <span className="ml-1 text-[10px] text-ink-muted">({r.note})</span>}
+                      {r.note && <span className="ml-1 text-[11px] text-ink-muted">({r.note})</span>}
                     </td>
                     <td className={`r ${r.amount < 0 ? "text-edred" : r.kind === "total" ? "text-navy" : ""}`}>{L(r.amount)}</td>
                   </tr>
@@ -88,24 +87,16 @@ export default async function ReconciliationFSPage() {
         </Card>
 
         <Card>
-          <CardHeader title="MIS ↔ FS Tie-out" tag={{ label: allTied ? "all tied" : "differences", tone: allTied ? "green" : "red" }} />
+          <CardHeader title="Checks on the ledger" />
           <CardBody className="p-0">
             <table className="fm-table">
-              <thead><tr><th>Line</th><th className="r">MIS</th><th className="r">FS (Ind-AS)</th><th className="r">Diff</th><th>Status</th></tr></thead>
               <tbody>
-                {tieout.map((t) => {
-                  const diff = t.mis - t.fs;
-                  const tied = Math.abs(diff) < 1;
-                  return (
-                    <tr key={t.line}>
-                      <td className="font-semibold">{t.line}</td>
-                      <td className="r">{L(t.mis)}</td>
-                      <td className="r text-ink-subtle">{L(t.fs)}</td>
-                      <td className={`r ${tied ? "text-ink-muted" : "text-edred"}`}>{diff >= 0 ? "+" : ""}{L(diff)}</td>
-                      <td><span className={`pill ${tied ? "pill-green" : "pill-red"}`}>{tied ? "Tied" : "Review"}</span></td>
-                    </tr>
-                  );
-                })}
+                {checks.map((c) => (
+                  <tr key={c.label}>
+                    <td><div className="font-semibold">{c.label}</div><div className="text-[11px] text-ink-subtle">{c.detail}</div></td>
+                    <td className="r"><span className={`pill ${c.ok ? "pill-green" : "pill-gold"}`}>{c.ok ? "Passed" : c.bad}</span></td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </CardBody>
@@ -113,16 +104,15 @@ export default async function ReconciliationFSPage() {
       </div>
 
       <p className="text-[11px] text-ink-muted mt-2">
-        The FS column mirrors the posted ledger, so MIS and the Ind-AS statutory statements tie out with no mapping differences.
-        Depreciation, finance cost and other income are nil in the current chart of accounts — when those are posted (or an audited
-        FS is uploaded), the walk and tie-out will surface any gaps for Finance sign-off.
+        This is the statutory P&amp;L worked out from the MIS ledger, with tax estimated at {(TAX * 100).toFixed(0)}%. It is not compared with the audited
+        financial statements, because those are not in the system. Depreciation, finance cost and other income are nil in the chart of accounts.
       </p>
 
       <div className="mt-4">
         <AIInsightsCard
           page="pl"
           density="wide"
-          title="🤖 FINMIND FS Reconciliation Advisor"
+          title="FINMIND FS Reconciliation Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             view: "MIS to Ind-AS FS reconciliation",
@@ -132,7 +122,7 @@ export default async function ReconciliationFSPage() {
             pbt_lakh: +(pbt / 1e5).toFixed(1),
             pat_lakh: +(pat / 1e5).toFixed(1),
             tax_rate_pct: TAX * 100,
-            all_tied: allTied,
+            checks_passed: `${passed} of ${checks.length}`,
             note: "Depreciation, finance cost and other income are nil in the current ledger.",
           }}
         />
@@ -141,15 +131,3 @@ export default async function ReconciliationFSPage() {
   );
 }
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: "navy" | "green" | "gold" | "red" }) {
-  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[20px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[10px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
-  );
-}

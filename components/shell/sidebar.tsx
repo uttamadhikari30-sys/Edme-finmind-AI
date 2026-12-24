@@ -3,123 +3,120 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
+import { usePathname, useRouter } from "next/navigation";
+import { ChevronRight, LogOut, Star, X } from "lucide-react";
+import NavIcon from "@/components/shell/nav-icon";
+import { createClient } from "@/lib/supabase/client";
 import { HOME, locate, navFor } from "@/lib/nav";
+import type { Task } from "@/lib/tasks";
+import { useMyPages } from "@/lib/ui/my-pages";
+import { cn } from "@/lib/utils";
 
-export default function Sidebar({ userName, userRole, badges = {} }: { userName: string; userRole: string; badges?: Record<string, number> }) {
+const ROLE: Record<string, string> = { owner: "Owner", cfo: "CFO", ceo: "CEO", finance: "Finance", bh: "Business Head", viewer: "Viewer" };
+
+export default function Sidebar({ userName, userRole, tasks }: { userName: string; userRole: string; tasks: Task[] }) {
   const pathname = usePathname();
+  const router = useRouter();
   const sections = navFor(userRole);
   const here = locate(sections, pathname);
+  const { pins } = useMyPages();
+  const pinned = pins.map((h) => locate(sections, h)).filter((h): h is NonNullable<typeof h> => !!h);
+  const badge = (item: string) => tasks.filter((t) => t.menu === item).reduce((n, t) => n + t.count, 0);
   // One section open at a time keeps the menu to a single glance; it follows the
   // page you are on. Short menus (Business Heads) stay fully open.
   const allOpen = sections.reduce((n, s) => n + s.items.length, 0) <= 8;
   const [open, setOpen] = useState<string | null>(here?.section.id ?? null);
+  const [drawer, setDrawer] = useState(false); // phones and small tablets
   useEffect(() => {
     if (here) setOpen(here.section.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [here?.section.id]);
-  const now = new Date();
-  const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  const fyLabel = `FY ${fyStart}-${String(fyStart + 1).slice(2)}`;
-  const initials = (userName || "U")
-    .split(" ")
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  useEffect(() => setDrawer(false), [pathname]);
+  useEffect(() => {
+    const show = () => setDrawer(true);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
+    window.addEventListener("fm:menu", show);
+    window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("fm:menu", show); window.removeEventListener("keydown", esc); };
+  }, []);
+
+  async function signOut() {
+    await createClient().auth.signOut();
+    router.push("/login");
+    router.refresh();
+  }
+
+  const initials = (userName || "U").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+  const row = "fm-sb-item flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px]";
 
   return (
-    <aside className="fm-sidebar fixed left-0 top-0 bottom-0 w-[256px] flex flex-col z-[100]">
-      {/* Logo */}
-      <div className="px-5 py-4 border-b border-white/[0.06]">
-        <Image
-          src="/edme-logo.png"
-          alt="Edme Insurance Brokers"
-          width={160}
-          height={40}
-          priority
-          style={{ filter: "brightness(0) invert(1)", opacity: 0.93, height: "32px", width: "auto" }}
-        />
-        <div className="mt-2 text-[14px] font-serif font-bold text-white tracking-tight leading-none">
-          FINMIND <span style={{ color: "#ED1B2F" }}>AI</span>
+    <>
+      {drawer && <div className="fixed inset-0 z-[99] bg-black/50 lg:hidden" onClick={() => setDrawer(false)} />}
+      <aside className={cn("fm-sidebar fixed bottom-0 left-0 top-0 z-[100] flex w-[256px] flex-col transition-[transform,visibility] duration-200 lg:visible lg:translate-x-0 print:hidden", drawer ? "visible translate-x-0" : "invisible -translate-x-full")}>
+        <div className="flex h-[58px] flex-shrink-0 items-center gap-3 border-b border-white/[0.07] px-5">
+          <Image src="/edme-logo.png" alt="Edme Insurance Brokers" width={120} height={30} priority style={{ filter: "brightness(0) invert(1)", opacity: 0.95, height: "25px", width: "auto" }} />
+          <span className="border-l border-white/20 pl-3 font-serif text-[14.5px] font-bold text-white">FINMIND AI</span>
+          <button type="button" aria-label="Close the menu" onClick={() => setDrawer(false)} className="ml-auto text-white/70 hover:text-white lg:hidden"><X className="h-5 w-5" aria-hidden /></button>
         </div>
-        <div className="text-[9px] tracking-[2px] uppercase text-white/30 mt-1">
-          Edme Platform MIS · v1.0
-        </div>
-      </div>
 
-      {/* User block */}
-      <div className="px-4 py-3 border-b border-white/[0.06] flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-edred to-edred-600 flex items-center justify-center text-[12px] font-bold text-white flex-shrink-0">
-          {initials}
-        </div>
-        <div className="min-w-0">
-          <div className="text-[12.5px] font-semibold text-white truncate">{userName || "User"}</div>
-          <div className="text-[9.5px] text-white/40 bg-card/10 px-1.5 py-0.5 rounded inline-block mt-0.5 uppercase tracking-wider">
-            {userRole || "Member"}
-          </div>
-        </div>
-      </div>
+        <nav aria-label="Main menu" className="flex-1 overflow-y-auto px-2 py-3">
+          <Link href={HOME.href} aria-current={pathname === HOME.href ? "page" : undefined} className={cn(row, "font-semibold", pathname === HOME.href ? "active" : "text-white/85")}>
+            <NavIcon id="dashboard" className="h-[18px] w-[18px] opacity-85" />
+            {HOME.label}
+          </Link>
 
-      {/* Nav */}
-      <nav className="flex-1 overflow-y-auto py-2">
-        <Link
-          href={HOME.href}
-          className={cn("fm-sb-item flex items-center gap-2.5 px-4 py-2.5 mx-2 rounded-lg text-[13.5px] font-bold", pathname === HOME.href ? "active" : "text-white/85")}
-        >
-          <span className="w-5 text-center text-[15px]">🏠</span>
-          <span>{HOME.label}</span>
-        </Link>
-        {sections.map((s) => {
-          const shown = allOpen || open === s.id;
-          const inside = here?.section.id === s.id;
-          return (
-            <div key={s.id} className="mt-1">
-              <button
-                type="button"
-                aria-expanded={shown}
-                onClick={() => !allOpen && setOpen(shown ? null : s.id)}
-                className={cn(
-                  "w-[calc(100%-16px)] mx-2 px-4 py-2.5 rounded-lg flex items-center gap-2.5 text-left transition hover:bg-white/[0.06]",
-                  shown && "bg-white/[0.04]"
-                )}
-              >
-                <span className="w-5 text-center text-[15px]">{s.icon}</span>
-                <span className={cn("flex-1 text-[14px] font-extrabold tracking-[0.3px]", shown || inside ? "text-white" : "text-white/85")}>{s.label}</span>
-                {!shown && s.items.some((i) => badges[i.id]) && <span className="w-2 h-2 rounded-full bg-[#FFD580]" title="Something is waiting for you" />}
-                {!allOpen && <span className={cn("text-[10px] text-white/50 transition-transform", shown && "rotate-90")}>▶</span>}
-              </button>
-              {shown && (
-                <div className="mt-0.5 mb-2 ml-[27px] mr-2 pl-2 border-l border-white/[0.12]">
-                  {s.items.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={item.pages[0].href}
-                      className={cn(
-                        "fm-sb-item flex items-center gap-2 px-3 py-[7px] rounded-lg text-[12.5px] font-medium",
-                        here?.item.id === item.id ? "active" : "text-white/65"
-                      )}
-                    >
-                      <span className="w-4 text-center text-[13px]">{item.icon}</span>
-                      <span className="truncate flex-1">{item.label}</span>
-                      {!!badges[item.id] && <span title="Waiting for approval" className="min-w-[20px] rounded-full bg-[#FFD580] px-1.5 text-center text-[11px] font-bold text-[#1b2a4a]">{badges[item.id]}</span>}
-                    </Link>
-                  ))}
-                </div>
-              )}
+          {pinned.length > 0 && (
+            <div className="mt-3">
+              <div className="flex items-center gap-1.5 px-3 pb-1 text-[12px] font-semibold text-white/50"><Star className="h-3 w-3 fill-current" aria-hidden /> Pinned</div>
+              {pinned.map((p) => (
+                <Link key={p.page.href} href={p.page.href} className={cn(row, "py-[7px] font-medium", here?.page.href === p.page.href ? "active" : "text-white/75")}>
+                  <NavIcon id={p.item.id} className="h-4 w-4 opacity-75" />
+                  <span className="truncate">{p.page.label}</span>
+                </Link>
+              ))}
+              <div className="mx-3 mt-3 border-t border-white/[0.08]" />
             </div>
-          );
-        })}
-      </nav>
+          )}
 
-      {/* Footer status */}
-      <div className="p-3 border-t border-white/[0.06]">
-        <div className="flex items-center gap-2 px-2.5 py-2 rounded-lg border border-edgreen/30 bg-edgreen/10">
-          <span className="w-1.5 h-1.5 rounded-full bg-edgreen animate-blink" />
-          <span className="text-[10.5px] text-white/50">Books: Open · {fyLabel}</span>
+          {sections.map((s) => {
+            const shown = allOpen || open === s.id;
+            return (
+              <div key={s.id} className="mt-1">
+                <button
+                  type="button"
+                  aria-expanded={shown}
+                  onClick={() => !allOpen && setOpen(shown ? null : s.id)}
+                  className={cn("flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-semibold hover:bg-white/[0.06]", shown || here?.section.id === s.id ? "text-white" : "text-white/85")}
+                >
+                  <NavIcon id={s.id} className="h-[18px] w-[18px] opacity-85" />
+                  <span className="flex-1">{s.label}</span>
+                  {!shown && s.items.some((i) => badge(i.id)) && <span className="h-2 w-2 rounded-full bg-[#FFD580]" title="Something is waiting for you" />}
+                  {!allOpen && <ChevronRight className={cn("h-4 w-4 text-white/50 transition-transform", shown && "rotate-90")} aria-hidden />}
+                </button>
+                {shown && (
+                  <div className="mb-2 ml-[21px] mt-0.5 border-l border-white/[0.12] pl-2">
+                    {s.items.map((item) => (
+                      <Link key={item.id} href={item.pages[0].href} className={cn(row, "py-[7px] font-medium", here?.item.id === item.id ? "active" : "text-white/70")}>
+                        <span className="flex-1 truncate">{item.label}</span>
+                        {badge(item.id) > 0 && <span title="Waiting for you" className="min-w-[20px] rounded-full bg-[#FFD580] px-1.5 text-center text-[11.5px] font-bold text-[#1b2a4a]">{badge(item.id)}</span>}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="flex items-center gap-2.5 border-t border-white/[0.08] p-3">
+          <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-white/15 text-[12.5px] font-bold text-white" aria-hidden>{initials}</div>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-[13px] font-semibold text-white">{userName || "User"}</div>
+            <div className="text-[12px] text-white/60">{ROLE[userRole] ?? "Member"}</div>
+          </div>
+          <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="grid h-9 w-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"><LogOut className="h-[17px] w-[17px]" aria-hidden /></button>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }

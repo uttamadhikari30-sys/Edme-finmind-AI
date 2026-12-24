@@ -4,10 +4,14 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import MoMTrackerClient from "@/components/mom/mom-tracker-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import { ownVertical } from "@/lib/own-vertical";
+import NoVertical from "@/components/ui/no-vertical";
+import { yearToDate } from "@/lib/periods";
+import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
 
-export default async function MoMPLPage() {
+export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?: string } }) {
   await requireUser();
   const supabase = createClient();
 
@@ -27,20 +31,25 @@ export default async function MoMPLPage() {
 
   let scopeBuId: string | null = null;
   if (role === "bh" && user) {
-    const { data: myBu } = await supabase
-      .from("business_units")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("manager_user_id", user.id)
-      .maybeSingle();
-    scopeBuId = (myBu as any)?.id ?? null;
+    const mine = await ownVertical(supabase, orgId, user.id);
+    if (!mine) return <NoVertical />;
+    scopeBuId = mine.id;
   }
+  const locked = !!scopeBuId;
 
-  const { data: periods } = await supabase
+  const { data: bus } = await supabase
+    .from("business_units")
+    .select("id, code, name, company_id")
+    .eq("org_id", orgId)
+    .order("code");
+  if (!locked && bus?.some((b: any) => b.id === searchParams?.bu)) scopeBuId = searchParams!.bu!;
+
+  const { data: allPeriods } = await supabase
     .from("fiscal_periods")
     .select("id, period_label, start_date, end_date, status")
     .eq("org_id", orgId)
     .order("start_date");
+  const { year: periods, ended } = yearToDate((allPeriods as any[]) ?? []);
 
   const { data: monthly } = scopeBuId
     ? await supabase.rpc("fn_bu_monthly", { p_org_id: orgId, p_bu: scopeBuId })
@@ -86,6 +95,7 @@ export default async function MoMPLPage() {
     .from("budgets")
     .select("id")
     .eq("org_id", orgId)
+    .eq("fiscal_year", fyFor(0))
     .order("created_at", { ascending: false })
     .limit(1);
 
@@ -110,12 +120,6 @@ export default async function MoMPLPage() {
     });
   }
 
-  const { data: bus } = await supabase
-    .from("business_units")
-    .select("id, code, name, company_id")
-    .eq("org_id", orgId)
-    .order("code");
-
   const { data: companiesList } = await supabase
     .from("companies")
     .select("id, name, short_code, is_active, sort_order")
@@ -123,7 +127,7 @@ export default async function MoMPLPage() {
     .eq("is_active", true)
     .order("sort_order");
 
-  const mArr = (monthly as any[]) ?? [];
+  const mArr = ((monthly as any[]) ?? []).filter((m) => ended.some((p) => p.period_label === m.period_label));
   const momRev = mArr.reduce((s, m) => s + (Number(m.revenue) || 0), 0);
   const momExp = mArr.reduce((s, m) => s + (Number(m.expense) || 0), 0);
   const momNet = mArr.reduce((s, m) => s + (Number(m.net_income) || 0), 0);
@@ -144,25 +148,26 @@ export default async function MoMPLPage() {
       <PageHeader
         title="Month-on-Month P&L"
         subtitle={
-          scopeBuId
+          locked
             ? "Your vertical · Monthly Revenue & Expense Trends"
             : "Track all 12 months · Revenue & Expense Trends"
         }
       />
       <MoMTrackerClient
-        periods={periods ?? []}
+        periods={periods}
         monthly={(monthly as any[]) ?? []}
         monthlyBudget={monthlyBudget}
-        bus={scopeBuId ? (bus ?? []).filter((b: any) => b.id === scopeBuId) : bus ?? []}
+        bus={locked ? (bus ?? []).filter((b: any) => b.id === scopeBuId) : bus ?? []}
+        vertical={scopeBuId ?? ""}
         companies={(companiesList as any[]) ?? []}
-        lockVertical={!!scopeBuId}
+        lockVertical={locked}
         revenueByAccount={revenueByAccount}
         expenseByAccount={expenseByAccount}
         aopByAccount={aopByAccount}
       />
 
       <div className="mt-4">
-        <AIInsightsCard page="mom" density="wide" title="🤖 FINMIND Advisor" context={momCtx} />
+        <AIInsightsCard page="mom" density="wide" title="FINMIND Advisor" context={momCtx} />
       </div>
     </>
   );

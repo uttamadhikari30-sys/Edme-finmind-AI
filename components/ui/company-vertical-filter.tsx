@@ -64,7 +64,7 @@ export default function CompanyVerticalFilter({
         <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg border border-navy/15 bg-gradient-to-r from-navy/[0.05] to-edgreen/[0.04]">
           <Image src="/edme-logo.png" alt="Edme" width={72} height={20} priority style={{ height: "18px", width: "auto" }} />
           <div className="leading-tight">
-            <div className="text-[9px] uppercase tracking-wider font-bold text-ink-subtle">Edme Platform MIS</div>
+            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Edme Platform MIS</div>
             <div className="text-[11.5px] font-extrabold text-navy">{scopeLabel}</div>
           </div>
         </div>
@@ -72,7 +72,7 @@ export default function CompanyVerticalFilter({
 
       {/* Company dropdown */}
       <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card">
-        <span className="text-[10px] uppercase tracking-wider text-ink-subtle font-bold">Company</span>
+        <span className="text-[11px] uppercase tracking-wider text-ink-subtle font-bold">Company</span>
         <select value={company} onChange={(e) => pickCompany(e.target.value)} disabled={disabled} className={sel}>
           <option value="">Edme Platform · all entities</option>
           {companies.map((c) => (
@@ -86,7 +86,7 @@ export default function CompanyVerticalFilter({
       {/* Vertical dropdown */}
       {showVertical && (
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card">
-          <span className="text-[10px] uppercase tracking-wider text-ink-subtle font-bold">Vertical</span>
+          <span className="text-[11px] uppercase tracking-wider text-ink-subtle font-bold">Vertical</span>
           <select value={value} onChange={(e) => onChange?.(e.target.value)} disabled={disabled} className={sel}>
             <option value="">{consolidatedLabel}</option>
             {shownVerticals.map((v) => (

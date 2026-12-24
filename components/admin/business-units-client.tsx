@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
+import Stat from "@/components/ui/stat";
 
 type Vertical = {
   id: string;
@@ -155,9 +156,9 @@ export default function BusinessUnitsClient({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        <Tile label="Total Verticals" value={verticals.length} tone="navy" emoji="👥" />
-        <Tile label="Active"          value={active}           tone="green" emoji="✅" />
-        <Tile label="BH Assigned"     value={`${assigned} / ${verticals.length}`} tone="gold" emoji="🛡" />
+        <Stat label="Total Verticals" value={verticals.length} tone="navy" />
+        <Stat label="Active"          value={active}           tone="green" />
+        <Stat label="BH Assigned"     value={`${assigned} / ${verticals.length}`} tone="gold" />
       </div>
 
       <Card>
@@ -333,7 +334,7 @@ export default function BusinessUnitsClient({
         </CardBody>
       </Card>
 
-      <div className="text-[10.5px] text-ink-subtle italic px-2">
+      <div className="text-[11px] text-ink-subtle italic px-2">
         Assigning a user as <b>Manager</b> here, combined with their role being{" "}
         <b>Business Head (BH)</b>, automatically scopes all their dashboard / P&L / vertical views to{" "}
         only their own vertical. CFO / CEO / Finance / Owner roles always see Consolidated.
@@ -348,39 +349,9 @@ const inp =
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="text-[10px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
+      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );
 }
 
-function Tile({
-  label,
-  value,
-  tone,
-  emoji,
-}: {
-  label: string;
-  value: string | number;
-  tone: "navy" | "green" | "gold";
-  emoji?: string;
-}) {
-  return (
-    <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden">
-      <div className={`kpi-accent ${tone}`} />
-      {emoji && (
-        <div className="absolute right-3 bottom-3 text-[44px] opacity-[0.07] pointer-events-none leading-none select-none">
-          {emoji}
-        </div>
-      )}
-      <div className="text-[10px] font-bold uppercase tracking-[1px] text-ink-subtle mb-2">{label}</div>
-      <div
-        className={`font-mono text-[24px] font-bold leading-none ${
-          tone === "green" ? "text-edgreen" : tone === "gold" ? "text-gold" : "text-navy"
-        }`}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}

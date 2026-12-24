@@ -1,8 +1,9 @@
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Money from "@/components/ui/money";
 
 export type BridgeRow = { label: string; aop: number; actual: number; sub?: string };
 
-const L = (v: number) => `${v < 0 ? "−" : ""}₹${Math.abs(v / 1e5).toFixed(1)}L`;
+const L = (v: number | string) => <Money v={v} />;
 
 // A plan→actual reconciliation bridge: opening (AOP) walks through each line's
 // variance to the closing (Actual). `goodWhenUp` flips favourable colouring
@@ -69,7 +70,7 @@ export default function ReconBridge({
                   <tr key={r.label}>
                     <td className="font-semibold">
                       {r.label}
-                      {r.sub && <span className="block text-[10px] text-ink-muted font-normal">{r.sub}</span>}
+                      {r.sub && <span className="block text-[11px] text-ink-muted font-normal">{r.sub}</span>}
                     </td>
                     <td className="r text-ink-subtle">{L(r.aop)}</td>
                     <td className="r">{L(r.actual)}</td>
@@ -104,7 +105,7 @@ export default function ReconBridge({
                 <td className="r">{L(closing)}</td>
                 <td className={`r ${favorable ? "text-edgreen" : "text-edred"}`}>{net >= 0 ? "+" : ""}{L(net)}</td>
                 <td className="r">{L(closing)}</td>
-                <td className="text-[11px] text-edgreen font-semibold">Reconciles ✓</td>
+                <td></td>
               </tr>
             </tfoot>
           </table>
