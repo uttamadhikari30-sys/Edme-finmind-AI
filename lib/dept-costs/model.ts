@@ -7,6 +7,7 @@ export const DEPARTMENTS = [
   { id: "legal", label: "Legal & Compliance", icon: "⚖️" },
   { id: "it", label: "IT", icon: "💻" },
   { id: "strategy", label: "Research & Strategy", icon: "🔭" },
+  { id: "sales", label: "Sales Team", icon: "🤝" },
   { id: "finance", label: "Finance", icon: "💼" },
 ] as const;
 export type DeptId = (typeof DEPARTMENTS)[number]["id"];
@@ -14,7 +15,7 @@ export const isDept = (v: unknown): v is DeptId => DEPARTMENTS.some((d) => d.id 
 export const deptLabel = (id: string) => DEPARTMENTS.find((d) => d.id === id)?.label ?? id;
 
 /** The head who approves a department's cost before it reaches Finance and the
- *  CFO. Finance has none. Kept in step with private.dept_approver (017). */
+ *  CFO. Sales Team and Finance have none. Kept in step with private.dept_approver (017). */
 export const APPROVERS = [
   { id: "chro", label: "CHRO", departments: ["admin", "marketing", "hr"] },
   { id: "compliance", label: "Compliance Officer", departments: ["legal"] },
@@ -23,16 +24,21 @@ export const APPROVERS = [
 ] as const;
 export const isApprover = (v: unknown) => APPROVERS.some((a) => a.id === v);
 export const approverLabel = (id: string) => APPROVERS.find((a) => a.id === id)?.label ?? id;
-/** "CHRO" for HR; null for Finance. */
+/** "CHRO" for HR; null for Sales Team and Finance. */
 export const headOf = (d: string): string | null => APPROVERS.find((a) => (a.departments as readonly string[]).includes(d))?.label ?? null;
 
 /** submitted = with the department's head; hod_approved = with Finance and the CFO. */
 export type Status = "draft" | "submitted" | "hod_approved" | "returned" | "approved";
 export type Sheet = {
+  /** fiscal_year holds the sheet key, see sheetKey(). */
   department: DeptId; fiscal_year: string; status: Status; version: number;
   submitted_by_name: string | null; submitted_at: string | null;
   hod_by_name: string | null; hod_at: string | null;
   reviewed_by_name: string | null; reviewed_at: string | null; note: string | null;
+  /** What the department submitted, and who in Finance or the CFO changed it since. */
+  /** True while it is as Finance loaded it from Excel. */
+  loaded?: boolean;
+  submitted_inr: number | null; edited_by_name: string | null; edited_at: string | null;
 };
 /** Direct = one vertical. Allocated = Mid Office or Support ("common"), shared by the allocation drivers. */
 export type Allocation = "common" | "mid" | "vertical";
@@ -48,6 +54,8 @@ export type Vertical = { id: string; name: string };
 export type Actor = { kind: "cfo" | "finance" | "ceo" | "dept" | "hod"; department: DeptId | null; departments: DeptId[] };
 /** Each department enters its own cost; Finance staff enter Finance's. */
 export const canEnter = (a: Actor, d: DeptId) => (a.kind === "dept" && a.department === d) || (a.kind === "finance" && d === "finance");
+/** Once a cost reaches them, Finance and the CFO can change, add or remove lines. */
+export const canRevise = (a: Actor, s: Status) => (a.kind === "finance" || a.kind === "cfo") && s === "hod_approved";
 /** Finance, CFO and CEO see the detail only once the department's head approves. */
 export const isHidden = (a: Actor, d: DeptId, s: Status) =>
   ["cfo", "finance", "ceo"].includes(a.kind) && !canEnter(a, d) && !["hod_approved", "approved"].includes(s);
@@ -67,8 +75,51 @@ export function fyFor(offset = 0, now = new Date()): string {
   return `FY ${y}-${String((y + 1) % 100).padStart(2, "0")}`;
 }
 
+/** A sheet's key: "FY 2026-27" is that year's AOP, "FY 2026-27 M09" its December
+ *  actual. Months count from April = 1. Kept in step with migration 019. */
+export const sheetKey = (fy: string, month = 0) => (month ? `${fy} M${String(month).padStart(2, "0")}` : fy);
+export function parseSheet(k: string): { fy: string; month: number } {
+  const m = /^(FY \d{4}-\d{2})(?: M(\d{2}))?$/.exec(k);
+  return { fy: m?.[1] ?? k, month: Number(m?.[2] ?? 0) };
+}
+const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
+export const monthName = (m: number) => MONTHS[m - 1];
+const yearOf = (fy: string, m: number) => Number(fy.slice(3, 7)) + (m > 9 ? 1 : 0);
+export const monthLabel = (fy: string, m: number) => `${monthName(m)} ${yearOf(fy, m)}`;
+/** "Apr to Nov 2026", "Dec 2026 to Feb 2027", "Apr 2026, Jun 2026". */
+export function monthsLabel(fy: string, list: number[]): string {
+  const ms = [...list].sort((a, b) => a - b), a = ms[0], b = ms[ms.length - 1];
+  if (ms.length > 2 && b - a === ms.length - 1) return `${yearOf(fy, a) === yearOf(fy, b) ? monthName(a) : monthLabel(fy, a)} to ${monthLabel(fy, b)}`;
+  return ms.map((m) => monthLabel(fy, m)).join(", ");
+}
+export const upToLabel = (fy: string, m: number) => (m === 1 ? monthLabel(fy, 1) : `Apr to ${monthLabel(fy, m)}`);
+/** Years whose actuals can be entered: last year too, until its books close on 30 June.
+ *  open = months that have started; over = months that have ended and can be submitted. */
+export function actualYears(today: string): { fy: string; open: number; over: number }[] {
+  const at = new Date(today + "T00:00:00Z"), cur = ((at.getUTCMonth() + 9) % 12) + 1;
+  return [{ fy: fyFor(0, at), open: cur, over: cur - 1 }, ...(cur <= 3 ? [{ fy: fyFor(-1, at), open: 12, over: 12 }] : [])];
+}
+
 const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 export const lineKey = (l: Pick<Line, "vendor_name" | "expense_head">) => `${key(l.vendor_name)}|${key(l.expense_head)}`;
+
+/** Lines of several sheets as one row per vendor, with an amount for each of `months`
+ *  (null = nothing entered). A vendor listed twice in a month stays as two rows. */
+export type GridRow = Omit<Line, "amount_inr"> & { department: DeptId; amounts: (number | null)[] };
+export function toGrid(lines: StoredLine[], months: number[]): GridRow[] {
+  const rows = new Map<string, GridRow>(), seen = new Map<string, number>();
+  for (const l of lines) {
+    const at = months.indexOf(parseSheet(l.fiscal_year).month);
+    if (at < 0) continue;
+    const id = [l.department, lineKey(l), l.allocation, l.business_unit_id, l.remarks ?? ""].join("|");
+    const n = (seen.get(`${at}|${id}`) ?? 0) + 1;
+    seen.set(`${at}|${id}`, n);
+    const row = rows.get(`${n}|${id}`) ?? { department: l.department, vendor_name: l.vendor_name, expense_head: l.expense_head, allocation: l.allocation, business_unit_id: l.business_unit_id, remarks: l.remarks, amounts: months.map(() => null) };
+    row.amounts[at] = l.amount_inr;
+    rows.set(`${n}|${id}`, row);
+  }
+  return [...rows.values()];
+}
 
 export function totals(lines: Pick<Line, "amount_inr" | "allocation" | "business_unit_id">[]) {
   const t = { total: 0, common: 0, vertical: 0, byVertical: {} as Record<string, number> };

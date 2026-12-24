@@ -30,26 +30,43 @@ export function profileOf(dataset: Dataset): CostProfile {
  * When supplied, it replaces the hardcoded PCT for cost leaves only; revenue
  * and memo leaves (New/Renewal/Consultancy/Premium/GST) are never overridden.
  */
-export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> & { dept?: Partial<Record<CostProfile, DeptCost>>; splits?: Splits };
+export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> & { dept?: DeptCosts; splits?: Splits };
 
 /**
- * CFO-approved department costs (every department), as a % of
- * the profile's revenue. They sit INSIDE the admin heads: a head is the larger of
- * its estimate and what has been approved, so nothing is counted twice while some
- * departments are still to submit.
+ * CFO-approved department costs (every department), in rupees. They sit INSIDE the
+ * admin heads: a head is the larger of its estimate and what has been approved, so
+ * nothing is counted twice while some departments are still to submit.
  *   direct — booked to the vertical the department chose
  *   mid    — Mid Office, allocated by its cost drivers
  *   common — Support, by a fixed percentage rule if there is one, else its cost drivers
  */
 export type DeptCost = { direct: number; directByBu: Record<string, number>; mid: number; common: number; commonSplit?: Record<string, number> };
+/** aop and next are full-year amounts; actual has one entry per month, April first. */
+export type DeptCosts = { aop?: DeptCost; actual?: (DeptCost | undefined)[]; next?: DeptCost };
 export const DEPT_DIRECT_LEAF = "FO_NP_OTHER";
 export const DEPT_MID_LEAF = "MO_NP_OTHER";
 export const DEPT_COMMON_LEAF = "CC_NP_OTHER";
 
-/** Department costs exist for the running year and next year's AOP only. */
-function deptFor(dataset: Dataset, cost?: CostOverride): DeptCost | undefined {
-  if (dataset === "mis_py" || dataset === "mis_aop") return undefined;
-  return cost?.dept?.[profileOf(dataset)];
+/** A month's department costs for a dataset. A yearly AOP amount is spread like
+ *  revenue. The latest estimate is actuals where approved, and the AOP after that. */
+function deptFor(dataset: Dataset, m: number, cost?: CostOverride): DeptCost | undefined {
+  const d = cost?.dept;
+  if (!d || dataset === "mis_py") return undefined;
+  if (dataset === "mis_actual") return d.actual?.[m];
+  if (dataset === "mis_le" && d.actual?.[m]) return d.actual[m];
+  const year = dataset === "aop_plan" ? d.next : d.aop;
+  if (!year) return undefined;
+  const w = REV_MONTH_LAKHS[m] / REV_YEAR_LAKHS;
+  return { ...year, direct: year.direct * w, mid: year.mid * w, common: year.common * w, directByBu: Object.fromEntries(Object.entries(year.directByBu).map(([k, v]) => [k, v * w])) };
+}
+/** Department costs a dataset carries over the year, in rupees. */
+export function deptYear(dataset: Dataset, cost?: CostOverride): Pick<DeptCost, "direct" | "mid" | "common"> {
+  const t = { direct: 0, mid: 0, common: 0 };
+  for (let m = 0; m < 12; m++) {
+    const d = deptFor(dataset, m, cost);
+    if (d) { t.direct += d.direct; t.mid += d.mid; t.common += d.common; }
+  }
+  return t;
 }
 
 // Dataset-level revenue multiplier vs FY26-27 actual.
@@ -73,6 +90,7 @@ const DS_SPREAD: Record<Dataset, number> = {
 
 // Monthly Total Revenue, Apr…Mar, in ₹ lakhs. Sums to ₹140,000 L = ₹1,400 Cr FY.
 const REV_MONTH_LAKHS = [11200, 11400, 11500, 11700, 11550, 11650, 11700, 11900, 11650, 12000, 12100, 11650];
+const REV_YEAR_LAKHS = REV_MONTH_LAKHS.reduce((s, l) => s + l, 0);
 
 // Each leaf as a % of Total Revenue (Total Revenue = New + Renewal + Consultancy = 100).
 // Calibrated to a ~10.7% Normalised EBITDA (PBT ≈ ₹150 Cr on ₹1,400 Cr revenue).
@@ -107,7 +125,8 @@ function monthLeaves(dataset: Dataset, m: number, cost?: CostOverride): Vals {
   // cost edit reads as a genuine YoY move, not a rewrite of last year.
   const costPct = dataset === "mis_py" ? undefined : cost?.[profileOf(dataset)];
 
-  const dept = deptFor(dataset, cost);
+  const dept = deptFor(dataset, m, cost);
+  const approved: Record<string, number> = dept ? { [DEPT_DIRECT_LEAF]: dept.direct, [DEPT_MID_LEAF]: dept.mid, [DEPT_COMMON_LEAF]: dept.common } : {};
 
   const out: Vals = {};
   for (const code of LEAF_CODES) {
@@ -117,18 +136,18 @@ function monthLeaves(dataset: Dataset, m: number, cost?: CostOverride): Vals {
     }
     // Cost leaves may be overridden by the editable Cost Config; revenue/memo
     // leaves always come from the calibrated PCT map.
-    let basePct =
+    const basePct =
       costPct && !NON_COST_LEAVES.has(code) && costPct[code] != null ? costPct[code] : PCT[code] ?? 0;
-    if (dept && code === DEPT_DIRECT_LEAF) basePct = Math.max(basePct, dept.direct);
-    if (dept && code === DEPT_MID_LEAF) basePct = Math.max(basePct, dept.mid);
-    if (dept && code === DEPT_COMMON_LEAF) basePct = Math.max(basePct, dept.common);
-    let val = (rev * basePct) / 100;
+    // Once Finance drops the estimate for this year (sets it to 0), MIS Actual and
+    // MIS AOP both show approved department costs only, so they stay comparable.
+    const dropped = dataset === "mis_aop" && code in approved && cost?.actual?.[code] === 0;
+    let val = dropped ? 0 : (rev * basePct) / 100;
     if (spreadRange > 0) {
       // Per-line spread centred on 1.0 so some lines land favourable, some not.
       const spread = 1 - spreadRange + h(`${dataset}${code}${m}`) * spreadRange * 2;
       val = val * spread;
     }
-    out[code] = Math.round(val);
+    out[code] = Math.round(Math.max(val, approved[code] ?? 0));
   }
   return out;
 }
@@ -154,7 +173,6 @@ export function getHeadValues(dataset: Dataset, monthIdxs: number[], cost?: Cost
  */
 export function scopedValues(dataset: Dataset, monthIdxs: number[], cost: CostOverride | undefined, share: number, buIds?: string[]): Vals {
   const company = getHeadValues(dataset, monthIdxs, cost);
-  const dept = deptFor(dataset, cost);
   if (!buIds) return scaleLeaves(company, share);
   // One year is compared on one basis: this year's drivers also apply to its AOP
   // and to last year, so a variance is a change in cost and not in method.
@@ -166,16 +184,18 @@ export function scopedValues(dataset: Dataset, monthIdxs: number[], cost: CostOv
   };
   const out: Vals = {};
   for (const leaf of LEAF_CODES) out[leaf] = company[leaf] * shareFor(leaf);
-  if (!dept) return out;
-  const est = cost?.[profileOf(dataset)] ?? {};
+  // Move each approved amount from its shared head to the verticals that bear it.
   const place = (leaf: string, approved: number, split: Record<string, number>, whole: number) => {
     if (approved <= 0 || whole <= 0) return;
-    const part = company[leaf] * (approved / Math.max(est[leaf] ?? PCT[leaf], approved));
     const mine = buIds.reduce((t, id) => t + (split[id] ?? 0), 0) / whole;
-    out[leaf] = (company[leaf] - part) * shareFor(leaf) + part * mine;
+    out[leaf] += approved * (mine - shareFor(leaf));
   };
-  place(DEPT_DIRECT_LEAF, dept.direct, dept.directByBu, dept.direct);
-  if (dept.commonSplit) place(DEPT_COMMON_LEAF, dept.common, dept.commonSplit, 1);
+  for (const m of monthIdxs) {
+    const dept = deptFor(dataset, m, cost);
+    if (!dept) continue;
+    place(DEPT_DIRECT_LEAF, dept.direct, dept.directByBu, dept.direct);
+    if (dept.commonSplit) place(DEPT_COMMON_LEAF, dept.common, dept.commonSplit, 1);
+  }
   return out;
 }
 

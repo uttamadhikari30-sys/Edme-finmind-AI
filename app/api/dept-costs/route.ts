@@ -18,10 +18,19 @@ const Line = z.object({
   business_unit_id: z.string().uuid().nullable(),
   remarks: z.string().max(500).nullable(),
 });
+const Actual = { department: Dept, fy: Base.fy };
+const Month = z.object({ month: z.number().int().min(1).max(12), version: z.number().int().min(0) });
+const Months = z.array(Month).min(1).max(12);
+const Note = z.string().max(500).optional();
+/** Actual cost: one or more months of a year at once. */
+const Monthly = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("save"), ...Actual, months: z.array(Month.extend({ lines: z.array(Line).max(2000) })).min(1).max(12) }),
+  z.object({ action: z.enum(["submit", "hod_approve", "approve", "return", "reopen"]), ...Actual, months: Months, note: Note }),
+]);
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), ...Base, lines: z.array(Line).max(2000) }),
   z.object({ action: z.literal("submit"), ...Base }),
-  z.object({ action: z.enum(["hod_approve", "approve", "return", "reopen"]), ...Base, note: z.string().max(500).optional() }),
+  z.object({ action: z.enum(["hod_approve", "approve", "return", "reopen"]), ...Base, note: Note }),
 ]);
 
 /** Every rule (who may act, frozen sheets, stale copies) is enforced in the
@@ -30,7 +39,16 @@ export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  if (body?.months) {
+    const m = Monthly.safeParse(body);
+    if (!m.success) return NextResponse.json({ error: "Some lines are incomplete. Check vendor, expense head and cost." }, { status: 400 });
+    const { data, error } = await supabase.rpc("fn_dept_cost_months", { p_department: m.data.department, p_fy: m.data.fy, p_action: m.data.action, p_months: m.data.months, p_note: (m.data as { note?: string }).note ?? null });
+    if (error) return NextResponse.json({ error: plainError(error) }, { status: 400 });
+    revalidatePath("/", "layout");
+    return NextResponse.json({ ok: true, versions: data });
+  }
+  const parsed = Body.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Some lines are incomplete. Check vendor, expense head and cost." }, { status: 400 });
   const b = parsed.data;
   const key = { p_department: b.department, p_fy: b.fy, p_version: b.version };

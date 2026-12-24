@@ -2,7 +2,8 @@
  *  a department login receives its own department, a head the ones they approve. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { fyFor, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { actualYears, fyFor, sheetKey, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { actualDue, aopDue, istDate, type Deadline, type MonthDays } from "@/lib/dept-costs/timeline";
 
 export async function getActor(supabase: SupabaseClient): Promise<(Actor & { orgId: string; person: string }) | null> {
   const { data } = await supabase.rpc("fn_dept_actor");
@@ -33,14 +34,41 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, years: 
   return ((rows as any[]) ?? []).map(({ id: _id, ...r }) => ({ ...r, amount_inr: Number(r.amount_inr) }));
 }
 
+/** The three sheets' years. `actual` has last year too until its books close. */
+export const deptYears = () => ({ current: fyFor(0), next: fyFor(1), actual: actualYears(istDate()) });
+/** Every sheet on screen: both AOPs and each started month, with the AOP it is compared to. */
+const sheetKeys = () => {
+  const y = deptYears();
+  return [...new Set([y.current, y.next, ...y.actual.flatMap((a) => [a.fy, ...Array.from({ length: a.open }, (_, i) => sheetKey(a.fy, i + 1))])])];
+};
+
 export async function loadDeptCosts(supabase: SupabaseClient, orgId: string) {
-  const years = [fyFor(-1), fyFor(0), fyFor(1)];
-  const [lines, verticals, { data: sheets }] = await Promise.all([
-    loadLines(supabase, orgId, years),
+  const years = deptYears(), keys = sheetKeys();
+  const [lines, verticals, { data: sheets }, deadlines] = await Promise.all([
+    loadLines(supabase, orgId, keys),
     loadVerticals(supabase),
-    supabase.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", years),
+    supabase.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", keys),
+    loadDeadlines(supabase, orgId),
   ]);
-  return { lines, verticals, sheets: ((sheets as any[]) ?? []) as Sheet[] };
+  return { lines, verticals, years, sheets: ((sheets as any[]) ?? []) as Sheet[], dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
+}
+
+async function loadDeadlines(supabase: SupabaseClient, orgId: string): Promise<{ deadlines: Deadline[]; monthDays?: MonthDays }> {
+  const [a, b] = await Promise.all([
+    supabase.from("dept_cost_deadlines").select("fiscal_year, submit_by, head_by, cfo_by").eq("org_id", orgId).in("fiscal_year", [fyFor(0), fyFor(1)]),
+    supabase.from("dept_cost_month_days").select("submit_day, head_day, cfo_day, starts_on").eq("org_id", orgId).maybeSingle(),
+  ]);
+  return { deadlines: (a.data as Deadline[]) ?? [], monthDays: (b.data as MonthDays) ?? undefined };
+}
+
+/** How many department costs are past their date, for the dashboard. */
+export async function countLate(supabase: SupabaseClient, orgId: string): Promise<number> {
+  const { deadlines, monthDays } = await loadDeadlines(supabase, orgId);
+  if (!deadlines.length && !monthDays) return 0;
+  const { data, error } = await supabase.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", sheetKeys());
+  if (error) return 0;
+  const sheets = (data as Sheet[]) ?? [], today = istDate();
+  return [...deadlines.flatMap((d) => aopDue(sheets, d, today)), ...(monthDays ? actualDue(sheets, monthDays, today) : [])].filter((x) => x.daysLeft < 0).length;
 }
 
 /** Database messages are written for people; anything else gets a plain fallback. */

@@ -1,0 +1,80 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { cronAllowed } from "@/lib/cron-auth";
+import { sendReminderEmail } from "@/lib/email/aop-reminders";
+import { APPROVERS, actualYears, fyFor, sheetKey, type DeptId, type Sheet } from "@/lib/dept-costs/model";
+import { actualDue, aopDue, istDate, type Deadline, type MonthDays, type Who } from "@/lib/dept-costs/timeline";
+import { audience, digestEmail, digests, type Item, type Person } from "@/lib/dept-costs/digest";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+/** Daily, 9:00 am India time: reminds whoever holds each department cost and
+ *  escalates the late ones. One email per person, at most once a day. */
+export async function GET(req: NextRequest) {
+  if (!cronAllowed(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const db = createAdminClient();
+  const today = istDate(), years = [fyFor(0), fyFor(1)];
+  const keys = [...years, ...actualYears(today).flatMap((y) => Array.from({ length: y.over }, (_, i) => sheetKey(y.fy, i + 1)))];
+  const [{ data: deadlines, error: e1 }, { data: monthDays, error: e2 }] = await Promise.all([
+    db.from("dept_cost_deadlines").select("*").in("fiscal_year", years),
+    db.from("dept_cost_month_days").select("*"),
+  ]);
+  const error = e1 ?? e2;
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  const summary: object[] = [];
+  for (const orgId of [...new Set([...(deadlines ?? []), ...(monthDays ?? [])].map((d: any) => d.org_id as string))]) {
+    const [sheets, logins, members] = await Promise.all([
+      db.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", keys),
+      db.from("dept_users").select("department, approver, full_name, email").eq("org_id", orgId).eq("is_active", true),
+      db.from("org_members").select("user_id, role, full_name").eq("org_id", orgId).in("role", ["owner", "cfo", "ceo", "finance"]),
+    ]);
+    // Without these the job would chase people for work they have already done.
+    const bad = sheets.error ?? logins.error ?? members.error;
+    if (bad) { summary.push({ org: orgId, error: bad.message }); continue; }
+
+    const all = (sheets.data ?? []) as Sheet[];
+    const ours = <T,>(rows: unknown[] | null) => (rows ?? []).filter((r: any) => r.org_id === orgId) as T[];
+    const items: Item[] = [...ours<Deadline>(deadlines).flatMap((d) => aopDue(all, d, today)), ...ours<MonthDays>(monthDays).flatMap((r) => actualDue(all, r, today))].filter((x) => x.remind);
+    if (!items.length) { summary.push({ org: orgId, due: 0 }); continue; }
+
+    // Claim today's reminders first; anything already claimed was sent earlier today.
+    const { data: claimed, error: claimError } = await db.from("dept_cost_reminders")
+      .upsert(items.map((x) => ({ org_id: orgId, fiscal_year: x.fiscal_year, department: x.department, step: x.step, run_on: today, days_left: x.daysLeft })), { onConflict: "org_id,fiscal_year,department,step,run_on", ignoreDuplicates: true })
+      .select("fiscal_year, department, step");
+    if (claimError) { summary.push({ org: orgId, error: claimError.message }); continue; }
+    const mine = items.filter((x) => (claimed ?? []).some((c: any) => c.fiscal_year === x.fiscal_year && c.department === x.department && c.step === x.step));
+
+    const staff: (Person & { role: string })[] = [];
+    for (const m of (members.data ?? []) as any[]) {
+      const { data } = await db.auth.admin.getUserById(m.user_id);
+      if (data?.user?.email) staff.push({ email: data.user.email, name: m.full_name || data.user.email, role: m.role });
+    }
+    const role = (...r: string[]) => staff.filter((s) => r.includes(s.role));
+    const people = (who: Who, d: DeptId): Person[] => {
+      const own = (f: (u: any) => boolean) => ((logins.data ?? []) as any[]).filter(f).map((u) => ({ email: u.email, name: u.full_name || u.email }));
+      if (who === "finance") return role("finance");
+      if (who === "leaders") return role("ceo", "owner");
+      if (who === "cfo") return role("cfo").length ? role("cfo") : role("owner");
+      if (who === "head") return own((u) => APPROVERS.some((a) => a.id === u.approver && (a.departments as readonly string[]).includes(d)));
+      return own((u) => u.department === d).concat(d === "finance" ? role("finance") : []);
+    };
+
+    const result = new Map<string, { sent: boolean; reason?: string }>();
+    for (const d of digests(mine, people)) {
+      result.set(d.email, await sendReminderEmail({ to: [d.email], ...digestEmail(d) }));
+      await new Promise((r) => setTimeout(r, 550)); // the email service allows two a second
+    }
+    for (const x of mine) {
+      const a = audience(x, people), r = a.act.map((p) => result.get(p.email));
+      await db.from("dept_cost_reminders").update({
+        sent_to: a.act.map((p) => p.email), escalated_to: a.info.map((p) => p.email),
+        sent: r.length > 0 && r.every((y) => y?.sent), detail: r.length ? r.find((y) => !y?.sent)?.reason ?? null : "Nobody to send to.",
+      }).match({ org_id: orgId, fiscal_year: x.fiscal_year, department: x.department, step: x.step, run_on: today });
+    }
+    summary.push({ org: orgId, due: mine.length, people: result.size, emailed: [...result.values()].filter((r) => r.sent).length });
+  }
+  return NextResponse.json({ ok: true, ran: today, summary });
+}

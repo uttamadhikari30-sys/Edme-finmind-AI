@@ -14,15 +14,15 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { COST_LEAVES } from "./head-structure";
-import { defaultCostPct, datasetForProfile, annualRevenue, type CostProfile, type CostOverride, type DeptCost } from "./head-data";
-import { fyFor } from "@/lib/dept-costs/model";
+import { defaultCostPct, datasetForProfile, annualRevenue, type CostProfile, type CostOverride, type DeptCost, type DeptCosts } from "./head-data";
+import { fyFor, parseSheet } from "@/lib/dept-costs/model";
 import { splitsFrom, type ShareRow, type Splits } from "@/lib/allocation/model";
 
 export type { CostProfile, CostOverride } from "./head-data";
 export { COST_LEAVES } from "./head-structure";
 
 /** A complete config: both profiles, every cost leaf → % of revenue. */
-export type CostConfig = { actual: Record<string, number>; plan: Record<string, number>; dept?: Partial<Record<CostProfile, DeptCost>>; splits?: Splits };
+export type CostConfig = { actual: Record<string, number>; plan: Record<string, number>; dept?: DeptCosts; splits?: Splits };
 
 /** The calibrated baseline (used as the fallback for any missing head). */
 export function defaultCostConfig(): CostConfig {
@@ -55,7 +55,7 @@ export async function loadCostConfig(supabase: SupabaseClient, orgId: string): P
   return cfg;
 }
 
-/** CFO-approved department costs for this year (MIS) and next year (AOP). */
+/** CFO-approved department costs: this year's AOP and monthly actuals (MIS), next year's AOP. */
 async function loadDeptCost(supabase: SupabaseClient, orgId: string): Promise<CostConfig["dept"]> {
   const { data, error } = await supabase.rpc("fn_dept_cost_approved");
   const rows = (error ? [] : data ?? []) as { fiscal_year: string; allocation: string; business_unit_id: string | null; amount: number }[];
@@ -68,31 +68,33 @@ async function loadDeptCost(supabase: SupabaseClient, orgId: string): Promise<Co
     .eq("source_type", "expense")
     .neq("method", "driver")
     .order("priority");
-  const out: NonNullable<CostConfig["dept"]> = {};
-  for (const [profile, offset, purpose] of [["actual", 0, "mis"], ["plan", 1, "aop"]] as const) {
-    const mine = rows.filter((r) => r.fiscal_year === fyFor(offset));
-    if (!mine.length) continue;
-    const d: DeptCost = { direct: 0, directByBu: {}, mid: 0, common: 0 };
+  // First active fixed rule for a purpose. Any other rule leaves commonSplit
+  // unset, which means "share like the rest of Support".
+  const splitFor = async (purpose: "mis" | "aop") => {
+    const rule = ((rules as any[]) ?? []).find((r) => r.purpose === purpose);
+    if (!rule || (rule.method !== "percent" && rule.method !== "direct")) return undefined;
+    const { data: t } = await supabase.from("allocation_rule_targets").select("business_unit_id, weight").eq("rule_id", rule.id);
+    const total = ((t as any[]) ?? []).reduce((s, x) => s + Number(x.weight), 0);
+    return total > 0 ? Object.fromEntries((t as any[]).map((x) => [x.business_unit_id, Number(x.weight) / total])) : undefined;
+  };
+  const [mis, aop] = await Promise.all([splitFor("mis"), splitFor("aop")]);
+  const sum = (mine: typeof rows, commonSplit?: Record<string, number>): DeptCost | undefined => {
+    if (!mine.length) return undefined;
+    const d: DeptCost = { direct: 0, directByBu: {}, mid: 0, common: 0, commonSplit };
     for (const r of mine) {
-      const pct = rupeesToPct(profile, Number(r.amount) || 0);
-      if (r.allocation === "common") d.common += pct;
-      else if (r.allocation === "mid") d.mid += pct;
+      const amount = Number(r.amount) || 0;
+      if (r.allocation === "common") d.common += amount;
+      else if (r.allocation === "mid") d.mid += amount;
       else {
-        d.direct += pct;
-        if (r.business_unit_id) d.directByBu[r.business_unit_id] = (d.directByBu[r.business_unit_id] ?? 0) + pct;
+        d.direct += amount;
+        if (r.business_unit_id) d.directByBu[r.business_unit_id] = (d.directByBu[r.business_unit_id] ?? 0) + amount;
       }
     }
-    // First active fixed rule for this purpose. Any other rule leaves commonSplit
-    // unset, which means "share like the rest of Support".
-    const rule = ((rules as any[]) ?? []).find((r) => r.purpose === purpose);
-    if (rule && (rule.method === "percent" || rule.method === "direct")) {
-      const { data: t } = await supabase.from("allocation_rule_targets").select("business_unit_id, weight").eq("rule_id", rule.id);
-      const total = ((t as any[]) ?? []).reduce((s, x) => s + Number(x.weight), 0);
-      if (total > 0) d.commonSplit = Object.fromEntries((t as any[]).map((x) => [x.business_unit_id, Number(x.weight) / total]));
-    }
-    out[profile] = d;
-  }
-  return out;
+    return d;
+  };
+  const of = (fy: string, month: number) => rows.filter((r) => { const s = parseSheet(r.fiscal_year); return s.fy === fy && s.month === month; });
+  const actual = Array.from({ length: 12 }, (_, i) => sum(of(fyFor(0), i + 1), mis));
+  return { aop: sum(of(fyFor(0), 0), mis), next: sum(of(fyFor(1), 0), aop), ...(actual.some(Boolean) ? { actual } : {}) };
 }
 
 /** The config, as the CostOverride shape getHeadValues expects. */

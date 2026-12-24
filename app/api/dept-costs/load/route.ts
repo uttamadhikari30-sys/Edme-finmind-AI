@@ -1,27 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { deptLabel, fyFor } from "@/lib/dept-costs/model";
+import { fyFor } from "@/lib/dept-costs/model";
 import { getActor, loadVerticals, plainError } from "@/lib/dept-costs/server";
-import { readDeptCostWorkbook } from "@/lib/dept-costs/workbook";
+import { readCostSheet } from "@/lib/dept-costs/import-file";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Last year's expenses. Replaces the departments that appear in the file. */
+/** Finance's cost sheet for the current year. Without confirm=yes it only reports
+ *  what is in the file; nothing is stored. Loaded sheets go straight to the CFO. */
 export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   const actor = await getActor(supabase);
-  if (!actor || !["cfo", "finance"].includes(actor.kind)) return NextResponse.json({ error: "Only Finance and the CFO can upload last year's expenses." }, { status: 403 });
-  const file = (await req.formData().catch(() => null))?.get("file");
+  if (!actor || !["cfo", "finance"].includes(actor.kind)) return NextResponse.json({ error: "Only Finance and the CFO can load a cost sheet." }, { status: 403 });
+  const form = await req.formData().catch(() => null), file = form?.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "Choose the Excel file first." }, { status: 400 });
   if (file.size > 4_000_000) return NextResponse.json({ error: "The file is larger than 4 MB." }, { status: 400 });
-  const read = await readDeptCostWorkbook(await file.arrayBuffer(), await loadVerticals(supabase));
+  const read = await readCostSheet(await file.arrayBuffer(), await loadVerticals(supabase), fyFor(0));
   if ("error" in read) return NextResponse.json({ error: read.error }, { status: 400 });
-  const { data, error } = await supabase.rpc("fn_dept_cost_load_history", { p_fy: fyFor(-1), p_lines: read.lines });
+  const { aop, actual, ...summary } = read;
+  if (form!.get("confirm") !== "yes") return NextResponse.json({ ok: true, summary });
+  const { error } = await supabase.rpc("fn_dept_cost_load", { p_fy: read.fy, p_aop: aop, p_actual: actual });
   if (error) return NextResponse.json({ error: plainError(error) }, { status: 400 });
-  revalidatePath("/department-costs");
-  return NextResponse.json({ ok: true, lines: data, departments: [...new Set(read.lines.map((l) => deptLabel(l.department)))] });
+  revalidatePath("/", "layout");
+  return NextResponse.json({ ok: true, loaded: true, summary });
 }

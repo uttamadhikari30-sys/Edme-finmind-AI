@@ -49,23 +49,23 @@ export async function sendReminderEmail(params: {
   }
 }
 
-const APP_URL = () => process.env.APP_URL || "https://finmind.edmeinsurance.com";
+export const APP_URL = () => process.env.APP_URL || "https://edme-finmind-ai.vercel.app";
 
-function shell(title: string, bodyHtml: string): string {
+export function shell(title: string, bodyHtml: string, area = "AOP"): string {
   return `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${esc(title)}</title></head>
 <body style="margin:0;padding:0;background:#f5f6f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0F1F3D;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f6f8;padding:28px 12px;"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;overflow:hidden;">
 <tr><td style="padding:24px 34px 10px;border-bottom:1px solid #f0f1f4;">
 <div style="font-family:Georgia,serif;font-size:21px;font-weight:700;color:#0F1F3D;">FINMIND <span style="color:#ED1B2F;">AI</span></div>
-<div style="font-size:11px;color:#7a8395;margin-top:2px;">Edme Insurance Brokers Limited · AOP</div>
+<div style="font-size:11px;color:#7a8395;margin-top:2px;">Edme Insurance Brokers Limited · ${esc(area)}</div>
 </td></tr>
 <tr><td style="padding:24px 34px 28px;">${bodyHtml}</td></tr>
 <tr><td style="padding:12px 34px 20px;background:#fafbfc;font-size:10.5px;color:#9aa3b5;text-align:center;">&copy; ${new Date().getFullYear()} Edme Insurance Brokers Limited · FINMIND AI</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-function cta(label: string, href: string): string {
+export function cta(label: string, href: string): string {
   return `<div style="text-align:center;margin:20px 0;"><a href="${esc(href)}" style="display:inline-block;background:linear-gradient(135deg,#ED1B2F,#b8101f);color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:11px 24px;border-radius:10px;">${esc(label)} &rarr;</a></div>`;
 }
 
@@ -145,6 +145,6 @@ export function consolidatedPendency(p: {
   return { subject, html, text };
 }
 
-function esc(s: string): string {
+export function esc(s: string): string {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }

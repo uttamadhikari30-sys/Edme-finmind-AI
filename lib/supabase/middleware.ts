@@ -37,7 +37,8 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/signup") ||
     path.startsWith("/auth");
   const isPublic =
-    path === "/" || path.startsWith("/_next") || path.startsWith("/api/health");
+    path === "/" || path.startsWith("/_next") || path.startsWith("/api/health") ||
+    path.startsWith("/api/cron/"); // scheduled jobs check their own secret
 
   if (!user && !isAuthPage && !isPublic) {
     const url = request.nextUrl.clone();

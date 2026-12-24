@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import DeptCostsClient from "@/components/dept-costs/dept-costs-client";
-import { deptLabel, fyFor, headOf } from "@/lib/dept-costs/model";
+import { deptLabel, headOf } from "@/lib/dept-costs/model";
 import { getActor, loadDeptCosts } from "@/lib/dept-costs/server";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export default async function DepartmentCostsPage() {
           : "Non-payroll costs. Each department's head approves first, then the CFO"
         }
       />
-      <DeptCostsClient actor={{ kind: actor.kind, department: actor.department, departments: actor.departments }} years={{ last: fyFor(-1), current: fyFor(0), next: fyFor(1) }} {...data} />
+      <DeptCostsClient actor={{ kind: actor.kind, department: actor.department, departments: actor.departments }} {...data} />
     </>
   );
 }

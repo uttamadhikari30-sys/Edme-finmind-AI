@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { costControlMatrix, COST_CATS, headsForCat, BUCKET_LABEL, type CostCat, type Bucket } from "@/lib/pl/cost-control";
-import { scopedValues, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, DEPT_MID_LEAF, type Dataset, type CostOverride } from "@/lib/pl/head-data";
+import { scopedValues, getHeadValues, deptYear, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, DEPT_MID_LEAF, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import { headRupees, rupeesToPct, defaultCostConfig, type CostConfig, type CostProfile } from "@/lib/pl/cost-config";
 
 type BU = { id: string; code: string; name: string };
@@ -50,13 +50,14 @@ export default function CostControlClient({
 
   // CFO-approved department costs sit inside two admin heads; what is left of
   // each head is still an estimate that Finance can remove once all are in.
-  const dept = liveCost.dept?.[profile];
+  const dept = liveCost.dept?.[profile === "plan" ? "next" : "actual"] ? deptYear(dataset, override) : undefined;
+  const inPL = getHeadValues(dataset, Array.from({ length: 12 }, (_, i) => i), override);
   const deptRows = dept
     ? [
-        { code: DEPT_DIRECT_LEAF, label: "Charged to the chosen vertical", approved: headRupees(profile, dept.direct) },
-        ...(dept.mid > 0 ? [{ code: DEPT_MID_LEAF, label: "Common cost: Mid Office", approved: headRupees(profile, dept.mid) }] : []),
-        { code: DEPT_COMMON_LEAF, label: "Common cost: Support", approved: headRupees(profile, dept.common) },
-      ].map((r) => ({ ...r, estimate: Math.max(0, headRupees(profile, liveCost[profile][r.code] ?? 0) - r.approved) }))
+        { code: DEPT_DIRECT_LEAF, label: "Charged to the chosen vertical", approved: dept.direct },
+        ...(dept.mid > 0 ? [{ code: DEPT_MID_LEAF, label: "Common cost: Mid Office", approved: dept.mid }] : []),
+        { code: DEPT_COMMON_LEAF, label: "Common cost: Support", approved: dept.common },
+      ].map((r) => ({ ...r, estimate: Math.max(0, inPL[r.code] - r.approved) }))
     : [];
 
   const [viewMode, setViewMode] = useState<"vertical" | "head">("vertical");
@@ -134,12 +135,13 @@ export default function CostControlClient({
   }
 
   async function approvedOnly() {
-    if (!confirm("Remove the remaining estimate, so these heads show only CFO-approved department costs? Profit will change by the amount removed.")) return;
+    const actual = profile === "actual";
+    if (!confirm(`Remove the remaining estimate, so these heads show only CFO-approved department costs? Profit will change by the amount removed.${actual ? " Months that are not approved yet will show no cost on these heads. The MIS AOP column follows once its department AOP is approved." : ""}`)) return;
     try {
       await post("/api/cost-config/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile, heads: deptRows.map((r) => ({ code: r.code, amount: r.approved })) }),
+        body: JSON.stringify({ profile, heads: deptRows.map((r) => ({ code: r.code, amount: actual ? 0 : r.approved })) }),
       });
       setMsg({ kind: "ok", text: "Estimate removed. These heads now equal the approved department costs." });
       router.refresh();
@@ -492,7 +494,7 @@ export default function CostControlClient({
                                   {h.label}
                                 </td>
                                 <td className="text-ink-subtle text-[11.5px]">{BUCKET_LABEL[h.bucket]}</td>
-                                <td className="r text-ink-subtle text-[11.5px]">{h.verticals.length} verticals · {(h.code === DEPT_DIRECT_LEAF && dept?.direct) || (h.code === DEPT_COMMON_LEAF && dept?.commonSplit) ? "department choice + share" : "by revenue share"}</td>
+                                <td className="r text-ink-subtle text-[11.5px]">{h.verticals.length} verticals · {(h.code === DEPT_DIRECT_LEAF && dept?.direct) || (h.code === DEPT_COMMON_LEAF && (profile === "plan" ? liveCost.dept?.next : liveCost.dept?.actual?.find(Boolean))?.commonSplit) ? "department choice + share" : "by revenue share"}</td>
                                 <td className="r font-mono font-bold text-navy">{C(h.company)}</td>
                               </tr>
                               {open &&

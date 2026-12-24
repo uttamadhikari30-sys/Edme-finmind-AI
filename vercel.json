@@ -5,6 +5,7 @@
   "installCommand": "npm install",
   "regions": ["bom1"],
   "crons": [
-    { "path": "/api/cron/aop-reminders", "schedule": "30 3 * * *" }
+    { "path": "/api/cron/aop-reminders", "schedule": "30 3 * * *" },
+    { "path": "/api/cron/dept-cost-reminders", "schedule": "35 3 * * *" }
   ]
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { cronAllowed } from "@/lib/cron-auth";
 import { sendReminderEmail, individualReminder, consolidatedPendency } from "@/lib/email/aop-reminders";
 
 export const runtime = "nodejs";
@@ -12,8 +13,8 @@ export const dynamic = "force-dynamic";
  * not yet submitted, with an escalating CC chain by how many days it has been
  * pending, and a consolidated pendency to leadership. Logs every send.
  *
- * Auth: Vercel sends `Authorization: Bearer <CRON_SECRET>`. For manual testing
- * pass `?secret=<CRON_SECRET>`; `?force=1` bypasses the once-a-day dedupe.
+ * Auth: Vercel sends `Authorization: Bearer <CRON_SECRET>`.
+ * `?force=1` bypasses the once-a-day dedupe.
  */
 
 const SUBMITTED = ["submitted", "finance_updated", "approved"];
@@ -28,11 +29,8 @@ function ccRolesForDay(day: number): string[] {
 const LEADERSHIP_ROLES = ["owner", "finance", "cfo", "ceo", "fc", "strategy"];
 
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const auth = req.headers.get("authorization");
   const qs = new URL(req.url).searchParams;
-  const provided = auth?.replace(/^Bearer\s+/i, "") || qs.get("secret") || "";
-  if (secret && provided !== secret) {
+  if (!cronAllowed(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const force = qs.get("force") === "1";

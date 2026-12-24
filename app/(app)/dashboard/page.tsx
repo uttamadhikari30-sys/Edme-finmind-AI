@@ -1,3 +1,4 @@
+import { countLate } from "@/lib/dept-costs/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -179,6 +180,10 @@ export default async function DashboardPage({
   if (["owner", "cfo", "finance"].includes(role) && !scopeBU) {
     const { count } = await supabase.from("dept_cost_sheets").select("department", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "hod_approved");
     if (count) insights.push({ tone: "warn", icon: "🧾", text: `${count} department cost${count === 1 ? "" : "s"} waiting for CFO approval`, href: "/department-costs" });
+  }
+  if (["owner", "cfo", "ceo", "finance"].includes(role) && !scopeBU) {
+    const late = await countLate(supabase, orgId);
+    if (late) insights.push({ tone: "warn", icon: "⏰", text: `${late} department cost${late === 1 ? " is" : "s are"} past the due date`, href: "/department-costs" });
   }
   if (revenue > 0) {
     if (isCompanyView && best) {
