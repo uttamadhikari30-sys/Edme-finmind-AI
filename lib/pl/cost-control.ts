@@ -3,7 +3,8 @@
  * Admin) to each vertical, split into Direct (Front Office), Mid (Mid Office)
  * and Support (Common / allocated), following the contribution-margin head
  * structure's allocation logic: a vertical's direct cost is its own, while
- * mid-office and support/common cost are allocated by its revenue share.
+ * mid-office and support cost are allocated by their cost drivers, or by revenue
+ * share until the drivers are switched on.
  */
 
 import { computeHead, HEAD_ROWS, COST_LEAVES, costBucket, type Vals } from "./head-structure";
@@ -13,7 +14,7 @@ export type CostCat = "payroll" | "travel" | "admin";
 export type Bucket = "direct" | "mid" | "support";
 export type CostHead = { code: string; label: string; bucket: Bucket; cat: CostCat };
 
-export const BUCKET_LABEL: Record<Bucket, string> = { direct: "Direct · Front Office", mid: "Mid Office", support: "Support · Common" };
+export const BUCKET_LABEL: Record<Bucket, string> = { direct: "Direct · Front Office", mid: "Allocated · Mid Office", support: "Allocated · Support" };
 
 function catOf(code: string): CostCat {
   if (code.endsWith("_NP_TRAVEL")) return "travel";

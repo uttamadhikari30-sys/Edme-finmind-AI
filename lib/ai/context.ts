@@ -8,6 +8,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { computeHead, type Vals } from "@/lib/pl/head-structure";
 import { scopedValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
+import { loadVerticalShares } from "@/lib/pl/shares";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { DATA_CUT_VIEWERS } from "@/lib/sales/data-cuts-access";
 import { loadDataCuts } from "@/lib/sales/data-cuts-loader";
@@ -72,10 +73,9 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
       buName = (bu as any)?.name ?? null;
     }
 
-    // Per-vertical actuals from the ledger (company view) — also yields BH share.
+    // Per-vertical actuals from the ledger (company view).
     type VRow = { name: string; rev: number; exp: number };
     const vertById = new Map<string, VRow>();
-    let totalRev = 0;
     try {
       const { data: rows } = await supabase
         .from("journal_entry_lines")
@@ -91,7 +91,6 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
         if (t === "revenue") {
           const n = Number(r.credit_amount) - Number(r.debit_amount);
           row.rev += n;
-          totalRev += n;
         } else if (t === "expense") {
           row.exp += Number(r.debit_amount) - Number(r.credit_amount);
         }
@@ -101,7 +100,8 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
       /* ignore ledger errors */
     }
 
-    const share = isBH && buId && totalRev > 0 && vertById.get(buId) ? vertById.get(buId)!.rev / totalRev : 1;
+    // A Business Head can only read their own ledger lines, so the share is asked for.
+    const share = isBH ? (buId ? (await loadVerticalShares(supabase))[buId] ?? 0 : 0) : 1;
 
     // Management P&L head summaries (deterministic layer, scaled to scope).
     const all = Array.from({ length: 12 }, (_, i) => i);

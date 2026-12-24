@@ -1,0 +1,33 @@
+/** Server-side reads and writes for allocation drivers. Row security decides who
+ *  may write; the database saves a category's pools in one step. */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { fyFor } from "@/lib/dept-costs/model";
+import type { Purpose, ShareRow, StoredPool, VolumeRow } from "@/lib/allocation/model";
+
+export const ALLOCATION_EDITORS = ["owner", "cfo", "finance"];
+export const fyOf = (p: Purpose) => fyFor(p === "aop" ? 1 : 0);
+
+export async function loadAllocation(supabase: SupabaseClient, orgId: string) {
+  const [pools, volumes, shares, units] = await Promise.all([
+    supabase.from("allocation_rules").select("id, name, purpose, cost_category, pool_pct, driver, driver2, mix_pct, band_weights, is_active").eq("org_id", orgId).eq("method", "driver").order("priority"),
+    supabase.from("allocation_drivers").select("fiscal_year, business_unit_id, driver, value").eq("org_id", orgId).in("fiscal_year", [fyOf("mis"), fyOf("aop")]).limit(5000),
+    supabase.rpc("fn_allocation_shares"),
+    supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("is_active", true).order("code"),
+  ]);
+  const num = (r: any, keys: string[]) => ({ ...r, ...Object.fromEntries(keys.map((k) => [k, Number(r[k])])) });
+  return {
+    pools: ((pools.data as any[]) ?? []).map((r) => ({ ...num(r, ["pool_pct", "mix_pct"]), band_weights: r.band_weights.map(Number) })) as StoredPool[],
+    volumes: ((volumes.data as any[]) ?? []).map((r) => num(r, ["value"])) as VolumeRow[],
+    shares: ((shares.data as any[]) ?? []).map((r) => num(r, ["pool_pct", "share", "revenue_share"])) as ShareRow[],
+    units: ((units.data as any[]) ?? []) as { id: string; code: string; name: string }[],
+  };
+}
+
+export async function saveVolumes(supabase: SupabaseClient, orgId: string, userId: string, fy: string, rows: Omit<VolumeRow, "fiscal_year">[]): Promise<string | null> {
+  if (!rows.length) return null;
+  const now = new Date().toISOString();
+  const { error } = await supabase
+    .from("allocation_drivers")
+    .upsert(rows.map((r) => ({ ...r, org_id: orgId, fiscal_year: fy, updated_by: userId, updated_at: now })), { onConflict: "org_id,fiscal_year,business_unit_id,driver" });
+  return error ? "The volumes could not be saved. Try again." : null;
+}

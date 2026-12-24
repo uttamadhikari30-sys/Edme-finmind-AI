@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { deptLabel, EXPENSE_HEADS, lineKey, lineProblem, totals, type Actor, type DeptId, type Line, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, deptLabel, EXPENSE_HEADS, lineKey, lineProblem, totals, type Actor, type DeptId, type Line, type Sheet, type StoredLine, type Vertical, type Allocation } from "@/lib/dept-costs/model";
 import { Notice, STATUS, when } from "@/components/dept-costs/dept-costs-client";
 
 type Row = Omit<Line, "amount_inr"> & { amount_inr: string; id: number };
@@ -183,9 +183,9 @@ export default function CostSheet({ actor, department, fy, history, sheet, lines
                           <td className="r text-ink-subtle">{was === undefined ? (r.vendor_name.trim() && previous.length ? "New" : "—") : Math.round(was).toLocaleString("en-IN")}</td>
                           <td><input aria-label={`Cost, line ${i + 1}`} inputMode="decimal" placeholder="0" value={r.amount_inr === "" || r.amount_inr.endsWith(".") ? r.amount_inr : grouped(r.amount_inr)} onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"); if (v.length <= 15) edit(r.id, { amount_inr: v }); }} className={cn(field, "text-right font-mono", mark(r.amount_inr.trim() === ""))} /></td>
                           <td>
-                            <select aria-label={`Charge to, line ${i + 1}`} value={r.allocation === "vertical" ? r.business_unit_id ?? "" : "common"} onChange={(e) => edit(r.id, e.target.value === "common" ? { allocation: "common", business_unit_id: null } : { allocation: "vertical", business_unit_id: e.target.value })} className={field}>
-                              <option value="common">Common Cost</option>
-                              <optgroup label="Specific vertical">{verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
+                            <select aria-label={`Charge to, line ${i + 1}`} value={r.allocation === "vertical" ? r.business_unit_id ?? "" : r.allocation} onChange={(e) => edit(r.id, e.target.value in ALLOCATED_LABEL ? { allocation: e.target.value as Allocation, business_unit_id: null } : { allocation: "vertical", business_unit_id: e.target.value })} className={field}>
+                              <optgroup label="Allocated"><option value="common">{ALLOCATED_LABEL.common}</option><option value="mid">{ALLOCATED_LABEL.mid}</option></optgroup>
+                              <optgroup label="Direct to one vertical">{verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
                             </select>
                           </td>
                           <td><input aria-label={`Remarks, line ${i + 1}`} value={r.remarks ?? ""} maxLength={500} onChange={(e) => edit(r.id, { remarks: e.target.value || null })} className={field} /></td>
@@ -196,7 +196,7 @@ export default function CostSheet({ actor, department, fy, history, sheet, lines
                           <td className="text-[13px] font-semibold text-ink">{r.vendor_name}</td><td className="text-[13px] text-ink-muted">{r.expense_head}</td>
                           {!history && <td className="r text-ink-subtle">{was === undefined ? (previous.length ? "New" : "—") : Math.round(was).toLocaleString("en-IN")}</td>}
                           <td className="r font-bold text-navy">{Math.round(Number(r.amount_inr)).toLocaleString("en-IN")}</td>
-                          <td className="text-[13px] text-ink-muted">{r.allocation === "vertical" ? vName(r.business_unit_id) : "Common Cost"}</td><td className="text-[12.5px] text-ink-subtle">{r.remarks}</td>
+                          <td className="text-[13px] text-ink-muted">{r.allocation === "vertical" ? vName(r.business_unit_id) : ALLOCATED_LABEL[r.allocation]}</td><td className="text-[12.5px] text-ink-subtle">{r.remarks}</td>
                         </>
                       )}
                     </tr>

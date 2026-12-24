@@ -14,7 +14,8 @@
  *   aop_plan   — FY2027-28 plan             (AOP management / "created" P&L)
  */
 
-import { LEAF_CODES, NON_COST_LEAVES, COST_LEAVES, scaleLeaves, type Vals } from "./head-structure";
+import { LEAF_CODES, NON_COST_LEAVES, COST_LEAVES, costBucket, scaleLeaves, type Vals } from "./head-structure";
+import type { Splits } from "@/lib/allocation/model";
 
 export type Dataset = "mis_actual" | "mis_aop" | "mis_py" | "mis_le" | "aop_plan";
 
@@ -29,7 +30,7 @@ export function profileOf(dataset: Dataset): CostProfile {
  * When supplied, it replaces the hardcoded PCT for cost leaves only; revenue
  * and memo leaves (New/Renewal/Consultancy/Premium/GST) are never overridden.
  */
-export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> & { dept?: Partial<Record<CostProfile, DeptCost>> };
+export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> & { dept?: Partial<Record<CostProfile, DeptCost>>; splits?: Splits };
 
 /**
  * CFO-approved department costs (Admin, Marketing, HR, Legal, Finance), as a % of
@@ -37,10 +38,12 @@ export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> 
  * its estimate and what has been approved, so nothing is counted twice while some
  * departments are still to submit.
  *   direct — booked to the vertical the department chose
- *   common — shared by the Allocation Rule's weights, else by revenue share
+ *   mid    — Mid Office, allocated by its cost drivers
+ *   common — Support, by a fixed percentage rule if there is one, else its cost drivers
  */
-export type DeptCost = { direct: number; directByBu: Record<string, number>; common: number; commonSplit?: Record<string, number> };
+export type DeptCost = { direct: number; directByBu: Record<string, number>; mid: number; common: number; commonSplit?: Record<string, number> };
 export const DEPT_DIRECT_LEAF = "FO_NP_OTHER";
+export const DEPT_MID_LEAF = "MO_NP_OTHER";
 export const DEPT_COMMON_LEAF = "CC_NP_OTHER";
 
 /** Department costs exist for the running year and next year's AOP only. */
@@ -117,6 +120,7 @@ function monthLeaves(dataset: Dataset, m: number, cost?: CostOverride): Vals {
     let basePct =
       costPct && !NON_COST_LEAVES.has(code) && costPct[code] != null ? costPct[code] : PCT[code] ?? 0;
     if (dept && code === DEPT_DIRECT_LEAF) basePct = Math.max(basePct, dept.direct);
+    if (dept && code === DEPT_MID_LEAF) basePct = Math.max(basePct, dept.mid);
     if (dept && code === DEPT_COMMON_LEAF) basePct = Math.max(basePct, dept.common);
     let val = (rev * basePct) / 100;
     if (spreadRange > 0) {
@@ -142,22 +146,33 @@ export function getHeadValues(dataset: Dataset, monthIdxs: number[], cost?: Cost
 }
 
 /**
- * Leaf values for part of the company. Everything is shared by revenue except the
- * approved department costs: those marked for a vertical go to that vertical in
- * full, and common ones follow the Allocation Rule. The verticals always add back
- * to the company figure. Pass `buIds` for a vertical or team, omit it for company.
+ * Leaf values for part of the company. Revenue and Front Office follow the revenue
+ * share; Mid Office and Support follow their cost drivers once those are switched
+ * on. Approved department costs marked for a vertical go to that vertical in full.
+ * The verticals always add back to the company figure. Pass `buIds` for a vertical
+ * or team, omit it for company.
  */
 export function scopedValues(dataset: Dataset, monthIdxs: number[], cost: CostOverride | undefined, share: number, buIds?: string[]): Vals {
   const company = getHeadValues(dataset, monthIdxs, cost);
   const dept = deptFor(dataset, cost);
-  if (!buIds || !dept) return scaleLeaves(company, share);
-  const out = { ...scaleLeaves(company, share) };
+  if (!buIds) return scaleLeaves(company, share);
+  // One year is compared on one basis: this year's drivers also apply to its AOP
+  // and to last year, so a variance is a change in cost and not in method.
+  const splits = cost?.splits?.[dataset === "aop_plan" ? "aop" : "mis"];
+  const shareFor = (leaf: string) => {
+    const bucket = costBucket(leaf);
+    const split = bucket === "mid" || bucket === "support" ? splits?.[bucket] : undefined;
+    return split ? buIds.reduce((t, id) => t + (split[id] ?? 0), 0) : share;
+  };
+  const out: Vals = {};
+  for (const leaf of LEAF_CODES) out[leaf] = company[leaf] * shareFor(leaf);
+  if (!dept) return out;
   const est = cost?.[profileOf(dataset)] ?? {};
   const place = (leaf: string, approved: number, split: Record<string, number>, whole: number) => {
     if (approved <= 0 || whole <= 0) return;
     const part = company[leaf] * (approved / Math.max(est[leaf] ?? PCT[leaf], approved));
     const mine = buIds.reduce((t, id) => t + (split[id] ?? 0), 0) / whole;
-    out[leaf] = (company[leaf] - part) * share + part * mine;
+    out[leaf] = (company[leaf] - part) * shareFor(leaf) + part * mine;
   };
   place(DEPT_DIRECT_LEAF, dept.direct, dept.directByBu, dept.direct);
   if (dept.commonSplit) place(DEPT_COMMON_LEAF, dept.common, dept.commonSplit, 1);

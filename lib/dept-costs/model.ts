@@ -17,9 +17,12 @@ export type Sheet = {
   submitted_by_name: string | null; submitted_at: string | null;
   reviewed_by_name: string | null; reviewed_at: string | null; note: string | null;
 };
+/** Direct = one vertical. Allocated = Mid Office or Support ("common"), shared by the allocation drivers. */
+export type Allocation = "common" | "mid" | "vertical";
+export const ALLOCATED_LABEL: Record<Exclude<Allocation, "vertical">, string> = { mid: "Common Cost: Mid Office", common: "Common Cost: Support" };
 export type Line = {
   vendor_name: string; expense_head: string; amount_inr: number;
-  allocation: "common" | "vertical"; business_unit_id: string | null; remarks: string | null;
+  allocation: Allocation; business_unit_id: string | null; remarks: string | null;
 };
 export type StoredLine = Line & { department: DeptId; fiscal_year: string };
 export type Vertical = { id: string; name: string };

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { costControlMatrix, COST_CATS, headsForCat, BUCKET_LABEL, type CostCat, type Bucket } from "@/lib/pl/cost-control";
-import { scopedValues, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, type Dataset, type CostOverride } from "@/lib/pl/head-data";
+import { scopedValues, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, DEPT_MID_LEAF, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import { headRupees, rupeesToPct, defaultCostConfig, type CostConfig, type CostProfile } from "@/lib/pl/cost-config";
 
 type BU = { id: string; code: string; name: string };
@@ -54,7 +54,8 @@ export default function CostControlClient({
   const deptRows = dept
     ? [
         { code: DEPT_DIRECT_LEAF, label: "Charged to the chosen vertical", approved: headRupees(profile, dept.direct) },
-        { code: DEPT_COMMON_LEAF, label: "Common cost, allocated", approved: headRupees(profile, dept.common) },
+        ...(dept.mid > 0 ? [{ code: DEPT_MID_LEAF, label: "Common cost: Mid Office", approved: headRupees(profile, dept.mid) }] : []),
+        { code: DEPT_COMMON_LEAF, label: "Common cost: Support", approved: headRupees(profile, dept.common) },
       ].map((r) => ({ ...r, estimate: Math.max(0, headRupees(profile, liveCost[profile][r.code] ?? 0) - r.approved) }))
     : [];
 
@@ -133,14 +134,14 @@ export default function CostControlClient({
   }
 
   async function approvedOnly() {
-    if (!confirm("Remove the remaining estimate, so these two heads show only CFO-approved department costs? Profit will change by the amount removed.")) return;
+    if (!confirm("Remove the remaining estimate, so these heads show only CFO-approved department costs? Profit will change by the amount removed.")) return;
     try {
       await post("/api/cost-config/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ profile, heads: deptRows.map((r) => ({ code: r.code, amount: r.approved })) }),
       });
-      setMsg({ kind: "ok", text: "Estimate removed. Direct and Common admin cost now equal the approved department costs." });
+      setMsg({ kind: "ok", text: "Estimate removed. These heads now equal the approved department costs." });
       router.refresh();
     } catch (e: any) {
       setMsg({ kind: "err", text: e.message });

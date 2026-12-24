@@ -14,7 +14,7 @@ const Line = z.object({
   vendor_name: z.string().trim().min(1).max(200),
   expense_head: z.string().trim().min(1).max(200),
   amount_inr: z.number().finite().min(0).max(1e12),
-  allocation: z.enum(["common", "vertical"]),
+  allocation: z.enum(["common", "mid", "vertical"]),
   business_unit_id: z.string().uuid().nullable(),
   remarks: z.string().max(500).nullable(),
 });

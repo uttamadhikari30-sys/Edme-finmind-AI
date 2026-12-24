@@ -27,19 +27,17 @@ type BU = { id: string; code: string; name: string };
 const METHODS = [
   { id: "direct",    label: "Direct (single BU)",   desc: "All to one vertical" },
   { id: "percent",   label: "Percentage split",     desc: "Custom % per vertical (must total 100%)" },
-  { id: "headcount", label: "By headcount",         desc: "Auto-split by people count per vertical" },
-  { id: "revenue",   label: "By revenue share",     desc: "Auto-split by revenue contribution" },
 ];
 
 const PURPOSE_INFO: Record<Purpose, { label: string; desc: string; tone: "navy" | "gold" }> = {
   mis: {
     label: "MIS (Actuals)",
-    desc: "Applied to posted journal entries when generating live P&L, vertical performance, and live KPIs.",
+    desc: "Used for this year's approved department costs.",
     tone: "navy",
   },
   aop: {
     label: "Budget / AOP (Planning)",
-    desc: "Applied during AOP build-out — distributes Finance Layer costs across verticals before approval.",
+    desc: "Used for next year's approved department costs.",
     tone: "gold",
   },
 };
@@ -220,7 +218,7 @@ export default function AllocationRulesClient({
       <Card>
         <CardHeader title="How allocation works" tag={{ label: "Logic", tone: "purple" }} />
         <CardBody>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {METHODS.map((m) => (
               <div key={m.id} className="rounded-lg border border-[var(--border)] p-3 bg-bg-alt">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-navy">{m.label}</div>
@@ -229,10 +227,8 @@ export default function AllocationRulesClient({
             ))}
           </div>
           <p className="mt-4 text-[12px] text-ink-muted leading-relaxed">
-            <b>MIS rules</b> apply to posted journal entries when computing live P&amp;L, KPIs, and vertical performance.{" "}
-            <b>AOP rules</b> apply during the budgeting cycle to distribute Finance Layer costs across verticals before
-            CFO/CEO approval. The two rule books can differ — for example, you might split costs equally across all
-            verticals in AOP planning but apply revenue-weighted distribution for MIS actuals.
+            The first active expense rule in each book shares the approved department costs marked Common Cost: Support by
+            fixed percentages. Without one, they follow the Support cost pools above.
           </p>
         </CardBody>
       </Card>

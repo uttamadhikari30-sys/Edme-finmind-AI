@@ -1,0 +1,294 @@
+"use client";
+
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Card, CardBody } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
+import type { CostConfig } from "@/lib/pl/cost-config";
+import { computeHead } from "@/lib/pl/head-structure";
+import { getHeadValues, scopedValues, type Dataset } from "@/lib/pl/head-data";
+import {
+  CATEGORY_LABEL, CLAIM_BANDS, DEFAULT_BAND_WEIGHTS, DRIVERS, columnsFor, driverLabel, poolProblem, splitsFrom,
+  type Basis, type Category, type Pool, type Purpose, type ShareRow, type StoredPool, type VolumeRow,
+} from "@/lib/allocation/model";
+
+type Unit = { id: string; code: string; name: string };
+const ALL = Array.from({ length: 12 }, (_, i) => i);
+const CATS: Category[] = ["mid", "support"];
+const GROUPS = ["Volume", "People", "Workplace", "Value", "Neutral"] as const;
+const field = "w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-2 text-[13px] text-ink focus:border-navy outline-none disabled:opacity-70";
+const BASIS: Record<Basis, { label: string; pill: string }> = {
+  ready: { label: "Ready", pill: "pill-green" },
+  current: { label: "Using this year's volumes", pill: "pill-gold" },
+  partial: { label: "One driver has no volumes", pill: "pill-gold" },
+  revenue: { label: "No volumes, using revenue", pill: "pill-gold" },
+};
+const bare = (p: StoredPool): Pool => ({ name: p.name, pool_pct: p.pool_pct, driver: p.driver, driver2: p.driver2, mix_pct: p.mix_pct, band_weights: p.band_weights });
+
+/** Mid Office and Support cost pools, the driver each is shared by, and the result. */
+export default function DriverAllocationClient({ pools, volumes, shares, units, cost, years, canEdit }: {
+  pools: StoredPool[]; volumes: VolumeRow[]; shares: ShareRow[]; units: Unit[]; cost: CostConfig; years: Record<Purpose, string>; canEdit: boolean;
+}) {
+  const currency = useCurrency();
+  const [purpose, setPurpose] = useState<Purpose>("mis");
+  const [dirty, setDirty] = useState<Record<string, boolean>>({});
+  const unsaved = Object.values(dirty).some(Boolean);
+  const mark = (key: string) => (d: boolean) => setDirty((s) => (!!s[key] === d ? s : { ...s, [key]: d }));
+  const dataset: Dataset = purpose === "aop" ? "aop_plan" : "mis_actual";
+  const C = (v: number) => formatCurrencyLakhs(v, currency);
+
+  const company = useMemo(() => computeHead(getHeadValues(dataset, ALL, cost)), [dataset, cost]);
+  const mine = pools.filter((p) => p.purpose === purpose);
+  const result = useMemo(() => {
+    const withDrivers = { ...cost, splits: splitsFrom(shares, false) }, byRevenue = { ...cost, splits: undefined };
+    const rev = new Map(shares.filter((s) => s.purpose === purpose).map((s) => [s.business_unit_id, s.revenue_share]));
+    return units.map((u) => {
+      const share = rev.get(u.id) ?? 0;
+      const a = computeHead(scopedValues(dataset, ALL, withDrivers, share, [u.id])), b = computeHead(scopedValues(dataset, ALL, byRevenue, share, [u.id]));
+      const now = a.MO_TOTAL + a.CC_TOTAL, was = b.MO_TOTAL + b.CC_TOTAL;
+      return { ...u, mid: a.MO_TOTAL, support: a.CC_TOTAL, now, was, change: now - was };
+    }).sort((x, y) => y.now - x.now);
+  }, [shares, units, cost, dataset, purpose]);
+  const sum = (k: "mid" | "support" | "now" | "was") => result.reduce((t, r) => t + r[k], 0);
+
+  function choose(p: Purpose) {
+    if (p === purpose || (unsaved && !confirm("You have changes that are not saved. Leave them?"))) return;
+    setDirty({});
+    setPurpose(p);
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card><CardBody className="py-4">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div role="group" aria-label="Rule book" className="inline-flex rounded-lg border border-[var(--border)] p-1">
+            {(["mis", "aop"] as Purpose[]).map((p) => (
+              <button key={p} aria-pressed={purpose === p} onClick={() => choose(p)} className={cn("px-4 py-2 rounded-md text-[13px] font-semibold", purpose === p ? "bg-navy text-white" : "text-ink-muted hover:text-navy")}>
+                {p === "mis" ? "MIS" : "AOP"} · {years[p]}
+              </button>
+            ))}
+          </div>
+          <p className="text-[13px] text-ink-muted">Each rule book has its own pools and volumes.</p>
+        </div>
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <Type type="Direct" name="Front Office" amount={C(company.FO_TOTAL)} note="Booked to its own vertical, or estimated from revenue until it is" />
+          <Type type="Allocated" name="Mid Office" amount={C(company.MO_TOTAL)} note={inUse(mine, "mid")} />
+          <Type type="Allocated" name="Support" amount={C(company.CC_TOTAL)} note={inUse(mine, "support")} />
+        </div>
+      </CardBody></Card>
+
+      {CATS.map((c) => (
+        <PoolCard key={`${purpose}-${c}`} purpose={purpose} category={c} stored={mine.filter((p) => p.cost_category === c)} shares={shares} amount={c === "mid" ? company.MO_TOTAL : company.CC_TOTAL} fmt={C} canEdit={canEdit} onDirty={mark(c)} />
+      ))}
+      <Volumes key={`v-${purpose}`} purpose={purpose} fy={years[purpose]} pools={mine} units={units} volumes={volumes} canEdit={canEdit} onDirty={mark("volumes")} />
+
+      <Card><CardBody className="p-0">
+        <Head title="Result by vertical" note={unsaved ? "Save your changes to update this table." : "Mid Office and Support cost each vertical carries, compared with sharing everything by revenue."} />
+        <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 760 }}>
+          <thead><tr><th>Vertical</th><th className="r">Mid Office</th><th className="r">Support</th><th className="r">By drivers</th><th className="r">By revenue</th><th className="r">Difference</th></tr></thead>
+          <tbody>
+            {result.map((r) => (
+              <tr key={r.id}>
+                <td className="text-[13px] font-semibold text-ink">{r.name}</td><td className="r">{C(r.mid)}</td><td className="r">{C(r.support)}</td>
+                <td className="r font-bold text-navy">{C(r.now)}</td><td className="r text-ink-muted">{C(r.was)}</td>
+                <td className="r">{Math.abs(r.change) < 5e4 ? "—" : `${r.change > 0 ? "+" : "−"}${C(Math.abs(r.change))}`}</td>
+              </tr>
+            ))}
+            <tr className="font-bold"><td className="text-navy">Company</td><td className="r">{C(sum("mid"))}</td><td className="r">{C(sum("support"))}</td><td className="r text-navy">{C(sum("now"))}</td><td className="r">{C(sum("was"))}</td><td className="r">—</td></tr>
+          </tbody>
+        </table></div>
+      </CardBody></Card>
+    </div>
+  );
+}
+
+function inUse(pools: StoredPool[], c: Category) {
+  const p = pools.filter((x) => x.cost_category === c);
+  return p.length && p.every((x) => x.is_active) ? "Shared by cost drivers" : "Shared by revenue until the drivers are switched on";
+}
+
+function PoolCard({ purpose, category, stored, shares, amount, fmt, canEdit, onDirty }: {
+  purpose: Purpose; category: Category; stored: StoredPool[]; shares: ShareRow[]; amount: number; fmt: (v: number) => string; canEdit: boolean; onDirty: (d: boolean) => void;
+}) {
+  const active = stored.length > 0 && stored.every((p) => p.is_active);
+  const [rows, setRows] = useState<Pool[]>(() => stored.map(bare));
+  const [dirty, setDirtyState] = useState(false);
+  const setDirty = (d: boolean) => { setDirtyState(d); onDirty(d); };
+  const { busy, note, post, clear } = useSave();
+  // After a save the page sends the stored pools again; take them unless mid-edit.
+  const key = JSON.stringify(stored.map(bare));
+  useEffect(() => { if (!dirty) setRows(stored.map(bare)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [key]);
+
+  const total = rows.reduce((t, p) => t + (p.pool_pct || 0), 0);
+  const problem = poolProblem(rows);
+  const basis = (name: string) => shares.find((s) => s.rule_id === stored.find((p) => p.name === name)?.id)?.basis;
+  const edit = (i: number, patch: Partial<Pool>) => { setRows((r) => r.map((p, n) => (n === i ? { ...p, ...patch } : p))); setDirty(true); clear(); };
+
+  async function save(on: boolean) {
+    if (await post("/api/allocation", { action: "pools", purpose, category, active: on, pools: rows }, on === active ? "Saved." : on ? "Saved. The P&L now uses these drivers." : "Switched off. The P&L is back to revenue share.")) setDirty(false);
+  }
+
+  return (
+    <Card><CardBody className="p-0">
+      <Head title={`${CATEGORY_LABEL[category]} cost pools`} note={`${fmt(amount)} for the year, split into pools and shared by driver.`}>
+        <span className={cn("pill", active ? "pill-green" : "pill-navy")}>{active ? "In use" : "Not in use"}</span>
+        {canEdit && <>
+          <Btn disabled={busy || !dirty || !!problem} main={dirty} onClick={() => save(active)}>{busy ? "Saving…" : "Save"}</Btn>
+          <Btn disabled={busy || !!problem} onClick={() => { if (confirm(active ? `Stop using these drivers? ${CATEGORY_LABEL[category]} cost goes back to revenue share.` : `Use these drivers in the ${purpose === "mis" ? "MIS" : "AOP"} P&L? Each vertical's ${CATEGORY_LABEL[category]} cost will change. The company total stays the same.`)) save(!active); }}>{active ? "Switch off" : "Use in P&L"}</Btn>
+        </>}
+      </Head>
+      <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 980 }}>
+        <thead><tr><th style={{ width: "21%" }}>Cost pool</th><th className="r" style={{ width: 110 }}>% of cost</th><th className="r" style={{ width: 120 }}>Cost</th><th>Shared by</th><th style={{ width: 200 }}>Volumes</th>{canEdit && <th style={{ width: 40 }} />}</tr></thead>
+        <tbody>
+          {rows.map((p, i) => {
+            const b = basis(p.name);
+            return (
+              <Fragment key={i}>
+                <tr>
+                  <td><input aria-label={`Pool ${i + 1} name`} disabled={!canEdit} maxLength={80} value={p.name} onChange={(e) => edit(i, { name: e.target.value })} className={cn(field, "min-w-[160px]")} /></td>
+                  <td><Num label={`${p.name}, % of cost`} disabled={!canEdit} value={p.pool_pct} max={100} onChange={(v) => edit(i, { pool_pct: v })} /></td>
+                  <td className="r font-semibold whitespace-nowrap">{fmt((amount * (p.pool_pct || 0)) / 100)}</td>
+                  <td>
+                    <div className="flex items-center gap-2">
+                      <DriverSelect label={`${p.name}, driver`} disabled={!canEdit} value={p.driver} onChange={(d) => edit(i, { driver: d })} />
+                      {p.driver2 !== null && <>
+                        <div className="w-[70px] shrink-0"><Num label={`${p.name}, weight of ${driverLabel(p.driver)} in %`} disabled={!canEdit} value={p.mix_pct} max={100} onChange={(v) => edit(i, { mix_pct: v })} /></div>
+                        <span className="text-[12.5px] text-ink-subtle whitespace-nowrap">% and {+(100 - p.mix_pct).toFixed(2)}%</span>
+                        <DriverSelect label={`${p.name}, second driver`} disabled={!canEdit} value={p.driver2} onChange={(d) => edit(i, { driver2: d })} />
+                      </>}
+                      {canEdit && <button className="text-[12.5px] font-semibold text-navy whitespace-nowrap hover:underline" onClick={() => edit(i, p.driver2 === null ? { driver2: p.driver === "revenue" ? "headcount" : "revenue", mix_pct: 50 } : { driver2: null, mix_pct: 100 })}>{p.driver2 === null ? "+ Second driver" : "Remove"}</button>}
+                    </div>
+                  </td>
+                  <td>{b && !dirty ? <span className={cn("pill", BASIS[b].pill)}>{BASIS[b].label}</span> : <span className="text-[12.5px] text-ink-subtle">Save to check</span>}</td>
+                  {canEdit && <td><button aria-label={`Remove ${p.name || "pool"}`} title="Remove" onClick={() => { setRows((r) => r.filter((_, n) => n !== i)); setDirty(true); clear(); }} className="px-2 py-1 text-[15px] text-ink-subtle hover:text-edred">×</button></td>}
+                </tr>
+                {[p.driver, p.driver2].includes("claims_count") && (
+                  <tr><td className="text-[12.5px] text-ink-subtle">Effort weight per claim</td><td colSpan={canEdit ? 5 : 4}>
+                    <div className="grid grid-cols-5 gap-2">{CLAIM_BANDS.map((band, n) => (
+                      <label key={band} className="text-[12px] text-ink-subtle">{band}<Num label={`Weight, claims ${band}`} disabled={!canEdit} value={p.band_weights[n]} max={1000} onChange={(v) => edit(i, { band_weights: p.band_weights.map((w, k) => (k === n ? v : w)) })} /></label>
+                    ))}</div>
+                  </td></tr>
+                )}
+              </Fragment>
+            );
+          })}
+          <tr className="font-bold"><td className="text-navy">Total</td><td className={cn("r", Math.abs(total - 100) > 0.01 && "text-edred")}>{+total.toFixed(2)}%</td><td className="r whitespace-nowrap">{fmt((amount * total) / 100)}</td><td colSpan={canEdit ? 3 : 2} /></tr>
+        </tbody>
+      </table></div>
+      <div className="flex items-center gap-3 flex-wrap px-5 py-3.5">
+        {canEdit && <Btn onClick={() => { setRows((r) => [...r, { name: "", pool_pct: +Math.max(0, 100 - total).toFixed(2), driver: category === "mid" ? "rfq" : "headcount", driver2: null, mix_pct: 100, band_weights: DEFAULT_BAND_WEIGHTS }]); setDirty(true); clear(); }}>+ Add cost pool</Btn>}
+        {dirty && problem && <span className="text-[13px] text-edred">{problem}.</span>}
+        {note && <span role="status" className={cn("text-[13px]", note.ok ? "text-edgreen" : "text-edred")}>{note.text}</span>}
+      </div>
+    </CardBody></Card>
+  );
+}
+
+function Volumes({ purpose, fy, pools, units, volumes, canEdit, onDirty }: {
+  purpose: Purpose; fy: string; pools: StoredPool[]; units: Unit[]; volumes: VolumeRow[]; canEdit: boolean; onDirty: (d: boolean) => void;
+}) {
+  const cols = columnsFor(pools);
+  const saved = useMemo(() => new Map(volumes.filter((v) => v.fiscal_year === fy).map((v) => [`${v.business_unit_id}|${v.driver}`, v.value])), [volumes, fy]);
+  const [edits, setEditsState] = useState<Record<string, number>>({});
+  const setEdits = (e: Record<string, number>) => { setEditsState(e); onDirty(Object.keys(e).length > 0); };
+  const { busy, note, post, clear } = useSave();
+  const file = useRef<HTMLInputElement>(null);
+  const val = (u: string, k: string) => edits[`${u}|${k}`] ?? saved.get(`${u}|${k}`);
+  const count = Object.keys(edits).length;
+
+  async function save() {
+    const rows = Object.entries(edits).map(([k, value]) => { const [business_unit_id, driver] = k.split("|"); return { business_unit_id, driver, value }; });
+    if (await post("/api/allocation", { action: "volumes", purpose, rows }, "Volumes saved.")) setEdits({});
+  }
+  async function upload(f: File | undefined) {
+    if (!f) return;
+    const fd = new FormData();
+    fd.append("file", f);
+    fd.append("purpose", purpose);
+    if (await post("/api/allocation/upload", fd, "Volumes uploaded.")) setEdits({});
+    if (file.current) file.current.value = "";
+  }
+
+  return (
+    <Card><CardBody className="p-0">
+      <Head title={`Driver volumes · ${fy}`} note={cols.length ? "Only the figures your pools need. Revenue, premium, policies and clients come from the platform." : "These pools use figures the platform already holds, so there is nothing to enter."}>
+        {canEdit && cols.length > 0 && <>
+          <a href={`/api/allocation/template?purpose=${purpose}`} download className="px-3.5 py-2 rounded-lg text-[12.5px] font-semibold border border-[var(--border)] bg-card text-ink-muted hover:text-navy hover:border-navy">Download Excel</a>
+          <Btn disabled={busy} onClick={() => file.current?.click()}>Upload Excel</Btn>
+          <input ref={file} type="file" accept=".xlsx" aria-label="Driver volumes file" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+          <Btn main={count > 0} disabled={busy || !count} onClick={save}>{busy ? "Saving…" : "Save volumes"}</Btn>
+        </>}
+      </Head>
+      {note && <p role="status" className={cn("px-5 pt-3 text-[13px]", note.ok ? "text-edgreen" : "text-edred")}>{note.text}</p>}
+      {cols.length > 0 && (
+        <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 220 + cols.length * 130 }}>
+          <thead><tr><th style={{ minWidth: 170, left: 0, zIndex: 4 }}>Vertical</th>{cols.map((c) => <th key={c.key} className="r" style={{ whiteSpace: "normal", minWidth: 120 }}>{c.label}</th>)}</tr></thead>
+          <tbody>
+            {units.map((u) => (
+              <tr key={u.id}><td className="sticky left-0 z-[1] bg-card text-[13px] font-semibold text-ink">{u.name}</td>{cols.map((c) => (
+                <td key={c.key}><Num label={`${u.name}, ${c.label}`} disabled={!canEdit} value={val(u.id, c.key)} max={1e15} onChange={(v) => { setEdits({ ...edits, [`${u.id}|${c.key}`]: v }); clear(); }} /></td>
+              ))}</tr>
+            ))}
+            <tr className="font-bold"><td className="sticky left-0 z-[1] bg-card text-navy">Total</td>{cols.map((c) => <td key={c.key} className="r">{units.reduce((t, u) => t + (val(u.id, c.key) ?? 0), 0).toLocaleString("en-IN")}</td>)}</tr>
+          </tbody>
+        </table></div>
+      )}
+    </CardBody></Card>
+  );
+}
+
+/** Posts a change, refreshes the page data and keeps one plain message. */
+function useSave() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  async function post(url: string, body: object, done: string): Promise<boolean> {
+    setBusy(true);
+    setNote(null);
+    let ok = false;
+    try {
+      const r = await fetch(url, body instanceof FormData ? { method: "POST", body } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      ok = r.ok && j.ok === true; // an expired session answers with the sign-in page, which also looks "ok"
+      setNote({ ok, text: ok ? done : j.error || (r.redirected ? "You have been signed out. Sign in again and retry." : "This did not go through. Try again.") });
+      if (ok) router.refresh();
+    } catch {
+      setNote({ ok: false, text: "This did not go through. Check your connection and try again." });
+    }
+    setBusy(false);
+    return ok;
+  }
+  return { busy, note, post, clear: () => setNote(null) };
+}
+
+/** Number box that groups digits the Indian way when you are not typing in it. */
+function Num({ label, value, max, disabled, onChange }: { label: string; value: number | undefined; max: number; disabled?: boolean; onChange: (v: number) => void }) {
+  const [typing, setTyping] = useState<string | null>(null);
+  return (
+    <input
+      aria-label={label} inputMode="decimal" disabled={disabled} placeholder="0"
+      value={typing ?? (value === undefined ? "" : value.toLocaleString("en-IN", { maximumFractionDigits: 4 }))}
+      onFocus={() => setTyping(value === undefined ? "" : String(value))}
+      onBlur={() => setTyping(null)}
+      onChange={(e) => { const t = e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"); setTyping(t); onChange(Math.min(max, Number(t) || 0)); }}
+      className={cn(field, "text-right font-mono")}
+    />
+  );
+}
+function DriverSelect({ label, value, disabled, onChange }: { label: string; value: string; disabled?: boolean; onChange: (v: string) => void }) {
+  return (
+    <select aria-label={label} title={DRIVERS.find((d) => d.id === value)?.hint} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} className={cn(field, "min-w-[170px]")}>
+      {GROUPS.map((g) => <optgroup key={g} label={g}>{DRIVERS.filter((d) => d.group === g).map((d) => <option key={d.id} value={d.id} title={d.hint}>{d.label}</option>)}</optgroup>)}
+    </select>
+  );
+}
+function Type({ type, name, amount, note }: { type: string; name: string; amount: string; note: string }) {
+  return <div className="rounded-xl border border-[var(--border)] px-4 py-3"><div className="flex items-center gap-2"><span className="text-[14px] font-bold text-ink">{name}</span><span className={cn("pill", type === "Direct" ? "pill-green" : "pill-navy")}>{type}</span></div><div className="mt-1.5 font-mono tabular text-[18px] font-bold text-navy">{amount}</div><div className="mt-0.5 text-[12.5px] text-ink-subtle">{note}</div></div>;
+}
+function Head({ title, note, children }: { title: string; note: string; children?: React.ReactNode }) {
+  return <div className="flex items-center gap-2.5 flex-wrap px-5 py-3.5 border-b border-[var(--border)]"><div className="flex-1 min-w-[240px]"><h3 className="font-serif text-[16px] font-bold text-navy">{title}</h3><p className="text-[12.5px] text-ink-subtle">{note}</p></div>{children}</div>;
+}
+function Btn({ main, disabled, onClick, children }: { main?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" disabled={disabled} onClick={onClick} className={cn("px-3.5 py-2 rounded-lg text-[12.5px] font-semibold transition disabled:opacity-50", main ? "bg-navy text-white hover:brightness-110" : "border border-[var(--border)] bg-card text-ink-muted hover:text-navy hover:border-navy")}>{children}</button>;
+}

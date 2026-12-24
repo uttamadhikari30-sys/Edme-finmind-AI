@@ -2,26 +2,31 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import AllocationRulesClient from "@/components/allocation/allocation-rules-client";
+import DriverAllocationClient from "@/components/allocation/driver-allocation-client";
+import { ALLOCATION_EDITORS, fyOf, loadAllocation } from "@/lib/allocation/server";
+import { loadCostConfig } from "@/lib/pl/cost-config";
 
 export const dynamic = "force-dynamic";
 
 export default async function AllocationRulesPage() {
-  await requireUser();
+  const user = await requireUser();
   const supabase = createClient();
 
   const { data: membership } = (await supabase
     .from("org_members")
-    .select("org_id")
+    .select("org_id, role")
+    .eq("user_id", user.id)
     .limit(1)
-    .single()) as { data: { org_id: string } | null };
+    .single()) as { data: { org_id: string; role: string } | null };
   if (!membership) return null;
   const orgId = membership.org_id;
 
-  const [{ data: rules }, { data: targets }, { data: accounts }, { data: bus }] = await Promise.all([
+  const [{ data: rules }, { data: targets }, { data: accounts }, { data: bus }, allocation, cost] = await Promise.all([
     supabase
       .from("allocation_rules")
       .select("*")
       .eq("org_id", orgId)
+      .neq("method", "driver")
       .order("priority"),
     supabase
       .from("allocation_rule_targets")
@@ -36,21 +41,29 @@ export default async function AllocationRulesPage() {
       .select("id, code, name")
       .eq("org_id", orgId)
       .order("code"),
+    loadAllocation(supabase, orgId),
+    loadCostConfig(supabase, orgId),
   ]);
 
   return (
     <>
       <PageHeader
         title="Allocation Rules"
-        subtitle="Cost & Revenue allocation engine · Separate rule books for MIS (actuals) and Budget/AOP (planning)"
+        subtitle="How Mid Office and Support cost is shared across the verticals"
       />
-      <AllocationRulesClient
-        orgId={orgId}
-        rules={rules ?? []}
-        targets={(targets as any[]) ?? []}
-        accounts={accounts ?? []}
-        bus={bus ?? []}
-      />
+      <DriverAllocationClient {...allocation} cost={cost} years={{ mis: fyOf("mis"), aop: fyOf("aop") }} canEdit={ALLOCATION_EDITORS.includes(membership.role)} />
+      <details className="mt-6">
+        <summary className="cursor-pointer text-[13.5px] font-semibold text-navy">Fixed percentage rules ({rules?.length ?? 0})</summary>
+        <div className="mt-3">
+          <AllocationRulesClient
+            orgId={orgId}
+            rules={rules ?? []}
+            targets={(targets as any[]) ?? []}
+            accounts={accounts ?? []}
+            bus={bus ?? []}
+          />
+        </div>
+      </details>
     </>
   );
 }

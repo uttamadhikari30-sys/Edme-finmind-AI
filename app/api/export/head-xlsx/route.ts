@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
-import { fetchAll } from "@/lib/supabase/fetch-all";
+import { loadVerticalShares } from "@/lib/pl/shares";
 import { computeHead, HEAD_ROWS, type Vals } from "@/lib/pl/head-structure";
 import { scopedValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
 import { headCell, type HeadCol } from "@/lib/pl/head-render";
@@ -69,28 +69,12 @@ export async function GET(req: NextRequest) {
   const orgId = member.org_id;
   const role = (member.role || "").toLowerCase();
 
-  const [{ data: bus }, { data: comps }, linesRes] = await Promise.all([
+  const [{ data: bus }, { data: comps }, shares] = await Promise.all([
     supabase.from("business_units").select("id, code, name, manager_user_id").eq("org_id", orgId).order("code"),
     supabase.from("companies").select("name, short_code, sort_order").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
-    fetchAll((from, to) =>
-      supabase
-        .from("journal_entry_lines")
-        .select(`id, business_unit_id, debit_amount, credit_amount, chart_of_accounts!inner(account_type), journal_entries!inner(status, org_id)`)
-        .eq("journal_entries.status", "posted")
-        .eq("journal_entries.org_id", orgId)
-        .order("id", { ascending: true })
-        .range(from, to)
-    ),
+    loadVerticalShares(supabase),
   ]);
-  const revByBu: Record<string, number> = {};
-  let totalRev = 0;
-  (linesRes ?? []).forEach((r: any) => {
-    if (r.chart_of_accounts.account_type !== "revenue") return;
-    const net = Number(r.credit_amount) - Number(r.debit_amount);
-    totalRev += net;
-    if (r.business_unit_id) revByBu[r.business_unit_id] = (revByBu[r.business_unit_id] ?? 0) + net;
-  });
-  const shareOf = (id: string) => (totalRev > 0 && revByBu[id] ? revByBu[id] / totalRev : 0);
+  const shareOf = (id: string) => shares[id] ?? 0;
 
   let scopeList: { name: string; share: number; id?: string }[] = [{ name: "Edme Platform", share: 1 }];
   if (role === "bh") {
