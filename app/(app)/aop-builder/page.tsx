@@ -35,10 +35,9 @@ export default async function AopBuilderPage({
   const orgId = member.org_id;
   const role = (member.role || "").toLowerCase();
 
-  // Business Heads edit only their own vertical. Everyone else (Admin,
-  // Finance, CEO, CFO, FC, Strategy) sees every vertical and can switch
-  // between them; only Admin (owner) and Finance may edit — the rest view.
-  const canEdit = ["bh", "owner", "finance"].includes(role);
+  // Business Heads enter their own vertical. Everyone else sees every vertical
+  // and can switch between them; only Admin (owner) may edit — the rest view.
+  const canEdit = ["bh", "owner"].includes(role);
 
   let bu: { id: string; code: string; name: string } | null = null;
   let allVerticals: { id: string; code: string; name: string }[] = [];
@@ -119,10 +118,12 @@ export default async function AopBuilderPage({
 
   // Build lines from the UNION of last-year policies and saved plan lines, so
   // clients added straight into AOP Builder (no prior policy) still appear.
+  // Viewers see only what the Business Head saved, never the suggested numbers.
   const lineMap = new Map<string, PlanLine>();
   (pols ?? []).forEach((p: any) => {
     const key = `${p.client_id}|${p.product_line_id}`;
     const s = savedMap.get(key);
+    if (!s && !canEdit) return;
     const curBooks = Number(p.premium);
     const ytd = s ? Number(s.ytd_actual) : ytdDefault(curBooks);
     const months = s
@@ -299,7 +300,9 @@ export default async function AopBuilderPage({
       <div className="mt-8">
         <div className="text-[15px] font-bold text-navy mb-1">Cost Plan &amp; AOP P&amp;L</div>
         <p className="text-[11.5px] text-ink-muted mb-3">
-          Add your vertical's people costs. Save the client plan above first — AOP Profit uses the last saved committed brokerage.
+          {canEdit
+            ? "Add your vertical's people costs. Save the client plan above first — AOP Profit uses the last saved committed brokerage."
+            : "Hiring and direct costs entered by the Business Head."}
         </p>
         <CostPlannerClient
           fiscalYear={PLAN_FY}

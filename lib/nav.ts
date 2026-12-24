@@ -155,7 +155,7 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: "🎚️",
     items: [
       one("cost-control", "Cost Control", "🎚️", "/cost-control", "payroll travel admin cost heads"),
-      one("department-costs", "Department Costs", "🧾", "/department-costs", "non payroll vendor admin marketing hr legal finance common cost"),
+      one("department-costs", "Department Costs", "🧾", "/department-costs", "non payroll vendor admin marketing hr legal compliance it research strategy finance common cost approval"),
       {
         id: "expense-listing",
         label: "Expense Listing",

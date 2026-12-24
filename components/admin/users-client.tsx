@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { DEPARTMENTS } from "@/lib/dept-costs/model";
+import { APPROVERS, DEPARTMENTS, deptLabel } from "@/lib/dept-costs/model";
 import { createClient } from "@/lib/supabase/client";
 
 const ROLES = [
@@ -76,7 +76,7 @@ export default function UsersClient({
     full_name: "",
     role: "finance",
     business_unit_id: "",
-    department: "",
+    department: "", approver: "",
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -171,6 +171,12 @@ export default function UsersClient({
       return;
     }
 
+    if (inv.role === "hod" && !inv.approver) {
+      setBusy(false);
+      setErr("Please choose which head this login is for.");
+      return;
+    }
+
     const res = await fetch("/api/admin/create-user", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -180,6 +186,7 @@ export default function UsersClient({
         role: inv.role,
         business_unit_id: inv.role === "bh" ? inv.business_unit_id : null,
         department: inv.role === "dept" ? inv.department : null,
+        approver: inv.role === "hod" ? inv.approver : null,
       }),
     });
     const data = await res.json();
@@ -196,7 +203,7 @@ export default function UsersClient({
       email_sent: Boolean(data.email_sent),
       email_error: data.email_error ?? null,
     });
-    setInv({ email: "", full_name: "", role: "finance", business_unit_id: "", department: "" });
+    setInv({ email: "", full_name: "", role: "finance", business_unit_id: "", department: "", approver: "" });
     router.refresh();
   }
 
@@ -253,7 +260,7 @@ export default function UsersClient({
       link,
       emailSent: !otpErr,
     });
-    setInv({ email: "", full_name: "", role: "finance", business_unit_id: "", department: "" });
+    setInv({ email: "", full_name: "", role: "finance", business_unit_id: "", department: "", approver: "" });
     router.refresh();
   }
 
@@ -349,7 +356,7 @@ export default function UsersClient({
                 <button
                   onClick={() => {
                     setMode("invite-link");
-                    if (inv.role === "dept") setInv({ ...inv, role: "finance" });
+                    if (inv.role === "dept" || inv.role === "hod") setInv({ ...inv, role: "finance" });
                   }}
                   className={`flex-1 py-2 px-3 rounded-md text-[12.5px] font-semibold transition ${
                     mode === "invite-link" ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
@@ -402,6 +409,7 @@ export default function UsersClient({
                         <option key={r.id} value={r.id}>{r.label} — {r.desc}</option>
                       ))}
                       {mode === "direct" && <option value="dept">Department — enters its own costs only</option>}
+                      {mode === "direct" && <option value="hod">Department Head — approves department costs only</option>}
                     </select>
                   </Field>
                 </div>
@@ -416,6 +424,20 @@ export default function UsersClient({
                     </Field>
                     <div className="text-[12px] text-ink-muted mt-2">
                       This login opens the Department Costs page for that department. It cannot see the P&amp;L, other departments or any other company data.
+                    </div>
+                  </div>
+                )}
+
+                {inv.role === "hod" && (
+                  <div className="rounded-xl border-2 border-navy/30 bg-navy-50/40 px-4 py-3.5">
+                    <Field label="Approver">
+                      <select value={inv.approver} onChange={(e) => setInv({ ...inv, approver: e.target.value })} required className={inpCls}>
+                        <option value="">Select head</option>
+                        {APPROVERS.map((a) => <option key={a.id} value={a.id}>{a.label} — approves {a.departments.map(deptLabel).join(", ")}</option>)}
+                      </select>
+                    </Field>
+                    <div className="text-[12px] text-ink-muted mt-2">
+                      This login approves or sends back those departments&apos; costs before they reach Finance and the CFO. It cannot see the P&amp;L or any other company data.
                     </div>
                   </div>
                 )}

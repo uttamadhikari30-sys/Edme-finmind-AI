@@ -33,7 +33,7 @@ export function profileOf(dataset: Dataset): CostProfile {
 export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> & { dept?: Partial<Record<CostProfile, DeptCost>>; splits?: Splits };
 
 /**
- * CFO-approved department costs (Admin, Marketing, HR, Legal, Finance), as a % of
+ * CFO-approved department costs (every department), as a % of
  * the profile's revenue. They sit INSIDE the admin heads: a head is the larger of
  * its estimate and what has been approved, so nothing is counted twice while some
  * departments are still to submit.

@@ -4,17 +4,34 @@ export const DEPARTMENTS = [
   { id: "admin", label: "Admin", icon: "🏢" },
   { id: "marketing", label: "Marketing", icon: "📣" },
   { id: "hr", label: "HR", icon: "🧑‍🤝‍🧑" },
-  { id: "legal", label: "Legal", icon: "⚖️" },
+  { id: "legal", label: "Legal & Compliance", icon: "⚖️" },
+  { id: "it", label: "IT", icon: "💻" },
+  { id: "strategy", label: "Research & Strategy", icon: "🔭" },
   { id: "finance", label: "Finance", icon: "💼" },
 ] as const;
 export type DeptId = (typeof DEPARTMENTS)[number]["id"];
 export const isDept = (v: unknown): v is DeptId => DEPARTMENTS.some((d) => d.id === v);
 export const deptLabel = (id: string) => DEPARTMENTS.find((d) => d.id === id)?.label ?? id;
 
-export type Status = "draft" | "submitted" | "returned" | "approved";
+/** The head who approves a department's cost before it reaches Finance and the
+ *  CFO. Finance has none. Kept in step with private.dept_approver (017). */
+export const APPROVERS = [
+  { id: "chro", label: "CHRO", departments: ["admin", "marketing", "hr"] },
+  { id: "compliance", label: "Compliance Officer", departments: ["legal"] },
+  { id: "cto", label: "CTO", departments: ["it"] },
+  { id: "strategy_head", label: "Strategy Head", departments: ["strategy"] },
+] as const;
+export const isApprover = (v: unknown) => APPROVERS.some((a) => a.id === v);
+export const approverLabel = (id: string) => APPROVERS.find((a) => a.id === id)?.label ?? id;
+/** "CHRO" for HR; null for Finance. */
+export const headOf = (d: string): string | null => APPROVERS.find((a) => (a.departments as readonly string[]).includes(d))?.label ?? null;
+
+/** submitted = with the department's head; hod_approved = with Finance and the CFO. */
+export type Status = "draft" | "submitted" | "hod_approved" | "returned" | "approved";
 export type Sheet = {
   department: DeptId; fiscal_year: string; status: Status; version: number;
   submitted_by_name: string | null; submitted_at: string | null;
+  hod_by_name: string | null; hod_at: string | null;
   reviewed_by_name: string | null; reviewed_at: string | null; note: string | null;
 };
 /** Direct = one vertical. Allocated = Mid Office or Support ("common"), shared by the allocation drivers. */
@@ -26,13 +43,19 @@ export type Line = {
 };
 export type StoredLine = Line & { department: DeptId; fiscal_year: string };
 export type Vertical = { id: string; name: string };
-/** cfo = Owner / CFO (approves), finance (reviews), ceo (reads), dept (enters). */
-export type Actor = { kind: "cfo" | "finance" | "ceo" | "dept"; department: DeptId | null };
+/** dept (enters), hod (approves first), finance (reviews), cfo = Owner / CFO
+ *  (approves and freezes), ceo (reads). `departments` is what a dept or hod covers. */
+export type Actor = { kind: "cfo" | "finance" | "ceo" | "dept" | "hod"; department: DeptId | null; departments: DeptId[] };
+/** Each department enters its own cost; Finance staff enter Finance's. */
+export const canEnter = (a: Actor, d: DeptId) => (a.kind === "dept" && a.department === d) || (a.kind === "finance" && d === "finance");
+/** Finance, CFO and CEO see the detail only once the department's head approves. */
+export const isHidden = (a: Actor, d: DeptId, s: Status) =>
+  ["cfo", "finance", "ceo"].includes(a.kind) && !canEnter(a, d) && !["hod_approved", "approved"].includes(s);
 
 /** Suggestions only; a department can type its own head. */
 export const EXPENSE_HEADS = [
   "Rent & Maintenance", "Electricity & Utilities", "Office Supplies", "Security & Housekeeping", "Communication & Internet",
-  "Software & Licences", "IT Hardware", "Advertising", "Events & Sponsorship", "Digital Marketing", "Printing & Stationery",
+  "Software & Licences", "IT Hardware", "Cloud & Hosting", "Cyber Security", "Market Research", "Data Subscriptions", "Consulting Fees", "Advertising", "Events & Sponsorship", "Digital Marketing", "Printing & Stationery",
   "Recruitment", "Training", "Staff Welfare", "Group Insurance", "Legal & Professional Fees", "Compliance & Filing",
   "Audit Fees", "Bank Charges", "Insurance", "Repairs", "Miscellaneous",
 ];

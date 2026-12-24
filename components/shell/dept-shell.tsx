@@ -4,10 +4,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import ThemeSwitcher from "@/components/shell/theme-switcher";
-import { deptLabel } from "@/lib/dept-costs/model";
+import { approverLabel, deptLabel } from "@/lib/dept-costs/model";
 
-/** The whole app as a department login sees it: one page and a way out. */
-export default function DeptShell({ user, children }: { user: { department: string; full_name: string | null; email: string; is_active: boolean }; children: React.ReactNode }) {
+/** The whole app as a department or department head sees it: one page and a way out. */
+export default function DeptShell({ user, children }: { user: { department: string | null; approver: string | null; full_name: string | null; email: string; is_active: boolean }; children: React.ReactNode }) {
   const router = useRouter();
   async function signOut() {
     await createClient().auth.signOut();
@@ -22,7 +22,7 @@ export default function DeptShell({ user, children }: { user: { department: stri
         <div className="flex-1" />
         <div className="hidden text-right leading-tight sm:block">
           <div className="text-[13px] font-semibold text-white">{user.full_name || user.email}</div>
-          <div className="text-[12px] text-white/65">{deptLabel(user.department)} Department</div>
+          <div className="text-[12px] text-white/65">{user.approver ? approverLabel(user.approver) : `${deptLabel(user.department ?? "")} Department`}</div>
         </div>
         <ThemeSwitcher />
         <button onClick={signOut} className="whitespace-nowrap rounded-lg border border-white/25 px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-white/10">Sign out</button>
@@ -31,7 +31,7 @@ export default function DeptShell({ user, children }: { user: { department: stri
         {user.is_active ? children : (
           <div className="mx-auto mt-16 max-w-md rounded-2xl border border-[var(--border)] bg-card p-8 text-center">
             <h1 className="font-serif text-[20px] font-bold text-navy">This login is switched off</h1>
-            <p className="mt-2 text-[13.5px] text-ink-muted">Ask the Finance team to switch it back on if you still need to enter costs.</p>
+            <p className="mt-2 text-[13.5px] text-ink-muted">Ask the Finance team to switch it back on if you still need it.</p>
           </div>
         )}
       </main>

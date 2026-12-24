@@ -177,7 +177,7 @@ export default async function DashboardPage({
   // Aria highlights — grounded "what changed & why"
   const insights: Insight[] = [];
   if (["owner", "cfo", "finance"].includes(role) && !scopeBU) {
-    const { count } = await supabase.from("dept_cost_sheets").select("department", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "submitted");
+    const { count } = await supabase.from("dept_cost_sheets").select("department", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "hod_approved");
     if (count) insights.push({ tone: "warn", icon: "🧾", text: `${count} department cost${count === 1 ? "" : "s"} waiting for CFO approval`, href: "/department-costs" });
   }
   if (revenue > 0) {

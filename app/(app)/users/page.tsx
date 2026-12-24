@@ -39,7 +39,7 @@ export default async function UsersPage() {
       .eq("org_id", membership.org_id)
       .order("code"),
     isAdmin
-      ? supabase.from("dept_users").select("user_id, department, full_name, email, is_active").eq("org_id", membership.org_id).order("department")
+      ? supabase.from("dept_users").select("user_id, department, approver, full_name, email, is_active").eq("org_id", membership.org_id).order("department")
       : Promise.resolve({ data: [] as any[] }),
   ]);
 

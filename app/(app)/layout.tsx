@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!membership) {
     // Department logins are not company members; they get their own small shell.
-    const { data: d } = await supabase.from("dept_users").select("department, full_name, email, is_active").eq("user_id", user.id).maybeSingle();
+    const { data: d } = await supabase.from("dept_users").select("department, approver, full_name, email, is_active").eq("user_id", user.id).maybeSingle();
     if (d) return <DeptShell user={d as any}>{(d as any).is_active ? children : null}</DeptShell>;
     redirect("/onboarding");
   }
@@ -34,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Costs waiting for a decision, shown as a badge to those who review them.
   let waiting = 0;
   if (["owner", "cfo", "finance"].includes(membership.role)) {
-    const { count } = await supabase.from("dept_cost_sheets").select("department", { count: "exact", head: true }).eq("status", "submitted");
+    const { count } = await supabase.from("dept_cost_sheets").select("department", { count: "exact", head: true }).eq("status", "hod_approved");
     waiting = count ?? 0;
   }
 

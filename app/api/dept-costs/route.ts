@@ -21,7 +21,7 @@ const Line = z.object({
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), ...Base, lines: z.array(Line).max(2000) }),
   z.object({ action: z.literal("submit"), ...Base }),
-  z.object({ action: z.enum(["approve", "return", "reopen"]), ...Base, note: z.string().max(500).optional() }),
+  z.object({ action: z.enum(["hod_approve", "approve", "return", "reopen"]), ...Base, note: z.string().max(500).optional() }),
 ]);
 
 /** Every rule (who may act, frozen sheets, stale copies) is enforced in the

@@ -72,14 +72,14 @@ export async function readDeptCostWorkbook(buf: ArrayBuffer, verticals: Vertical
   ws.eachRow((row, n) => { if (!header && text(row.getCell(1).value).toLowerCase() === "department") header = n; });
   if (!header || HEADERS.slice(0, 5).some((h, i) => text(ws.getCell(header, i + 1).value).toLowerCase() !== h.toLowerCase())) return { error: "Column headings do not match. Download the template and copy your numbers in." };
 
-  const dept = new Map(DEPARTMENTS.map((d) => [d.label.toLowerCase(), d.id]));
+  const dept = new Map<string, StoredLine["department"]>([...DEPARTMENTS.map((d) => [d.label.toLowerCase(), d.id] as const), ["legal", "legal"]]); // "Legal" is the old name
   const vert = new Map(verticals.map((v) => [v.name.trim().toLowerCase(), v.id]));
   const lines: Omit<StoredLine, "fiscal_year">[] = [];
   for (let n = header + 1; n <= ws.rowCount; n++) {
     const [d, vendor, head, cost, to, remarks] = [1, 2, 3, 4, 5, 6].map((c) => text(ws.getCell(n, c).value));
     if (!d && !vendor && !head && !cost) continue;
     const department = dept.get(d.toLowerCase().replace(/\s+department$/, ""));
-    if (!department) return { error: `Row ${n}: "${d || "blank"}" is not one of the five departments.` };
+    if (!department) return { error: `Row ${n}: "${d || "blank"}" is not a department in the list.` };
     if (!vendor) return { error: `Row ${n}: vendor name is missing.` };
     if (!head) return { error: `Row ${n}: expense head is missing.` };
     const amount = Number(cost.replace(/[,₹\s]/g, ""));

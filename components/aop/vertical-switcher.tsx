@@ -34,7 +34,7 @@ export default function VerticalSwitcher({
       <span className="text-[11px] text-ink-muted">
         {canEdit
           ? "You can edit any vertical's plan — switch and save."
-          : "View-only — you can review every vertical but not edit."}
+          : "View-only — each Business Head enters and submits their own plan."}
       </span>
       <span className="ml-auto text-[11px] font-semibold text-ink-subtle">{verticals.length} verticals</span>
     </div>

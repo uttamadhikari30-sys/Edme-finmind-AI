@@ -4,16 +4,17 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
-import { DEPARTMENTS, deptLabel } from "@/lib/dept-costs/model";
+import { APPROVERS, approverLabel, DEPARTMENTS, deptLabel } from "@/lib/dept-costs/model";
 
-export type DeptLogin = { user_id: string; department: string; full_name: string | null; email: string; is_active: boolean };
+export type DeptLogin = { user_id: string; department: string | null; approver: string | null; full_name: string | null; email: string; is_active: boolean };
 
-/** Logins for the five departments that submit costs. */
+/** Logins for the departments that submit costs, and the heads who approve them. */
 export default function DeptLogins({ users }: { users: DeptLogin[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const none = DEPARTMENTS.filter((d) => !users.some((u) => u.department === d.id && u.is_active)).map((d) => d.label);
+  const noHead = APPROVERS.filter((a) => !users.some((u) => u.approver === a.id && u.is_active)).map((a) => a.label);
 
   async function toggle(u: DeptLogin) {
     if (u.is_active && !confirm(`Switch off the login for ${u.email}? Costs already entered stay as they are.`)) return;
@@ -35,20 +36,21 @@ export default function DeptLogins({ users }: { users: DeptLogin[] }) {
   return (
     <div className="mt-4">
       <Card>
-        <CardHeader title="Department logins" tag={{ label: `${users.length}`, tone: "navy" }} />
+        <CardHeader title="Department and approver logins" tag={{ label: `${users.length}`, tone: "navy" }} />
         <CardBody className="p-0">
           <p className="px-5 py-3 text-[12.5px] text-ink-muted">
-            {none.length ? `No active login yet for ${none.join(", ")}. Add one with “New user” above and choose the Department role.` : "All five departments have a login."}
+            {none.length ? `No active login yet for ${none.join(", ")}. Add one with “New user” above and choose the Department role.` : "Every department has a login."}
+            {noHead.length > 0 && <span className="mt-1 block"><b className="text-ink">Approver missing: {noHead.join(", ")}.</b> A cost waits at that step until the head has a login. Choose the Department Head role to add one.</span>}
           </p>
           {msg && <p className={`mx-5 mb-3 rounded-lg border px-3 py-2 text-[12.5px] ${msg.ok ? "border-edgreen/40 text-edgreen" : "border-edred/40 text-edred"}`}>{msg.text}</p>}
           {users.length > 0 && (
             <div className="overflow-x-auto">
               <table className="fm-table">
-                <thead><tr><th>Department</th><th>Name</th><th>Email</th><th>Status</th><th /></tr></thead>
+                <thead><tr><th>Login for</th><th>Name</th><th>Email</th><th>Status</th><th /></tr></thead>
                 <tbody>
                   {users.map((u) => (
                     <tr key={u.user_id}>
-                      <td className="font-semibold">{deptLabel(u.department)}</td><td className="text-ink-muted">{u.full_name ?? "—"}</td><td>{u.email}</td>
+                      <td className="font-semibold">{u.approver ? `${approverLabel(u.approver)} (approver)` : deptLabel(u.department ?? "")}</td><td className="text-ink-muted">{u.full_name ?? "—"}</td><td>{u.email}</td>
                       <td><span className={`pill ${u.is_active ? "pill-green" : "pill-navy"}`}>{u.is_active ? "Active" : "Switched off"}</span></td>
                       <td className="text-right whitespace-nowrap">
                         <button disabled={!!busy} onClick={() => reset(u)} className="mr-4 text-[12px] font-semibold text-navy hover:underline disabled:opacity-50">New password</button>

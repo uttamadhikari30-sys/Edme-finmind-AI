@@ -39,6 +39,12 @@ const STATE: Record<SubmissionStatus, { label: string; tone: string; bg: string;
   changes_requested: { label: "Changes requested", tone: "#ED1B2F", bg: "rgba(237,27,47,0.09)", desc: "The board sent this back — edit and resubmit." },
 };
 
+// Wording for people who can view a plan but not enter it.
+const VIEWER_DESC: Partial<Record<SubmissionStatus, string>> = {
+  draft: "The Business Head has not submitted this plan yet.",
+  changes_requested: "Sent back to the Business Head to edit and resubmit.",
+};
+
 export default function AopSubmitBar({
   fiscalYear,
   businessUnitId,
@@ -104,7 +110,7 @@ export default function AopSubmitBar({
             {stance_.label} plan
           </span>
         )}
-        <span className="text-[12px] text-ink-muted flex-1 min-w-[200px]">{st.desc}</span>
+        <span className="text-[12px] text-ink-muted flex-1 min-w-[200px]">{(!canSubmit && VIEWER_DESC[status]) || st.desc}</span>
 
         {canAct ? (
           <button onClick={submit} disabled={busy}

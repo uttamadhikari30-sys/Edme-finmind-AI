@@ -43,7 +43,7 @@ export default function CostPlannerClient({
   canEdit?: boolean;
 }) {
   const [lines, setLines] = useState<CostLine[]>(
-    initialLines.length ? initialLines : [blankHiring()]
+    initialLines.length || !canEdit ? initialLines : [blankHiring()]
   );
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -165,7 +165,7 @@ export default function CostPlannerClient({
       {/* Two-tier AOP P&L: operating (BH-owned) then estimated (after Finance overhead) */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Metric label="Committed Brokerage" value={L(committedBrokerage)} tone="green" />
-        <Metric label="My Cost (hiring + direct)" value={L(totals.myCost)} tone="red" />
+        <Metric label={canEdit ? "My Cost (hiring + direct)" : "Own Cost (hiring + direct)"} value={L(totals.myCost)} tone="red" />
         <Metric
           label="Operating Profit"
           value={L(operatingProfit)}
@@ -188,7 +188,7 @@ export default function CostPlannerClient({
 
       <Card>
         <CardHeader
-          title={`${verticalName} — My Cost Plan (${fiscalYear})`}
+          title={`${verticalName} — ${canEdit ? "My Cost Plan" : "Cost Plan"} (${fiscalYear})`}
           tag={{ label: `${totals.heads} new hires`, tone: "navy" }}
           right={
             canEdit ? (
@@ -249,7 +249,7 @@ export default function CostPlannerClient({
           </Section>
 
           {/* Direct costs */}
-          <Section title="Direct Costs" subtitle="Rent, travel, utilities and other costs for your vertical" total={L(totals.direct)} onAdd={() => addLine(blankDirect())} canAdd={canEdit}>
+          <Section title="Direct Costs" subtitle="Rent, travel, utilities and other costs for the vertical" total={L(totals.direct)} onAdd={() => addLine(blankDirect())} canAdd={canEdit}>
             <table className="fm-table">
               <thead><tr><th>Cost Head</th><th className="r">Annual Amount</th><th></th></tr></thead>
               <tbody>
@@ -275,9 +275,11 @@ export default function CostPlannerClient({
         }`}>{msg}</div>
       )}
       <p className="text-[11px] text-ink-muted">
+        {canEdit ? <>
         You enter your vertical's own costs — new hiring (count × CTC) and direct costs (rent, travel, etc.). Those give your
         <b> Operating Profit</b> (committed brokerage − own cost). <b>Mid-office &amp; support</b> overhead is set and frozen by Finance;
         your <b>Estimated Profit</b> (after mid &amp; support) firms up once Finance posts it.
+        </> : <>The Business Head enters these costs. Finance adds mid-office and support cost after the plan is submitted.</>}
       </p>
     </div>
   );

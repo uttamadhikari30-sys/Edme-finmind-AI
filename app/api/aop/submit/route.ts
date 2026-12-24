@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   const fy = body.fiscal_year?.trim();
   if (!fy) return NextResponse.json({ error: "fiscal_year required" }, { status: 400 });
 
-  // Resolve the vertical: BHs submit their own; owner/board may pass one.
+  // Resolve the vertical: BHs submit their own; the owner may pass one.
   let buId = body.business_unit_id ?? null;
   if (role === "bh") {
     const { data: myBu } = await supabase
@@ -47,6 +47,8 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     buId = (myBu as any)?.id ?? null;
     if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
+  } else if (role !== "owner") {
+    return NextResponse.json({ error: "Only the vertical's Business Head can submit its plan." }, { status: 403 });
   }
   if (!buId) return NextResponse.json({ error: "business_unit_id required" }, { status: 400 });
 

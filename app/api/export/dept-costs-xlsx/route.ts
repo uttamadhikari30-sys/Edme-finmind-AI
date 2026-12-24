@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   return new NextResponse(await wb.xlsx.writeBuffer(), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="${dept ? deptLabel(dept) : "Department"}-Costs-${fy.replace(/\s/g, "-")}.xlsx"`,
+      "Content-Disposition": `attachment; filename="${dept ? deptLabel(dept).replace(/[^A-Za-z]+/g, "-") : "Department"}-Costs-${fy.replace(/\s/g, "-")}.xlsx"`,
       "Cache-Control": "no-store",
     },
   });

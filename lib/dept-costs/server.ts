@@ -1,13 +1,16 @@
 /** Server-side reads for department costs. Row security decides what comes back:
- *  a department login only ever receives its own department. */
+ *  a department login receives its own department, a head the ones they approve. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { fyFor, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 
 export async function getActor(supabase: SupabaseClient): Promise<(Actor & { orgId: string; person: string }) | null> {
   const { data } = await supabase.rpc("fn_dept_actor");
-  const a = ((data as any[]) ?? [])[0];
-  return a ? { kind: a.kind, department: a.department ?? null, orgId: a.org_id, person: a.person ?? "" } : null;
+  const rows = (data as any[]) ?? [];
+  const a = rows[0];
+  if (!a) return null;
+  const departments = rows.map((r) => r.department).filter(Boolean);
+  return { kind: a.kind, department: departments.length === 1 ? departments[0] : null, departments, orgId: a.org_id, person: a.person ?? "" };
 }
 
 export async function loadVerticals(supabase: SupabaseClient): Promise<Vertical[]> {

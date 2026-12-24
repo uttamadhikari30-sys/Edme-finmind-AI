@@ -483,7 +483,7 @@ export default function AopBuilderClient({
               {lines.length === 0 && (
                 <tr>
                   <td colSpan={18} className="text-center text-ink-subtle py-6">
-                    No clients yet — use “+ Add client” to start your plan.
+                    {canEdit ? "No clients yet — use “+ Add client” to start your plan." : "The Business Head has not entered a plan yet."}
                   </td>
                 </tr>
               )}
@@ -503,7 +503,7 @@ export default function AopBuilderClient({
         For each client: <b>YTD (Apr–Nov)</b> actual books + the <b>Dec / Jan / Feb / Mar</b> monthly estimates give the current-year <b>FY estimate</b> — your planning basis.
         Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brok %</b>, and the <b>IRDAI %</b> consultation-paper adjustment (signed — e.g. −2 trims
         the effective rate); brokerage is computed on the <b>effective</b> rate. Renewal brokerage always counts; new business counts only when
-        conversion ≥ {CONV_THRESHOLD}%. Add new clients with “+ Add client” (saved to the master list), then Save.
+        conversion ≥ {CONV_THRESHOLD}%.{canEdit && " Add new clients with “+ Add client” (saved to the master list), then Save."}
       </p>
     </div>
   );

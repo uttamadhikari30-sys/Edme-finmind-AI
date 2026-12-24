@@ -5,16 +5,17 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
-import { DEPARTMENTS, totals, type Actor, type DeptId, type Sheet, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { DEPARTMENTS, headOf, isHidden, totals, type Actor, type DeptId, type Sheet, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import CostSheet from "@/components/dept-costs/cost-sheet";
 
 type YearKey = "last" | "current" | "next";
-export const STATUS: Record<Status, { label: string; pill: string }> = {
+export const statusOf = (s: Status, d: DeptId): { label: string; pill: string } => ({
   draft: { label: "Not submitted", pill: "pill-navy" },
-  submitted: { label: "With CFO for approval", pill: "pill-gold" },
+  submitted: { label: `With ${headOf(d)} for approval`, pill: "pill-gold" },
+  hod_approved: { label: "With CFO for approval", pill: "pill-gold" },
   returned: { label: "Sent back", pill: "pill-red" },
   approved: { label: "Approved and frozen", pill: "pill-green" },
-};
+}[s]);
 
 export default function DeptCostsClient({ actor, years, lines, sheets, verticals }: {
   actor: Actor; years: Record<YearKey, string>; lines: StoredLine[]; sheets: Sheet[]; verticals: Vertical[];
@@ -33,7 +34,10 @@ export default function DeptCostsClient({ actor, years, lines, sheets, verticals
   };
   const of = (d: DeptId | null, y: YearKey) => lines.filter((l) => l.fiscal_year === years[y] && (!d || l.department === d));
   const sheetOf = (d: DeptId, y: YearKey) => sheets.find((s) => s.department === d && s.fiscal_year === years[y]);
-  const waiting = (y: YearKey) => sheets.filter((s) => s.fiscal_year === years[y] && s.status === "submitted").length;
+  // The step this person decides: a department's head first, then the CFO.
+  const mine: Status = actor.kind === "hod" ? "submitted" : "hod_approved";
+  const waiting = (y: YearKey) => sheets.filter((s) => s.fiscal_year === years[y] && s.status === mine).length;
+  const depts = DEPARTMENTS.filter((d) => !actor.departments.length || actor.departments.includes(d.id));
   const canUpload = actor.kind === "cfo" || actor.kind === "finance";
 
   async function upload(f?: File) {
@@ -81,9 +85,9 @@ export default function DeptCostsClient({ actor, years, lines, sheets, verticals
         </div>
       </div>
 
-      {actor.kind !== "dept" && (
+      {depts.length > 1 && (
         <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--border)]">
-          {[{ id: null, label: "All departments" }, ...DEPARTMENTS].map((d) => (
+          {[{ id: null, label: "All departments" }, ...depts].map((d) => (
             <button key={d.id ?? "all"} aria-pressed={dept === d.id} onClick={() => dept !== d.id && leave(() => setDept(d.id as DeptId | null))}
               className={cn("whitespace-nowrap px-4 py-2.5 text-[13px] font-semibold border-b-2 -mb-px transition", dept === d.id ? "border-navy text-navy" : "border-transparent text-ink-subtle hover:text-navy")}>
               {d.label}
@@ -95,7 +99,7 @@ export default function DeptCostsClient({ actor, years, lines, sheets, verticals
       {msg && <Notice ok={msg.ok}>{msg.text}</Notice>}
 
       {!dept ? (
-        <Overview year={year} years={years} of={of} sheetOf={sheetOf} verticals={verticals} open={(d) => leave(() => setDept(d))} />
+        <Overview actor={actor} depts={depts} mine={mine} year={year} years={years} of={of} sheetOf={sheetOf} verticals={verticals} open={(d) => leave(() => setDept(d))} />
       ) : (
         <CostSheet
           key={`${dept}-${year}-${sheetOf(dept, year)?.status ?? "new"}-${year === "last" ? of(dept, "last").length : 0}`}
@@ -112,9 +116,9 @@ export function Notice({ ok, children }: { ok: boolean; children: React.ReactNod
   return <div role="status" className={cn("rounded-lg border px-4 py-2.5 text-[13px] font-medium", ok ? "border-edgreen/40 bg-edgreen/[0.07] text-edgreen" : "border-edred/40 bg-edred/[0.07] text-edred")}>{children}</div>;
 }
 
-/** Finance / CFO view: every department's position, and where the money lands. */
-function Overview({ year, years, of, sheetOf, verticals, open }: {
-  year: YearKey; years: Record<YearKey, string>; of: (d: DeptId | null, y: YearKey) => StoredLine[];
+/** Every department this person looks after, and (for Finance and the CFO) where the money lands. */
+function Overview({ actor, depts, mine, year, years, of, sheetOf, verticals, open }: {
+  actor: Actor; depts: readonly (typeof DEPARTMENTS)[number][]; mine: Status; year: YearKey; years: Record<YearKey, string>; of: (d: DeptId | null, y: YearKey) => StoredLine[];
   sheetOf: (d: DeptId, y: YearKey) => Sheet | undefined; verticals: Vertical[]; open: (d: DeptId) => void;
 }) {
   const cur = useCurrency();
@@ -123,12 +127,14 @@ function Overview({ year, years, of, sheetOf, verticals, open }: {
   const all = totals(of(null, year));
   const prev = totals(of(null, prevKey)).total;
 
-  // Only submitted and approved costs are shown landing on a vertical; a draft is
-  // still the department's own working.
+  // Finance and the CFO total only what heads have approved, so say what is left out.
+  const pending = year === "last" ? 0 : depts.filter((d) => { const x = sheetOf(d.id, year); return x && isHidden(actor, d.id, x.status); }).length;
+
+  // A cost is shown landing on a vertical once the department's head approves it.
   const flow = useMemo(() => {
-    const live = of(null, year).filter((l) => year === "last" || ["submitted", "approved"].includes(sheetOf(l.department, year)?.status ?? "draft"));
+    const live = of(null, year).filter((l) => year === "last" || ["hod_approved", "approved"].includes(sheetOf(l.department, year)?.status ?? "draft"));
     const approved = totals(live.filter((l) => year === "last" || sheetOf(l.department, year)?.status === "approved"));
-    const waiting = totals(live.filter((l) => year !== "last" && sheetOf(l.department, year)?.status === "submitted"));
+    const waiting = totals(live.filter((l) => year !== "last" && sheetOf(l.department, year)?.status === "hod_approved"));
     const rows = verticals.map((v) => ({ name: v.name, approved: approved.byVertical[v.id] ?? 0, waiting: waiting.byVertical[v.id] ?? 0 })).filter((r) => r.approved + r.waiting > 0).sort((a, b) => b.approved + b.waiting - a.approved - a.waiting);
     return { rows, common: { approved: approved.common, waiting: waiting.common } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,7 +144,7 @@ function Overview({ year, years, of, sheetOf, verticals, open }: {
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[
-          { label: `Total cost · ${years[year]}`, value: C(all.total), sub: year === "last" ? "Uploaded actuals" : prev > 0 ? `${years[prevKey]}: ${C(prev)}` : `${years[prevKey]} has no costs yet` },
+          { label: `Total cost · ${years[year]}`, value: C(all.total), sub: year === "last" ? "Uploaded actuals" : pending > 0 ? `Not counting ${pending} department${pending === 1 ? "" : "s"} not yet approved by the head` : prev > 0 ? `${years[prevKey]}: ${C(prev)}` : `${years[prevKey]} has no costs yet` },
           { label: "Common cost", value: C(all.common), sub: "Shared through the Allocation Rules" },
           { label: "Specific verticals", value: C(all.vertical), sub: "Charged straight to the vertical" },
         ].map((k) => (
@@ -157,16 +163,17 @@ function Overview({ year, years, of, sheetOf, verticals, open }: {
             <th className="r">{years[year]}</th><th className="r">Common</th><th className="r">Specific verticals</th><th />
           </tr></thead>
           <tbody>
-            {DEPARTMENTS.map((d) => {
-              const ls = of(d.id, year), t = totals(ls), s = sheetOf(d.id, year), st = STATUS[s?.status ?? "draft"];
+            {depts.map((d) => {
+              const ls = of(d.id, year), t = totals(ls), s = sheetOf(d.id, year), st = statusOf(s?.status ?? "draft", d.id);
+              const act = year !== "last" && s?.status === mine, hide = year !== "last" && !!s && isHidden(actor, d.id, s.status);
               return (
                 <tr key={d.id}>
                   <td className="text-[13px] font-semibold text-ink"><span className="mr-2">{d.icon}</span>{d.label}</td>
-                  {year !== "last" && <td><span className={cn("pill", st.pill)}>{ls.length || s ? st.label : "Not started"}</span>{s?.status === "submitted" && <div className="mt-1 text-[11.5px] text-ink-subtle">by {s.submitted_by_name}, {when(s.submitted_at)}</div>}</td>}
-                  <td className="r">{ls.length}</td>
+                  {year !== "last" && <td><span className={cn("pill", st.pill)}>{ls.length || s ? st.label : "Not started"}</span>{s?.status === "submitted" && <div className="mt-1 text-[11.5px] text-ink-subtle">Submitted by {s.submitted_by_name}, {when(s.submitted_at)}</div>}{s?.status === "hod_approved" && <div className="mt-1 text-[11.5px] text-ink-subtle">{s.hod_at ? `${headOf(d.id)} approved: ${s.hod_by_name}, ${when(s.hod_at)}` : `Submitted by ${s.submitted_by_name}, ${when(s.submitted_at)}`}</div>}</td>}
+                  <td className="r">{hide ? "—" : ls.length}</td>
                   {year !== "last" && <td className="r text-ink-subtle">{C(totals(of(d.id, prevKey)).total)}</td>}
-                  <td className="r font-bold text-navy">{C(t.total)}</td><td className="r">{C(t.common)}</td><td className="r">{C(t.vertical)}</td>
-                  <td className="text-right"><button onClick={() => open(d.id)} className={cn("px-3 py-1.5 rounded-lg text-[12px] font-semibold", s?.status === "submitted" && year !== "last" ? "bg-navy text-white" : "text-navy hover:underline")}>{s?.status === "submitted" && year !== "last" ? "Review" : "Open"}</button></td>
+                  {hide ? <td colSpan={3} className="r text-[12px] text-ink-subtle">Shown once the {headOf(d.id) ?? "department"} {headOf(d.id) ? "approves" : "submits"}</td> : <><td className="r font-bold text-navy">{C(t.total)}</td><td className="r">{C(t.common)}</td><td className="r">{C(t.vertical)}</td></>}
+                  <td className="text-right"><button onClick={() => open(d.id)} className={cn("px-3 py-1.5 rounded-lg text-[12px] font-semibold", act ? "bg-navy text-white" : "text-navy hover:underline")}>{act ? "Review" : "Open"}</button></td>
                 </tr>
               );
             })}
@@ -174,10 +181,10 @@ function Overview({ year, years, of, sheetOf, verticals, open }: {
         </table>
       </CardBody></Card>
 
-      <Card><CardBody className="p-0 overflow-x-auto">
+      {actor.kind !== "hod" && <Card><CardBody className="p-0 overflow-x-auto">
         <div className="px-5 py-3.5">
           <h3 className="font-serif text-[16px] font-bold text-navy">Where the cost goes</h3>
-          <p className="mt-0.5 text-[12.5px] text-ink-subtle">{year === "last" ? "As recorded in the uploaded file." : "Fills in as departments submit. The P&L uses a cost once the CFO approves it."}</p>
+          <p className="mt-0.5 text-[12.5px] text-ink-subtle">{year === "last" ? "As recorded in the uploaded file." : "Fills in once a department's head approves. The P&L uses a cost once the CFO approves it."}</p>
         </div>
         <table className="fm-table">
           <thead><tr><th>Charged to</th>{year !== "last" && <th className="r">Waiting for CFO</th>}<th className="r">{year === "last" ? years.last : "Approved, in P&L"}</th></tr></thead>
@@ -186,7 +193,7 @@ function Overview({ year, years, of, sheetOf, verticals, open }: {
             <tr><td className="text-[13px] font-semibold text-ink">Common Cost, through Allocation Rules</td>{year !== "last" && <td className="r text-gold">{C(flow.common.waiting)}</td>}<td className="r font-bold text-navy">{C(flow.common.approved)}</td></tr>
           </tbody>
         </table>
-      </CardBody></Card>
+      </CardBody></Card>}
     </div>
   );
 }
