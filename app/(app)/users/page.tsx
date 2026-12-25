@@ -56,6 +56,7 @@ export default async function UsersPage() {
       <UsersClient
         orgId={membership.org_id}
         isAdmin={isAdmin}
+        isOwner={membership.role === "owner"}
         members={members ?? []}
         invites={invites ?? []}
         bus={(bus as any[]) ?? []}

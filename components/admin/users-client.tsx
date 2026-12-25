@@ -57,18 +57,23 @@ type BU = {
 export default function UsersClient({
   orgId,
   isAdmin,
+  isOwner,
   members,
   invites,
   bus,
 }: {
   orgId: string;
   isAdmin: boolean;
+  isOwner: boolean;
   members: Member[];
   invites: Invite[];
   bus: BU[];
 }) {
   const router = useRouter();
   const supabase = createClient();
+  // The database holds the same rule: only an Owner can add, change or remove an Owner.
+  const roles = isOwner ? ROLES : ROLES.filter((r) => r.id !== "owner");
+  const canEdit = (m: Member) => isAdmin && (isOwner || m.role !== "owner");
   const [showInvite, setShowInvite] = useState(false);
   const [mode, setMode] = useState<"direct" | "invite-link">("direct");
   const [inv, setInv] = useState({
@@ -114,7 +119,7 @@ export default function UsersClient({
     if (!editing) return;
     setBusy(true);
     setErr(null);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("org_members")
       .update({
         full_name: editForm.full_name.trim() || null,
@@ -123,10 +128,11 @@ export default function UsersClient({
         role: editForm.role,
       })
       .eq("org_id", editing.org_id)
-      .eq("user_id", editing.user_id);
+      .eq("user_id", editing.user_id)
+      .select("user_id");
     setBusy(false);
-    if (error) {
-      setErr(error.message);
+    if (error || !data?.length) {
+      setErr(error?.message ?? "Nothing was changed.");
       return;
     }
     setEditing(null);
@@ -306,13 +312,14 @@ export default function UsersClient({
     if (!confirm(`Remove ${member.email} from the workspace?`)) return;
     setBusy(true);
     setErr(null);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("org_members")
       .delete()
       .eq("org_id", member.org_id)
-      .eq("user_id", member.user_id);
+      .eq("user_id", member.user_id)
+      .select("user_id");
     setBusy(false);
-    if (error) setErr(error.message);
+    if (error || !data?.length) setErr(error?.message ?? "Nobody was removed. You cannot remove yourself.");
     router.refresh();
   }
 
@@ -410,7 +417,7 @@ export default function UsersClient({
                       }
                       className={inpCls}
                     >
-                      {ROLES.map((r) => (
+                      {roles.map((r) => (
                         <option key={r.id} value={r.id}>{r.label} — {r.desc}</option>
                       ))}
                       {mode === "direct" && <option value="dept">Department — enters its own costs only</option>}
@@ -712,13 +719,13 @@ export default function UsersClient({
                     )}
                   </td>
                   <td>
-                    {isAdmin ? (
+                    {canEdit(m) ? (
                       <select
                         value={m.role}
                         onChange={(e) => changeRole(m, e.target.value)}
                         className="rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[11.5px] focus:border-navy outline-none"
                       >
-                        {ROLES.map((r) => (
+                        {roles.map((r) => (
                           <option key={r.id} value={r.id}>{r.label}</option>
                         ))}
                       </select>
@@ -731,7 +738,7 @@ export default function UsersClient({
                   </td>
                   {isAdmin && (
                     <td>
-                      <div className="flex items-center gap-3 justify-end">
+                      {canEdit(m) && <div className="flex items-center gap-3 justify-end">
                         <button
                           onClick={() => openEdit(m)}
                           className="text-[11px] text-navy font-semibold hover:underline"
@@ -744,7 +751,7 @@ export default function UsersClient({
                         >
                           Remove
                         </button>
-                      </div>
+                      </div>}
                     </td>
                   )}
                 </tr>
@@ -807,7 +814,7 @@ export default function UsersClient({
                   value={editForm.role}
                   onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
                 >
-                  {ROLES.map((r) => (
+                  {roles.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.label} — {r.desc}
                     </option>
