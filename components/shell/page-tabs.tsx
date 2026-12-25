@@ -8,8 +8,8 @@ import { locate, navFor } from "@/lib/nav";
 
 /** Tabs for pages that share one menu item (e.g. the reconciliations). */
 export default function PageTabs() {
-  const { role } = useOrg();
-  const hit = locate(navFor(role), usePathname());
+  const { role, isMd } = useOrg();
+  const hit = locate(navFor(role, isMd), usePathname());
   if (!hit || hit.item.pages.length < 2) return null;
   return (
     <nav aria-label={`${hit.item.label} pages`} className="mb-5 flex items-end gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--border)] no-print">

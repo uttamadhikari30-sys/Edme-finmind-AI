@@ -9,6 +9,7 @@ import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import { AOP_CONV_THRESHOLD, committedBrokerage, isCommitted, lineBrokerage } from "@/lib/aop/economics";
+import { IN_REVIEW } from "@/lib/aop/status";
 import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
@@ -224,7 +225,7 @@ export default async function AopBuilderPage({
   const subStatus = (sub?.status ?? "draft") as SubmissionStatus;
   const canSubmit = canEdit;
   // In review or approved: the plan can be read, not typed into.
-  const canType = canEdit && !["submitted", "finance_updated", "approved"].includes(subStatus);
+  const canType = canEdit && !IN_REVIEW.includes(subStatus);
 
   // ---- AI advisor context (plan summary) ---------------------------------
   const plannedPremium = lines.reduce((s, l) => s + (l.included ? l.planned_premium : 0), 0);

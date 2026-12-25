@@ -18,9 +18,9 @@ import { okToLeave } from "@/lib/ui/unsaved";
 type Page = { label: string; href: string; group: string; kw?: string };
 
 /** Every page the role can open, straight from the menu definition. */
-const pagesFor = (role: string): Page[] => [
+const pagesFor = (role: string, isMd?: boolean): Page[] => [
   { label: HOME.label, href: HOME.href, group: "Overview", kw: HOME.kw },
-  ...navFor(role).flatMap((s) =>
+  ...navFor(role, isMd).flatMap((s) =>
     s.items.flatMap((i) =>
       i.pages.map((p) => ({ label: p.label, href: p.href, group: s.label, kw: [i.pages.length > 1 ? i.label : "", p.kw ?? ""].filter(Boolean).join(" · ") }))
     )
@@ -34,7 +34,7 @@ type Item = { id: string; label: string; sub?: string; group: string; icon: stri
 export default function CommandPalette() {
   const router = useRouter();
   const mine = useMyPages();
-  const { orgId, role } = useOrg();
+  const { orgId, role, isMd } = useOrg();
   const isBH = (role || "").toLowerCase() === "bh";
 
   const [open, setOpen] = useState(false);
@@ -101,7 +101,7 @@ export default function CommandPalette() {
       router.push(href);
       close();
     };
-    const pages = pagesFor(role).map<Item>((p) => ({
+    const pages = pagesFor(role, isMd).map<Item>((p) => ({
       id: `page:${p.href}`,
       label: p.label,
       sub: `${p.group}${p.kw ? " · " + p.kw : ""}`,
@@ -147,7 +147,7 @@ export default function CommandPalette() {
       });
     return [...again(mine.pins, "Pinned"), ...again(mine.recent.filter((h) => !mine.pins.includes(h)), "Recent"), ...pages, ...verts, ...themeActions, signOutAction];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verticals, role, mine]);
+  }, [verticals, role, isMd, mine]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

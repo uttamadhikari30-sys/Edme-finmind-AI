@@ -8,11 +8,13 @@ import type { AopDetail } from "@/lib/aop-details";
 import Money from "@/components/ui/money";
 import Stat from "@/components/ui/stat";
 import Link from "next/link";
+import { CLEARED } from "@/lib/aop/status";
 import { dayLabel } from "@/lib/dept-costs/timeline";
 
 export type ApprovalStatus =
   | "not_submitted"
   | "draft"
+  | "md_review"
   | "submitted"
   | "finance_updated"
   | "approved"
@@ -38,10 +40,11 @@ export type ApprovalRow = {
 
 const L = (v: number | string) => <Money v={v} />;
 
-const STATUS_PILL: Record<ApprovalStatus, { label: string; cls: string }> = {
+export const STATUS_PILL: Record<ApprovalStatus, { label: string; cls: string }> = {
   not_submitted: { label: "Not submitted", cls: "bg-ink-subtle/10 text-ink-subtle" },
   draft: { label: "Draft", cls: "bg-ink-subtle/10 text-ink-subtle" },
-  submitted: { label: "Submitted", cls: "bg-gold/15 text-gold" },
+  md_review: { label: "With MD", cls: "bg-edpurple/10 text-edpurple" },
+  submitted: { label: "With Finance", cls: "bg-gold/15 text-gold" },
   finance_updated: { label: "With CEO/CFO", cls: "bg-navy/10 text-navy" },
   approved: { label: "Approved", cls: "bg-edgreen/15 text-edgreen" },
   changes_requested: { label: "Changes requested", cls: "bg-edred/10 text-edred" },
@@ -82,7 +85,7 @@ export default function AopApprovalsClient({
     const t = { committed: 0, overhead: 0, estimated: 0, operating: 0 };
     let approved = 0, submittedPlus = 0;
     rows.forEach((r) => {
-      const inPlay = r.status !== "not_submitted" && r.status !== "draft" && r.status !== "changes_requested";
+      const inPlay = CLEARED.includes(r.status);
       if (inPlay) {
         t.committed += r.committed_brokerage;
         t.overhead += r.overhead_cost;
@@ -255,7 +258,7 @@ export default function AopApprovalsClient({
                         )}
                       </td>
                       <td className={`r font-mono font-semibold ${r.estimated_profit >= 0 ? "text-navy" : "text-edred"}`}>
-                        {r.status === "submitted" || r.status === "not_submitted" ? "—" : L(r.estimated_profit)}
+                        {["not_submitted", "md_review", "submitted"].includes(r.status) ? "—" : L(r.estimated_profit)}
                       </td>
                       <td className={`r font-mono ${r.growth_pct >= 0 ? "text-edgreen" : "text-edred"}`}>
                         {r.status === "not_submitted" ? "—" : `${r.growth_pct >= 0 ? "+" : ""}${r.growth_pct.toFixed(1)}%`}
@@ -281,6 +284,7 @@ export default function AopApprovalsClient({
                             </button>
                           )}
                           {r.status === "approved" && <span className="text-[11px] text-edgreen font-semibold">✓ Signed off</span>}
+                          {r.status === "md_review" && <Link href="/md-review" className="text-[12px] font-semibold text-navy hover:underline">With the Managing Director</Link>}
                           {waiting && isFinance && (
                             <button onClick={() => remind(r)} disabled={busy === `rem-${r.bu_id}`}
                               className="px-2.5 py-1 rounded-md border border-navy/30 text-navy text-[11px] font-semibold hover:bg-navy/5 disabled:opacity-60">
@@ -304,7 +308,7 @@ export default function AopApprovalsClient({
 
       {msg && <div className="text-[12.5px] font-semibold rounded-lg px-4 py-2.5 bg-edred-50 text-edred border border-edred/20">{msg}</div>}
       <p className="text-[11px] text-ink-muted">
-        Flow per vertical: the Business Head <b>submits</b> → Finance posts <b>mid &amp; support</b> cost (Est. Profit updates) →
+        Flow per vertical: the Business Head <b>submits</b> → their <b>Managing Director</b> approves → Finance posts <b>mid &amp; support</b> cost (Est. Profit updates) →
         CEO/CFO <b>approve</b> or <b>request changes</b> (which unlocks the BH to edit and resubmit). Approve needs Finance's cost posted first.
         Click any vertical name for its customer, cost &amp; P&amp;L detail.
       </p>
@@ -319,5 +323,5 @@ export default function AopApprovalsClient({
   );
 }
 
-const EMPTY: AopDetail = { customers: [], costs: [], brokerage: 0, ownCost: 0, midOffice: 0, support: 0, overhead: 0, cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
+export const EMPTY: AopDetail = { customers: [], costs: [], brokerage: 0, ownCost: 0, midOffice: 0, support: 0, overhead: 0, cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
 

@@ -1,9 +1,11 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import Cockpit, { type Book } from "@/components/dashboard/cockpit";
 import BhTargetPopup from "@/components/dashboard/bh-target-popup";
 import NoVertical from "@/components/ui/no-vertical";
 import { addUp, byMonth, kept, loadYear, planKept, share } from "@/lib/dashboard-year";
+import { teamOf } from "@/lib/aop/managing-directors";
 import { ownVertical } from "@/lib/own-vertical";
 import { loadSalesData } from "@/lib/sales/policy-rollups";
 import { loadTasks } from "@/lib/tasks";
@@ -19,7 +21,10 @@ export default async function DashboardPage() {
 
   // A Business Head sees their own vertical and nothing else.
   const own = role === "bh" ? await ownVertical(supabase, orgId, user.id) : null;
-  if (role === "bh" && !own) return <NoVertical />;
+  if (role === "bh" && !own) {
+    if (await teamOf(supabase, orgId, user.id)) redirect("/md-review"); // a Managing Director without a vertical of their own
+    return <NoVertical />;
+  }
 
   const [{ data: verticals }, { data: companies }, year, book, tasks] = await Promise.all([
     supabase.from("business_units").select("id, code, name, company_id").eq("org_id", orgId).eq("is_active", true).order("code"),

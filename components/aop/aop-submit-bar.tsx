@@ -4,10 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Money from "@/components/ui/money";
 import { stanceFromGrowth } from "@/lib/aop/economics";
+import { IN_REVIEW } from "@/lib/aop/status";
 import { useAnyUnsaved } from "@/lib/ui/unsaved";
 
 export type SubmissionStatus =
   | "draft"
+  | "md_review"
   | "submitted"
   | "finance_updated"
   | "approved"
@@ -30,10 +32,11 @@ const STANCE_RATIONALE: Record<string, string> = {
 
 const STATE: Record<SubmissionStatus, { label: string; tone: string; bg: string; desc: string }> = {
   draft: { label: "Draft", tone: "var(--text-3)", bg: "rgb(var(--text-3-rgb) / 0.08)", desc: "Not submitted yet — build your plan, then submit for review." },
+  md_review: { label: "With Managing Director", tone: "var(--purple)", bg: "rgb(var(--purple-rgb) / 0.08)", desc: "Your Managing Director approves the plan first. It then goes to Finance." },
   submitted: { label: "Submitted", tone: "var(--gold)", bg: "rgb(var(--gold-rgb) / 0.09)", desc: "With Finance for the mid & support cost update." },
   finance_updated: { label: "With CEO / CFO", tone: "var(--ink-text)", bg: "rgb(var(--navy-rgb) / 0.08)", desc: "Finance posted overhead — awaiting board sign-off." },
   approved: { label: "Approved", tone: "var(--green)", bg: "rgb(var(--green-rgb) / 0.09)", desc: "Board-approved. This plan is locked." },
-  changes_requested: { label: "Changes requested", tone: "var(--red)", bg: "rgb(var(--red-rgb) / 0.09)", desc: "The board sent this back — edit and resubmit." },
+  changes_requested: { label: "Changes requested", tone: "var(--red)", bg: "rgb(var(--red-rgb) / 0.09)", desc: "This was sent back to you. Edit it and submit again." },
 };
 
 // Wording for people who can view a plan but not enter it.
@@ -78,7 +81,8 @@ export default function AopSubmitBar({
 
   const st = STATE[status] ?? STATE.draft;
   const canAct = canSubmit && (status === "draft" || status === "changes_requested");
-  const locked = status === "submitted" || status === "finance_updated" || status === "approved";
+  const locked = IN_REVIEW.includes(status);
+  const early = status === "md_review" || status === "submitted"; // before Finance adds its cost
 
   async function submit() {
     setBusy(true);
@@ -126,12 +130,12 @@ export default function AopSubmitBar({
           <Snap label="Operating Profit" value={L(operatingProfit)} sub="brokerage − own cost" />
           <Snap
             label="Mid & Support (Finance)"
-            value={status === "submitted" ? "Pending" : L(overheadCost)}
-            sub={status === "submitted" ? "awaiting Finance" : "posted by Finance"}
+            value={early ? "Pending" : L(overheadCost)}
+            sub={early ? "awaiting Finance" : "posted by Finance"}
           />
           <Snap
             label="Estimated Profit"
-            value={status === "submitted" ? "—" : L(estimatedProfit)}
+            value={early ? "—" : L(estimatedProfit)}
             sub="after mid & support"
           />
         </div>
@@ -188,7 +192,7 @@ export default function AopSubmitBar({
 
       {status === "changes_requested" && decisionNote && (
         <div className="mt-3 text-[12px] text-edred bg-card/60 rounded-lg px-3 py-2 border border-edred/20">
-          <b>Board note:</b> {decisionNote}
+          <b>What to change:</b> {decisionNote}
         </div>
       )}
       {msg && <div className="mt-2 text-[12px] font-semibold text-edred">{msg}</div>}

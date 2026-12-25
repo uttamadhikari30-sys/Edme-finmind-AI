@@ -95,7 +95,7 @@ export default async function AopApprovalsPage() {
     <>
       <PageHeader
         title="AOP Approvals"
-        subtitle={`${PLAN_FY} · submit → Finance mid & support → CEO/CFO sign-off, per vertical`}
+        subtitle={`${PLAN_FY} · submit → Managing Director → Finance mid & support → CEO/CFO sign-off, per vertical`}
       />
       <AopApprovalsClient
         fiscalYear={PLAN_FY}

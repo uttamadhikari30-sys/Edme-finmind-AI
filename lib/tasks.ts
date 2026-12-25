@@ -1,6 +1,7 @@
 /** What is waiting for this person. The bell, the menu badges and the dashboard
  *  all read this one list. Row security decides what each role can count. */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { teamOf } from "@/lib/aop/managing-directors";
 import { countLate } from "@/lib/dept-costs/server";
 import { fyFor } from "@/lib/dept-costs/model";
 import { dayLabel, istDate, leftLabel } from "@/lib/dept-costs/timeline";
@@ -19,6 +20,12 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
     const left = Math.round((Date.parse(due) - Date.parse(today)) / 864e5);
     return { text: `Due ${dayLabel(due)}, ${leftLabel(left)}`, late: left < 0 };
   };
+
+  const team = await teamOf(supabase, orgId, userId);
+  if (team?.length) {
+    const { count } = await supabase.from("aop_submissions").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("fiscal_year", planFy).eq("status", "md_review").in("business_unit_id", team);
+    if (count) out.push({ id: "aop-md", menu: "aop-approve", title: `${n(count, "director's AOP needs", "directors' AOPs need")} your approval`, href: "/md-review", count, urgent: false });
+  }
 
   if (role === "bh") {
     const { data: bus } = await supabase.from("business_units").select("id, name").eq("org_id", orgId).eq("manager_user_id", userId).eq("is_active", true);
@@ -42,13 +49,14 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
   const [costs, late, subs] = await Promise.all([
     supabase.from("dept_cost_sheets").select("department", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "hod_approved"),
     countLate(supabase, orgId),
-    supabase.from("aop_submissions").select("status").eq("org_id", orgId).eq("fiscal_year", planFy).in("status", ["submitted", "finance_updated"]),
+    supabase.from("aop_submissions").select("status").eq("org_id", orgId).eq("fiscal_year", planFy).in("status", ["md_review", "submitted", "finance_updated"]),
   ]);
   if (costs.count && role !== "ceo") {
     out.push({ id: "dept-review", menu: "department-costs", title: approver ? `${n(costs.count, "department cost needs", "department costs need")} your approval` : `${n(costs.count, "department cost is", "department costs are")} with the CFO`, detail: approver ? undefined : "You can still edit or send back", href: "/department-costs", count: costs.count, urgent: false });
   }
   if (late) out.push({ id: "dept-late", menu: "department-costs", title: `${n(late, "department cost is", "department costs are")} past the due date`, href: "/department-costs", count: late, urgent: true });
-  const st = ((subs.data as any[]) ?? []).map((s) => s.status), forFinance = st.filter((s) => s === "submitted").length, forBoard = st.length - forFinance;
+  const st = ((subs.data as any[]) ?? []).map((s) => s.status), forFinance = st.filter((s) => s === "submitted").length, forBoard = st.filter((s) => s === "finance_updated").length, forMd = st.filter((s) => s === "md_review").length;
+  if (forMd && role === "owner" && !team?.length) out.push({ id: "aop-md-wait", menu: "aop-approve", title: `${n(forMd, "AOP plan is", "AOP plans are")} with a Managing Director`, href: "/md-review", count: forMd, urgent: false });
   if (forFinance && role !== "ceo") out.push({ id: "aop-finance", menu: "aop-approve", title: `${n(forFinance, "AOP plan needs", "AOP plans need")} mid office and support cost`, href: "/aop-approvals", count: forFinance, urgent: false });
   if (forBoard && board) out.push({ id: "aop-board", menu: "aop-approve", title: `${n(forBoard, "AOP plan is", "AOP plans are")} ready for sign-off`, href: "/aop-approvals", count: forBoard, urgent: false });
   return out;

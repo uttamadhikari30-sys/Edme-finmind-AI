@@ -12,9 +12,9 @@ import type { Task } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
 export default function Header({ tasks }: { tasks: Task[] }) {
-  const { role } = useOrg();
+  const { role, isMd } = useOrg();
   const pathname = usePathname();
-  const hit = locate(navFor(role), pathname);
+  const hit = locate(navFor(role, isMd), pathname);
   const page = hit?.page ?? (pathname === HOME.href ? HOME : null);
   const pinned = useMyPages().pins.includes(page?.href ?? "");
 

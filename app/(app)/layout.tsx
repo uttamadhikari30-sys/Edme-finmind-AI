@@ -7,6 +7,7 @@ import FinmindCopilot from "@/components/ai/finmind-copilot";
 import PageTabs from "@/components/shell/page-tabs";
 import DeptShell from "@/components/shell/dept-shell";
 import { OrgProvider } from "@/components/shell/org-context";
+import { teamOf } from "@/lib/aop/managing-directors";
 import { loadTasks } from "@/lib/tasks";
 import UnsavedGuard from "@/components/shell/unsaved-guard";
 
@@ -40,10 +41,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     user.email ||
     "User";
 
-  const tasks = await loadTasks(supabase, { orgId: org.id, role: (membership.role || "").toLowerCase(), userId: user.id });
+  const [tasks, team] = await Promise.all([
+    loadTasks(supabase, { orgId: org.id, role: (membership.role || "").toLowerCase(), userId: user.id }),
+    teamOf(supabase, org.id, user.id),
+  ]);
 
   return (
-    <OrgProvider value={{ orgId: org.id, orgName: org.name, role: membership.role, userName: fullName }}>
+    <OrgProvider value={{ orgId: org.id, orgName: org.name, role: membership.role, userName: fullName, isMd: !!team }}>
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[400] focus:rounded-lg focus:bg-navy focus:px-4 focus:py-2 focus:text-white">Skip to the page</a>
       <Sidebar userName={fullName} userRole={(membership.role || "").toLowerCase()} tasks={tasks} />
       <Header tasks={tasks} />

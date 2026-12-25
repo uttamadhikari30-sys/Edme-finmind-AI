@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { IN_REVIEW } from "@/lib/aop/status";
 import { logAudit } from "@/lib/audit";
 import { ownVertical } from "@/lib/own-vertical";
 import { replaceRows } from "@/lib/replace-rows";
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
     .eq("fiscal_year", fy)
     .maybeSingle();
   const subStatus = (subRow as any)?.status as string | undefined;
-  if (subStatus && ["submitted", "finance_updated", "approved"].includes(subStatus)) {
+  if (subStatus && IN_REVIEW.includes(subStatus)) {
     return NextResponse.json(
       { error: `Plan is ${subStatus.replace("_", " ")} and locked — ask the board to request changes to edit.` },
       { status: 409 }

@@ -83,6 +83,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "aop-approve",
         label: "Review & Approve",
         pages: [
+          { href: "/md-review", label: "Managing Director P&L", kw: "md director approve combined aop" },
           { href: "/aop-approvals", label: "Approvals", kw: "aop submit finance board reminder cycle pendency" },
           { href: "/aop-board", label: "Board Review", kw: "aop approval" },
           { href: "/aop-comparison", label: "Comparison", kw: "aop compare scenarios" },
@@ -186,7 +187,14 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Admin",
     items: [
       one("users", "Users & Roles", "/users", "members team permissions department login"),
-      one("business-units", "Business Verticals", "/business-units", "bu setup"),
+      {
+        id: "business-units",
+        label: "Business Verticals",
+        pages: [
+          { href: "/business-units", label: "Verticals", kw: "bu setup business" },
+          { href: "/reporting-structure", label: "Reporting Structure", kw: "managing director md branch mapping reports to" },
+        ],
+      },
       hide(["finance", "viewer"], one("audit", "Audit Trail", "/audit", "log history")),
       one("settings", "Settings", "/settings", "preferences org"),
     ],
@@ -195,16 +203,16 @@ export const NAV_SECTIONS: NavSection[] = [
 
 /** Business Heads only see pages fully scoped to their own vertical. The
  *  middleware enforces the same list on the server. */
-export const BH_ALLOWED = ["/dashboard", "/pl", "/mom", "/vertical", "/clients", "/client-movement", "/aop-builder", "/le-forecast", "/renewal-radar"];
+export const BH_ALLOWED = ["/dashboard", "/pl", "/mom", "/vertical", "/clients", "/client-movement", "/aop-builder", "/le-forecast", "/renewal-radar", "/md-review"];
 
-/** The menu as this role sees it: empty items and sections are dropped. */
-export function navFor(role: string): NavSection[] {
+/** The menu as this role sees it. isMd: directors report to this person. Empty items and sections are dropped. */
+export function navFor(role: string, isMd = false): NavSection[] {
   const r = (role || "").toLowerCase();
   if (r !== "bh") return NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => !i.hideFrom?.includes(r)) }));
   return NAV_SECTIONS.map((s) => ({
     ...s,
     items: s.items
-      .map((i) => ({ ...i, pages: i.pages.filter((p) => BH_ALLOWED.includes(p.href)) }))
+      .map((i) => ({ ...i, pages: i.pages.filter((p) => BH_ALLOWED.includes(p.href) && (isMd || p.href !== "/md-review")) }))
       .filter((i) => i.pages.length)
       // A single page left behind reads better under its own name.
       .map((i) => (i.pages.length === 1 && i.label !== i.pages[0].label ? { ...i, label: i.label === "P&L" ? i.label : `${i.label} · ${i.pages[0].label}` } : i)),

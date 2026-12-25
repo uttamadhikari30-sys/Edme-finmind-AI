@@ -1,3 +1,4 @@
+import { IN_REVIEW } from "@/lib/aop/status";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cronAllowed } from "@/lib/cron-auth";
@@ -18,7 +19,6 @@ export const dynamic = "force-dynamic";
  * `?force=1` bypasses the once-a-day dedupe.
  */
 
-const SUBMITTED = ["submitted", "finance_updated", "approved"];
 
 // Who is copied, by the days left to the due date.
 function ccRolesFor(daysLeft: number): string[] {
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest) {
     const emailById = new Map<string, string>();
     (authList?.data?.users ?? []).forEach((u: any) => { if (u.email) emailById.set(u.id, u.email); });
 
-    const submitted = new Set((subs ?? []).filter((s: any) => SUBMITTED.includes(s.status)).map((s: any) => s.business_unit_id));
+    const submitted = new Set((subs ?? []).filter((s: any) => IN_REVIEW.includes(s.status)).map((s: any) => s.business_unit_id));
     const userMap = new Map<string, { email: string; name: string; role: string }>();
     const byRole = new Map<string, string[]>();
     (members ?? []).forEach((m: any) => {

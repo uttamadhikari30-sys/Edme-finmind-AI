@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { IN_REVIEW } from "@/lib/aop/status";
 import { logAudit } from "@/lib/audit";
 import { computeVerticalEconomics, priorFiscalYear } from "@/lib/aop/economics";
 import { ownVertical } from "@/lib/own-vertical";
@@ -56,9 +57,9 @@ export async function POST(req: NextRequest) {
     .eq("fiscal_year", fy)
     .maybeSingle();
   const curStatus = (existing as any)?.status as string | undefined;
-  if (curStatus && ["submitted", "finance_updated", "approved"].includes(curStatus)) {
+  if (curStatus && IN_REVIEW.includes(curStatus)) {
     return NextResponse.json(
-      { error: `This vertical's plan is already ${curStatus.replace("_", " ")}.` },
+      { error: curStatus === "approved" ? "This plan is already approved." : "This plan is already submitted." },
       { status: 409 }
     );
   }
@@ -96,10 +97,14 @@ export async function POST(req: NextRequest) {
     updated_at: now,
   };
 
-  const { error } = await supabase
+  // The database sends it to the vertical's Managing Director first, if it has one.
+  const { data: saved, error } = await supabase
     .from("aop_submissions")
-    .upsert(row, { onConflict: "org_id,business_unit_id,fiscal_year" });
+    .upsert(row, { onConflict: "org_id,business_unit_id,fiscal_year" })
+    .select("status")
+    .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const status = (saved as any).status as string;
 
   await logAudit(supabase, {
     orgId,
@@ -107,7 +112,7 @@ export async function POST(req: NextRequest) {
     role,
     action: "aop.submit",
     entity: "aop_submissions",
-    summary: `Submitted AOP plan (${econ.stance}) for review — ${fy}`,
+    summary: `Submitted AOP plan (${econ.stance}) to ${status === "md_review" ? "the Managing Director" : "Finance"}, ${fy}`,
     metadata: {
       fiscal_year: fy,
       business_unit_id: buId,
@@ -116,5 +121,5 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  return NextResponse.json({ ok: true, status: "submitted", stance: econ.stance });
+  return NextResponse.json({ ok: true, status, stance: econ.stance });
 }

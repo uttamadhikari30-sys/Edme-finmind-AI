@@ -1,0 +1,186 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import ExportButtons from "@/components/ui/export-buttons";
+import Money from "@/components/ui/money";
+import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
+import { EMPTY, STATUS_PILL, type ApprovalStatus } from "@/components/aop/aop-approvals-client";
+import { combine, type PL } from "@/lib/aop/combine";
+import { CLEARED } from "@/lib/aop/status";
+import type { AopDetail } from "@/lib/aop-details";
+import { cn } from "@/lib/utils";
+
+export type TeamUnit = { id: string; name: string; status: ApprovalStatus; note: string | null; growth: number | null; branches: string[]; detail: AopDetail | null };
+export type Team = { id: string; name: string; canDecide: boolean; forThem: boolean; units: TeamUnit[] };
+
+const cleared = (u: TeamUnit) => CLEARED.includes(u.status);
+const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "");
+
+const ROWS: { label: string; of: (p: PL) => number; strong?: boolean; less?: boolean }[] = [
+  { label: "Committed brokerage", of: (p) => p.brokerage, strong: true },
+  { label: "Hiring and direct cost", of: (p) => p.ownCost, less: true },
+  { label: "Contribution margin 1", of: (p) => p.brokerage - p.ownCost, strong: true },
+  { label: "Mid office cost", of: (p) => p.midOffice, less: true },
+  { label: "Contribution margin 2", of: (p) => p.brokerage - p.ownCost - p.midOffice, strong: true },
+  { label: "Support expenses", of: (p) => p.support, less: true },
+  { label: "Operating profit", of: (p) => p.brokerage - p.ownCost - p.midOffice - p.support, strong: true },
+];
+const profit = ROWS[ROWS.length - 1].of;
+
+/** A Managing Director approves their directors' plans here. Only approved plans
+ *  are added into the combined P&L; the rest stand beside it until then. */
+export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready }: { fiscalYear: string; teams: Team[]; loose: string[]; canMap: boolean; ready: boolean }) {
+  const router = useRouter();
+  const [pick, setPick] = useState(teams.length === 1 ? teams[0].id : "");
+  const [open, setOpen] = useState<TeamUnit | null>(null);
+  const [back, setBack] = useState<{ id: string; note: string } | null>(null);
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const table = useRef<HTMLDivElement>(null);
+  const team = teams.find((t) => t.id === pick);
+
+  if (!teams.length) {
+    return (
+      <Card><CardBody className="py-12 text-center">
+        <p className="text-[15px] font-semibold text-ink">{ready ? "No Managing Directors yet" : "This page opens once the database update for Managing Directors has been applied"}</p>
+        {ready && <p className="mx-auto mt-1 max-w-[52ch] text-[13.5px] text-ink-muted">Add them and say which directors report to them. Until then every AOP goes straight to Finance.</p>}
+        {ready && canMap && <Link href="/reporting-structure" className="mt-4 inline-block rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white">Open Reporting Structure</Link>}
+      </CardBody></Card>
+    );
+  }
+
+  async function decide(u: TeamUnit, approve: boolean, note?: string) {
+    setBusy(u.id); setMsg(null);
+    const res = await fetch("/api/aop/md-decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: u.id, approve, note }) });
+    const out = await res.json().catch(() => ({ error: "The server did not answer. Try again." }));
+    setBusy("");
+    if (!res.ok) return setMsg({ ok: false, text: out.error });
+    setBack(null);
+    setMsg({ ok: true, text: approve ? `${u.name} is approved and now with Finance. It is in the combined P&L.` : `${u.name} was sent back.` });
+    router.refresh();
+  }
+
+  // Columns: one team's directors, or every Managing Director's combined P&L.
+  const cols = team
+    ? team.units.map((u) => ({ id: u.id, name: u.name, sub: u.branches.join(", "), pl: combine([u.detail]), counted: cleared(u), unit: u as TeamUnit | null }))
+    : teams.map((t) => ({ id: t.id, name: t.name, sub: `${t.units.filter(cleared).length} of ${t.units.length} approved`, pl: combine(t.units.filter(cleared).map((u) => u.detail)), counted: true, unit: null }));
+  const all = combine(cols.filter((c) => c.counted).map((c) => c.pl));
+  const units = team ? team.units : teams.flatMap((t) => t.units), done = units.filter(cleared).length;
+  const waiting = (team ? [team] : teams).flatMap((t) => t.units.filter((u) => u.status === "md_review").map((u) => ({ t, u })));
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2">
+        {teams.length > 1 && (
+          <label className="text-[13px] font-semibold text-ink-muted">Managing Director
+            <select value={pick} onChange={(e) => { setPick(e.target.value); setBack(null); }} className="ml-2 rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-[13px] font-semibold text-ink">
+              <option value="">All</option>
+              {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </label>
+        )}
+        <div className="flex-1" />
+        <ExportButtons reportName={`${team?.name ?? "All Managing Directors"} combined P&L ${fiscalYear}`} containerRef={table} />
+      </div>
+
+      <section className="fm-engraved overflow-hidden rounded-[14px] p-5 text-white sm:p-7" style={{ background: "var(--hero-grad)", ["--engrave" as string]: "rgb(255 255 255 / 0.06)" }}>
+        <p className="text-[14.5px] font-medium text-white/80">{team ? `${team.name}, combined P&L` : "All Managing Directors, combined P&L"}</p>
+        <h2 className="mt-1 max-w-[48ch] font-serif text-[27px] font-semibold leading-[1.15] sm:text-[33px]">
+          {done === 0 ? (units.length ? "No plan is approved yet" : "No director reports here yet") : <><Money v={all.brokerage} /> brokerage, <span style={{ color: profit(all) < 0 ? "#ffab9c" : "#edb24d" }}><Money v={profit(all)} /></span> operating profit</>}
+        </h2>
+        <p className="mt-2 text-[14px] text-white/80">{done} of {units.length} directors approved. {done < units.length ? "The others are added once approved." : units.length ? "The combined P&L is complete." : ""}</p>
+        {units.length > 0 && <div className="mt-4 flex max-w-[520px] gap-[3px]" aria-hidden>{units.map((u) => <i key={u.id} className="h-2 flex-1 rounded-[2px]" style={{ background: cleared(u) ? "#edb24d" : u.status === "md_review" ? "var(--on-deep)" : "rgb(255 255 255 / 0.2)" }} />)}</div>}
+      </section>
+
+      {msg && <p role="status" className={cn("rounded-lg border px-4 py-2.5 text-[13px] font-semibold", msg.ok ? "border-edgreen/20 bg-edgreen-50 text-edgreen" : "border-edred/20 bg-edred-50 text-edred")}>{msg.text}</p>}
+
+      {waiting.length > 0 && (
+        <Card>
+          <CardHeader title="Waiting for the Managing Director" />
+          <ul className="divide-y divide-[var(--border-2)]">
+            {waiting.map(({ t, u }) => {
+              const p = combine([u.detail]);
+              return (
+                <li key={u.id} className="px-5 py-4">
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <div className="min-w-[180px] flex-1">
+                      <button onClick={() => setOpen(u)} className="text-left text-[15px] font-semibold text-ink hover:underline">{u.name}</button>
+                      <span className="block text-[12.5px] text-ink-subtle">{team ? (u.branches.length ? list(u.branches) : "No branch tagged") : `Reports to ${t.name}`}</span>
+                    </div>
+                    <Figure label="Brokerage"><Money v={p.brokerage} /></Figure>
+                    <Figure label="Operating profit"><Money v={profit(p)} /></Figure>
+                    <Figure label="Growth">{u.growth === null ? "—" : `${u.growth >= 0 ? "+" : ""}${u.growth.toFixed(1)}%`}</Figure>
+                    {t.canDecide ? (
+                      <div className="flex items-center gap-2">
+                        <button onClick={() => decide(u, true)} disabled={!!busy} className="rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-60">{busy === u.id ? "Saving…" : t.forThem ? `Approve for ${t.name.split(" ")[0]}` : "Approve"}</button>
+                        <button onClick={() => setBack(back?.id === u.id ? null : { id: u.id, note: "" })} disabled={!!busy} className="rounded-lg border border-[var(--border)] bg-card px-4 py-2 text-[13px] font-semibold text-ink hover:border-edred hover:text-edred">Send back</button>
+                      </div>
+                    ) : <span className="text-[13px] text-ink-muted">With {t.name}</span>}
+                  </div>
+                  {back?.id === u.id && (
+                    <div className="mt-3 flex flex-wrap items-end gap-2">
+                      <label className="min-w-[240px] flex-1 text-[12.5px] font-semibold text-ink-muted">What has to change
+                        <textarea autoFocus rows={2} maxLength={1000} value={back.note} onChange={(e) => setBack({ id: u.id, note: e.target.value })} className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-[13px] font-normal text-ink outline-none focus:border-navy" />
+                      </label>
+                      <button onClick={() => decide(u, false, back.note)} disabled={!!busy || !back.note.trim()} className="rounded-lg bg-edred px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50">Send back to {u.name}</button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader title={team ? "Directors and combined P&L" : "Combined P&L by Managing Director"} />
+        <div ref={table} className="overflow-x-auto">
+          <table className="fm-table">
+            <thead>
+              <tr>
+                <th className="sticky left-0 z-[4]" style={{ minWidth: 190 }}>{fiscalYear} AOP</th>
+                <th className="r" style={{ minWidth: 130 }}>Combined</th>
+                {cols.map((c) => (
+                  <th key={c.id} className="r" style={{ minWidth: 140 }}>
+                    <button onClick={() => (c.unit ? setOpen(c.unit) : setPick(c.id))} className="hover:underline">{c.name}</button>
+                    {c.sub && <span className="block text-[11.5px] font-normal text-ink-subtle">{c.sub}</span>}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {team && (
+                <tr>
+                  <td className="sticky left-0 z-[1] bg-card text-[13px] text-ink">Status</td>
+                  <td className="r text-ink-muted">{done} of {units.length}</td>
+                  {team.units.map((u) => <td key={u.id} className="r"><span className={`pill ${STATUS_PILL[u.status].cls}`}>{STATUS_PILL[u.status].label}</span></td>)}
+                </tr>
+              )}
+              {ROWS.map((r) => (
+                <tr key={r.label} className={r.strong ? "font-semibold" : ""}>
+                  <td className={cn("sticky left-0 z-[1] whitespace-nowrap bg-card text-[13px] text-ink", r.less && "pl-7 text-ink-muted")}>{r.less ? `Less ${r.label.toLowerCase()}` : r.label}</td>
+                  <td className="r bg-navy/[0.07]"><Money v={r.of(all)} /></td>
+                  {cols.map((c) => <td key={c.id} className={cn("r", !c.counted && "opacity-55")}><Money v={r.of(c.pl)} /></td>)}
+                </tr>
+              ))}
+              <tr>
+                <td className="sticky left-0 z-[1] bg-card text-[13px] text-ink">Operating margin</td>
+                {[{ id: "all", pl: all, counted: true }, ...cols].map((c, i) => <td key={c.id} className={cn("r", i === 0 && "bg-navy/[0.07]", !c.counted && "opacity-55")}>{c.pl.brokerage > 0 ? `${((profit(c.pl) / c.pl.brokerage) * 100).toFixed(1)}%` : "—"}</td>)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="px-5 py-3 text-[12.5px] text-ink-subtle">{team ? "Paler columns are not approved yet, so they are not in Combined. " : ""}Finance adds mid office and support cost after the Managing Director approves.</p>
+      </Card>
+
+      {loose.length > 0 && <p className="text-[13px] text-ink-muted">{list(loose)} {loose.length > 1 ? "have" : "has"} no Managing Director, so {loose.length > 1 ? "their plans go" : "that plan goes"} straight to Finance. {canMap && <Link href="/reporting-structure" className="font-semibold text-navy hover:underline">Change this in Reporting Structure</Link>}</p>}
+
+      <AopVerticalDetail title={open?.name ?? ""} subtitle={`${fiscalYear} AOP`} detail={open ? open.detail ?? EMPTY : null} onClose={() => setOpen(null)} />
+    </div>
+  );
+}
+
+const Figure = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="min-w-[96px]"><div className="text-[12px] text-ink-subtle">{label}</div><div className="font-mono text-[16px] font-semibold text-ink">{children}</div></div>;

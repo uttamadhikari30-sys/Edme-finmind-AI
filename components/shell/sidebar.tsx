@@ -8,6 +8,7 @@ import { ChevronRight, LogOut, Star, X } from "lucide-react";
 import NavIcon from "@/components/shell/nav-icon";
 import { createClient } from "@/lib/supabase/client";
 import { HOME, locate, navFor } from "@/lib/nav";
+import { useOrg } from "@/components/shell/org-context";
 import type { Task } from "@/lib/tasks";
 import { useMyPages } from "@/lib/ui/my-pages";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ const ROLE: Record<string, string> = { owner: "Owner", cfo: "CFO", ceo: "CEO", f
 export default function Sidebar({ userName, userRole, tasks }: { userName: string; userRole: string; tasks: Task[] }) {
   const pathname = usePathname();
   const router = useRouter();
-  const sections = navFor(userRole);
+  const sections = navFor(userRole, useOrg().isMd);
   const here = locate(sections, pathname);
   const { pins } = useMyPages();
   const pinned = pins.map((h) => locate(sections, h)).filter((h): h is NonNullable<typeof h> => !!h);

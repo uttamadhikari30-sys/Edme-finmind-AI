@@ -7,6 +7,8 @@ type OrgContext = {
   orgName: string;
   role: string;
   userName: string;
+  /** Directors report to this person. */
+  isMd?: boolean;
 };
 
 const Ctx = createContext<OrgContext | null>(null);

@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
   if (!sub) return NextResponse.json({ error: "This vertical hasn't submitted yet." }, { status: 409 });
   const status = (sub as any).status as string;
 
+  if (status === "md_review") return NextResponse.json({ error: "The Managing Director has to approve this plan first." }, { status: 409 });
   if (action === "approve" && status !== "finance_updated") {
     return NextResponse.json(
       { error: "Finance must post mid & support cost before approval." },
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
 
   const newStatus = action === "approve" ? "approved" : "changes_requested";
   const now = new Date().toISOString();
-  const { error } = await supabase
+  const { data: saved, error } = await supabase
     .from("aop_submissions")
     .update({
       status: newStatus,
@@ -81,7 +82,10 @@ export async function POST(req: NextRequest) {
       decision_note: body.note?.trim() || null,
       updated_at: now,
     })
-    .eq("id", (sub as any).id);
+    .eq("id", (sub as any).id)
+    .eq("status", status)
+    .select("id");
+  if (!error && !saved?.length) return NextResponse.json({ error: "This plan has just changed. Refresh the page and try again." }, { status: 409 });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   await logAudit(supabase, {
