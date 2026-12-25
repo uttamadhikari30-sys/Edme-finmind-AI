@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import Cockpit, { type Book } from "@/components/dashboard/cockpit";
 import BhTargetPopup from "@/components/dashboard/bh-target-popup";
 import NoVertical from "@/components/ui/no-vertical";
-import { addUp, byMonth, kept, loadYear, planKept, share } from "@/lib/dashboard-year";
+import { addUp, byMonth, ebitda, loadYear, planEbitda, share } from "@/lib/dashboard-year";
 import { teamOf } from "@/lib/aop/managing-directors";
 import { ownVertical } from "@/lib/own-vertical";
 import { loadSalesData } from "@/lib/sales/policy-rollups";
@@ -38,7 +38,7 @@ export default async function DashboardPage() {
 
   // What the Business Head is told on arrival: the months that have ended.
   const done = year.months.filter((m) => m.state === "done").length, t = addUp(byMonth(year.units, year.months.length).slice(0, done));
-  const row = own && done && t.planRev > 0 ? { bu_id: own.id, actual_revenue: t.rev, aop_revenue: t.planRev, actual_expense: t.exp, aop_expense: t.planExp, actual_profit: kept(t), aop_profit: planKept(t), rev_attainment_pct: share(t.rev, t.planRev) } : null;
+  const row = own && done && t.planRev > 0 ? { bu_id: own.id, actual_revenue: t.rev, aop_revenue: t.planRev, actual_expense: t.exp, aop_expense: t.planExp, actual_profit: ebitda(t), aop_profit: planEbitda(t), rev_attainment_pct: share(t.rev, t.planRev) } : null;
 
   return (
     <>

@@ -73,8 +73,29 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit
 }
 
 export type Totals = { rev: number; exp: number; planRev: number; planExp: number };
-export const kept = (t: Totals) => t.rev - t.exp;
-export const planKept = (t: Totals) => t.planRev - t.planExp;
+export const ebitda = (t: Totals) => t.rev - t.exp;
+export const planEbitda = (t: Totals) => t.planRev - t.planExp;
+/** First and last month of a chosen period, April being 0. */
+export type Span = [number, number];
+
+/** "Nov 2026", "Apr to Nov 2026" or "Dec 2026 to Feb 2027". */
+export function spanLabel(months: YearMonth[], [a, b]: Span): string {
+  const from = months[a]?.label ?? "", to = months[b]?.label ?? "", [m, y] = from.split(" ");
+  return a === b ? to : `${y === to.split(" ")[1] ? m : from} to ${to}`;
+}
+
+/** The months to count for a choice; null is the year to date. Only months that have
+ *  ended are compared with the AOP, so a quarter that is under way counts those and names
+ *  the rest. With none ended it is the running month, or the AOP of the months ahead. */
+export function inPeriod(months: YearMonth[], span: Span | null): { at: number[]; mode: "actual" | "running" | "plan"; label: string; waiting: string } {
+  const done = months.filter((m) => m.state === "done").length;
+  const [a, b] = span ?? [0, Math.max(0, done - 1)];
+  const all = months.map((_, i) => i).filter((i) => i >= a && i <= b);
+  const ended = all.filter((i) => months[i].state === "done"), live = all.filter((i) => months[i].state === "running"), open = all.filter((i) => months[i].state !== "done");
+  const at = ended.length ? ended : live.length ? live : all, name = (l: number[]) => (l.length ? spanLabel(months, [l[0], l[l.length - 1]]) : "");
+  return { at, mode: ended.length ? "actual" : live.length ? "running" : "plan", label: name(at), waiting: ended.length ? name(open) : live.length ? name(open.filter((i) => !live.includes(i))) : "" };
+}
+
 export const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
 
 /** The chosen verticals added together, month by month. */

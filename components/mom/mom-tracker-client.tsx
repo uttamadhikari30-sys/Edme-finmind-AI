@@ -97,6 +97,8 @@ export default function MoMTrackerClient({
     };
   });
 
+  // Expense accounts start with 5, as in the P&L above.
+  const expenseAop = (id: string) => Object.entries(aopByAccount).reduce((t, [code, by]) => t + (code.startsWith("5") ? by[id] ?? 0 : 0), 0);
   const filteredRows = selectedMonth === "all" ? rows : rows.filter((r) => r.period_id === selectedMonth);
 
   const totalEarned = rows.filter((r) => r.ended).reduce((s, r) => s + r.earned, 0);
@@ -104,7 +106,36 @@ export default function MoMTrackerClient({
 
   return (
     <div className="space-y-4">
-      {/* Month select chips */}
+      {/* Vertical selector */}
+      <Card>
+        <CardBody className="py-3 flex items-center gap-3 flex-wrap">
+          <CompanyVerticalFilter
+            companies={companies}
+            verticals={bus}
+            value={vertical}
+            company={company}
+            onChange={(id) => router.push(id ? `/mom?bu=${id}` : "/mom", { scroll: false })}
+            onCompanyChange={setCompany}
+            consolidatedLabel="Consolidated"
+            disabled={lockVertical}
+          />
+        </CardBody>
+      </Card>
+
+      {/* Month-on-Month Detailed P&L */}
+      <MoMDetailedPL
+        periods={periods}
+        revenueByAccount={revenueByAccount}
+        expenseByAccount={expenseByAccount}
+        aopByAccount={aopByAccount}
+      />
+
+      <MoMTrendChart
+        revenue={rows.map((r) => ({ month: r.shortLabel, actual: r.isFuture ? null : r.revenue, aop: r.aop || null }))}
+        expense={rows.map((r) => ({ month: r.shortLabel, actual: r.isFuture ? null : r.revenue - r.ebitda, aop: expenseAop(r.period_id) || null }))}
+      />
+
+      {/* Variable pay: the months chosen here apply to the table below them */}
       <Card>
         <CardBody className="py-3 flex items-center gap-2 flex-wrap">
           <span className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle mr-1">
@@ -138,22 +169,6 @@ export default function MoMTrackerClient({
           >
             All Months
           </button>
-        </CardBody>
-      </Card>
-
-      {/* Vertical selector */}
-      <Card>
-        <CardBody className="py-3 flex items-center gap-3 flex-wrap">
-          <CompanyVerticalFilter
-            companies={companies}
-            verticals={bus}
-            value={vertical}
-            company={company}
-            onChange={(id) => router.push(id ? `/mom?bu=${id}` : "/mom", { scroll: false })}
-            onCompanyChange={setCompany}
-            consolidatedLabel="Consolidated"
-            disabled={lockVertical}
-          />
         </CardBody>
       </Card>
 
@@ -241,40 +256,6 @@ export default function MoMTrackerClient({
         Earned VPB = Pool × Tier %. Set up budget in{" "}
         <a href="/aop-builder" className="text-navy font-semibold hover:underline">Budget / AOP</a> to populate AOP and Rev% columns.
       </div>
-
-      {/* Monthly Revenue vs Expense Trend chart */}
-      <MoMTrendChart
-        revenueData={periods.map((p) => {
-          const data = monthlyByPeriod.get(p.id);
-          const isFuture = p.start_date > today;
-          const isCurrent = p.start_date <= today && p.end_date >= today;
-          return {
-            month: p.period_label.split(" ")[0]!,
-            value: isFuture ? 0 : Math.round(Number(data?.revenue ?? 0) / 1e5),
-            isFuture,
-            isCurrent,
-          };
-        })}
-        expenseData={periods.map((p) => {
-          const data = monthlyByPeriod.get(p.id);
-          const isFuture = p.start_date > today;
-          const isCurrent = p.start_date <= today && p.end_date >= today;
-          return {
-            month: p.period_label.split(" ")[0]!,
-            value: isFuture ? 0 : Math.round(Number(data?.expense ?? 0) / 1e5),
-            isFuture,
-            isCurrent,
-          };
-        })}
-      />
-
-      {/* Month-on-Month Detailed P&L */}
-      <MoMDetailedPL
-        periods={periods}
-        revenueByAccount={revenueByAccount}
-        expenseByAccount={expenseByAccount}
-        aopByAccount={aopByAccount}
-      />
     </div>
   );
 }

@@ -24,7 +24,7 @@ export default function FinmindCopilot() {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, busy]);
 
-  // The search box hands a question over; Esc closes the panel.
+  // Opened from the top bar; the search box also hands a question over; Esc closes the panel.
   const ask = useRef<(t: string) => void>(() => {});
   ask.current = (t) => { setOpen(true); if (t) void send(t); };
   useEffect(() => {
@@ -66,21 +66,6 @@ export default function FinmindCopilot() {
 
   return (
     <>
-      {/* Launcher */}
-      {!open && (
-        <button
-          onClick={() => setOpen(true)}
-          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[80] print:hidden flex items-center gap-2 pl-3.5 pr-4 py-3 rounded-full bg-gradient-to-br from-navy to-navy-800 text-white shadow-deep hover:brightness-110 transition group"
-          title="Ask Aria"
-        >
-          <span className="relative flex items-center justify-center w-6 h-6">
-            
-            <span className="relative text-[15px]">✦</span>
-          </span>
-          <span className="text-[13px] font-bold tracking-tight">Aria</span>
-        </button>
-      )}
-
       {/* Panel */}
       {open && (
         <div className="fixed inset-0 z-[200] flex items-stretch justify-end" onClick={() => setOpen(false)}>
