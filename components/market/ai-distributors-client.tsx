@@ -548,7 +548,7 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
           {featured.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
               {featured.map((p) => (
-                <div key={p.t} className="rounded-2xl p-4 text-white relative overflow-hidden" style={{ background: "linear-gradient(135deg, #1C3687, #2a4ba0 55%, #0f7a5a)" }}>
+                <div key={p.t} className="rounded-2xl p-4 text-white relative overflow-hidden" style={{ background: "var(--hero-grad)" }}>
                   <span className="absolute right-3 top-3 text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/15">{p.co}</span>
                   <div className="text-[20px]">{p.icon}</div>
                   <div className="text-[13px] font-extrabold mt-1">{p.t}</div>
@@ -577,12 +577,12 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
         <div className="text-[12px] font-bold text-navy mb-2">How ₹100 of a programme&apos;s price splits</div>
         <div className="h-4 w-full rounded overflow-hidden flex">
           <div className="h-full bg-gold" style={{ width: "20%" }} title="Brand / platform ₹20" />
-          <div className="h-full bg-[#7888aa]" style={{ width: "62%" }} title="Risk cover & service ₹62" />
+          <div className="h-full bg-ink-subtle" style={{ width: "62%" }} title="Risk cover & service ₹62" />
           <div className="h-full bg-ink" style={{ width: "18%" }} title="Edme as programme manager ₹18" />
         </div>
         <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-1 text-[11px]">
-          <SplitRow color="#D68910" label="Brand or platform" v="₹20" />
-          <SplitRow color="#7888aa" label="Risk cover and service" v="₹62" />
+          <SplitRow color="var(--gold)" label="Brand or platform" v="₹20" />
+          <SplitRow color="var(--text-3)" label="Risk cover and service" v="₹62" />
           <SplitRow color="#1a2233" label="Edme as programme manager" v="₹18" />
         </div>
       </div>
@@ -659,9 +659,9 @@ function TrajectoryChart({ cats, income, profit }: { cats: string[]; income: num
         const h = Math.abs(y(v) - zeroY);
         return (
           <g key={i}>
-            <rect x={x} y={top} width={barW} height={Math.max(1, h)} rx="3" fill="#ED1B2F" opacity={0.85} />
-            <text x={x + barW / 2} y={top - 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="#1C3687">{v.toFixed(1)}</text>
-            <text x={padL + bw * i + bw / 2} y={H - 8} textAnchor="middle" fontSize="9.5" fill="#7888aa">{cats[i]}</text>
+            <rect x={x} y={top} width={barW} height={Math.max(1, h)} rx="3" fill="var(--red)" opacity={0.85} />
+            <text x={x + barW / 2} y={top - 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--ink-text)">{v.toFixed(1)}</text>
+            <text x={padL + bw * i + bw / 2} y={H - 8} textAnchor="middle" fontSize="9.5" fill="var(--text-3)">{cats[i]}</text>
           </g>
         );
       })}
@@ -669,7 +669,7 @@ function TrajectoryChart({ cats, income, profit }: { cats: string[]; income: num
       {pts.map((p, i) => (
         <g key={i}>
           <circle cx={p[0]} cy={p[1]} r="3.5" fill="#fff" stroke="#111" strokeWidth="2" />
-          <text x={p[0]} y={profit[i] >= 0 ? p[1] - 8 : p[1] + 14} textAnchor="middle" fontSize="10" fontWeight="700" fill={profit[i] < 0 ? "#ED1B2F" : "#111"}>{profit[i].toFixed(1)}</text>
+          <text x={p[0]} y={profit[i] >= 0 ? p[1] - 8 : p[1] + 14} textAnchor="middle" fontSize="10" fontWeight="700" fill={profit[i] < 0 ? "var(--red)" : "#111"}>{profit[i].toFixed(1)}</text>
         </g>
       ))}
     </svg>

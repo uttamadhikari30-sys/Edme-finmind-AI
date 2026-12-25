@@ -21,7 +21,7 @@ export default async function DepartmentCostsPage() {
         subtitle={
           actor.kind === "dept" ? `Enter each vendor and cost, choose who it is for, then submit to the ${headOf(actor.department!) ?? "CFO"}`
           : actor.kind === "hod" ? `Check the cost from ${actor.departments.map(deptLabel).join(", ")}, then approve it or send it back`
-          : "Non-payroll costs. Each department's head approves first, then the CFO"
+          : "Non-payroll costs. The current year comes from Excel. Next year's AOP comes from each department"
         }
       />
       <DeptCostsClient actor={{ kind: actor.kind, department: actor.department, departments: actor.departments }} {...data} />

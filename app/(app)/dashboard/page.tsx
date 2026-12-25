@@ -1,292 +1,61 @@
-import { loadTasks } from "@/lib/tasks";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import MonthlyPLChart from "@/components/charts/monthly-pl-chart";
-import DashboardControls from "@/components/dashboard/dashboard-controls";
-import BentoHero from "@/components/dashboard/bento-hero";
-import InsightStrip, { type Insight } from "@/components/dashboard/insight-strip";
-import MiniIndiaSpark from "@/components/dashboard/mini-india-spark";
-import { loadSalesData, rollup } from "@/lib/sales/policy-rollups";
-import type { ScoreRow } from "@/components/dashboard/performer-board";
-import VerticalHeatmap from "@/components/dashboard/vertical-heatmap";
-import SegmentMix from "@/components/dashboard/segment-mix";
+import Cockpit, { type Book } from "@/components/dashboard/cockpit";
 import BhTargetPopup from "@/components/dashboard/bh-target-popup";
-import AIInsightsCard from "@/components/ai/ai-insights-card";
-import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
-import { istDate } from "@/lib/dept-costs/timeline";
-import { fyFor } from "@/lib/dept-costs/model";
+import { addUp, byMonth, kept, loadYear, planKept, share } from "@/lib/dashboard-year";
+import { ownVertical } from "@/lib/own-vertical";
+import { loadSalesData } from "@/lib/sales/policy-rollups";
+import { loadTasks } from "@/lib/tasks";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams?: { bu?: string; p?: string };
-}) {
-  await requireUser();
+export default async function DashboardPage() {
+  const user = await requireUser();
   const supabase = createClient();
+  const { data: member } = (await supabase.from("org_members").select("org_id, role, full_name, organizations(name)").eq("user_id", user.id).limit(1).single()) as { data: any };
+  if (!member) return null;
+  const orgId = member.org_id as string, role = member.role as string;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // A Business Head sees their own vertical and nothing else.
+  const own = role === "bh" ? await ownVertical(supabase, orgId, user.id) : null;
+  if (role === "bh" && !own) return <NoVertical />;
 
-  const { data: membership } = (await supabase
-    .from("org_members")
-    .select("org_id, role, full_name, organizations(name)")
-    .eq("user_id", user?.id ?? "")
-    .limit(1)
-    .single()) as { data: any };
+  const [{ data: verticals }, { data: companies }, year, book, tasks] = await Promise.all([
+    supabase.from("business_units").select("id, code, name, company_id").eq("org_id", orgId).eq("is_active", true).order("code"),
+    supabase.from("companies").select("id, name, short_code").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
+    loadYear(supabase, orgId, own?.id),
+    loadBook(supabase, orgId, own?.id),
+    loadTasks(supabase, { orgId, role, userId: user.id }),
+  ]);
+  const list = ((verticals as any[]) ?? []).filter((v) => !own || v.id === own.id);
+  const person = member.full_name || (user.user_metadata?.full_name as string | undefined) || user.email?.split("@")[0] || "there";
 
-  if (!membership) return null;
-  const orgId = membership.org_id;
-  const role = membership.role as string;
-  const org = membership.organizations as { name: string };
-
-  const { data: verticalsList } = await supabase
-    .from("business_units")
-    .select("id, code, name, company_id")
-    .eq("org_id", orgId)
-    .eq("is_active", true)
-    .order("code");
-
-  const { data: companiesList } = await supabase
-    .from("companies")
-    .select("id, name, short_code, is_active, sort_order")
-    .eq("org_id", orgId)
-    .eq("is_active", true)
-    .order("sort_order");
-
-  const displayName =
-    (membership.full_name as string | null) ||
-    (user?.user_metadata?.full_name as string | undefined) ||
-    user?.email?.split("@")[0] ||
-    "Team";
-
-  // Current period
-  const today = istDate();
-  const { data: periodToday } = await supabase
-    .from("fiscal_periods")
-    .select("id, period_label, start_date")
-    .eq("org_id", orgId)
-    .lte("start_date", today)
-    .gte("end_date", today)
-    .maybeSingle();
-
-  // Role-based scope: a Business Head sees only their own vertical (locked).
-  // Admins (owner/cfo/ceo) can drill into any vertical via the ?bu= View dropdown.
-  let scopeBU: { id: string; name: string } | null = null;
-  let bhLocked = false;
-  if (role === "bh" && user) {
-    scopeBU = await ownVertical(supabase, orgId, user.id);
-    if (!scopeBU) return <NoVertical />;
-    bhLocked = true;
-  } else if (searchParams?.bu) {
-    const sel = ((verticalsList as any[]) ?? []).find((v) => v.id === searchParams.bu);
-    if (sel) scopeBU = { id: sel.id, name: sel.name };
-  }
-
-  let kpis: any = null;
-  if (periodToday) {
-    if (scopeBU) {
-      const { data } = await supabase.rpc("fn_bu_kpis", {
-        p_org_id: orgId,
-        p_period_id: periodToday.id,
-        p_bu: scopeBU.id,
-      });
-      kpis = data?.[0] ?? null;
-    } else {
-      const { data } = await supabase.rpc("fn_dashboard_kpis", {
-        p_org_id: orgId,
-        p_period_id: periodToday.id,
-      });
-      kpis = data?.[0] ?? null;
-    }
-  }
-
-  // Monthly trend (scoped to the BH's vertical when applicable)
-  const { data: monthlyRaw } = scopeBU
-    ? await supabase.rpc("fn_bu_monthly", { p_org_id: orgId, p_bu: scopeBU.id })
-    : await supabase.rpc("fn_monthly_pl", { p_org_id: orgId });
-  const monthly = (monthlyRaw ?? []).map((r: any) => ({
-    period_label: r.period_label,
-    start_date: (r.start_date as string) ?? null,
-    revenue: Number(r.revenue),
-    expense: Number(r.expense),
-    net_income: Number(r.net_income),
-  }));
-
-  // Per-vertical scorecard (actual vs AOP) — powers admin Top/Bottom-5 + BH popup
-  let scorecard: ScoreRow[] = [];
-  if (periodToday) {
-    const { data } = await supabase.rpc("fn_vertical_scorecard", {
-      p_org_id: orgId,
-      p_period_id: periodToday.id,
-    });
-    scorecard = (data as ScoreRow[]) ?? [];
-  }
-  const isCompanyView = ["owner", "cfo", "ceo"].includes(role) && !scopeBU;
-  const best = scorecard[0];
-  const last = scorecard.length > 1 ? scorecard[scorecard.length - 1] : undefined;
-  const bhRow = scopeBU ? scorecard.find((r) => r.bu_id === scopeBU!.id) ?? null : null;
-
-  // Product mix — brokerage by line of business (current FY, scoped to BH's vertical)
-  let prodQ = supabase
-    .from("policies")
-    .select("brokerage_amt, product_lines(code, name)")
-    .eq("org_id", orgId)
-    .eq("fiscal_year", fyFor(0));
-  if (scopeBU) prodQ = prodQ.eq("business_unit_id", scopeBU.id);
-  const { data: prodRows } = await prodQ;
-  const prodMap = new Map<string, number>();
-  (prodRows ?? []).forEach((p: any) => {
-    const key = p.product_lines?.code ?? "—";
-    prodMap.set(key, (prodMap.get(key) ?? 0) + (Number(p.brokerage_amt) || 0));
-  });
-  const productMix = [...prodMap.entries()].map(([label, value]) => ({ label, value }));
-
-  // One period drives every headline figure: this month, or the year to date.
-  const ytd = searchParams?.p === "ytd";
-  const upTo = monthly.findIndex((m: any) => m.period_label === periodToday?.period_label);
-  const ytdMonths = upTo >= 0 ? monthly.slice(0, upTo + 1) : monthly;
-  const sum = (k: "revenue" | "expense" | "net_income") => ytdMonths.reduce((t: number, m: any) => t + m[k], 0);
-  const revenue = ytd ? sum("revenue") : Number(kpis?.revenue ?? 0);
-  const expense = ytd ? sum("expense") : Number(kpis?.expense ?? 0);
-  const netIncome = ytd ? sum("net_income") : Number(kpis?.net_income ?? 0);
-  const margin = revenue > 0 ? (netIncome / revenue) * 100 : 0;
-  const expenseRatio = revenue > 0 ? (expense / revenue) * 100 : 0;
-  // Estimated PAT (assume 25% effective tax)
-  const patEst = netIncome > 0 ? netIncome * 0.75 : netIncome;
-  const monthLabel = periodToday?.period_label ?? "—";
-  const periodLabel = ytd && ytdMonths.length > 1 ? `YTD ${ytdMonths[0].period_label.split(" ")[0]}–${monthLabel}` : monthLabel;
-
-  // Revenue by state for the mini spark-map (company view only)
-  let stateValues: Record<string, number> = {};
-  if (!scopeBU) {
-    try {
-      const sd = await loadSalesData(supabase, orgId);
-      const st = rollup(sd.rows, (r) => r.state, (s) => s);
-      stateValues = Object.fromEntries(st.map((s) => [s.key, s.revenue]));
-    } catch {
-      /* policy book not available */
-    }
-  }
-
-  const hasMap = Object.keys(stateValues).length > 0;
-
-  // Aria highlights — grounded "what changed & why"
-  const insights: Insight[] = [];
-  if (!scopeBU || bhLocked) {
-    for (const t of await loadTasks(supabase, { orgId, role, userId: user!.id }))
-      insights.push({ tone: t.urgent ? "warn" : "info", icon: t.urgent ? "⏰" : "📥", text: t.title, href: t.href });
-  }
-  if (revenue > 0) {
-    if (isCompanyView && best) {
-      insights.push({ tone: "good", icon: "🚀", text: `${best.bu_name} leads at ${Number(best.rev_attainment_pct).toFixed(0)}% of AOP in ${monthLabel}`, href: "/vertical" });
-    }
-    if (isCompanyView && last) {
-      insights.push({ tone: "warn", icon: "⚠️", text: `${last.bu_name} behind at ${Number(last.rev_attainment_pct).toFixed(0)}% of AOP in ${monthLabel}`, href: "/vertical" });
-    }
-    insights.push({ tone: expenseRatio > 65 ? "warn" : "good", icon: "💸", text: `Expense ratio ${expenseRatio.toFixed(0)}% (target < 65%)`, href: "/cost-control" });
-    if (kpis?.je_count_draft > 0) insights.push({ tone: "warn", icon: "📝", text: `${kpis.je_count_draft} draft entries pending`, href: "/journal-entries" });
-  }
+  // What the Business Head is told on arrival: the months that have ended.
+  const done = year.months.filter((m) => m.state === "done").length, t = addUp(byMonth(year.units, year.months.length).slice(0, done));
+  const row = own && done && t.planRev > 0 ? { bu_id: own.id, actual_revenue: t.rev, aop_revenue: t.planRev, actual_expense: t.exp, aop_expense: t.planExp, actual_profit: kept(t), aop_profit: planKept(t), rev_attainment_pct: share(t.rev, t.planRev) } : null;
 
   return (
     <>
-      {bhLocked && bhRow && (
-        <BhTargetPopup row={bhRow} name={scopeBU!.name} period={periodToday?.period_label ?? "this period"} />
-      )}
-
-      {bhLocked && (
-        <div className="mb-4 rounded-xl border border-navy/15 bg-navy-50/50 px-4 py-2.5 flex items-center gap-2 text-[12.5px]">
-          <span className="text-[15px]">🎯</span>
-          <span className="text-ink-muted">
-            You&apos;re viewing <b className="text-navy">{scopeBU!.name}</b> — your vertical only. Company-wide
-            figures are visible to CFO / CEO / Admin.
-          </span>
-        </div>
-      )}
-
-      {!bhLocked && scopeBU && (
-        <div className="mb-4 rounded-xl border border-gold/30 bg-gold/10 px-4 py-2.5 flex items-center gap-2 text-[12.5px]">
-          <span className="text-[15px]">🔎</span>
-          <span className="text-ink-muted">
-            Drilled into <b className="text-navy">{scopeBU.name}</b>. Switch the <b>View</b> back to
-            “Company — Consolidated” for company-wide figures.
-          </span>
-        </div>
-      )}
-
-      <DashboardControls
-        period={ytd ? "ytd" : "ftm"}
-        monthLabel={monthLabel}
-        verticals={bhLocked ? ((verticalsList as any[]) ?? []).filter((v) => v.id === scopeBU!.id) : (verticalsList as any[]) ?? []}
-        companies={(companiesList as any[]) ?? []}
-        lockVertical={bhLocked}
-        selectedVertical={scopeBU?.id ?? ""}
-      />
-
-      <BentoHero
-        orgName={org.name}
-        periodLabel={periodLabel}
-        userName={displayName}
-        jeCount={kpis?.je_count_posted ?? 0}
-        revenueInr={revenue}
-        ebitdaInr={netIncome}
-        patInr={patEst}
-        marginPct={margin}
-        revenueSeries={ytdMonths.map((m: any) => m.revenue)}
-      />
-
-      <InsightStrip items={insights} />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
-        <Card className="lg:col-span-2">
-          <CardHeader title="Revenue & Expense Trend" />
-          <CardBody>
-            <MonthlyPLChart data={ytdMonths} />
-          </CardBody>
-        </Card>
-        <SegmentMix rows={productMix} title={scopeBU ? "My Product Mix" : "Product Mix"} />
-      </div>
-
-      <div className={`grid grid-cols-1 ${hasMap ? "lg:grid-cols-3" : ""} gap-4`}>
-        <div className={hasMap ? "lg:col-span-2" : ""}>
-          <AIInsightsCard
-            page="dashboard"
-            density="wide"
-            context={{
-              org: org.name,
-              period: periodLabel,
-              revenue_inr: revenue,
-              expense_inr: expense,
-              ebitda_inr: netIncome,
-              ebitda_margin_pct: margin,
-              expense_ratio_pct: expenseRatio,
-              pat_est_inr: patEst,
-              je_posted: kpis?.je_count_posted ?? 0,
-              je_draft: kpis?.je_count_draft ?? 0,
-              currency: "INR",
-              note: "Insurance broker MIS — compare to Indian insurance broking peers (25–32% EBITDA, 70% expense ratio, 22% salary-to-revenue).",
-            }}
-          />
-        </div>
-        {hasMap && (
-          <Card hover>
-            <CardHeader title="Sales by State" />
-            <CardBody>
-              <MiniIndiaSpark values={stateValues} />
-            </CardBody>
-          </Card>
-        )}
-      </div>
-
-      {isCompanyView && scorecard.length > 0 && (
-        <div className="mt-4">
-          <VerticalHeatmap rows={scorecard} />
-        </div>
-      )}
+      {row && <BhTargetPopup row={row} name={own!.name} period={done > 1 ? `${year.months[0].label.split(" ")[0]} to ${year.months[done - 1].label}` : year.months[0].label} />}
+      <Cockpit year={year} book={book} verticals={list} companies={(companies as any[]) ?? []} locked={!!own} person={person} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} />
     </>
   );
+}
+
+/** The policy book, added up by vertical, line of business and state. */
+async function loadBook(supabase: ReturnType<typeof createClient>, orgId: string, only?: string): Promise<Book> {
+  try {
+    const { rows, productLines } = await loadSalesData(supabase, orgId);
+    const name = new Map(productLines.map((p) => [p.id, p.name])), by = new Map<string, Book[number]>();
+    for (const r of rows) {
+      if (r.window !== "current" || !r.business_unit_id || (only && r.business_unit_id !== only)) continue;
+      const b = { unit: r.business_unit_id, product: name.get(r.product_line_id ?? "") ?? null, state: r.state, revenue: 0 }, k = `${b.unit}|${b.product}|${b.state}`;
+      if (!by.has(k)) by.set(k, b);
+      by.get(k)!.revenue += r.brokerage;
+    }
+    return [...by.values()].map((b) => ({ ...b, revenue: Math.round(b.revenue) }));
+  } catch {
+    return []; // the policy book is optional
+  }
 }

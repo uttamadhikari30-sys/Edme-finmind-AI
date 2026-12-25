@@ -17,11 +17,11 @@ export type AuditRow = {
 
 // Map an action prefix to a display group + colour.
 const GROUPS: Record<string, { label: string; color: string }> = {
-  user: { label: "Users", color: "#ED1B2F" },
-  aop: { label: "AOP", color: "#1C3687" },
-  client: { label: "Clients", color: "#00875a" },
-  dp: { label: "Debtors/Payables", color: "#D68910" },
-  other: { label: "Other", color: "#7888aa" },
+  user: { label: "Users", color: "var(--red)" },
+  aop: { label: "AOP", color: "var(--ink-text)" },
+  client: { label: "Clients", color: "var(--green)" },
+  dp: { label: "Debtors/Payables", color: "var(--gold)" },
+  other: { label: "Other", color: "var(--text-3)" },
 };
 const groupOf = (action: string) => action.split(".")[0] in GROUPS ? action.split(".")[0] : "other";
 
@@ -188,7 +188,7 @@ function Chip({ active, onClick, label, color }: { active: boolean; onClick: () 
       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
         active ? "text-white border-transparent" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy"
       }`}
-      style={active ? { background: color || "#1C3687" } : undefined}
+      style={active ? { background: `color-mix(in srgb, ${color || "var(--navy)"} 62%, black)` } : undefined}
     >
       {label}
     </button>

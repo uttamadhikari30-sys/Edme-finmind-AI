@@ -27,9 +27,9 @@ const L = (v: number | string) => <Money v={v} />;
 const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
 const SCENARIOS: { key: "cons" | "base" | "aggr"; label: string; mult: number; tone: string }[] = [
-  { key: "cons", label: "Conservative", mult: 0.92, tone: "#1C3687" },
-  { key: "base", label: "Base", mult: 1.0, tone: "#00875A" },
-  { key: "aggr", label: "Aggressive", mult: 1.12, tone: "#ED1B2F" },
+  { key: "cons", label: "Conservative", mult: 0.92, tone: "var(--ink-text)" },
+  { key: "base", label: "Base", mult: 1.0, tone: "var(--green)" },
+  { key: "aggr", label: "Aggressive", mult: 1.12, tone: "var(--red)" },
 ];
 
 function compute(rows: PresRow[], mult: number, brokUplift: number, costAdj: number) {
@@ -83,7 +83,7 @@ export default function AopPresentationClient({
           <div className="text-[11px] uppercase tracking-[2px] font-bold text-ink-subtle">{org} · Board Presentation</div>
           <h1 className="text-[24px] font-serif font-extrabold text-navy leading-tight">Annual Operating Plan · {planFy}</h1>
         </div>
-        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${status === "approved" ? "bg-edgreen/15 text-edgreen" : status === "frozen" ? "bg-navy/10 text-navy" : "bg-gold/15 text-[#b45309]"}`}>
+        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${status === "approved" ? "bg-edgreen/15 text-edgreen" : status === "frozen" ? "bg-navy/10 text-navy" : "bg-gold/15 text-gold"}`}>
           {status}
         </span>
         <div className="ml-auto flex items-center gap-2">
@@ -105,7 +105,7 @@ export default function AopPresentationClient({
       </div>
 
       {/* ── Hero KPI band ── */}
-      <div className="rounded-2xl p-5 sm:p-6 relative overflow-hidden" style={{ background: "linear-gradient(135deg,#0B1220 0%,#1C3687 55%,#13324f 100%)" }}>
+      <div className="rounded-2xl p-5 sm:p-6 relative overflow-hidden" style={{ background: "var(--hero-grad)" }}>
         <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, #fff 1px, transparent 1px)", backgroundSize: "22px 22px" }} />
         <div className="relative grid grid-cols-2 lg:grid-cols-4 gap-4">
           <HeroKpi label="Committed Brokerage" value={Cr(live.brokerage)} delta={live.brokerage - plan.brokerage} accent="#34d399" />
@@ -131,8 +131,8 @@ export default function AopPresentationClient({
               </button>
             ))}
           </div>
-          <Slider label="Brokerage uplift" value={brokUplift} min={-20} max={30} onChange={setBrokUplift} suffix="%" tone="#00875A" />
-          <Slider label="Cost efficiency" value={costAdj} min={-20} max={20} onChange={setCostAdj} suffix="%" tone="#ED1B2F" invertGood />
+          <Slider label="Brokerage uplift" value={brokUplift} min={-20} max={30} onChange={setBrokUplift} suffix="%" tone="var(--green)" />
+          <Slider label="Cost efficiency" value={costAdj} min={-20} max={20} onChange={setCostAdj} suffix="%" tone="var(--red)" invertGood />
           <p className="text-[11px] text-ink-subtle mt-3 leading-snug">
             Uplift scales committed brokerage; cost efficiency scales total cost (negative = savings). Changes apply to every vertical and chart instantly.
           </p>
@@ -146,7 +146,7 @@ export default function AopPresentationClient({
               const on = s.key === scenario;
               return (
                 <div key={s.key} className={`rounded-xl border p-3 transition ${on ? "border-2 shadow-soft" : "border-[var(--border)]"}`}
-                  style={on ? { borderColor: s.tone, background: `${s.tone}0a` } : undefined}>
+                  style={on ? { borderColor: s.tone, background: `color-mix(in srgb, ${s.tone} 4%, transparent)` } : undefined}>
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.tone }} />
                     <span className="text-[11px] font-bold text-ink">{s.label}</span>
@@ -254,7 +254,7 @@ function Slider({ label, value, min, max, onChange, suffix, tone, invertGood }: 
     <div className="mb-3">
       <div className="flex items-baseline justify-between mb-1">
         <span className="text-[11px] font-semibold text-ink-muted">{label}</span>
-        <span className="font-mono text-[13px] font-extrabold tabular-nums" style={{ color: value === 0 ? "#64748b" : good ? "#00875A" : "#ED1B2F" }}>
+        <span className="font-mono text-[13px] font-extrabold tabular-nums" style={{ color: value === 0 ? "var(--text-3)" : good ? "var(--green)" : "var(--red)" }}>
           {value > 0 ? "+" : ""}{value}{suffix}
         </span>
       </div>
@@ -272,13 +272,13 @@ function Waterfall({ brokerage, ownCost, midOffice, support, profit }: { brokera
   const cm1 = brokerage - ownCost;
   const cm2 = cm1 - midOffice;
   const bars = [
-    { label: "Committed Brokerage", value: brokerage, color: "#1C3687", from: 0, to: brokerage },
-    { label: "less: BH / own cost", value: -ownCost, color: "#ED1B2F", from: cm1, to: brokerage },
+    { label: "Committed Brokerage", value: brokerage, color: "var(--ink-text)", from: 0, to: brokerage },
+    { label: "less: BH / own cost", value: -ownCost, color: "var(--red)", from: cm1, to: brokerage },
     { label: "CM1 (Contribution Margin)", value: cm1, color: "#0E7490", from: 0, to: cm1, subtotal: true },
-    { label: "less: Mid Office Cost", value: -midOffice, color: "#D68910", from: cm2, to: cm1 },
+    { label: "less: Mid Office Cost", value: -midOffice, color: "var(--gold)", from: cm2, to: cm1 },
     { label: "CM2 (Contribution Margin)", value: cm2, color: "#0E7490", from: 0, to: cm2, subtotal: true },
-    { label: "less: Support Expenses", value: -support, color: "#7C3AED", from: cm2 - support, to: cm2 },
-    { label: "Operating Profit", value: profit, color: "#00875A", from: 0, to: profit, subtotal: true },
+    { label: "less: Support Expenses", value: -support, color: "var(--purple)", from: cm2 - support, to: cm2 },
+    { label: "Operating Profit", value: profit, color: "var(--green)", from: 0, to: profit, subtotal: true },
   ];
   return (
     <div className="space-y-2.5">

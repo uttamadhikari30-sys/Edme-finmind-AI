@@ -30,7 +30,7 @@ export default function TaskBell({ tasks }: { tasks: Task[] }) {
       >
         <Bell className="h-[17px] w-[17px]" aria-hidden />
         {tasks.length > 0 && (
-          <span className={cn("absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full px-1 text-center text-[11px] font-bold leading-[18px]", tasks.some((t) => t.urgent) ? "bg-[#ED1B2F] text-white" : "bg-[#FFD580] text-[#1b2a4a]")}>{tasks.length}</span>
+          <span className={cn("absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full px-1 text-center text-[11px] font-bold leading-[18px]", tasks.some((t) => t.urgent) ? "bg-edred text-white" : "bg-[#FFD580] text-[#1b2a4a]")}>{tasks.length}</span>
         )}
       </button>
       {open && (

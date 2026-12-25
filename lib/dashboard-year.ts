@@ -1,0 +1,93 @@
+/** This year month by month, for the dashboard: revenue and cost against the AOP,
+ *  for each vertical. Loaded once; the page adds it up for whatever is chosen. The
+ *  AOP and the "year to date" follow lib/performance.ts, so every page agrees. */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAll } from "@/lib/supabase/fetch-all";
+import { yearToDate } from "@/lib/periods";
+import { fyFor } from "@/lib/dept-costs/model";
+
+export type YearMonth = { label: string; state: "done" | "running" | "ahead" };
+/** Twelve amounts each, April first. id is null for amounts posted without a vertical. */
+export type UnitYear = { id: string | null; rev: number[]; exp: number[]; planRev: number[]; planExp: number[] };
+export type CostYear = { unit: string | null; name: string; v: number[] };
+export type Year = { fy: string; months: YearMonth[]; units: UnitYear[]; costs: CostYear[] };
+
+export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit?: string): Promise<Year> {
+  const fy = fyFor(0);
+  const [periodsQ, budgetQ] = await Promise.all([
+    supabase.from("fiscal_periods").select("id, period_label, start_date, end_date").eq("org_id", orgId),
+    supabase.from("budgets").select("id").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
+  ]);
+  if (periodsQ.error) throw periodsQ.error;
+  if (budgetQ.error) throw budgetQ.error;
+  const { year, endedIds, current } = yearToDate((periodsQ.data as any[]) ?? []);
+  const at = new Map(year.map((p, i) => [p.id, i])), budgetId = budgetQ.data?.[0]?.id as string | undefined;
+
+  const [ledger, plan] = await Promise.all([
+    year.length
+      ? fetchAll<any>((a, b) => {
+          const q = supabase
+            .from("journal_entry_lines")
+            .select("id, debit_amount, credit_amount, business_unit_id, chart_of_accounts!inner(account_name, account_type), journal_entries!inner(status, org_id, period_id)")
+            .eq("journal_entries.status", "posted").eq("journal_entries.org_id", orgId)
+            .in("journal_entries.period_id", year.map((p) => p.id));
+          return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
+        })
+      : [],
+    budgetId
+      ? fetchAll<any>((a, b) => {
+          const q = supabase.from("budget_lines").select("id, amount, business_unit_id, period_id, chart_of_accounts!inner(account_type)").eq("budget_id", budgetId);
+          return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
+        })
+      : [],
+  ]);
+
+  const none = () => year.map(() => 0);
+  const units = new Map<string | null, UnitYear>(), costs = new Map<string, CostYear>();
+  const unit = (id: string | null) => {
+    if (!units.has(id)) units.set(id, { id, rev: none(), exp: none(), planRev: none(), planExp: none() });
+    return units.get(id)!;
+  };
+  for (const r of ledger) {
+    const i = at.get(r.journal_entries.period_id), c = r.chart_of_accounts, net = (Number(r.credit_amount) || 0) - (Number(r.debit_amount) || 0);
+    if (i === undefined) continue;
+    if (c.account_type === "revenue") unit(r.business_unit_id).rev[i] += net;
+    else if (c.account_type === "expense") {
+      unit(r.business_unit_id).exp[i] -= net;
+      const k = `${r.business_unit_id}|${c.account_name}`;
+      if (!costs.has(k)) costs.set(k, { unit: r.business_unit_id, name: c.account_name, v: none() });
+      costs.get(k)!.v[i] -= net;
+    }
+  }
+  for (const r of plan) {
+    const i = at.get(r.period_id), t = r.chart_of_accounts.account_type;
+    if (i === undefined) continue;
+    if (t === "revenue") unit(r.business_unit_id).planRev[i] += Number(r.amount) || 0;
+    else if (t === "expense") unit(r.business_unit_id).planExp[i] += Number(r.amount) || 0;
+  }
+  return {
+    fy,
+    months: year.map((p) => ({ label: p.period_label, state: endedIds.has(p.id) ? "done" : p.id === current?.id ? "running" : "ahead" })),
+    units: [...units.values()], costs: [...costs.values()],
+  };
+}
+
+export type Totals = { rev: number; exp: number; planRev: number; planExp: number };
+export const kept = (t: Totals) => t.rev - t.exp;
+export const planKept = (t: Totals) => t.planRev - t.planExp;
+export const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
+
+/** The chosen verticals added together, month by month. */
+export function byMonth(units: UnitYear[], n: number): Totals[] {
+  return Array.from({ length: n }, (_, i) => units.reduce((t, u) => ({ rev: t.rev + u.rev[i], exp: t.exp + u.exp[i], planRev: t.planRev + u.planRev[i], planExp: t.planExp + u.planExp[i] }), { rev: 0, exp: 0, planRev: 0, planExp: 0 }));
+}
+export const addUp = (list: Totals[]): Totals => list.reduce((t, m) => ({ rev: t.rev + m.rev, exp: t.exp + m.exp, planRev: t.planRev + m.planRev, planExp: t.planExp + m.planExp }), { rev: 0, exp: 0, planRev: 0, planExp: 0 });
+
+/** Year end, if the months still to come achieve their AOP at the rate seen so far.
+ *  null until a month has ended, or when there is no AOP to go by. */
+export function outlook(months: Totals[], done: number): Totals | null {
+  const d = addUp(months.slice(0, done)), rest = addUp(months.slice(done));
+  if (!done || d.planRev <= 0) return null;
+  const all = addUp(months);
+  return { ...all, rev: d.rev + rest.planRev * (d.rev / d.planRev), exp: d.exp + rest.planExp * (d.planExp > 0 ? d.exp / d.planExp : 1) };
+}

@@ -21,17 +21,17 @@ type Drivers = { rev: number; irdai: number; cost: number; overhead: number };
 const ZERO: Drivers = { rev: 0, irdai: 0, cost: 0, overhead: 0 };
 
 const PRESETS: { key: string; label: string; d: Drivers; c: string }[] = [
-  { key: "cons", label: "Conservative", d: { rev: -8, irdai: -2, cost: 2, overhead: 2 }, c: "#1C3687" },
-  { key: "base", label: "Base plan", d: ZERO, c: "#64748b" },
-  { key: "mod", label: "Moderate", d: { rev: 6, irdai: 0, cost: 4, overhead: 3 }, c: "#00875a" },
-  { key: "aggr", label: "Aggressive", d: { rev: 15, irdai: 1, cost: 8, overhead: 6 }, c: "#ED1B2F" },
+  { key: "cons", label: "Conservative", d: { rev: -8, irdai: -2, cost: 2, overhead: 2 }, c: "var(--ink-text)" },
+  { key: "base", label: "Base plan", d: ZERO, c: "var(--text-3)" },
+  { key: "mod", label: "Moderate", d: { rev: 6, irdai: 0, cost: 4, overhead: 3 }, c: "var(--green)" },
+  { key: "aggr", label: "Aggressive", d: { rev: 15, irdai: 1, cost: 8, overhead: 6 }, c: "var(--red)" },
 ];
 
 // Growth of the committed plan vs the prior-year actual → the owner's natural stance.
 function growthStance(growthPct: number): { key: string; label: string; c: string } {
-  if (growthPct < 5) return { key: "cons", label: "Conservative", c: "#1C3687" };
-  if (growthPct <= 18) return { key: "mod", label: "Moderate", c: "#00875a" };
-  return { key: "aggr", label: "Aggressive", c: "#ED1B2F" };
+  if (growthPct < 5) return { key: "cons", label: "Conservative", c: "var(--ink-text)" };
+  if (growthPct <= 18) return { key: "mod", label: "Moderate", c: "var(--green)" };
+  return { key: "aggr", label: "Aggressive", c: "var(--red)" };
 }
 
 function scenarioRow(r: PlaybookRow, d: Drivers) {
@@ -139,13 +139,13 @@ export default function AopPlaybookClient({
         <CardHeader title="Drivers" tag={{ label: "change one — see it everywhere", tone: "purple" }} />
         <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
           <Slider label="Revenue (committed brokerage)" value={d.rev} min={-25} max={25}
-            onChange={(v) => setD((s) => ({ ...s, rev: v }))} tone="#00875a" />
+            onChange={(v) => setD((s) => ({ ...s, rev: v }))} tone="var(--green)" />
           <Slider label="IRDAI consultation-paper %" value={d.irdai} min={-10} max={10} step={0.5}
-            onChange={(v) => setD((s) => ({ ...s, irdai: v }))} tone="#7c3aed" />
+            onChange={(v) => setD((s) => ({ ...s, irdai: v }))} tone="var(--purple)" />
           <Slider label="BH cost (hiring + direct)" value={d.cost} min={-25} max={25}
-            onChange={(v) => setD((s) => ({ ...s, cost: v }))} tone="#ED1B2F" />
+            onChange={(v) => setD((s) => ({ ...s, cost: v }))} tone="var(--red)" />
           <Slider label="Mid & support overhead" value={d.overhead} min={-25} max={25}
-            onChange={(v) => setD((s) => ({ ...s, overhead: v }))} tone="#e07b1a" />
+            onChange={(v) => setD((s) => ({ ...s, overhead: v }))} tone="var(--orange)" />
         </CardBody>
       </Card>
 
@@ -364,7 +364,7 @@ function Slider({
     <div>
       <div className="flex items-center justify-between mb-1.5">
         <span className="text-[12px] font-semibold text-ink">{label}</span>
-        <span className="font-mono text-[14px] font-bold" style={{ color: value === 0 ? "#64748b" : tone }}>{signed(value)}</span>
+        <span className="font-mono text-[14px] font-bold" style={{ color: value === 0 ? "var(--text-3)" : tone }}>{signed(value)}</span>
       </div>
       <input
         type="range"

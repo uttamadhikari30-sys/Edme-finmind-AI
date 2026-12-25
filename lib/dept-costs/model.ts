@@ -46,6 +46,8 @@ export const ALLOCATED_LABEL: Record<Exclude<Allocation, "vertical">, string> = 
 export type Line = {
   vendor_name: string; expense_head: string; amount_inr: number;
   allocation: Allocation; business_unit_id: string | null; remarks: string | null;
+  /** On next year's AOP: the current-year line it was carried forward from. */
+  source_key?: string | null;
 };
 export type StoredLine = Line & { department: DeptId; fiscal_year: string };
 export type Vertical = { id: string; name: string };
@@ -102,6 +104,34 @@ export function actualYears(today: string): { fy: string; open: number; over: nu
 
 const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 export const lineKey = (l: Pick<Line, "vendor_name" | "expense_head">) => `${key(l.vendor_name)}|${key(l.expense_head)}`;
+
+type Named = Pick<Line, "vendor_name" | "expense_head" | "allocation" | "business_unit_id">;
+/** Each line with a key of its own; a vendor listed twice gets #1 and #2. */
+export function keyed<T extends Named>(lines: T[]): (T & { key: string })[] {
+  const seen = new Map<string, number>();
+  return lines.map((l) => {
+    const k = `${lineKey(l)}|${l.allocation}|${l.business_unit_id ?? ""}`.slice(0, 590), n = (seen.get(k) ?? 0) + 1;
+    seen.set(k, n);
+    return { ...l, key: `${k}#${n}` };
+  });
+}
+
+/** Next year's AOP, line by line on this year's. `carried` marks a line nobody has
+ *  filled in yet: it is shown to be filled, and never stored or counted. */
+export type Carried = Omit<Line, "amount_inr"> & { amount_inr: number | null; was: number | null; carried: boolean };
+export function carryForward(previous: Line[], saved: Line[], fill: boolean): Carried[] {
+  const prev = keyed(previous), byKey = new Map(prev.map((l) => [l.key, l])), taken = new Map<string, Carried[]>(), added: Carried[] = [], all: Carried[] = [];
+  for (const { key: own, ...l } of keyed(saved)) {
+    // Lines saved before the source was recorded are matched by name.
+    const src = l.source_key && byKey.has(l.source_key) ? l.source_key : !l.source_key && byKey.has(own) ? own : null;
+    // Only the first line from a source is compared with it, so nothing is counted twice.
+    const row: Carried = { ...l, source_key: src ?? l.source_key ?? null, was: src && !taken.has(src) ? byKey.get(src)!.amount_inr : null, carried: false };
+    all.push(row);
+    if (src) taken.set(src, [...(taken.get(src) ?? []), row]); else added.push(row);
+  }
+  if (!fill) return all;
+  return [...prev.flatMap(({ key: k, amount_inr, source_key: _s, ...l }) => taken.get(k) ?? [{ ...l, source_key: k, amount_inr: null, was: amount_inr, carried: true }]), ...added];
+}
 
 /** Lines of several sheets as one row per vendor, with an amount for each of `months`
  *  (null = nothing entered). A vendor listed twice in a month stays as two rows. */

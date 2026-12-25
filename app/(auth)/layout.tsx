@@ -20,7 +20,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         {/* Left brand side */}
         <div
           className="lg:w-[46%] relative text-white px-9 py-9 lg:py-10 flex flex-col justify-center overflow-hidden"
-          style={{ background: "linear-gradient(150deg,#050d24 0%,#0b1a45 55%,#1C3687 100%)" }}
+          style={{ background: "var(--hero-grad)" }}
         >
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
           <div className="relative z-10">
@@ -36,9 +36,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
                 Enterprise Finance Intelligence
               </div>
               <div className="mt-4 font-serif text-[40px] font-bold leading-[0.95] tracking-tight">
-                FINMIND <span style={{ color: "#ED1B2F" }}>AI</span>
+                FINMIND <span style={{ color: "var(--gain)" }}>AI</span>
               </div>
-              <div className="mt-2.5 h-[3px] w-20 rounded-full" style={{ background: "linear-gradient(90deg,#ED1B2F,#C8952A)" }} />
+              <div className="mt-2.5 h-[3px] w-20 rounded-full" style={{ background: "var(--gain)" }} />
               <p className="mt-3 text-[12.5px] text-white/70 leading-relaxed">
                 Edme&apos;s monthly MIS and annual AOP in one platform — live P&amp;L, variance,
                 forecasting and board-ready plans.

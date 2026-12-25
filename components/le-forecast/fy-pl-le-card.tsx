@@ -30,7 +30,7 @@ export default function FYPLLeCard({ lines, fyLabel }: { lines: Line[]; fyLabel:
             <tr>
               <th>Line Item</th>
               <th className="r">H1 Act</th>
-              <th className="r" style={{ color: "#00a878" }}>H2 LE</th>
+              <th className="r" style={{ color: "var(--green)" }}>H2 LE</th>
               <th className="r">FY LE</th>
               <th className="r">AOP</th>
               <th className="r">Gap</th>
@@ -58,7 +58,7 @@ export default function FYPLLeCard({ lines, fyLabel }: { lines: Line[]; fyLabel:
                   <td className={`r font-mono ${l.isTotal ? "font-bold text-navy" : ""}`}>
                     {formatCurrencyLakhs(l.h1Act, currency)}
                   </td>
-                  <td className={`r font-mono ${l.isTotal ? "font-bold" : ""}`} style={{ color: "#00a878" }}>
+                  <td className={`r font-mono ${l.isTotal ? "font-bold" : ""}`} style={{ color: "var(--green)" }}>
                     {formatCurrencyLakhs(l.h2LE, currency)}
                   </td>
                   <td className={`r font-mono ${l.isTotal ? "font-bold text-navy" : "text-navy"}`}>

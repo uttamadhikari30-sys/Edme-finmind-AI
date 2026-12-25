@@ -8,6 +8,8 @@ import { ALLOCATED_LABEL, canEnter, canRevise, deptLabel, EXPENSE_HEADS, headOf,
 import { Notice, when } from "@/components/dept-costs/dept-costs-client";
 import { Btn, ChargeTo, Stat, field, grouped, rs, typed } from "@/components/dept-costs/cost-sheet";
 import { useUnsaved } from "@/lib/ui/unsaved";
+import UploadSheet from "@/components/dept-costs/upload-sheet";
+import type { FileRow } from "@/lib/dept-costs/read-sheet";
 
 /** `plan` marks a vendor brought in from the AOP; it is not stored until it has a cost. */
 type Row = Omit<GridRow, "amounts"> & { cells: string[]; plan: boolean; id: number };
@@ -60,6 +62,7 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
   const [ask, setAsk] = useState<Action | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const [note, setNote] = useState("");
+  const [read, setRead] = useState<string | null>(null);
   const setDirty = (d: boolean) => { setDirtyState(d); onDirty(d); };
   useUnsaved(dirty);
 
@@ -90,6 +93,24 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
       const src = block[i - at];
       return src ? { ...r, cells: r.cells.map((c, j) => { const v = src[j + 1 - m]; return v === undefined || !editable(j + 1) ? c : typed(v) ?? c; }) } : r;
     }));
+  }
+
+  /** The file's figures go into months still open; a blank cell changes nothing. */
+  function fromFile(list: FileRow[], note: string) {
+    const used = new Set<number>();
+    change((x) => {
+      const out = [...x];
+      for (const { amounts, source_key: _s, ...l } of list) {
+        const cells = amounts.map((a, i) => (a === null || !editable(i + 1) ? null : String(a)));
+        const at = out.findIndex((r) => !used.has(r.id) && rowKey(r) === rowKey(l));
+        const base: Row = at >= 0 ? out[at] : { department, ...l, cells: months.map(() => ""), plan: true, id: ++seq };
+        const row = { ...base, cells: base.cells.map((c, i) => cells[i] ?? c) };
+        used.add(row.id);
+        if (at >= 0) out[at] = row; else if (cells.some((c) => c !== null)) out.push(row);
+      }
+      return out;
+    });
+    setTried(false); setErr(null); setRead(note);
   }
 
   function problem(r: Row): string | null {
@@ -179,7 +200,7 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
         <div className="flex items-start gap-x-8 gap-y-4 flex-wrap">
           <div className="min-w-[180px]">
             <h3 className="font-serif text-[18px] font-bold text-navy">{deptLabel(department)} · {fy} Actual</h3>
-            <p className="mt-1 text-[12.5px] text-ink-subtle">{months.filter((m) => status(m) === "approved").length} of {over} finished months approved</p>
+            <p className="mt-1 text-[12.5px] text-ink-subtle">{months.filter((m) => status(m) === "approved").length} of {over} finished months final{sheets.some((x) => x.loaded && x.status === "approved") && ". Loaded from Excel; to correct it, load the file again from All departments"}</p>
             {due}
           </div>
           <Stat label={`Actual, ${monthsLabel(fy, months.slice(0, lastWith))}`} value={rs(t.total)} strong />
@@ -226,7 +247,8 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
         {canEdit && (
           <div className="flex items-center gap-2 flex-wrap px-5 py-3.5 border-b border-[var(--border)]">
             <Btn onClick={() => change((x) => [...x, { department, vendor_name: "", expense_head: "", allocation: "common", business_unit_id: null, remarks: null, cells: months.map(() => ""), plan: false, id: ++seq }])}>+ Add vendor</Btn>
-            <span className="text-[12px] text-ink-subtle">You can paste a block of numbers from Excel.</span>
+            {!revising && <UploadSheet department={department} sheet="actual" fy={fy} onRows={fromFile} onError={setErr} />}
+            <span className="text-[12px] text-ink-subtle">{read && dirty ? read : "You can also paste a block of numbers from Excel."}</span>
             <div className="flex-1" />
             {dirty && <span className="text-[12.5px] text-gold font-semibold">Not saved</span>}
             {revising && <Btn busy={busy} onClick={() => { setRows(start()); setDirty(false); setTried(false); setErr(null); setRevising(false); }}>Cancel</Btn>}

@@ -41,7 +41,7 @@ const L = (v: number | string) => <Money v={v} />;
 const STATUS_PILL: Record<ApprovalStatus, { label: string; cls: string }> = {
   not_submitted: { label: "Not submitted", cls: "bg-ink-subtle/10 text-ink-subtle" },
   draft: { label: "Draft", cls: "bg-ink-subtle/10 text-ink-subtle" },
-  submitted: { label: "Submitted", cls: "bg-gold/15 text-[#b45309]" },
+  submitted: { label: "Submitted", cls: "bg-gold/15 text-gold" },
   finance_updated: { label: "With CEO/CFO", cls: "bg-navy/10 text-navy" },
   approved: { label: "Approved", cls: "bg-edgreen/15 text-edgreen" },
   changes_requested: { label: "Changes requested", cls: "bg-edred/10 text-edred" },
@@ -140,12 +140,12 @@ export default function AopApprovalsClient({
   const pendingCount = rows.filter((r) => ["not_submitted", "draft", "changes_requested"].includes(r.status)).length;
 
   const overdue = !!cycle && cycle.daysLeft < 0;
-  const cycleTone = !cycle ? "#64748b" : overdue ? "#ED1B2F" : cycle.daysLeft <= 3 ? "#b45309" : "#00875a";
+  const cycleTone = !cycle ? "var(--text-3)" : overdue ? "var(--red)" : cycle.daysLeft <= 3 ? "var(--gold)" : "var(--green)";
 
   return (
     <div className="space-y-4">
       {/* Submission cycle / reminder control */}
-      <div className="rounded-2xl border p-4 flex items-center gap-3 flex-wrap" style={{ background: `${cycleTone}0f`, borderColor: `${cycleTone}33` }}>
+      <div className="rounded-2xl border p-4 flex items-center gap-3 flex-wrap" style={{ background: `color-mix(in srgb, ${cycleTone} 6%, transparent)`, borderColor: `color-mix(in srgb, ${cycleTone} 20%, transparent)` }}>
         <span className="text-[22px]">⏱️</span>
         <div className="flex-1 min-w-[220px]">
           {cycle ? (

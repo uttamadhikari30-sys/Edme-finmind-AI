@@ -5,18 +5,18 @@ import { useSyncExternalStore } from "react";
 /** Light, dark or system mode, and the accent colour. The inline script in
  *  app/layout.tsx applies the saved choice before the first paint. */
 export const THEMES = [
-  { id: "original", label: "Edme", swatch: "#1C3687" },
-  { id: "emerald", label: "Emerald", swatch: "#047857" },
-  { id: "purple", label: "Royal Purple", swatch: "#6d28d9" },
-  { id: "slate", label: "Slate", swatch: "#334155" },
-  { id: "teal", label: "Ocean Teal", swatch: "#0f766e" },
-  { id: "crimson", label: "Crimson", swatch: "#9f1239" },
+  { id: "peacock", label: "Peacock", swatch: "#045662" },
+  { id: "indigo", label: "Edme indigo", swatch: "#2a419c" },
+  { id: "lavender", label: "Lavender", swatch: "#583687" },
+  { id: "magenta", label: "Magenta", swatch: "#831954" },
+  { id: "cocoa", label: "Cocoa", swatch: "#6c3e25" },
+  { id: "stone", label: "Stone", swatch: "#4d4e31" },
 ] as const;
 
 export type Mode = "light" | "dark" | "system";
 type Look = { theme: string; mode: Mode };
 
-const START: Look = { theme: "original", mode: "dark" };
+const START: Look = { theme: "peacock", mode: "dark" };
 let look = START;
 let loaded = false;
 const listeners = new Set<() => void>();
@@ -25,7 +25,7 @@ export const isDark = (l: Look) => l.mode === "dark" || (l.mode === "system" && 
 
 function apply() {
   const el = document.documentElement;
-  if (look.theme === "original") el.removeAttribute("data-theme");
+  if (look.theme === "peacock") el.removeAttribute("data-theme");
   else el.setAttribute("data-theme", look.theme);
   if (isDark(look)) el.setAttribute("data-mode", "dark");
   else el.removeAttribute("data-mode");
@@ -35,7 +35,7 @@ function subscribe(cb: () => void) {
   if (!loaded) {
     loaded = true;
     try {
-      look = { theme: localStorage.getItem("fm-theme") || START.theme, mode: (localStorage.getItem("fm-mode") as Mode) || START.mode };
+      look = { theme: localStorage.getItem("fm-ink") || START.theme, mode: (localStorage.getItem("fm-mode") as Mode) || START.mode };
     } catch {}
     apply();
     osDark().addEventListener("change", () => { if (look.mode === "system") { look = { ...look }; apply(); listeners.forEach((f) => f()); } });
@@ -47,7 +47,7 @@ function subscribe(cb: () => void) {
 export function setAppearance(next: Partial<Look>) {
   look = { ...look, ...next };
   try {
-    localStorage.setItem("fm-theme", look.theme);
+    localStorage.setItem("fm-ink", look.theme);
     localStorage.setItem("fm-mode", look.mode);
   } catch {}
   apply();

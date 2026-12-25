@@ -93,7 +93,7 @@ function Lever({ label, unit, max, step, value, effect, onChange }: { label: str
   return (
     <label className="block mb-3">
       <span className="flex justify-between text-[12.5px]"><span className="font-semibold text-ink">{label} <span className="font-mono text-ink-muted">+{value}{unit}</span></span><span className="font-mono text-edgreen">{effect}</span></span>
-      <input type="range" min={0} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full mt-1.5 accent-[#00a878]" />
+      <input type="range" min={0} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full mt-1.5 accent-edgreen" />
     </label>
   );
 }

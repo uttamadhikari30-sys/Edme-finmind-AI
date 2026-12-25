@@ -297,8 +297,8 @@ export default function AcceptInviteClient() {
           <button
             type="submit"
             disabled={loading || !token}
-            className="w-full rounded-lg text-white font-semibold text-sm py-3 transition disabled:opacity-60 hover:brightness-110 shadow-[0_8px_24px_rgba(237,27,47,0.35)]"
-            style={{ background: "linear-gradient(135deg,#ED1B2F 0%,#b8101f 100%)" }}
+            className="w-full rounded-lg text-white font-semibold text-sm py-3 transition disabled:opacity-60 hover:brightness-110 shadow-[0_8px_24px_rgb(var(--red-rgb) / 0.35)]"
+            style={{ background: "var(--navy)" }}
           >
             {loading ? "Setting up…" : "Set password & enter FINMIND AI →"}
           </button>

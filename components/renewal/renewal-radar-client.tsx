@@ -31,7 +31,7 @@ function daysTo(dateStr: string | null): number {
 
 function riskTier(prob: number): { label: string; cls: string } {
   if (prob < 55) return { label: "High", cls: "bg-edred/15 text-edred border-edred/30" };
-  if (prob < 75) return { label: "Medium", cls: "bg-gold/15 text-[#9a6a0a] border-gold/40" };
+  if (prob < 75) return { label: "Medium", cls: "bg-gold/15 text-gold border-gold/40" };
   return { label: "Low", cls: "bg-edgreen/15 text-edgreen border-edgreen/30" };
 }
 
@@ -230,7 +230,7 @@ export default function RenewalRadarClient({ policies, isBH }: { policies: Polic
 
 function Kpi({ label, value, sub, tone }: { label: string; value: string; sub: string; tone: "navy" | "red" | "gold" | "green" }) {
   const bar = { navy: "bg-navy", red: "bg-edred", gold: "bg-gold", green: "bg-edgreen" }[tone];
-  const txt = { navy: "text-navy", red: "text-edred", gold: "text-[#9a6a0a]", green: "text-edgreen" }[tone];
+  const txt = { navy: "text-navy", red: "text-edred", gold: "text-gold", green: "text-edgreen" }[tone];
   return (
     <Card>
       <CardBody className="py-4">

@@ -136,7 +136,7 @@ export default function LoginPage() {
                 onClick={() => { setMode(m); setOtpSent(false); setOtpCode(""); setError(null); setInfo(null); }}
                 className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[11.5px] font-semibold transition ${
                   mode === m
-                    ? "bg-card text-navy shadow-[0_2px_8px_rgba(28,54,135,0.10)]"
+                    ? "bg-card text-navy shadow-[0_2px_8px_rgb(var(--navy-rgb) / 0.10)]"
                     : "text-ink-subtle hover:text-navy"
                 }`}
               >
@@ -226,8 +226,8 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="group relative w-full overflow-hidden rounded-xl text-white font-semibold text-[14px] py-3.5 transition-all disabled:opacity-60 hover:-translate-y-0.5 shadow-[0_12px_28px_-8px_rgba(237,27,47,0.55)]"
-            style={{ background: "linear-gradient(135deg,#ED1B2F 0%,#b8101f 100%)" }}
+            className="group relative w-full overflow-hidden rounded-xl text-white font-semibold text-[14px] py-3.5 transition-all disabled:opacity-60 hover:-translate-y-0.5 shadow-[0_12px_28px_-8px_rgb(var(--red-rgb) / 0.55)]"
+            style={{ background: "var(--navy)" }}
           >
             <span className="relative z-10 flex items-center justify-center gap-1.5">
               {loading

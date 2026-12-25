@@ -100,9 +100,9 @@ const PLAYBOOK_EXTRA: Record<string, { bigBet: string; whyNow: string; win: stri
 // Entry strategy presets. capture = default share of the pool pursued;
 // costMult scales cost-to-serve (buy share = spend more); years = time to scale.
 const SCENARIOS: Record<Stance, { capture: number; costMult: number; years: number; color: string; blurb: string; play: string }> = {
-  Conservative: { capture: 2, costMult: 0.9, years: 4, color: "#1C3687", blurb: "Protect margin. Enter only where brokerage % is high and cost-to-serve low. Slow, self-funded, low risk.", play: "Pilot 1–2 segments, keep opex lean, prove unit economics before scaling." },
-  Moderate: { capture: 4, costMult: 1.0, years: 3, color: "#00875a", blurb: "Balanced land-and-expand. Normal cost-to-serve, steady capture, diversified across a few segments.", play: "Run 3–4 segments in parallel; reinvest profit into the winners." },
-  Aggressive: { capture: 7, costMult: 1.25, years: 2, color: "#ED1B2F", blurb: "Buy share fast. Spend ahead of revenue on distribution, tech & brand. Margin compresses near-term, scale later.", play: "Attack high-pool segments hard, embed everywhere, out-invest rivals before caps bite." },
+  Conservative: { capture: 2, costMult: 0.9, years: 4, color: "var(--ink-text)", blurb: "Protect margin. Enter only where brokerage % is high and cost-to-serve low. Slow, self-funded, low risk.", play: "Pilot 1–2 segments, keep opex lean, prove unit economics before scaling." },
+  Moderate: { capture: 4, costMult: 1.0, years: 3, color: "var(--green)", blurb: "Balanced land-and-expand. Normal cost-to-serve, steady capture, diversified across a few segments.", play: "Run 3–4 segments in parallel; reinvest profit into the winners." },
+  Aggressive: { capture: 7, costMult: 1.25, years: 2, color: "var(--red)", blurb: "Buy share fast. Spend ahead of revenue on distribution, tech & brand. Margin compresses near-term, scale later.", play: "Attack high-pool segments hard, embed everywhere, out-invest rivals before caps bite." },
 };
 const STANCE_ORDER: Stance[] = ["Conservative", "Moderate", "Aggressive"];
 
@@ -117,7 +117,7 @@ function stanceForCapture(pct: number): Stance {
 const Cr = (v: number) => `₹${v.toFixed(1)} Cr`;
 // Large-number variant with thousands separators (e.g. ₹44,300 Cr).
 const CrBig = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")} Cr`;
-const STANCE_COLOR: Record<string, string> = { Conservative: "#1C3687", Moderate: "#00875a", Aggressive: "#ED1B2F" };
+const STANCE_COLOR: Record<string, string> = { Conservative: "var(--ink-text)", Moderate: "var(--green)", Aggressive: "var(--red)" };
 
 // P&L for one segment at a given capture % and cost multiplier.
 function segPnl(s: Segment, capturePct: number, costMult: number) {
@@ -544,7 +544,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
       <div className="bg-card rounded-[16px] shadow-deep w-full max-w-2xl my-6 overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="px-5 py-4 border-b border-[var(--border)] flex items-start gap-3" style={{ background: "linear-gradient(135deg, rgba(28,54,135,0.06), rgba(0,135,90,0.06))" }}>
+        <div className="px-5 py-4 border-b border-[var(--border)] flex items-start gap-3" style={{ background: "linear-gradient(135deg, rgb(var(--navy-rgb) / 0.06), rgb(var(--green-rgb) / 0.06))" }}>
           <span className="text-[22px] leading-none">🎯</span>
           <div className="flex-1">
             <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Go-to-market strategy</div>
@@ -561,7 +561,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
         <div className="p-5 space-y-4">
           {/* The big bet */}
           {extra && (
-            <div className="rounded-xl p-3.5 text-white" style={{ background: `linear-gradient(135deg, ${color}, ${color}cc)` }}>
+            <div className="rounded-xl p-3.5 text-white" style={{ background: `color-mix(in srgb, ${color} 62%, black)` }}>
               <div className="text-[11px] uppercase tracking-wider font-bold text-white/80">The big bet</div>
               <div className="text-[14px] font-bold leading-snug mt-0.5">{extra.bigBet}</div>
             </div>
@@ -707,7 +707,7 @@ function JumpBar({ label, today, after, tone }: { label: string; today: number; 
   const jump = Math.max(0, after - today);
   const jumpPct = today > 0 ? (jump / today) * 100 : 0;
   const todayW = after > 0 ? (today / after) * 100 : 100;
-  const barColor = tone === "navy" ? "#1C3687" : "#D68910";
+  const barColor = tone === "navy" ? "var(--ink-text)" : "var(--gold)";
   return (
     <div>
       <div className="flex items-baseline justify-between text-[11px] mb-1">

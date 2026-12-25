@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Finance's cost sheet for the current year. Without confirm=yes it only reports
- *  what is in the file; nothing is stored. Loaded sheets go straight to the CFO. */
+ *  what is in the file; nothing is stored. A loaded sheet counts in the P&L at once. */
 export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -26,5 +26,6 @@ export async function POST(req: NextRequest) {
   const { error } = await supabase.rpc("fn_dept_cost_load", { p_fy: read.fy, p_aop: aop, p_actual: actual });
   if (error) return NextResponse.json({ error: plainError(error) }, { status: 400 });
   revalidatePath("/", "layout");
-  return NextResponse.json({ ok: true, loaded: true, summary });
+  const { data: s } = await supabase.from("dept_cost_sheets").select("status").eq("org_id", actor.orgId).eq("fiscal_year", read.fy).eq("loaded", true).limit(1);
+  return NextResponse.json({ ok: true, loaded: true, final: s?.[0]?.status === "approved", summary });
 }

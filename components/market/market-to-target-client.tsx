@@ -31,7 +31,7 @@ export type MTTTotals = {
 
 const L = (v: number | string) => <Money v={v} />;
 const PILL: Record<string, string> = { Ahead: "pill-green", "On track": "pill-navy", "At risk": "pill-gold", Behind: "pill-red" };
-const STATUS_HEX: Record<string, string> = { Ahead: "#00875a", "On track": "#1C3687", "At risk": "#D68910", Behind: "#ED1B2F" };
+const STATUS_HEX: Record<string, string> = { Ahead: "var(--green)", "On track": "var(--ink-text)", "At risk": "var(--gold)", Behind: "var(--red)" };
 const pctW = (n: number) => `${Math.max(0, Math.min(100, n))}%`;
 
 type View = "target" | "pnl" | "attain";
@@ -96,20 +96,20 @@ export default function MarketToTargetClient({
           {/* Legend */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted mb-3">
             {view === "target" && (<>
-              <Legend color="#1C3687" label="Actual (YTD)" />
+              <Legend color="var(--ink-text)" label="Actual (YTD)" />
               <Legend color="#E7C86B" label="AOP, full year" />
-              <Legend color="#ED1B2F" label={`Pace line (${(pace * 100).toFixed(0)}%)`} line />
+              <Legend color="var(--red)" label={`Pace line (${(pace * 100).toFixed(0)}%)`} line />
             </>)}
             {view === "pnl" && (<>
-              <Legend color="#00875a" label="Profit" />
-              <Legend color="#ED1B2F" label="Cost to serve" />
+              <Legend color="var(--green)" label="Profit" />
+              <Legend color="var(--red)" label="Cost to serve" />
               <span className="text-ink-subtle">bar width = revenue</span>
             </>)}
             {view === "attain" && (<>
-              <Legend color="#00875a" label="Ahead / On track" />
-              <Legend color="#D68910" label="At risk" />
-              <Legend color="#ED1B2F" label="Behind" />
-              <Legend color="#1C3687" label={`Pace (${(pace * 100).toFixed(0)}%)`} line />
+              <Legend color="var(--green)" label="Ahead / On track" />
+              <Legend color="var(--gold)" label="At risk" />
+              <Legend color="var(--red)" label="Behind" />
+              <Legend color="var(--ink-text)" label={`Pace (${(pace * 100).toFixed(0)}%)`} line />
             </>)}
           </div>
 
@@ -195,10 +195,10 @@ export default function MarketToTargetClient({
 
 type Play = { key: string; name: string; icon: string; u: number; e: number; blurb: string; color: string };
 const PLAYS: Play[] = [
-  { key: "grow", name: "Accelerate Growth", icon: "🚀", u: 10, e: 3, color: "#1C3687", blurb: "Push the whole book +10% with light automation — land-and-expand on existing verticals." },
-  { key: "margin", name: "Margin & AI Efficiency", icon: "🤖", u: 0, e: 15, color: "#00875a", blurb: "Hold revenue, cut cost-to-serve 15% with AI onboarding, monitoring & claim intake." },
-  { key: "share", name: "Aggressive Share Grab", icon: "🔥", u: 22, e: 6, color: "#ED1B2F", blurb: "Buy share fast: +22% revenue, reinvest into distribution ahead of commission caps." },
-  { key: "combo", name: "Balanced Play", icon: "⚖️", u: 14, e: 10, color: "#D68910", blurb: "Grow +14% and improve margin 10% together — the recommended base plan." },
+  { key: "grow", name: "Accelerate Growth", icon: "🚀", u: 10, e: 3, color: "var(--ink-text)", blurb: "Push the whole book +10% with light automation — land-and-expand on existing verticals." },
+  { key: "margin", name: "Margin & AI Efficiency", icon: "🤖", u: 0, e: 15, color: "var(--green)", blurb: "Hold revenue, cut cost-to-serve 15% with AI onboarding, monitoring & claim intake." },
+  { key: "share", name: "Aggressive Share Grab", icon: "🔥", u: 22, e: 6, color: "var(--red)", blurb: "Buy share fast: +22% revenue, reinvest into distribution ahead of commission caps." },
+  { key: "combo", name: "Balanced Play", icon: "⚖️", u: 14, e: 10, color: "var(--gold)", blurb: "Grow +14% and improve margin 10% together — the recommended base plan." },
 ];
 
 function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
@@ -209,7 +209,7 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
 
   const pick = (p: Play) => { setKey(p.key); setU(p.u); setE(p.e); };
   const active = PLAYS.find((p) => p.key === key);
-  const accent = active?.color ?? "#1C3687";
+  const accent = active?.color ?? "var(--ink-text)";
 
   const r0 = totals.actual, c0 = totals.expense, p0 = totals.profit;
   const cr = r0 > 0 ? c0 / r0 : 0.66; // blended cost ratio for marginal growth
@@ -351,7 +351,7 @@ function PnlBar({ r, maxRev }: { r: MTTRow; maxRev: number }) {
 
 function AttainBar({ r, pace }: { r: MTTRow; pace: number }) {
   const SCALE = 120; // display scale 0..120%
-  const hex = STATUS_HEX[r.status] ?? "#1C3687";
+  const hex = STATUS_HEX[r.status] ?? "var(--ink-text)";
   return (
     <div className="flex items-center gap-2">
       <div className="relative h-5 flex-1 bg-bg-alt rounded overflow-hidden">

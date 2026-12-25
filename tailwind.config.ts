@@ -17,36 +17,36 @@ const config: Config = {
         navy: {
           DEFAULT: "rgb(var(--navy-rgb) / <alpha-value>)",
           50: "rgb(var(--navy-50-rgb) / <alpha-value>)",
-          100: "#d3dbf1",
-          500: "#2a4cc0",
+          100: "rgb(var(--navy-50-rgb) / <alpha-value>)",
+          500: "rgb(var(--navy-3-rgb) / <alpha-value>)",
           700: "rgb(var(--navy-rgb) / <alpha-value>)",
-          800: "#0f1e4e",
-          900: "#0c1e50",
-          950: "#050d24",
+          800: "var(--deep-3)",
+          900: "var(--deep-2)",
+          950: "var(--deep-1)",
         },
         edred: {
           DEFAULT: "rgb(var(--red-rgb) / <alpha-value>)",
           50: "rgb(var(--edred-50-rgb) / <alpha-value>)",
-          600: "#b8101f",
+          600: "rgb(var(--red-rgb) / <alpha-value>)",
         },
         gold: {
-          DEFAULT: "#C8952A",
+          DEFAULT: "rgb(var(--gold-rgb) / <alpha-value>)",
           50: "rgb(var(--gold-50-rgb) / <alpha-value>)",
         },
         edgreen: {
-          DEFAULT: "#00a878",
+          DEFAULT: "rgb(var(--green-rgb) / <alpha-value>)",
           50: "rgb(var(--edgreen-50-rgb) / <alpha-value>)",
         },
         edorange: {
-          DEFAULT: "#e07b1a",
+          DEFAULT: "rgb(var(--orange-rgb) / <alpha-value>)",
           50: "rgb(var(--edorange-50-rgb) / <alpha-value>)",
         },
         edpurple: {
-          DEFAULT: "#7c3aed",
+          DEFAULT: "rgb(var(--purple-rgb) / <alpha-value>)",
           50: "rgb(var(--edpurple-50-rgb) / <alpha-value>)",
         },
         edteal: {
-          DEFAULT: "#0891b2",
+          DEFAULT: "rgb(var(--teal-rgb) / <alpha-value>)",
           50: "rgb(var(--edteal-50-rgb) / <alpha-value>)",
         },
         bg: {
@@ -65,12 +65,12 @@ const config: Config = {
         },
       },
       borderRadius: {
-        DEFAULT: "14px",
+        DEFAULT: "10px",
       },
       boxShadow: {
-        soft: "0 2px 16px rgba(28,54,135,0.07)",
-        card: "0 8px 40px rgba(28,54,135,0.14)",
-        deep: "0 24px 72px rgba(28,54,135,0.18)",
+        soft: "var(--shadow)",
+        card: "var(--shadow-2)",
+        deep: "var(--shadow-2)",
       },
       animation: {
         "fade-up": "fadeUp 0.26s ease-out",

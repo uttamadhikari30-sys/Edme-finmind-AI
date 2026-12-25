@@ -74,7 +74,7 @@ export default function ThemeSwitcher({ money }: { money?: boolean }) {
               </Choice>
             ))}
           </div>
-          <Title>Accent</Title>
+          <Title>Ink</Title>
           <div className="flex gap-2 px-0.5 pb-0.5">
             {THEMES.map((t) => (
               <button key={t.id} type="button" title={t.label} aria-label={t.label} aria-pressed={theme === t.id} onClick={() => setAppearance({ theme: t.id })}

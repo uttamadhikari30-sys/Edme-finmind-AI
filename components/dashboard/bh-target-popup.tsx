@@ -68,8 +68,8 @@ export default function BhTargetPopup({
         <div
           className="px-6 py-5 text-white relative"
           style={{ background: ahead
-            ? "linear-gradient(135deg,#047857 0%,#065f46 100%)"
-            : "linear-gradient(135deg,#1C3687 0%,#0f1e4e 100%)" }}
+            ? "rgb(var(--green-rgb))"
+            : "var(--hero-grad)" }}
         >
           <button onClick={() => setOpen(false)} className="absolute top-3 right-4 text-white/70 hover:text-white text-[18px]">✕</button>
           <div className="text-[11px] uppercase tracking-[2px] text-white/60 font-bold">Your snapshot · {period}</div>

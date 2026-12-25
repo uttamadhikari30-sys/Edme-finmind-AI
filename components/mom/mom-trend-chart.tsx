@@ -30,8 +30,8 @@ export default function MoMTrendChart({
         <span className="pill pill-navy">Actual vs AOP vs PY</span>
       </div>
       <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <SubChart title="📊 Revenue Trend" data={revenueData} color="#1C3687" />
-        <SubChart title="💰 Expense Trend" data={expenseData} color="#e07b1a" />
+        <SubChart title="📊 Revenue Trend" data={revenueData} color="var(--ink-text)" />
+        <SubChart title="💰 Expense Trend" data={expenseData} color="var(--orange)" />
       </div>
     </div>
   );
@@ -44,13 +44,13 @@ function SubChart({ title, data, color }: { title: string; data: Pt[]; color: st
       <div className="w-full h-[280px]">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 24, right: 8, left: 0, bottom: 8 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(28,54,135,0.08)" />
-            <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#7888aa" }} />
-            <YAxis tick={{ fontSize: 9, fill: "#7888aa" }} />
+            <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--navy-rgb) / 0.08)" />
+            <XAxis dataKey="month" tick={{ fontSize: 10, fill: "var(--text-3)" }} />
+            <YAxis tick={{ fontSize: 9, fill: "var(--text-3)" }} />
             <Tooltip contentStyle={{ borderRadius: 10, fontSize: 11 }} />
             <Bar dataKey="value" radius={[3, 3, 0, 0]}>
               {data.map((d, i) => (
-                <Cell key={i} fill={d.isFuture ? "#cbd5e1" : d.isCurrent ? color : `${color}b3`} />
+                <Cell key={i} fill={d.isFuture ? "#cbd5e1" : d.isCurrent ? color : `color-mix(in srgb, ${color} 70%, transparent)`} />
               ))}
             </Bar>
             <Line

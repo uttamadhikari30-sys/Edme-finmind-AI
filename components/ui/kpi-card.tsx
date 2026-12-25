@@ -21,14 +21,7 @@ const TONE: Record<NonNullable<Kpi["tone"]>, string> = {
   green: "text-edgreen",
   gold: "text-gold",
   red: "text-edred",
-  purple: "text-[#8b5cf6]",
-};
-const ACCENT: Record<NonNullable<Kpi["tone"]>, string> = {
-  navy: "navy",
-  green: "green",
-  gold: "gold",
-  red: "red",
-  purple: "purple",
+  purple: "text-edpurple",
 };
 
 function CountValue({ c }: { c: NonNullable<Kpi["count"]> }) {
@@ -42,7 +35,6 @@ export function KpiCard({ label, value, sub, delta, deltaSuffix = "%", goodUp = 
   const favorable = up === goodUp;
   return (
     <Card className="relative fm-glass-hover">
-      <span className={cn("kpi-accent", ACCENT[tone])} />
       <CardBody className="py-3 px-4">
         <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold truncate">{label}</div>
         <div className={cn("font-mono text-[18px] font-bold mt-1 tabular whitespace-nowrap", TONE[tone])}>

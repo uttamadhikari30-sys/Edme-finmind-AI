@@ -16,7 +16,7 @@ export default function AuthHero() {
       <style>{`
         @keyframes ahf-line { from { transform: scaleY(0); } to { transform: scaleY(1); } }
         @keyframes ahf-rise { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
-        @keyframes ahf-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(237,27,47,0.45); } 50% { box-shadow: 0 0 0 6px rgba(237,27,47,0); } }
+        @keyframes ahf-glow { 0%,100% { box-shadow: 0 0 0 0 rgb(var(--red-rgb) / 0.45); } 50% { box-shadow: 0 0 0 6px rgb(var(--red-rgb) / 0); } }
         .ahf-rail { transform-origin: top; animation: ahf-line 1.4s ease-out .2s both; }
         .ahf-step { animation: ahf-rise .6s ease-out both; }
         .ahf-node { animation: ahf-glow 2.4s ease-in-out infinite; }
@@ -30,7 +30,7 @@ export default function AuthHero() {
         {/* vertical rail */}
         <div
           className="ahf-rail absolute left-[10px] top-2 bottom-3 w-[2px] rounded-full"
-          style={{ background: "linear-gradient(180deg,#C8952A,#ED1B2F 70%,transparent)" }}
+          style={{ background: "linear-gradient(180deg,var(--gain),transparent)" }}
         />
         <div className="space-y-3">
           {STEPS.map((s, i) => (
@@ -38,7 +38,7 @@ export default function AuthHero() {
               {/* node */}
               <span
                 className={`absolute -left-7 top-[3px] w-[20px] h-[20px] rounded-full flex items-center justify-center text-[11px] font-bold text-white ${s.tag === "Yearly" ? "ahf-node" : ""}`}
-                style={{ background: s.tag === "Yearly" ? "#ED1B2F" : "rgba(255,255,255,0.10)", border: "1.5px solid rgba(255,255,255,0.25)" }}
+                style={{ background: s.tag === "Yearly" ? "var(--red)" : "rgba(255,255,255,0.10)", border: "1.5px solid rgba(255,255,255,0.25)" }}
               >
                 {i + 1}
               </span>

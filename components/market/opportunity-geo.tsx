@@ -47,7 +47,7 @@ export default function OpportunityGeo({
 
   const KPIS = [
     { label: "Addressable pool", value: cr0(totPool), tone: "text-navy", sub: "premium across target markets" },
-    { label: "Untapped / white-space", value: cr0(totUnt), tone: "text-[#7c5cf6]", sub: "not yet targeted by insurers" },
+    { label: "Untapped / white-space", value: cr0(totUnt), tone: "text-edpurple", sub: "not yet targeted by insurers" },
     { label: `Captured brokerage · ${sharePct}`, value: cr(totRev), tone: "text-edgreen", sub: `${scenarioLabel} capture` },
     { label: "Operating profit", value: cr(totProfit), tone: "text-gold", sub: `${totRev > 0 ? ((totProfit / totRev) * 100).toFixed(0) : 0}% blended margin` },
   ];
@@ -84,7 +84,7 @@ export default function OpportunityGeo({
             {selO && (
               <>
                 <div className="grid grid-cols-2 gap-2 mt-2">
-                  <Mini label="Opportunity" value={cr(selO.revenue)} tone="text-[#7c5cf6]" />
+                  <Mini label="Opportunity" value={cr(selO.revenue)} tone="text-edpurple" />
                   <Mini label="Op profit" value={cr(selO.profit)} tone="text-edgreen" />
                   <Mini label="Pool" value={cr0(selO.pool)} tone="text-navy" />
                   <Mini label="Untapped" value={cr0(selO.untapped)} tone="text-gold" />
@@ -100,7 +100,7 @@ export default function OpportunityGeo({
                       <span className="font-mono text-navy font-semibold">{cr(m.revenue)}</span>
                     </div>
                     <div className="h-1 rounded-full bg-navy-50 mt-0.5 overflow-hidden">
-                      <div className="h-full bg-[#7c5cf6]" style={{ width: `${selO.topMarkets[0]?.revenue ? (m.revenue / selO.topMarkets[0].revenue) * 100 : 0}%` }} />
+                      <div className="h-full bg-edpurple" style={{ width: `${selO.topMarkets[0]?.revenue ? (m.revenue / selO.topMarkets[0].revenue) * 100 : 0}%` }} />
                     </div>
                   </div>
                 ))}
@@ -129,7 +129,7 @@ export default function OpportunityGeo({
                 {states.map((s) => (
                   <tr key={s.state} className={`cursor-pointer hover:bg-navy-50/30 ${s.state === sel ? "bg-navy-50/40" : ""}`} onClick={() => setSel(s.state)}>
                     <td className="text-ink-muted font-semibold">{s.state}</td>
-                    <td className="r font-mono text-[#7c5cf6] font-bold">{cr(s.revenue)}</td>
+                    <td className="r font-mono text-edpurple font-bold">{cr(s.revenue)}</td>
                     <td className="r font-mono text-ink-muted">{cr0(s.pool)}</td>
                     <td className="r font-mono text-gold">{cr0(s.untapped)}</td>
                     <td className="r font-mono text-edgreen">{cr(s.profit)}</td>

@@ -173,16 +173,15 @@ export default function InsuranceMarketClient({
   const stats = region === "India" ? INDIA_STATS : GLOBAL_STATS;
   const regulators = region === "India" ? INDIA_REGULATORS : GLOBAL_REGULATORS;
   const heroStats = [stats[0], stats[1], stats[3], stats[5]];
-  const accents = ["navy", "green", "gold", "red"] as const;
 
   return (
     <div className="space-y-4">
       {/* ── Market Pulse hero ─────────────────────────────────────────── */}
       <div className="relative rounded-2xl p-5 text-white shadow-card overflow-hidden"
-        style={{ background: "linear-gradient(135deg, #050d24 0%, #0c1e50 55%, var(--navy) 100%)" }}>
+        style={{ background: "var(--hero-grad)" }}>
         {/* soft glow */}
         <div className="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full"
-          style={{ background: "radial-gradient(circle, rgba(237,27,47,0.18), transparent 60%)" }} />
+          style={{ background: "radial-gradient(circle, rgb(var(--red-rgb) / 0.18), transparent 60%)" }} />
         <div className="pointer-events-none absolute -bottom-20 left-10 w-72 h-72 rounded-full"
           style={{ background: "radial-gradient(circle, rgba(42,76,192,0.22), transparent 60%)" }} />
 
@@ -246,7 +245,6 @@ export default function InsuranceMarketClient({
                 key={s.label}
                 className="relative rounded-xl border border-[var(--border)] p-3.5 pt-4 bg-card overflow-hidden hover:shadow-soft transition"
               >
-                <div className={`kpi-accent ${accents[i % accents.length]}`} />
                 <div className="text-[11px] font-bold uppercase tracking-wider text-ink-subtle">{s.label}</div>
                 <div className="mt-1.5 flex items-baseline gap-1.5">
                   <span className="font-mono text-[23px] font-extrabold text-navy leading-none tabular-nums">{s.value}</span>
@@ -277,7 +275,7 @@ export default function InsuranceMarketClient({
           tag={{ label: live ? "Auto-published" : "Unavailable", tone: live ? "green" : "red" }}
           right={
             <span className="text-[11px] text-ink-subtle inline-flex items-center gap-1.5">
-              {live && <span className="maya-dot" style={{ background: "#ED1B2F" }} />}
+              {live && <span className="maya-dot" style={{ background: "var(--red)" }} />}
               <span className="font-semibold">{live ? "LIVE" : "OFFLINE"}</span> · Google News · hourly
             </span>
           }

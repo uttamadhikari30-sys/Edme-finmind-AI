@@ -23,7 +23,7 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, years: 
   const rows = await fetchAll((from, to) =>
     supabase
       .from("dept_cost_lines")
-      .select("id, department, fiscal_year, vendor_name, expense_head, amount_inr, allocation, business_unit_id, remarks")
+      .select("*")
       .eq("org_id", orgId)
       .in("fiscal_year", years)
       .order("department")
@@ -31,7 +31,10 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, years: 
       .order("id")
       .range(from, to)
   );
-  return ((rows as any[]) ?? []).map(({ id: _id, ...r }) => ({ ...r, amount_inr: Number(r.amount_inr) }));
+  return ((rows as any[]) ?? []).map((r) => ({
+    department: r.department, fiscal_year: r.fiscal_year, vendor_name: r.vendor_name, expense_head: r.expense_head, amount_inr: Number(r.amount_inr),
+    allocation: r.allocation, business_unit_id: r.business_unit_id, remarks: r.remarks, source_key: r.source_key ?? null,
+  }));
 }
 
 /** The three sheets' years. `actual` has last year too until its books close. */

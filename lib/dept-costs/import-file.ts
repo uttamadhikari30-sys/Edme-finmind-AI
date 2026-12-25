@@ -2,7 +2,7 @@
  *  year-to-date actual) into department AOP and monthly actual lines. No I/O here
  *  beyond parsing the workbook. */
 import ExcelJS from "exceljs";
-import { DEPARTMENTS, type Allocation, type DeptId, type Line, type Vertical } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, DEPARTMENTS, type DeptId, type Line, type Vertical } from "@/lib/dept-costs/model";
 
 export type LoadLine = Line & { department: DeptId };
 export type Loaded = {
@@ -13,7 +13,7 @@ export type Loaded = {
   leftOut: { reason: string; lines: number; aop: number; actual: number }[];
 };
 
-const DEPT: Record<string, DeptId> = {
+export const DEPT: Record<string, DeptId> = {
   ...Object.fromEntries(DEPARTMENTS.map((d) => [d.label.toLowerCase(), d.id])),
   legal: "legal", "sales team": "sales", "strategy & research team": "strategy", "f&a": "finance", csr: "finance", ifsca: "admin",
 };
@@ -22,9 +22,19 @@ const SHARED = /^(|support & mid-office( hc)?|front, support & mid|corporate|dat
 const PAYROLL = "part of payroll cost";
 const MONTHS = ["apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec", "jan", "feb", "mar"];
 
-const plain = (v: any): any => (v && typeof v === "object" && !(v instanceof Date) ? ("error" in v ? v.error : "result" in v || "formula" in v || "sharedFormula" in v ? plain(v.result) : "richText" in v ? v.richText.map((t: any) => t.text).join("") : v.text ?? null) : v);
-const text = (v: any) => String(plain(v) ?? "").replace(/\s+/g, " ").trim();
-const paise = (n: number) => Math.round(n * 100) / 100;
+export const plain = (v: any): any => (v && typeof v === "object" && !(v instanceof Date) ? ("error" in v ? v.error : "result" in v || "formula" in v || "sharedFormula" in v ? plain(v.result) : "richText" in v ? v.richText.map((t: any) => t.text).join("") : v.text ?? null) : v);
+export const text = (v: any) => String(plain(v) ?? "").replace(/\s+/g, " ").trim();
+export const paise = (n: number) => Math.round(n * 100) / 100;
+
+/** Who a cost centre named in a file belongs to; null when the app does not know it. */
+export function chargeOf(centre: string, verticals: Vertical[]): Pick<Line, "allocation" | "business_unit_id"> | null {
+  const key = centre.trim().toLowerCase(), named = (n: string) => verticals.find((v) => v.name.trim().toLowerCase() === n);
+  const v = named(key) ?? named(key.replace(/^reinsurance- ?/, ""));
+  if (v) return { allocation: "vertical", business_unit_id: v.id };
+  if (key === ALLOCATED_LABEL.mid.toLowerCase() || /^mid-?office\b/.test(key)) return { allocation: "mid", business_unit_id: null };
+  if (key === ALLOCATED_LABEL.common.toLowerCase() || SHARED.test(key)) return { allocation: "common", business_unit_id: null };
+  return null;
+}
 
 export async function readCostSheet(buf: ArrayBuffer, verticals: Vertical[], fy: string): Promise<Loaded | { error: string }> {
   const wb = new ExcelJS.Workbook();
@@ -49,7 +59,6 @@ export async function readCostSheet(buf: ArrayBuffer, verticals: Vertical[], fy:
   const upTo = MONTHS.indexOf(ytd![0].slice(4, 7)) + 1;
   if (!upTo) return { error: `"${ytd![0]}" does not name a month.` };
 
-  const byName = new Map(verticals.map((v) => [v.name.trim().toLowerCase(), v]));
   const all: (LoadLine & { ytd: number; centre: string; to: string })[] = [], payroll = { lines: 0, aop: 0, actual: 0 };
   for (let n = at + 1; n <= ws.rowCount; n++) {
     const cell = (c?: number) => (c ? text(ws!.getCell(n, c).value) : "");
@@ -66,13 +75,13 @@ export async function readCostSheet(buf: ArrayBuffer, verticals: Vertical[], fy:
     if (centre.toLowerCase() === PAYROLL) { payroll.lines++; payroll.aop += aop; payroll.actual += actual; continue; }
     const department = DEPT[dep.toLowerCase()];
     if (!department) return { error: `Row ${n}: "${dep || "blank"}" is not a department in the app.` };
-    const key = centre.toLowerCase(), v = byName.get(key) ?? byName.get(key.replace(/^reinsurance- ?/, ""));
-    const allocation: Allocation | null = v ? "vertical" : /^mid-?office\b/.test(key) ? "mid" : SHARED.test(key) ? "common" : null;
-    if (!allocation) return { error: `Row ${n}: "${centre}" is not a vertical or a shared cost centre the app knows.` };
+    const charge = chargeOf(centre, verticals);
+    if (!charge) return { error: `Row ${n}: "${centre}" is not a vertical or a shared cost centre the app knows.` };
+    const { allocation, business_unit_id } = charge;
     const head = cat || cell(nature) || "Miscellaneous", kind = cell(nature);
     // The office or branch stays readable in the remarks once the cost is shared.
     const remarks = [kind.toLowerCase() === head.toLowerCase() ? "" : kind, allocation === "vertical" ? "" : centre].filter(Boolean).join(" · ").slice(0, 500) || null;
-    all.push({ department, vendor_name: (vendor || "To be finalized").slice(0, 200), expense_head: head.slice(0, 200), amount_inr: aop, ytd: actual, allocation, business_unit_id: v?.id ?? null, remarks, centre: centre || "(blank)", to: v?.name ?? (allocation === "mid" ? "Common Cost: Mid Office" : "Common Cost: Support") });
+    all.push({ department, vendor_name: (vendor || "To be finalized").slice(0, 200), expense_head: head.slice(0, 200), amount_inr: aop, ytd: actual, allocation, business_unit_id, remarks, centre: centre || "(blank)", to: allocation === "vertical" ? verticals.find((v) => v.id === business_unit_id)!.name : ALLOCATED_LABEL[allocation] });
   }
   if (!all.length) return { error: "No cost lines were found under the headings." };
 

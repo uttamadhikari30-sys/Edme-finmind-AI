@@ -17,6 +17,7 @@ const Line = z.object({
   allocation: z.enum(["common", "mid", "vertical"]),
   business_unit_id: z.string().uuid().nullable(),
   remarks: z.string().max(500).nullable(),
+  source_key: z.string().max(600).nullish(),
 });
 const Actual = { department: Dept, fy: Base.fy };
 const Month = z.object({ month: z.number().int().min(1).max(12), version: z.number().int().min(0) });

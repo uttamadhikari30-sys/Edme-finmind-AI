@@ -31,7 +31,7 @@ export default function VerticalLEConfidence({ rows }: { rows: Row[] }) {
           <thead>
             <tr>
               <th>Business Head</th>
-              <th className="r" style={{ color: "#00a878" }}>LE Rev</th>
+              <th className="r" style={{ color: "var(--green)" }}>LE Rev</th>
               <th className="r">AOP</th>
               <th className="r">Gap</th>
               <th>Confidence</th>
@@ -46,7 +46,7 @@ export default function VerticalLEConfidence({ rows }: { rows: Row[] }) {
               return (
                 <tr key={i}>
                   <td className="font-semibold">{r.bhName}</td>
-                  <td className="r font-mono" style={{ color: "#00a878" }}>
+                  <td className="r font-mono" style={{ color: "var(--green)" }}>
                     {formatCurrencyLakhs(r.leRev, currency)}
                   </td>
                   <td className="r font-mono text-ink-subtle">

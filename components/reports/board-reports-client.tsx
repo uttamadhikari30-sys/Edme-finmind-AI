@@ -140,7 +140,6 @@ function ReportTile({
 
   return (
     <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden hover:shadow-card transition-all">
-      <div className={`kpi-accent ${tone}`} />
       <div className="text-[36px] mb-2">{icon}</div>
       <div className="font-serif text-[16px] font-bold text-navy">{title}</div>
       <div className="text-[11.5px] text-ink-muted mt-1.5 leading-relaxed min-h-[60px]">{desc}</div>

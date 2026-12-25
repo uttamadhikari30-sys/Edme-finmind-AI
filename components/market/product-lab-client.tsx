@@ -472,7 +472,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--border)] flex items-start gap-3" style={{ background: "linear-gradient(135deg, rgba(28,54,135,0.05), rgba(214,137,16,0.06))" }}>
+        <div className="px-5 py-4 border-b border-[var(--border)] flex items-start gap-3" style={{ background: "linear-gradient(135deg, rgb(var(--navy-rgb) / 0.05), rgb(var(--gold-rgb) / 0.06))" }}>
           <span className="text-[26px] leading-none">{p.icon}</span>
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">

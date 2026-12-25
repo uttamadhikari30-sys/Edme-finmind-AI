@@ -11,7 +11,7 @@ export default function Stat({ label, value, sub, tone = "navy", big }: { label:
     <Card>
       <CardBody className={big ? "py-4" : "py-3"}>
         <div className="text-[11px] font-semibold text-ink-subtle">{label}</div>
-        <div className={cn("mt-0.5 font-mono font-bold tabular", TONE[tone], big ? "text-[26px] lg:text-[30px] leading-tight" : "text-[20px]")}>{value}</div>
+        <div className={cn("mt-0.5 font-mono font-semibold", TONE[tone], big ? "text-[26px] lg:text-[30px] leading-tight" : "text-[20px]")}>{value}</div>
         {sub && <div className="mt-0.5 text-[11px] text-ink-muted">{sub}</div>}
       </CardBody>
     </Card>

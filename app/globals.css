@@ -2,156 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Colours live in themes.css. This file is structure. */
 :root {
-  --navy: #1C3687;
-  --navy-2: #0f1e4e;
-  --navy-3: #2a4cc0;
-  --navy-4: #e8ecf8;
-  --red: #ED1B2F;
-  --red-2: #b8101f;
-  --red-3: #fff0f1;
-  --gold: #C8952A;
-  --gold-2: #fef3dc;
-  --green: #00a878;
-  --green-2: #e0f7f2;
-  --bg: #f0f3fb;
-  --bg-2: #e8edf7;
-  --text: #11192d;
-  --text-2: #3a4d70;
-  --text-3: #5d6c8c;
-  --border: rgba(28, 54, 135, 0.10);
-  --border-2: rgba(28, 54, 135, 0.05);
-  --shadow: 0 2px 16px rgba(28, 54, 135, 0.07);
-  --shadow-2: 0 8px 40px rgba(28, 54, 135, 0.14);
-  --navy-rgb: 28 54 135;
-  --navy-3-rgb: 42 76 192;
-  --red-rgb: 237 27 47;
-  --sidebar-grad: linear-gradient(180deg, #050d24 0%, #0c1e50 55%, #0e2260 100%);
+  --shadow: 0 1px 2px rgb(var(--text-rgb) / 0.05);
+  --shadow-2: 0 12px 32px rgb(var(--text-rgb) / 0.16);
+  --sidebar-grad: linear-gradient(180deg, var(--deep-1), var(--deep-2));
+  --hero-grad: linear-gradient(115deg, var(--deep-1), var(--deep-2) 55%, var(--deep-3));
+  --glass-bg: rgb(var(--surface-rgb));
+  --glass-brd: var(--border);
+  --font-jetbrains: var(--font-cormorant); /* figures share the display face */
+}
+[data-mode="dark"] { --shadow-2: 0 16px 40px rgb(0 0 0 / 0.5); color-scheme: dark; }
 
-  /* RGB triplets powering the light/dark surface, bg & ink tokens */
-  --bg-rgb: 240 243 251;
-  --bg-2-rgb: 232 237 247;
-  --text-rgb: 17 25 45;
-  --text-2-rgb: 58 77 112;
-  --text-3-rgb: 93 108 140;
-  --surface-rgb: 255 255 255;
-  --surface-2-rgb: 248 250 253;
-  /* Pale accent fills (bg-*-50) */
-  --navy-50-rgb:232 236 248; --edred-50-rgb:255 240 241; --gold-50-rgb:254 243 220; --edgreen-50-rgb:224 247 242; --edorange-50-rgb:255 244 229; --edpurple-50-rgb:243 239 255; --edteal-50-rgb:224 247 250;
-}
+.text-navy { color: var(--ink-text); }
+[data-mode="dark"] .hover\:text-navy:hover { color: var(--ink-text); }
+[data-mode="dark"] img[src*="edme-logo"] { filter: brightness(0) invert(1); }
+[data-mode="dark"] .pill-green { background: rgb(var(--edgreen-50-rgb)); }
+[data-mode="dark"] .pill-navy { color: var(--ink-text); }
 
-/* ── Color themes (applied via data-theme on <html>) ─────────────────── */
-[data-theme="emerald"] {
-  --navy:#047857; --navy-2:#065f46; --navy-3:#10b981; --navy-4:#d1fae5; --navy-rgb:4 120 87; --navy-3-rgb:16 185 129;
-  --red:#f59e0b; --red-2:#b45309; --red-3:#fef3c7; --red-rgb:245 158 11;
-  --bg:#eefaf4; --bg-2:#dcf5ea; --border:rgba(4,120,87,0.12); --border-2:rgba(4,120,87,0.06);
-  --sidebar-grad:linear-gradient(180deg,#04231a 0%,#053a2a 55%,#065f46 100%);
-}
-[data-theme="purple"] {
-  --navy:#6d28d9; --navy-2:#4c1d95; --navy-3:#8b5cf6; --navy-4:#ede9fe; --navy-rgb:109 40 217; --navy-3-rgb:139 92 246;
-  --red:#ec4899; --red-2:#be185d; --red-3:#fce7f3; --red-rgb:236 72 153;
-  --bg:#f6f3fd; --bg-2:#ece5fb; --border:rgba(109,40,217,0.12); --border-2:rgba(109,40,217,0.06);
-  --sidebar-grad:linear-gradient(180deg,#1e1033 0%,#2e1065 55%,#4c1d95 100%);
-}
-[data-theme="slate"] {
-  --navy:#334155; --navy-2:#1e293b; --navy-3:#64748b; --navy-4:#e2e8f0; --navy-rgb:51 65 85; --navy-3-rgb:100 116 139;
-  --red:#0ea5e9; --red-2:#0369a1; --red-3:#e0f2fe; --red-rgb:14 165 233;
-  --bg:#f1f5f9; --bg-2:#e2e8f0; --border:rgba(51,65,85,0.14); --border-2:rgba(51,65,85,0.07);
-  --sidebar-grad:linear-gradient(180deg,#0b1220 0%,#1e293b 55%,#334155 100%);
-}
-[data-theme="teal"] {
-  --navy:#0f766e; --navy-2:#115e59; --navy-3:#14b8a6; --navy-4:#ccfbf1; --navy-rgb:15 118 110; --navy-3-rgb:20 184 166;
-  --red:#f97316; --red-2:#c2410c; --red-3:#ffedd5; --red-rgb:249 115 22;
-  --bg:#f0fbfa; --bg-2:#d9f6f3; --border:rgba(15,118,110,0.12); --border-2:rgba(15,118,110,0.06);
-  --sidebar-grad:linear-gradient(180deg,#042f2c 0%,#0a4d47 55%,#115e59 100%);
-}
-[data-theme="crimson"] {
-  --navy:#9f1239; --navy-2:#881337; --navy-3:#e11d48; --navy-4:#ffe4e6; --navy-rgb:159 18 57; --navy-3-rgb:225 29 72;
-  --red:#f59e0b; --red-2:#b45309; --red-3:#fef3c7; --red-rgb:245 158 11;
-  --bg:#fdf2f4; --bg-2:#fbe3e8; --border:rgba(159,18,57,0.12); --border-2:rgba(159,18,57,0.06);
-  --sidebar-grad:linear-gradient(180deg,#2a0611 0%,#4c0519 55%,#881337 100%);
-}
+/* The card: plain paper with a ruled edge. */
+.fm-glass { background: rgb(var(--surface-rgb)); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.fm-glass-hover { transition: border-color .16s ease; }
+.fm-glass-hover:hover { border-color: rgb(var(--navy-3-rgb) / 0.6); }
 
-/* ── Dark mode (applied via data-mode="dark" on <html>; stacks on any accent)
-   Keeps the chosen accent hue but lifts navy to its brighter shade so it reads
-   on a dark canvas, and swaps the surface / bg / ink / border tokens. ──────── */
-[data-mode="dark"] {
-  /* Executive near-black navy canvas */
-  --bg:#070b16; --bg-2:#0b1120;
-  --bg-rgb:7 11 22; --bg-2-rgb:11 17 32;
-  --text:#eaf0fb; --text-2:#b4c1dd; --text-3:#93a3c4;
-  --text-rgb:234 240 251; --text-2-rgb:180 193 221; --text-3-rgb:147 163 196;
-  --surface-rgb:21 28 48; --surface-2-rgb:14 20 37;
-  --navy-50-rgb:26 37 78; --edred-50-rgb:56 28 48; --gold-50-rgb:50 47 47; --edgreen-50-rgb:18 50 60; --edorange-50-rgb:53 43 44; --edpurple-50-rgb:38 33 78; --edteal-50-rgb:19 47 69;
-  --border:rgba(255,255,255,0.11); --border-2:rgba(255,255,255,0.06);
-  --navy:var(--navy-3); --navy-rgb:var(--navy-3-rgb);
-  --navy-4:rgb(var(--navy-3-rgb) / 0.20);
-  --shadow:0 2px 18px rgba(0,0,0,0.5); --shadow-2:0 14px 50px rgba(0,0,0,0.66);
-  color-scheme: dark;
-}
-/* Accent text and the logo are too dark to read on a dark canvas: lift both. */
-[data-mode="dark"] .text-navy { color:color-mix(in srgb, rgb(var(--navy-3-rgb)) 50%, white); }
-[data-mode="dark"] img[src*="edme-logo"] { filter:brightness(0) invert(1); }
-/* Light chips get a touch more punch on a dark card */
-[data-mode="dark"] .pill-green { background:rgba(0,168,120,0.16); color:#34d9a8; }
-[data-mode="dark"] .pill-red   { background:rgba(237,27,47,0.16); color:#ff8a93; }
-[data-mode="dark"] .pill-gold  { background:rgba(200,149,42,0.18); color:#e8b85a; }
-[data-mode="dark"] .pill-navy  { background:rgba(150,170,240,0.16); color:#b4c2f5; }
-[data-mode="dark"] .fm-table tbody tr { border-bottom:1px solid rgba(255,255,255,0.06); }
-[data-mode="dark"] .fm-table tbody tr:hover { background:rgba(255,255,255,0.035); }
-
-/* ── Liquid Glass — frosted translucent surfaces (light + dark, accent-aware)
-   Cards/chrome sample the page behind them (aurora + accent) and blur it, with a
-   hairline edge and a top light-line for the signature "liquid glass" read. ─── */
-:root {
-  --glass-bg: rgba(255,255,255,0.58);
-  --glass-brd: rgba(255,255,255,0.65);
-  --glass-hi: rgba(255,255,255,0.85);
-  --glass-shadow: 0 10px 34px rgba(28,54,135,0.10), 0 2px 10px rgba(28,54,135,0.06);
-  --glass-blur: 16px;
-  /* Accent-aware background aurora tints */
-  --aurora-1: rgb(var(--navy-3-rgb) / 0.13);
-  --aurora-2: rgb(var(--red-rgb) / 0.07);
-  --aurora-3: rgb(var(--navy-rgb) / 0.09);
-}
-[data-mode="dark"] {
-  --glass-bg: rgba(22,30,54,0.62);
-  --glass-brd: rgba(255,255,255,0.12);
-  --glass-hi: rgba(255,255,255,0.20);
-  --glass-shadow: 0 18px 50px rgba(0,0,0,0.55), 0 2px 14px rgba(0,0,0,0.4);
-  --aurora-1: rgb(var(--navy-3-rgb) / 0.28);
-  --aurora-2: rgb(var(--red-rgb) / 0.12);
-  --aurora-3: rgb(var(--navy-3-rgb) / 0.16);
-}
-.fm-glass {
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-  border: 1px solid var(--glass-brd);
-  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
-}
-.fm-glass-hover { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
-.fm-glass-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 18px 50px rgba(28,54,135,0.16), inset 0 1px 0 var(--glass-hi);
-  border-color: rgb(var(--navy-3-rgb) / 0.35);
-}
-/* Opaque fallback where backdrop-filter is unsupported */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .fm-glass { background: rgb(var(--surface-rgb)); }
-}
-
-/* Premium accent-aware background aurora — gives the glass something to refract */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(1000px 620px at 8% -12%, var(--aurora-1), transparent 55%),
-    radial-gradient(900px 600px at 98% -6%, var(--aurora-2), transparent 55%),
-    radial-gradient(1200px 820px at 50% 118%, var(--aurora-3), transparent 60%);
+/* Engraved line-work, as on a policy bond. Put it on a positioned element; it takes
+   the colour given in --engrave. */
+.fm-engraved { position: relative; isolation: isolate; }
+.fm-engraved::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: var(--engrave, rgb(var(--navy-3-rgb) / 0.35));
+  -webkit-mask: url(/engraving.svg) center / 360px 180px; mask: url(/engraving.svg) center / 360px 180px;
 }
 
 * { -webkit-tap-highlight-color: transparent; }
@@ -163,12 +43,20 @@ html, body {
   font-size: 13.5px;
   min-height: 100vh;
 }
+/* Titles are set wide, figures at normal width with ₹ drawn in the same face. */
+.font-serif { font-stretch: 112%; letter-spacing: -0.005em; }
+.font-mono, [class*="font-mono"] { letter-spacing: 0; }
 
 /* App shell */
 .fm-sidebar {
   background: var(--sidebar-grad);
-  box-shadow: 4px 0 28px rgba(0, 0, 0, 0.28);
 }
+.fm-sidebar::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; background: rgb(255 255 255 / 0.07);
+  -webkit-mask: url(/engraving.svg) center bottom / 360px 180px, linear-gradient(transparent 45%, #000); -webkit-mask-composite: source-in;
+  mask: url(/engraving.svg) center bottom / 360px 180px, linear-gradient(transparent 45%, #000); mask-composite: intersect;
+}
+.fm-sidebar > * { position: relative; }
 .fm-sb-item {
   position: relative;
   transition: all 0.16s;
@@ -183,17 +71,9 @@ html, body {
   transform: translateY(-50%);
   width: 3px;
   height: 17px;
-  background: var(--red);
+  background: var(--gain);
   border-radius: 2px;
 }
-
-/* KPI accent stripe */
-.kpi-accent { position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 14px 14px 0 0; }
-.kpi-accent.navy { background: linear-gradient(90deg, var(--navy), var(--navy-3)); }
-.kpi-accent.red { background: linear-gradient(90deg, var(--red), #ff4d5e); }
-.kpi-accent.green { background: linear-gradient(90deg, var(--green), #00d4a8); }
-.kpi-accent.gold { background: linear-gradient(90deg, var(--gold), #e8ad40); }
-.kpi-accent.purple { background: linear-gradient(90deg, #7c3aed, #a855f7); }
 
 /* Maya AI chip pulse */
 .maya-dot {
@@ -215,8 +95,9 @@ html, body {
 /* Tables */
 .fm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .fm-table thead th {
-  background: var(--navy);
-  color: rgba(255, 255, 255, 0.87);
+  background: rgb(var(--surface-2-rgb));
+  color: var(--ink-text);
+  border-bottom: 1.5px solid var(--navy-3);
   padding: 9px 12px;
   text-align: left;
   font-size: 11px;
@@ -225,17 +106,17 @@ html, body {
   white-space: nowrap;
 }
 .fm-table thead th.r { text-align: right; }
-.fm-table tbody tr { border-bottom: 1px solid rgba(28, 54, 135, 0.05); }
-.fm-table tbody tr:hover { background: rgba(28, 54, 135, 0.025); }
+.fm-table tbody tr { border-bottom: 1px solid var(--border-2); }
+.fm-table tbody tr:hover { background: rgb(var(--navy-3-rgb) / 0.07); }
 .fm-table td { padding: 8px 12px; vertical-align: middle; }
-.fm-table td.r { text-align: right; font-family: var(--font-jetbrains), ui-monospace, monospace; font-size: 11.5px; }
+.fm-table td.r { text-align: right; font-family: var(--font-jetbrains), ui-monospace, monospace; font-size: 12.5px; }
 
 /* Pills */
-.pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .pill-green { background: var(--green-2); color: var(--green); }
 .pill-red { background: var(--red-3); color: var(--red); }
 .pill-gold { background: var(--gold-2); color: var(--gold); }
-.pill-navy { background: var(--navy-4); color: var(--navy); }
+.pill-navy { background: var(--navy-4); color: var(--ink-text); }
 
 /* Scrollbar styling for sidebar */
 .fm-sidebar nav::-webkit-scrollbar { display: none; }
@@ -270,7 +151,7 @@ html, body {
   inset: -1px;
   border-radius: 23px;
   padding: 1px;
-  background: linear-gradient(135deg, rgba(28,54,135,0.28), rgba(237,27,47,0.22) 45%, rgba(200,149,42,0.28));
+  background: linear-gradient(135deg, var(--navy-3), var(--gain));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -328,22 +209,6 @@ button, a, .fm-sb-item, .pill {
 /* Statement headers stick when a table has its own scroll area (no effect
    inside overflow-hidden cards, so existing layouts are untouched). */
 .fm-table thead th { position: sticky; top: 0; z-index: 3; }
-
-/* ══ Executive premium — glow accents, cinematic depth, motion ═══════════ */
-
-/* Accent glows — subtle in light, luminous in dark (the "executive" read). */
-.glow-navy { box-shadow: 0 0 0 1px rgb(var(--navy-3-rgb) / 0.22), 0 10px 34px rgb(var(--navy-3-rgb) / 0.16); }
-.glow-green { box-shadow: 0 0 0 1px rgba(0,168,120,0.26), 0 10px 34px rgba(0,168,120,0.16); }
-.glow-gold { box-shadow: 0 0 0 1px rgba(200,149,42,0.26), 0 10px 34px rgba(200,149,42,0.16); }
-[data-mode="dark"] .glow-navy { box-shadow: 0 0 0 1px rgb(var(--navy-3-rgb) / 0.35), 0 12px 44px rgb(var(--navy-3-rgb) / 0.30); }
-[data-mode="dark"] .glow-green { box-shadow: 0 0 0 1px rgba(52,217,168,0.30), 0 12px 44px rgba(52,217,168,0.22); }
-.text-glow { text-shadow: 0 0 26px rgb(var(--navy-3-rgb) / 0.45); }
-
-/* Cinematic vignette over the aurora (dark only) for depth toward the edges. */
-[data-mode="dark"] body::after {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(135% 95% at 50% -5%, transparent 58%, rgba(0,0,0,0.5) 100%);
-}
 
 /* Staggered entrance — children fade/rise in sequence. Add .fm-stagger to a
    container; each direct child animates with an increasing delay. */

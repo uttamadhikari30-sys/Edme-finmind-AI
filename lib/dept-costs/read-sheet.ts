@@ -1,0 +1,66 @@
+/** Reads a department's own Excel for one sheet: the file from Download Excel, or any
+ *  list with the headings Vendor Name, Expense Head and Cost. Nothing is stored. */
+import ExcelJS from "exceljs";
+import { deptLabel, keyed, monthLabel, monthName, type DeptId, type Line, type Vertical } from "@/lib/dept-costs/model";
+import { chargeOf, DEPT, paise, plain, text } from "@/lib/dept-costs/import-file";
+
+/** One row of the file, with an amount per month asked for (one for an AOP). null = left blank. */
+export type FileRow = Omit<Line, "amount_inr"> & { amounts: (number | null)[] };
+
+export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; fy: string; months: number[]; verticals: Vertical[] }): Promise<{ rows: FileRow[]; ignored: number } | { error: string }> {
+  const { department, fy, months, verticals } = o, actual = months[0] > 0;
+  const wb = new ExcelJS.Workbook();
+  try { await wb.xlsx.load(buf as any); } catch { return { error: "This file could not be read as Excel (.xlsx)." }; }
+
+  let ws: ExcelJS.Worksheet | undefined, at = 0, heads: string[] = [];
+  for (const s of wb.worksheets) for (let r = 1; r <= Math.min(20, s.rowCount) && !at; r++) {
+    // A month heading can be a real date in Excel.
+    const h = Array.from({ length: Math.min(60, s.columnCount) }, (_, i) => { const v = plain(s.getCell(r, i + 1).value); return (v instanceof Date ? monthLabel(`FY ${v.getUTCFullYear() - (v.getUTCMonth() < 3 ? 1 : 0)}-00`, ((v.getUTCMonth() + 9) % 12) + 1) : text(v)).toLowerCase(); });
+    if (h.some((x) => /^vendor( name)?$/.test(x))) { ws = s; at = r; heads = h; }
+  }
+  if (!ws) return { error: "No row with the heading Vendor Name was found. Download Excel gives you a file to fill in." };
+  // Our own file names its sheet in the title; stop a file meant for another year or tab.
+  for (let r = 1; r < at; r++) for (let c = 1; c <= 3; c++) {
+    const m = /costs · (fy \d{4}-\d{2}) (aop|actual)$/i.exec(text(ws.getCell(r, c).value));
+    if (m && (m[1].toUpperCase() !== fy || (m[2].toLowerCase() === "actual") !== actual)) return { error: `This file is the ${m[1].toUpperCase()} ${m[2]}, but you have the ${fy} ${actual ? "Actual" : "AOP"} open.` };
+  }
+  const find = (...res: RegExp[]) => { for (const re of res) { const i = heads.findIndex((h) => re.test(h)); if (i >= 0) return i + 1; } return 0; };
+  const dep = find(/^department$/), vendor = find(/^vendor( name)?$/), nature = find(/^nature of expenses?$/, /^remarks?$/);
+  const head = find(/^expense head$/, /^category of expenses?$/) || nature, charge = find(/^charge(d)? to$/, /^vertical$/, /^cost cent(re|er)$/), ref = find(/^line ref$/);
+  const f = fy.toLowerCase();
+  const money = months.map((m) => (m
+    ? find(new RegExp(`^${monthLabel(fy, m).toLowerCase()}$`), new RegExp(`^${monthName(m).toLowerCase()}$`))
+    : find(new RegExp(`^${f} aop( total)?( \\(₹\\))?$`), /^(cost|amount)( \((₹|inr|rs\.?)\))?$/)));
+  const missing = [!head && "Expense Head", !money.some(Boolean) && (actual ? `a month, such as ${monthLabel(fy, 1)}` : "Cost (₹)")].filter(Boolean);
+  if (missing.length) return { error: `The file needs a column for ${missing.join(" and ")}.` };
+
+  const rows: FileRow[] = [];
+  let ignored = 0;
+  for (let n = at + 1; n <= ws.rowCount; n++) {
+    const cell = (c: number) => (c ? text(ws!.getCell(n, c).value) : "");
+    const v = cell(vendor), h = cell(head);
+    if ([v, cell(1), cell(dep)].some((x) => /^(grand )?total$/i.test(x))) continue;
+    if (!v && !h) {
+      if (money.some((c) => cell(c) && Number(cell(c)) !== 0)) return { error: `Row ${n}: enter the vendor name.` };
+      continue;
+    }
+    const d = cell(dep);
+    if (d && (DEPT[d.toLowerCase()] ?? "") !== department) {
+      if (!DEPT[d.toLowerCase()]) return { error: `Row ${n}: "${d}" is not a department in the app.` };
+      ignored++; continue;
+    }
+    const amounts: (number | null)[] = [];
+    for (const c of money) {
+      const raw = cell(c).replace(/[,₹\s]/g, "");
+      const a = raw === "" || raw === "-" ? null : Number(raw);
+      if (a !== null && (!Number.isFinite(a) || a < 0 || a > 1e12)) return { error: `Row ${n}: "${cell(c)}" is not a valid cost.` };
+      amounts.push(a === null ? null : paise(a));
+    }
+    const to = chargeOf(cell(charge), verticals);
+    if (!to) return { error: `Row ${n}: "${cell(charge)}" is not a vertical or a common cost the app knows.` };
+    rows.push({ vendor_name: v.slice(0, 200), expense_head: h.slice(0, 200), ...to, remarks: (nature && nature !== head ? cell(nature).slice(0, 500) : "") || null, source_key: cell(ref) || null, amounts });
+  }
+  if (rows.length > 2000) return { error: "A sheet can hold up to 2,000 lines." };
+  if (!rows.length) return { error: ignored ? `The file has no lines for ${deptLabel(department)}.` : "No cost lines were found under the headings." };
+  return { rows, ignored };
+}

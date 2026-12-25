@@ -17,9 +17,9 @@ const L = (v: number | string) => <Money v={v} />;
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
 const STANCE_STYLE: Record<string, { label: string; c: string; bg: string }> = {
-  conservative: { label: "Conservative", c: "#1C3687", bg: "rgba(28,54,135,0.08)" },
-  moderate: { label: "Moderate", c: "#00875a", bg: "rgba(0,135,90,0.08)" },
-  aggressive: { label: "Aggressive", c: "#ED1B2F", bg: "rgba(237,27,47,0.08)" },
+  conservative: { label: "Conservative", c: "var(--ink-text)", bg: "rgb(var(--navy-rgb) / 0.08)" },
+  moderate: { label: "Moderate", c: "var(--green)", bg: "rgb(var(--green-rgb) / 0.08)" },
+  aggressive: { label: "Aggressive", c: "var(--red)", bg: "rgb(var(--red-rgb) / 0.08)" },
 };
 
 const STANCE_RATIONALE: Record<string, string> = {
@@ -29,11 +29,11 @@ const STANCE_RATIONALE: Record<string, string> = {
 };
 
 const STATE: Record<SubmissionStatus, { label: string; tone: string; bg: string; desc: string }> = {
-  draft: { label: "Draft", tone: "#64748b", bg: "rgba(100,116,139,0.08)", desc: "Not submitted yet — build your plan, then submit for review." },
-  submitted: { label: "Submitted", tone: "#b45309", bg: "rgba(180,83,9,0.09)", desc: "With Finance for the mid & support cost update." },
-  finance_updated: { label: "With CEO / CFO", tone: "#1C3687", bg: "rgba(28,54,135,0.08)", desc: "Finance posted overhead — awaiting board sign-off." },
-  approved: { label: "Approved", tone: "#00875a", bg: "rgba(0,135,90,0.09)", desc: "Board-approved. This plan is locked." },
-  changes_requested: { label: "Changes requested", tone: "#ED1B2F", bg: "rgba(237,27,47,0.09)", desc: "The board sent this back — edit and resubmit." },
+  draft: { label: "Draft", tone: "var(--text-3)", bg: "rgb(var(--text-3-rgb) / 0.08)", desc: "Not submitted yet — build your plan, then submit for review." },
+  submitted: { label: "Submitted", tone: "var(--gold)", bg: "rgb(var(--gold-rgb) / 0.09)", desc: "With Finance for the mid & support cost update." },
+  finance_updated: { label: "With CEO / CFO", tone: "var(--ink-text)", bg: "rgb(var(--navy-rgb) / 0.08)", desc: "Finance posted overhead — awaiting board sign-off." },
+  approved: { label: "Approved", tone: "var(--green)", bg: "rgb(var(--green-rgb) / 0.09)", desc: "Board-approved. This plan is locked." },
+  changes_requested: { label: "Changes requested", tone: "var(--red)", bg: "rgb(var(--red-rgb) / 0.09)", desc: "The board sent this back — edit and resubmit." },
 };
 
 // Wording for people who can view a plan but not enter it.
@@ -97,14 +97,14 @@ export default function AopSubmitBar({
   const stance_ = stance ? STANCE_STYLE[stance] : null;
 
   return (
-    <div className="rounded-2xl border p-4 mb-4" style={{ background: st.bg, borderColor: `${st.tone}33` }}>
+    <div className="rounded-2xl border p-4 mb-4" style={{ background: st.bg, borderColor: `color-mix(in srgb, ${st.tone} 20%, transparent)` }}>
       <div className="flex items-center gap-3 flex-wrap">
         <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md text-white" style={{ background: st.tone }}>
           {st.label}
         </span>
         {stance_ && (
           <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md"
-            style={{ background: stance_.bg, color: stance_.c, border: `1px solid ${stance_.c}44` }}>
+            style={{ background: stance_.bg, color: stance_.c, border: `1px solid color-mix(in srgb, ${stance_.c} 27%, transparent)` }}>
             {stance_.label} plan
           </span>
         )}
@@ -122,7 +122,7 @@ export default function AopSubmitBar({
 
       {/* Snapshot economics once submitted */}
       {status !== "draft" && (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mt-3 pt-3 border-t" style={{ borderColor: `${st.tone}22` }}>
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mt-3 pt-3 border-t" style={{ borderColor: `color-mix(in srgb, ${st.tone} 13%, transparent)` }}>
           <Snap label="Operating Profit" value={L(operatingProfit)} sub="brokerage − own cost" />
           <Snap
             label="Mid & Support (Finance)"
@@ -144,14 +144,14 @@ export default function AopSubmitBar({
         const revDelta = committedBrokerage - priorYearBrokerage;
         const hasPrior = priorYearBrokerage > 0;
         return (
-          <div className="mt-3 pt-3 border-t" style={{ borderColor: `${st.tone}22` }}>
+          <div className="mt-3 pt-3 border-t" style={{ borderColor: `color-mix(in srgb, ${st.tone} 13%, transparent)` }}>
             <div className="flex items-center gap-2 mb-2.5">
               <span className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">
                 Plan vs prior-year actual — stance read
               </span>
               {vs && (
                 <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md"
-                  style={{ background: vs.bg, color: vs.c, border: `1px solid ${vs.c}44` }}>
+                  style={{ background: vs.bg, color: vs.c, border: `1px solid color-mix(in srgb, ${vs.c} 27%, transparent)` }}>
                   {vs.label}
                 </span>
               )}
@@ -166,7 +166,7 @@ export default function AopSubmitBar({
               <Snap label="Cost taken" value={L(ownCost)} sub="hiring + direct (own)" />
               <div>
                 <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Growth vs prior year</div>
-                <div className="font-mono text-[16px] font-bold mt-0.5" style={{ color: vs?.c ?? "#1C3687" }}>
+                <div className="font-mono text-[16px] font-bold mt-0.5" style={{ color: vs?.c ?? "var(--ink-text)" }}>
                   {hasPrior ? signed(growthPct) : "n/a"}
                 </div>
                 <div className="text-[11px] text-ink-muted mt-0.5">
@@ -175,7 +175,7 @@ export default function AopSubmitBar({
               </div>
             </div>
             {vs && (
-              <div className="mt-2.5 text-[12px] rounded-lg px-3 py-2" style={{ background: vs.bg, color: vs.c, border: `1px solid ${vs.c}33` }}>
+              <div className="mt-2.5 text-[12px] rounded-lg px-3 py-2" style={{ background: vs.bg, color: vs.c, border: `1px solid color-mix(in srgb, ${vs.c} 20%, transparent)` }}>
                 <b>{vs.label} plan.</b>{" "}
                 {hasPrior
                   ? STANCE_RATIONALE[verdict]

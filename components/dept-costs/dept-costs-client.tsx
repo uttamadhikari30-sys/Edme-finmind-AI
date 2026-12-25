@@ -13,18 +13,18 @@ import Timeline, { DueLine, MonthsDue, MonthTimeline, type Dates } from "@/compo
 
 type Tab = "aop" | "actual" | "next";
 export type Years = { current: string; next: string; actual: { fy: string; open: number; over: number }[] };
-export const statusOf = (s: Status, d: DeptId): { label: string; pill: string } => ({
+export const statusOf = (s: Status, d: DeptId, loaded?: boolean): { label: string; pill: string } => ({
   draft: { label: "Not submitted", pill: "pill-navy" },
   submitted: { label: `With ${headOf(d)} for approval`, pill: "pill-gold" },
   hod_approved: { label: "With CFO for approval", pill: "pill-gold" },
   returned: { label: "Sent back", pill: "pill-red" },
-  approved: { label: "Approved and frozen", pill: "pill-green" },
+  approved: { label: loaded ? "Loaded from Excel" : "Approved and frozen", pill: "pill-green" },
 }[s]);
 
 export default function DeptCostsClient({ actor, years, lines, sheets, verticals, dates }: {
   actor: Actor; years: Years; lines: StoredLine[]; sheets: Sheet[]; verticals: Vertical[]; dates: Dates;
 }) {
-  const [tab, setTab] = useState<Tab>("aop");
+  const [tab, setTab] = useState<Tab>(() => (actor.kind === "dept" && sheets.some((s) => s.fiscal_year === years.current && s.status === "approved") ? "next" : "aop")); // the current year is done: next year is the work
   const [actualFy, setActualFy] = useState(years.actual[0].fy);
   const [dept, setDept] = useState<DeptId | null>(actor.department);
   const [dirty, setDirty] = useState(false);
@@ -123,7 +123,7 @@ export default function DeptCostsClient({ actor, years, lines, sheets, verticals
         <CostSheet
           key={`${dept}-${tab}-${sheetsOf(dept)[0]?.status ?? "new"}`}
           actor={actor} department={dept} fy={fy} sheet={sheetsOf(dept)[0]} lines={linesOf(dept)} previous={compare ? aopOf(dept, compare.fy) : []}
-          previousLabel={compare?.label} verticals={verticals} onDirty={setDirty} due={due(dept, "mt-1.5")}
+          previousLabel={compare?.label} spent={compare ? { label: `Spent in ${years.current}`, lines: lines.filter((l) => l.department === dept && parseSheet(l.fiscal_year).month > 0 && parseSheet(l.fiscal_year).fy === years.current) } : undefined} verticals={verticals} onDirty={setDirty} due={due(dept, "mt-1.5")}
         />
       )}
     </div>
@@ -158,12 +158,13 @@ function Overview({ due, actor, depts, mine, title, year, linesOf, sheetsOf, com
   const status = (d: DeptId) => {
     const ss = sheetsOf(d), s = ss[0];
     if (year) return <Months year={year} department={d} sheets={ss} />;
-    const st = statusOf(s?.status ?? "draft", d);
+    const st = statusOf(s?.status ?? "draft", d, s?.loaded);
     return (
       <>
         <span className={cn("pill", st.pill)}>{linesOf(d).length || s ? st.label : "Not started"}</span>
         {s?.status === "submitted" && <div className="mt-1 text-[11.5px] text-ink-subtle">Submitted by {s.submitted_by_name}, {when(s.submitted_at)}</div>}
-        {s?.status === "hod_approved" && <div className="mt-1 text-[11.5px] text-ink-subtle">{s.hod_at ? `${headOf(d)} approved: ${s.hod_by_name}, ${when(s.hod_at)}` : `${s.loaded ? "Loaded from Excel" : "Submitted"} by ${s.submitted_by_name}, ${when(s.submitted_at)}`}</div>}
+        {s?.status === "approved" && s.loaded && <div className="mt-1 text-[11.5px] text-ink-subtle">By {s.submitted_by_name}, {when(s.submitted_at)}</div>}
+        {s?.status === "hod_approved" && <div className="mt-1 text-[11.5px] text-ink-subtle">{s.hod_at ? `${headOf(d)} approved: ${s.hod_by_name}, ${when(s.hod_at)}` : `Submitted by ${s.submitted_by_name}, ${when(s.submitted_at)}`}</div>}
       </>
     );
   };
@@ -211,10 +212,10 @@ function Overview({ due, actor, depts, mine, title, year, linesOf, sheetsOf, com
       {actor.kind !== "hod" && <Card><CardBody className="p-0 overflow-x-auto">
         <div className="px-5 py-3.5">
           <h3 className="font-serif text-[16px] font-bold text-navy">Where the cost goes</h3>
-          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Fills in once a department&apos;s head approves. The P&amp;L uses a cost once the CFO approves it.</p>
+          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Fills in once a department&apos;s head approves. The P&amp;L uses a cost once the CFO approves it, or as soon as it is loaded from Excel.</p>
         </div>
         <table className="fm-table">
-          <thead><tr><th>Charged to</th><th className="r">Waiting for CFO</th><th className="r">Approved, in P&amp;L</th></tr></thead>
+          <thead><tr><th>Charged to</th><th className="r">Waiting for CFO</th><th className="r">In the P&amp;L</th></tr></thead>
           <tbody>
             {flow.rows.map((r) => <tr key={r.name}><td className="text-[13px] text-ink">{r.name}</td><td className="r text-gold">{C(r.waiting)}</td><td className="r font-bold text-navy">{C(r.approved)}</td></tr>)}
             <tr><td className="text-[13px] font-semibold text-ink">Common Cost, through Allocation Rules</td><td className="r text-gold">{C(flow.common.waiting)}</td><td className="r font-bold text-navy">{C(flow.common.approved)}</td></tr>
@@ -229,7 +230,7 @@ function Overview({ due, actor, depts, mine, title, year, linesOf, sheetsOf, com
 function Months({ year, department, sheets }: { year: Years["actual"][number]; department: DeptId; sheets: Sheet[] }) {
   const list = Array.from({ length: year.over }, (_, i) => ({ m: i + 1, s: sheets.find((x) => x.fiscal_year === sheetKey(year.fy, i + 1))?.status ?? ("draft" as Status) }));
   const n = (s: Status) => list.filter((x) => x.s === s).length;
-  const words = [[n("approved"), "approved"], [n("hod_approved"), "with CFO"], [n("submitted"), `with ${headOf(department)}`], [n("returned"), "sent back"], [n("draft"), "not submitted"]].filter(([c]) => c).map(([c, w]) => `${c} ${w}`).join(", ");
+  const words = [[n("approved"), "final"], [n("hod_approved"), "with CFO"], [n("submitted"), `with ${headOf(department)}`], [n("returned"), "sent back"], [n("draft"), "not submitted"]].filter(([c]) => c).map(([c, w]) => `${c} ${w}`).join(", ");
   const tone: Record<Status, string> = { approved: "bg-edgreen/20 text-edgreen", hod_approved: "bg-gold/20 text-gold", submitted: "bg-gold/20 text-gold", returned: "bg-edred/20 text-edred", draft: "border border-[var(--border)] text-ink-subtle" };
   if (!list.length) return <span className="text-[12px] text-ink-subtle">No month has ended yet</span>;
   return (

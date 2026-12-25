@@ -88,7 +88,7 @@ export default function ReconBridge({
                             borderRadius: 3,
                             width: `${w / 2}%`,
                             [r.variance >= 0 ? "left" : "right"]: "50%",
-                            background: good ? "var(--edgreen, #1a7f47)" : "var(--edred, #c0392b)",
+                            background: good ? "var(--green)" : "var(--red)",
                             opacity: 0.85,
                           } as React.CSSProperties}
                         />

@@ -19,6 +19,7 @@ export default function LoadFile({ fy, onClose }: { fy: string; onClose: () => v
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [final, setFinal] = useState(true);
 
   async function send(f: File, confirm: boolean) {
     setBusy(true); setErr(null);
@@ -27,7 +28,7 @@ export default function LoadFile({ fy, onClose }: { fy: string; onClose: () => v
       const r = await fetch("/api/dept-costs/load", { method: "POST", body: fd });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { setErr(j.error || "The file did not go through. Try again."); if (!confirm) setSum(null); }
-      else { setSum(j.summary); if (j.loaded) { setDone(true); router.refresh(); } }
+      else { setSum(j.summary); if (j.loaded) { setDone(true); setFinal(j.final); router.refresh(); } }
     } catch { setErr("The file did not go through. Check your connection and try again."); }
     setBusy(false);
     if (pick.current) pick.current.value = "";
@@ -39,14 +40,14 @@ export default function LoadFile({ fy, onClose }: { fy: string; onClose: () => v
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-[240px] flex-1">
           <h3 className="font-serif text-[16px] font-bold text-navy">Load the {fy} cost sheet from Excel</h3>
-          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Fills every department&apos;s Current Year AOP and Actual, then goes straight to the CFO. You see the totals before anything is saved.</p>
+          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Fills every department&apos;s Current Year AOP and Actual. It counts in the P&amp;L straight away, with no approval. You see the totals before anything is saved.</p>
         </div>
         {!done && <Btn main={!sum} busy={busy} onClick={() => pick.current?.click()}>{busy && !sum ? "Reading…" : sum ? "Choose another file" : "Choose file"}</Btn>}
         <Btn onClick={onClose}>Close</Btn>
         <input ref={pick} type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setSum(null); send(f, false); } }} />
       </div>
       {err && <div className="mt-3"><Notice ok={false}>{err}</Notice></div>}
-      {done && sum && <div className="mt-3"><Notice ok>Loaded. AOP {rs(add(sum.departments, "aop"))} and actual {rs(add(sum.departments, "actual"))} are with the CFO for approval.</Notice></div>}
+      {done && sum && <div className="mt-3"><Notice ok>Loaded. AOP {rs(add(sum.departments, "aop"))} and actual {rs(add(sum.departments, "actual"))} {final ? "are now in the P&L. Departments can start Next Year AOP from the same lines." : "are waiting for the CFO."}</Notice></div>}
       {sum && !done && (
         <div className="mt-4 space-y-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -54,8 +55,8 @@ export default function LoadFile({ fy, onClose }: { fy: string; onClose: () => v
             <Table title="Where each cost centre goes" head="In your file" upTo={upToLabel(sum.fy, sum.upTo)} rows={sum.centres.map((c) => ({ ...c, sub: c.to }))} />
           </div>
           {sum.leftOut.map((x) => <p key={x.reason} className="text-[13px] text-ink"><b>Left out:</b> {x.lines} lines, AOP {rs(x.aop)}, actual {rs(x.actual)}. {x.reason}.</p>)}
-          <p className="text-[13px] text-ink-muted">The file has one actual figure per vendor, so it is spread evenly over {upToLabel(sum.fy, sum.upTo)}. Loading again replaces what was loaded before, including edits made to it, until the CFO approves.</p>
-          <div className="flex gap-2"><Btn main busy={busy} onClick={() => file && send(file, true)}>{busy ? "Loading…" : "Load and send to the CFO"}</Btn><Btn onClick={onClose}>Cancel</Btn></div>
+          <p className="text-[13px] text-ink-muted">The file has one actual figure per vendor, so it is spread evenly over {upToLabel(sum.fy, sum.upTo)}. To correct it later, fix the file and load it again: that replaces what was loaded before. Anything a department entered itself is never replaced.</p>
+          <div className="flex gap-2"><Btn main busy={busy} onClick={() => file && send(file, true)}>{busy ? "Loading…" : "Load into the P&L"}</Btn><Btn onClick={onClose}>Cancel</Btn></div>
         </div>
       )}
     </CardBody></Card>

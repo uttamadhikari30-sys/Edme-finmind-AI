@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
-import { deptLabel, isDept, monthLabel, sheetKey, toGrid } from "@/lib/dept-costs/model";
+import { canEnter, carryForward, deptLabel, isDept, monthLabel, sheetKey, toGrid } from "@/lib/dept-costs/model";
 import { deptYears, getActor, loadLines, loadVerticals } from "@/lib/dept-costs/server";
-import { buildDeptCostWorkbook } from "@/lib/dept-costs/workbook";
+import { buildDeptCostWorkbook, type BookRow } from "@/lib/dept-costs/workbook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,14 +22,31 @@ export async function GET(req: NextRequest) {
   const fy = sheet === "actual" ? year.fy : sheet === "next" ? years.next : years.current;
   const want = actor.department ?? q.get("dept");
   const dept = isDept(want) ? want : null;
-  const [all, verticals] = await Promise.all([loadLines(supabase, actor.orgId, months.map((m) => sheetKey(fy, m))), loadVerticals(supabase)]);
+  const own = (l: { department: string }) => !dept || l.department === dept;
+  const keys = months.map((m) => sheetKey(fy, m)), aopFy = sheet === "actual" ? year.fy : years.current;
+  const [lines, verticals, { data: states }] = await Promise.all([
+    loadLines(supabase, actor.orgId, [...new Set([...keys, aopFy])]), loadVerticals(supabase),
+    dept ? supabase.from("dept_cost_sheets").select("fiscal_year, status").eq("org_id", actor.orgId).eq("department", dept).in("fiscal_year", keys) : { data: [] as any[] },
+  ]);
+  const all = lines.filter((l) => own(l) && keys.includes(l.fiscal_year)), aop = lines.filter((l) => own(l) && l.fiscal_year === aopFy);
+  // A department that can still enter this gets a file to fill in and upload.
+  const open = (k: string) => ["draft", "returned"].includes((states ?? []).find((x: any) => x.fiscal_year === k)?.status ?? "draft");
+  const fill = dept && canEnter(actor, dept) && keys.some(open) ? dept : null;
+  let rows: BookRow[] = toGrid(all, months);
+  if (sheet === "next") {
+    const of = (list: typeof lines, d: string) => list.filter((l) => l.department === d);
+    rows = [...new Set([...all, ...(fill ? aop : [])].map((l) => l.department))].flatMap((d) => carryForward(of(aop, d), of(all, d), !!fill).map(({ amount_inr, carried: _c, ...r }) => ({ ...r, department: d, amounts: [amount_inr] })));
+  } else if (sheet === "actual" && fill) {
+    const id = (r: Omit<BookRow, "amounts">) => `${r.vendor_name}|${r.expense_head}|${r.allocation}|${r.business_unit_id}`.toLowerCase(), have = new Set(rows.map(id));
+    for (const { amount_inr: _a, source_key: _s, ...l } of aop) if (!have.has(id(l))) { have.add(id(l)); rows.push({ ...l, amounts: months.map(() => null) }); }
+  }
   let logo: Buffer | undefined;
   try { logo = readFileSync(join(process.cwd(), "public", "edme-logo.png")); } catch { /* no logo */ }
   const wb = buildDeptCostWorkbook({
     title: `${dept ? deptLabel(dept) : "Department"} Costs · ${fy} ${sheet === "actual" ? "Actual" : "AOP"}`,
-    note: sheet === "actual" ? "Cost for each month in rupees." : "Full-year cost in rupees.",
-    columns: sheet === "actual" ? months.map((m) => monthLabel(fy, m)) : ["Cost (₹)"],
-    rows: toGrid(dept ? all.filter((l) => l.department === dept) : all, months), verticals, logo,
+    note: fill ? "Fill in the cost, change any name, or use the empty lines for new vendors. Then use Upload Excel." : sheet === "actual" ? "Cost for each month in rupees." : "Full-year cost in rupees.",
+    columns: sheet === "actual" ? months.map((m) => monthLabel(fy, m)) : [sheet === "next" ? `${fy} AOP (₹)` : "Cost (₹)"],
+    reference: sheet === "next" ? `${years.current} AOP (₹)` : undefined, fill, rows, verticals, logo,
   });
   return new NextResponse(await wb.xlsx.writeBuffer(), {
     headers: {

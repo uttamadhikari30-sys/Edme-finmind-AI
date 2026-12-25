@@ -186,7 +186,6 @@ function KpiTile({ label, actual, budget, positiveIsGood }: { label: string; act
   const good = positiveIsGood ? variance >= 0 : variance <= 0;
   return (
     <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden">
-      <div className={`kpi-accent ${good ? "green" : "red"}`} />
       <div className="text-[11px] font-bold uppercase tracking-[0.9px] text-ink-subtle">{label}</div>
       <div className="mt-2 font-mono text-[20px] font-semibold leading-none text-navy">
         {formatINR(actual, { compact: true })}

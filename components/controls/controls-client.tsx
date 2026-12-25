@@ -6,7 +6,7 @@ import type { Alert, Severity } from "@/lib/controls/scan";
 
 const SEV_META: Record<Severity, { label: string; dot: string; chip: string }> = {
   high: { label: "High", dot: "bg-edred", chip: "bg-edred/10 text-edred border-edred/30" },
-  medium: { label: "Medium", dot: "bg-gold", chip: "bg-gold/15 text-[#9a6a0a] border-gold/40" },
+  medium: { label: "Medium", dot: "bg-gold", chip: "bg-gold/15 text-gold border-gold/40" },
   low: { label: "Low", dot: "bg-navy/50", chip: "bg-navy-50 text-navy border-navy/20" },
 };
 
