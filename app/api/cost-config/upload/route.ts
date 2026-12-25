@@ -24,7 +24,7 @@ const num = (v: any) => {
  * POST /api/cost-config/upload  (multipart: file=<xlsx>)
  * Parses the Cost Control template and upserts every matched head for both
  * profiles, converting the company ₹ Cr amounts to % of revenue. Matched by the
- * CODE column (label fallback). One upload flows to MIS, AOP, MoM & Aria.
+ * CODE column (label fallback). One upload flows to MIS, AOP, MoM & the assistant.
  */
 export async function POST(req: NextRequest) {
   const supabase = createClient();

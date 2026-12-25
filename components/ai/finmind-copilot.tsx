@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
+import { ASSISTANT } from "@/lib/ui/assistant";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -24,15 +26,15 @@ export default function FinmindCopilot() {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, busy]);
 
-  // Opened from the top bar; the search box also hands a question over; Esc closes the panel.
+  // The search box also hands a question over; Esc closes the panel.
   const ask = useRef<(t: string) => void>(() => {});
   ask.current = (t) => { setOpen(true); if (t) void send(t); };
   useEffect(() => {
     const onAsk = (e: Event) => ask.current(String((e as CustomEvent).detail ?? ""));
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("fm:aria", onAsk);
+    window.addEventListener("fm:assistant", onAsk);
     window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("fm:aria", onAsk); window.removeEventListener("keydown", esc); };
+    return () => { window.removeEventListener("fm:assistant", onAsk); window.removeEventListener("keydown", esc); };
   }, []);
 
   async function send(text?: string) {
@@ -66,6 +68,14 @@ export default function FinmindCopilot() {
 
   return (
     <>
+      {/* Launcher, bottom right on every page. Pages keep room under their last row for it. */}
+      {!open && (
+        <button type="button" onClick={() => setOpen(true)} title={`Ask ${ASSISTANT}, your finance analyst`} className="fixed bottom-4 right-4 z-[80] flex h-11 items-center gap-2 rounded-full bg-navy pl-3.5 pr-4 text-[13px] font-semibold text-white shadow-deep ring-2 ring-white/25 hover:brightness-110 print:hidden sm:bottom-5 sm:right-6">
+          <Sparkles className="h-4 w-4" aria-hidden />
+          {ASSISTANT}
+        </button>
+      )}
+
       {/* Panel */}
       {open && (
         <div className="fixed inset-0 z-[200] flex items-stretch justify-end" onClick={() => setOpen(false)}>
@@ -79,7 +89,7 @@ export default function FinmindCopilot() {
               <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-[18px]">✦</div>
               <div className="flex-1">
                 <div className="font-serif text-[17px] font-bold leading-none">
-                  Aria <span className="text-edred text-[12px] font-sans font-semibold align-middle">FINMIND AI</span>
+                  {ASSISTANT} <span className="text-[color:var(--target)] text-[12px] font-sans font-semibold align-middle">FINMIND AI</span>
                 </div>
                 <div className="text-[11px] text-white/70 mt-1">Grounded in your live MIS &amp; AOP data</div>
               </div>

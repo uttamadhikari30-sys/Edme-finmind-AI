@@ -3,10 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { ChevronRight, LogOut, Star, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ChevronRight, Star, X } from "lucide-react";
 import NavIcon from "@/components/shell/nav-icon";
-import { createClient } from "@/lib/supabase/client";
 import { HOME, locate, navFor } from "@/lib/nav";
 import { useOrg } from "@/components/shell/org-context";
 import type { Task } from "@/lib/tasks";
@@ -17,7 +16,6 @@ const ROLE: Record<string, string> = { owner: "Owner", cfo: "CFO", ceo: "CEO", f
 
 export default function Sidebar({ userName, userRole, tasks }: { userName: string; userRole: string; tasks: Task[] }) {
   const pathname = usePathname();
-  const router = useRouter();
   const sections = navFor(userRole, useOrg().isMd);
   const here = locate(sections, pathname);
   const { pins } = useMyPages();
@@ -40,12 +38,6 @@ export default function Sidebar({ userName, userRole, tasks }: { userName: strin
     window.addEventListener("keydown", esc);
     return () => { window.removeEventListener("fm:menu", show); window.removeEventListener("keydown", esc); };
   }, []);
-
-  async function signOut() {
-    await createClient().auth.signOut();
-    router.push("/login");
-    router.refresh();
-  }
 
   const initials = (userName || "U").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const row = "fm-sb-item flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px]";
@@ -115,7 +107,6 @@ export default function Sidebar({ userName, userRole, tasks }: { userName: strin
             <div className="truncate text-[13px] font-semibold text-white">{userName || "User"}</div>
             <div className="text-[12px] text-white/60">{ROLE[userRole] ?? "Member"}</div>
           </div>
-          <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="grid h-9 w-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"><LogOut className="h-[17px] w-[17px]" aria-hidden /></button>
         </div>
       </aside>
     </>

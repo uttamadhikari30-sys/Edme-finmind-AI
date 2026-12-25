@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react";
 import { CURRENCIES, setView, useCurrency, type Unit } from "@/lib/currency";
-import { setAppearance, THEMES, useAppearance, type Mode } from "@/lib/ui/appearance";
+import { setAppearance, useAppearance, type Mode } from "@/lib/ui/appearance";
 import { cn } from "@/lib/utils";
 
 const MODES: { id: Mode; label: string; Icon: typeof Sun }[] = [
@@ -29,7 +29,7 @@ const Title = ({ children }: { children: React.ReactNode }) => <div className="p
 
 /** How the app looks. With `money`, also the unit and currency of every amount. */
 export default function ThemeSwitcher({ money }: { money?: boolean }) {
-  const { theme, mode } = useAppearance();
+  const { mode } = useAppearance();
   const cur = useCurrency();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -72,13 +72,6 @@ export default function ThemeSwitcher({ money }: { money?: boolean }) {
               <Choice key={id} on={mode === id} onClick={() => setAppearance({ mode: id })}>
                 <span className="flex items-center justify-center gap-1.5"><Icon className="h-3.5 w-3.5" aria-hidden />{label}</span>
               </Choice>
-            ))}
-          </div>
-          <Title>Ink</Title>
-          <div className="flex gap-2 px-0.5 pb-0.5">
-            {THEMES.map((t) => (
-              <button key={t.id} type="button" title={t.label} aria-label={t.label} aria-pressed={theme === t.id} onClick={() => setAppearance({ theme: t.id })}
-                className={cn("h-8 flex-1 rounded-lg border-2", theme === t.id ? "border-ink" : "border-transparent")} style={{ background: t.swatch }} />
             ))}
           </div>
         </div>

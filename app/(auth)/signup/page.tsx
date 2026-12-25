@@ -50,7 +50,7 @@ export default function SignupPage() {
     <div className="bg-card rounded-2xl shadow-card border border-[var(--border)] p-8 animate-fade-up">
       <div className="lg:hidden mb-6">
         <div className="text-2xl font-serif font-bold text-navy">
-          FINMIND <span style={{ color: "var(--gain)" }}>AI</span>
+          FINMIND <span style={{ color: "var(--brand)" }}>AI</span>
         </div>
       </div>
 

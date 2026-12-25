@@ -12,7 +12,7 @@ import { loadTasks } from "@/lib/tasks";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: { bu?: string } }) {
   const user = await requireUser();
   const supabase = createClient();
   const { data: member } = (await supabase.from("org_members").select("org_id, role, full_name, organizations(name)").eq("user_id", user.id).limit(1).single()) as { data: any };
@@ -43,7 +43,7 @@ export default async function DashboardPage() {
   return (
     <>
       {row && <BhTargetPopup row={row} name={own!.name} period={done > 1 ? `${year.months[0].label.split(" ")[0]} to ${year.months[done - 1].label}` : year.months[0].label} />}
-      <Cockpit year={year} book={book} verticals={list} companies={(companies as any[]) ?? []} locked={!!own} person={person} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} />
+      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book} verticals={list} companies={(companies as any[]) ?? []} locked={!!own} person={person} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} />
     </>
   );
 }

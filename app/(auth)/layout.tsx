@@ -36,9 +36,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
                 Enterprise Finance Intelligence
               </div>
               <div className="mt-4 font-serif text-[40px] font-bold leading-[0.95] tracking-tight">
-                FINMIND <span style={{ color: "var(--gain)" }}>AI</span>
+                FINMIND <span style={{ color: "var(--target)" }}>AI</span>
               </div>
-              <div className="mt-2.5 h-[3px] w-20 rounded-full" style={{ background: "var(--gain)" }} />
+              <div className="mt-2.5 h-[3px] w-20 rounded-full" style={{ background: "var(--target)" }} />
               <p className="mt-3 text-[12.5px] text-white/70 leading-relaxed">
                 Edme&apos;s monthly MIS and annual AOP in one platform — live P&amp;L, variance,
                 forecasting and board-ready plans.

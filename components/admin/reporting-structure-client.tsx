@@ -111,7 +111,7 @@ export default function ReportingStructureClient({ data, people, canEdit }: { da
       </div>
 
       {canEdit && (
-        <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-[10px] border border-[var(--border)] bg-card px-4 py-3 shadow-lift">
+        <div className="sticky bottom-4 z-10 mr-24 flex flex-wrap items-center gap-3 rounded-[10px] border border-[var(--border)] bg-card px-4 py-3 shadow-lift">
           <button onClick={save} disabled={!dirty || busy} className="rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Save structure"}</button>
           <span role="status" className={`text-[13px] ${msg ? (msg.ok ? "text-edgreen" : "text-edred") : "text-ink-muted"}`}>{msg?.text ?? (dirty ? "You have changes that are not saved." : "A plan already submitted moves to the right Managing Director when you save.")}</span>
         </div>

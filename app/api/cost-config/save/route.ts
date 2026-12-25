@@ -16,7 +16,7 @@ const VALID = new Set<string>(COST_LEAVES);
  * Body: { profile: 'actual'|'plan', heads: [{ code, amount }] }  (amount in ₹)
  * Upserts the editable cost heads. Converts each company ₹ amount to a % of the
  * profile's annual revenue (the stored basis), so monthly phasing & vertical
- * allocation keep working. A single save flows to MIS, AOP, MoM & Aria.
+ * allocation keep working. A single save flows to MIS, AOP, MoM & the assistant.
  */
 export async function POST(req: NextRequest) {
   const supabase = createClient();

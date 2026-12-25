@@ -2,8 +2,9 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Menu, Search, Sparkles, Star } from "lucide-react";
+import { ChevronRight, Menu, Search, Star } from "lucide-react";
 import ThemeSwitcher from "@/components/shell/theme-switcher";
+import SignOutButton from "@/components/shell/sign-out";
 import TaskBell from "@/components/shell/task-bell";
 import { useOrg } from "@/components/shell/org-context";
 import { HOME, locate, navFor } from "@/lib/nav";
@@ -59,12 +60,9 @@ export default function Header({ tasks }: { tasks: Task[] }) {
         <span className="hidden lg:inline">Search or ask</span>
         <kbd className="hidden rounded border border-[var(--border)] bg-card px-1.5 py-0.5 text-[11px] font-semibold lg:inline">Ctrl K</kbd>
       </button>
-      <button type="button" onClick={() => window.dispatchEvent(new Event("fm:aria"))} title="Ask Aria, your finance analyst" className="flex h-9 items-center gap-1.5 rounded-lg bg-navy px-3 text-[12.5px] font-semibold text-white hover:brightness-110">
-        <Sparkles className="h-4 w-4" aria-hidden />
-        <span>Aria</span>
-      </button>
       <ThemeSwitcher money />
       <TaskBell tasks={tasks} />
+      <SignOutButton />
     </header>
   );
 }

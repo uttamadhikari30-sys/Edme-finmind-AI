@@ -1,5 +1,6 @@
 "use client";
 
+import { ASSISTANT } from "@/lib/ui/assistant";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
@@ -15,7 +16,7 @@ const CR = 1e7;
  * Cost Control — the master cost sheet. Company cost for Payroll / Travel /
  * Admin flows to every vertical as Direct / Mid / Support by revenue share.
  * Finance can edit any head (or upload the Excel template); a save flows to the
- * MIS P&L, AOP management P&L, MoM & Aria — edit once, changes everywhere.
+ * MIS P&L, AOP management P&L, MoM & the assistant — edit once, changes everywhere.
  */
 export default function CostControlClient({
   bus,
@@ -165,7 +166,7 @@ export default function CostControlClient({
         return next;
       });
       setEditing(false);
-      setMsg({ kind: "ok", text: `Saved ${j.saved} ${profile === "plan" ? "AOP" : "MIS"} head${j.saved === 1 ? "" : "s"} — flowing to MIS, AOP, MoM & Aria.` });
+      setMsg({ kind: "ok", text: `Saved ${j.saved} ${profile === "plan" ? "AOP" : "MIS"} head${j.saved === 1 ? "" : "s"} — flowing to MIS, AOP, MoM & ${ASSISTANT}.` });
       router.refresh();
     } catch (e: any) {
       setMsg({ kind: "err", text: e.message });
@@ -528,7 +529,7 @@ export default function CostControlClient({
       <div className="text-[11px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}. {catMeta.note} Direct cost sits with the Front Office vertical that incurs it;
         Mid-office and Support (Common) cost are allocated to each vertical by its revenue share. Finance can edit any head
-        (or upload the template) — a change here flows to the MIS P&L, AOP management P&L, MoM and Aria. Toggle MIS actuals
+        (or upload the template) — a change here flows to the MIS P&L, AOP management P&L, MoM and {ASSISTANT}. Toggle MIS actuals
         vs the AOP plan; the 3-sheet Excel covers Payroll, Travel and Admin.
       </div>
     </div>

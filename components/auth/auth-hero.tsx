@@ -30,7 +30,7 @@ export default function AuthHero() {
         {/* vertical rail */}
         <div
           className="ahf-rail absolute left-[10px] top-2 bottom-3 w-[2px] rounded-full"
-          style={{ background: "linear-gradient(180deg,var(--gain),transparent)" }}
+          style={{ background: "linear-gradient(180deg,var(--target),transparent)" }}
         />
         <div className="space-y-3">
           {STEPS.map((s, i) => (

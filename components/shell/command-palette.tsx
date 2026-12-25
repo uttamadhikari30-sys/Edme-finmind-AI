@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useOrg } from "@/components/shell/org-context";
 import { HOME, NAV_SECTIONS, navFor } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/client";
-import { setAppearance, THEMES } from "@/lib/ui/appearance";
+import { setAppearance } from "@/lib/ui/appearance";
 import { useMyPages } from "@/lib/ui/my-pages";
+import { ASSISTANT } from "@/lib/ui/assistant";
+import { useSignOut } from "@/components/shell/sign-out";
 import { okToLeave } from "@/lib/ui/unsaved";
 
 /* ============================================================================
@@ -29,7 +31,7 @@ const pagesFor = (role: string, isMd?: boolean): Page[] => [
 
 const GROUP_ORDER = ["Pinned", "Recent", "Overview", ...NAV_SECTIONS.map((s) => s.label), "Verticals", "Actions"];
 
-type Item = { id: string; label: string; sub?: string; group: string; icon: string; swatch?: string; run: () => void };
+type Item = { id: string; label: string; sub?: string; group: string; icon: string; run: () => void };
 
 export default function CommandPalette() {
   const router = useRouter();
@@ -51,12 +53,7 @@ export default function CommandPalette() {
     setActive(0);
   }, []);
 
-  async function signOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
-  }
+  const signOut = useSignOut();
 
   // Global open/close shortcut + header-button custom event.
   useEffect(() => {
@@ -117,15 +114,14 @@ export default function CommandPalette() {
       icon: "◆",
       run: go(`/dashboard?bu=${v.id}`),
     }));
-    const themeActions = THEMES.map<Item>((t) => ({
-      id: `theme:${t.id}`,
-      label: `Theme — ${t.label}`,
-      sub: "Switch appearance",
+    const themeActions = (["light", "dark"] as const).map<Item>((mode) => ({
+      id: `mode:${mode}`,
+      label: mode === "light" ? "Light mode" : "Dark mode",
+      sub: "Change how the screen looks",
       group: "Actions",
-      icon: "🎨",
-      swatch: t.swatch,
+      icon: mode === "light" ? "☀" : "☾",
       run: () => {
-        setAppearance({ theme: t.id });
+        setAppearance({ mode });
         close();
       },
     }));
@@ -165,8 +161,8 @@ export default function CommandPalette() {
       .filter((x) => x.s >= 0)
       .sort((a, b) => a.s - b.s || a.i - b.i)
       .map((x) => x.it);
-    const ask: Item = { id: "ask", label: `Ask Aria: ${query.trim()}`, sub: "Answer from your MIS and AOP figures", group: "Aria", icon: "✦", run: () => { window.dispatchEvent(new CustomEvent("fm:aria", { detail: query.trim() })); close(); } };
-    // A question goes to Aria first; a page name goes to the page.
+    const ask: Item = { id: "ask", label: `Ask ${ASSISTANT}: ${query.trim()}`, sub: "Answer from your MIS and AOP figures", group: ASSISTANT, icon: "✦", run: () => { window.dispatchEvent(new CustomEvent("fm:assistant", { detail: query.trim() })); close(); } };
+    // A question goes to the assistant first; a page name goes to the page.
     return words.length > 3 || q.endsWith("?") ? [ask, ...hits] : [...hits, ask];
   }, [items, query, close]);
 
@@ -256,9 +252,8 @@ export default function CommandPalette() {
               >
                 <span
                   className="flex-shrink-0 w-6 h-6 rounded-md flex items-center justify-center text-[12px]"
-                  style={r.item!.swatch ? { background: r.item!.swatch, color: "#fff" } : undefined}
                 >
-                  {r.item!.swatch ? "" : r.item!.icon}
+                  {r.item!.icon}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={`block text-[13px] font-semibold truncate ${r.idx === active ? "text-navy" : "text-ink"}`}>

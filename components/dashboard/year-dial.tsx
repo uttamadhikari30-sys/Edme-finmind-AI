@@ -7,7 +7,7 @@ import { ebitda, share, type Span, type Totals, type YearMonth } from "@/lib/das
 const C = 250, R0 = 112, R1 = 205;
 
 /** The year as a dial, April at the top. Each bar is a month's revenue: the light part
- *  is cost, the gold tip is EBITDA, the white line is the AOP. Choosing a month sets the
+ *  is cost, the white tip is EBITDA, the red line is the AOP. Choosing a month sets the
  *  whole dashboard to it; with Shift the period runs up to that month. */
 export default function YearDial({ months, totals, span, onChoose, title: name, sum, mode }: {
   months: YearMonth[]; totals: Totals[]; span: Span | null; onChoose: (m: number, extend?: boolean) => void; title: string; sum: Totals; mode: "actual" | "running" | "plan";
@@ -41,22 +41,24 @@ export default function YearDial({ months, totals, span, onChoose, title: name, 
                 <rect x={C - 12} y={C - R0 - p} width={24} height={p} fill="#fff" opacity={0.12} rx={2} />
               ) : (
                 <>
-                  <rect x={C - 12} y={C - R0 - cost} width={24} height={cost} fill="var(--on-deep)" rx={rev > cost ? 0 : 3} className="fm-dial-bar" />
-                  {rev - cost > 2 && <rect x={C - 12} y={C - R0 - rev} width={24} height={rev - cost - 2} fill="#edb24d" rx={3} className="fm-dial-bar" />}
+                  <rect x={C - 12} y={C - R0 - cost} width={24} height={cost} fill="var(--cost-deep)" rx={rev > cost ? 0 : 3} className="fm-dial-bar" />
+                  {rev - cost > 2 && <rect x={C - 12} y={C - R0 - rev} width={24} height={rev - cost - 2} fill="var(--earn)" rx={3} className="fm-dial-bar" />}
                   {over > 1 && <rect x={C - 11} y={C - R0 - rev - over} width={22} height={over} fill="none" stroke="#ffab9c" strokeWidth={1.5} rx={3} />}
                 </>
               )}
-              {p > 0 && <line x1={C - 18} x2={C + 18} y1={C - R0 - p} y2={C - R0 - p} stroke="#fff" strokeWidth={2.5} strokeLinecap="round" />}
+              {/* Thick beside the bar, a hairline across it, so it never hides the EBITDA tip. */}
+              {p > 0 && <path d={`M${C - 21} ${C - R0 - p}h7M${C + 14} ${C - R0 - p}h7`} stroke="var(--target)" strokeWidth={3.5} strokeLinecap="round" />}
+              {p > 0 && <line x1={C - 14} x2={C + 14} y1={C - R0 - p} y2={C - R0 - p} stroke={m.state === "ahead" ? "var(--target)" : "var(--brand)"} strokeWidth={1.5} />}
             </g>
             <text x={lx} y={ly} textAnchor="middle" dominantBaseline="central" fill="#fff" opacity={inside(i) ? 1 : 0.78} style={{ fontSize: 15, fontWeight: inside(i) ? 700 : 500 }}>{m.label.split(" ")[0]}</text>
-            {inside(i) && <circle cx={C + 247 * Math.cos(rad)} cy={C + 247 * Math.sin(rad)} r={2.5} fill="#edb24d" />}
+            {inside(i) && <circle cx={C + 247 * Math.cos(rad)} cy={C + 247 * Math.sin(rad)} r={2.5} fill="var(--earn)" />}
           </g>
         );
       })}
       <g textAnchor="middle" pointerEvents="none" aria-hidden>
         <text x={C} y={C - 36} fill="#fff" opacity={0.78} style={{ fontSize: 15, fontWeight: 500 }}>{title}</text>
         <text x={C} y={C + 2} fill="#fff" style={{ fontSize: size(money(plan ? show.planRev : show.rev)), fontWeight: 650, fontFamily: "var(--font-cormorant)" }}>{money(plan ? show.planRev : show.rev)}</text>
-        <text x={C} y={C + 30} fill={plan ? "#fff" : profit < 0 ? "#ffab9c" : "#edb24d"} style={{ fontSize: 16, fontWeight: 600, fontFamily: "var(--font-cormorant)" }}>
+        <text x={C} y={C + 30} fill={plan ? "#fff" : profit < 0 ? "#ffab9c" : "var(--earn)"} style={{ fontSize: 16, fontWeight: 600, fontFamily: "var(--font-cormorant)" }}>
           {plan ? "AOP, still to come" : `EBITDA ${profit < 0 ? "loss " : ""}${money(Math.abs(profit))}`}
         </text>
         {!plan && <text x={C} y={C + 52} fill="#fff" opacity={0.78} style={{ fontSize: 14 }}>{state === "running" ? "Month still running" : `${share(profit, show.rev).toFixed(1)}% margin`}</text>}

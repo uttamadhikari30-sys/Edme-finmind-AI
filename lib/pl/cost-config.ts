@@ -5,7 +5,7 @@
  * It overrides the hardcoded cost side of head-data's PCT map. Because every
  * P&L / cost view computes through getHeadValues(dataset, months, cost), a
  * single edit here flows to the MIS P&L, AOP management P&L, MoM, Cost Control,
- * the Excel exports and Aria — edit once, changes everywhere.
+ * the Excel exports and the assistant — edit once, changes everywhere.
  *
  * Revenue & memo leaves (New / Renewal / Consultancy / Premium / GST) are never
  * part of this config, so the calibrated revenue / PBT demo is preserved until

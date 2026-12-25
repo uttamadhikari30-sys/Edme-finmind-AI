@@ -71,11 +71,11 @@ html, body {
   transform: translateY(-50%);
   width: 3px;
   height: 17px;
-  background: var(--gain);
+  background: var(--brand);
   border-radius: 2px;
 }
 
-/* Maya AI chip pulse */
+/* Assistant chip pulse */
 .maya-dot {
   width: 6px;
   height: 6px;
@@ -151,7 +151,7 @@ html, body {
   inset: -1px;
   border-radius: 23px;
   padding: 1px;
-  background: linear-gradient(135deg, var(--navy-3), var(--gain));
+  background: linear-gradient(135deg, var(--navy-3), var(--brand));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;

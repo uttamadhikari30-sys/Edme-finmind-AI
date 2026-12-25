@@ -29,5 +29,4 @@ export const SERIES = ["#1FA463", "#5B8DEF", "#C9A24A", "#8B5CF6", "#2BB3A3", "#
 /** Brand semantic colours for charts. */
 export const C_REVENUE = "var(--navy-3)";
 export const C_NAVY = "var(--navy)";
-export const C_GOLD = "var(--gain)";
 export const C_RED = "var(--red)";

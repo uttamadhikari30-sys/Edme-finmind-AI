@@ -1,20 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import SignOutButton from "@/components/shell/sign-out";
 import ThemeSwitcher from "@/components/shell/theme-switcher";
 import { approverLabel, deptLabel } from "@/lib/dept-costs/model";
 import UnsavedGuard from "@/components/shell/unsaved-guard";
 
 /** The whole app as a department or department head sees it: one page and a way out. */
 export default function DeptShell({ user, children }: { user: { department: string | null; approver: string | null; full_name: string | null; email: string; is_active: boolean }; children: React.ReactNode }) {
-  const router = useRouter();
-  async function signOut() {
-    await createClient().auth.signOut();
-    router.push("/login");
-    router.refresh();
-  }
   return (
     <>
       <UnsavedGuard />
@@ -27,7 +20,7 @@ export default function DeptShell({ user, children }: { user: { department: stri
           <div className="text-[12px] text-white/65">{user.approver ? approverLabel(user.approver) : `${deptLabel(user.department ?? "")} Department`}</div>
         </div>
         <ThemeSwitcher />
-        <button onClick={signOut} className="whitespace-nowrap rounded-lg border border-white/25 px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-white/10">Sign out</button>
+        <SignOutButton />
       </header>
       <main className="mx-auto max-w-[1440px] p-6 page-in">
         {user.is_active ? children : (

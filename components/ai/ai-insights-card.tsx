@@ -1,5 +1,6 @@
 "use client";
 
+import { ASSISTANT } from "@/lib/ui/assistant";
 import { useEffect, useRef, useState } from "react";
 
 type Insight = {
@@ -14,7 +15,7 @@ type Source = "claude" | "rule-based" | "rule-based-fallback";
 export default function AIInsightsCard({
   page,
   context,
-  title = "Aria insights",
+  title = `${ASSISTANT} insights`,
   density = "compact",
 }: {
   page: string;

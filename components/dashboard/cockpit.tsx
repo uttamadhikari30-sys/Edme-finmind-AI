@@ -23,12 +23,12 @@ export type Book = { unit: string; product: string | null; state: string | null;
 
 /** The dashboard. The period list and the dial pick the months, the other lists pick the part of the business,
  *  and every figure on the page follows. Nothing is fetched again. */
-export default function Cockpit({ year, book, verticals, companies, locked, person, org, tasks }: {
-  year: Year; book: Book; verticals: FilterVertical[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[];
+export default function Cockpit({ year, book, verticals, companies, locked, person, org, tasks, open = "" }: {
+  year: Year; book: Book; verticals: FilterVertical[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[]; /** A vertical to start on, from a link. */ open?: string;
 }) {
   const cur = useCurrency();
   const money = (v: number) => formatCurrencyLakhs(v, cur);
-  const [unit, setUnit] = useState(locked ? verticals[0]?.id ?? "" : "");
+  const [unit, setUnit] = useState(locked ? verticals[0]?.id ?? "" : verticals.some((v) => v.id === open) ? open : "");
   const [company, setCompany] = useState("");
   const done = year.months.filter((m) => m.state === "done").length;
   // Before the first month has ended there is no year to date: open on the month itself.
@@ -82,16 +82,16 @@ export default function Cockpit({ year, book, verticals, companies, locked, pers
           <div className="lg:order-2 lg:col-span-5">
             <YearDial months={year.months} totals={months} span={span} onChoose={pick} title={span ? period : "Year to date"} sum={now} mode={mode} />
             <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[12.5px] text-white/80">
-              <Key swatch={<i className="h-3 w-2.5 rounded-sm" style={{ background: "var(--on-deep)" }} />}>Cost</Key>
-              <Key swatch={<i className="h-3 w-2.5 rounded-sm" style={{ background: "#edb24d" }} />}>EBITDA</Key>
-              <Key swatch={<i className="h-[2.5px] w-4 rounded bg-white" />}>AOP revenue</Key>
+              <Key swatch={<i className="h-3 w-2.5 rounded-sm" style={{ background: "var(--cost-deep)" }} />}>Cost</Key>
+              <Key swatch={<i className="h-3 w-2.5 rounded-sm" style={{ background: "var(--earn)" }} />}>EBITDA</Key>
+              <Key swatch={<i className="h-[3px] w-4 rounded" style={{ background: "var(--target)" }} />}>AOP revenue</Key>
               {span && done > 0 && <button onClick={() => setSpan(null)} className="rounded-md border border-white/35 px-2.5 py-1 font-semibold text-white hover:bg-white/10">Back to year to date</button>}
             </div>
           </div>
           <div className="lg:order-1 lg:col-span-7">
             <Hello person={person} />
             <h1 className="mt-2 max-w-[27ch] font-serif text-[30px] font-semibold leading-[1.12] sm:text-[38px]" style={{ textWrap: "balance" } as React.CSSProperties}>
-              {ahead ? <>{scope} plans <span className="whitespace-nowrap">{money(now.planRev)}</span> revenue for {period}</> : <>{scope} posted <span className="whitespace-nowrap">{money(now.rev)}</span> revenue and <span className="whitespace-nowrap" style={{ color: ebitda(now) < 0 ? "#ffab9c" : "#edb24d" }}>{money(Math.abs(ebitda(now)))} EBITDA{ebitda(now) < 0 && " loss"}</span></>}
+              {ahead ? <>{scope} plans <span className="whitespace-nowrap">{money(now.planRev)}</span> revenue for {period}</> : <>{scope} posted <span className="whitespace-nowrap">{money(now.rev)}</span> revenue and <span className="whitespace-nowrap" style={{ color: ebitda(now) < 0 ? "#ffab9c" : "var(--earn)" }}>{money(Math.abs(ebitda(now)))} EBITDA{ebitda(now) < 0 && " loss"}</span></>}
             </h1>
             <p className="mt-2 text-[14.5px] text-white/80">{ahead ? `${at.length > 1 ? "These months have" : "This month has"} not started, so the figures are the AOP.` : running ? `${period} so far. The month is still running, so it is not compared with a full month of AOP.` : `${period}. ${verdict(now, money)}`}{waiting && ` ${waiting} ${/ to /.test(waiting) ? "have" : "has"} not ended and ${/ to /.test(waiting) ? "are" : "is"} left out.`}</p>
             <dl className="mt-6 grid grid-cols-2 border-t border-white/20 sm:grid-cols-3">
@@ -206,8 +206,8 @@ function Rupees({ revenue, spend, period, money }: { revenue: number; spend: Map
   const parts = all.length > 7 ? [...all.slice(0, 6), ["Other costs", all.slice(6).reduce((t, [, v]) => t + v, 0)] as [string, number]] : all;
   const cost = [...spend.values()].reduce((t, v) => t + v, 0), left = revenue - cost, whole = Math.max(revenue, cost);
   if (!parts.length) return null;
-  const tone = (i: number) => `color-mix(in oklab, var(--ramp) ${Math.round((i / Math.max(1, parts.length - 1)) * 100)}%, var(--navy))`;
-  const cells = [...parts.map(([name, v], i) => ({ name, v, bg: tone(i) })), ...(left > 0 ? [{ name: "EBITDA", v: left, bg: "var(--gain)" }] : [])];
+  const tone = (i: number) => `color-mix(in oklab, var(--cost-b) ${Math.round((i / Math.max(1, parts.length - 1)) * 100)}%, var(--cost-a))`;
+  const cells = [...parts.map(([name, v], i) => ({ name, v, bg: tone(i) })), ...(left > 0 ? [{ name: "EBITDA", v: left, bg: "var(--profit)" }] : [])];
   return (
     <Card>
       <CardHeader title="Cost and EBITDA per ₹100 of revenue" right={<span className="text-[12.5px] text-ink-subtle">{period}</span>} />

@@ -1,3 +1,4 @@
+import { ASSISTANT } from "@/lib/ui/assistant";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
@@ -58,7 +59,7 @@ export default async function CostControlPage() {
     <>
       <PageHeader
         title="Cost Control"
-        subtitle="The master cost sheet — edit a head once and it flows to MIS, AOP, MoM & Aria. Payroll, Travel & Admin split Direct / Mid / Support."
+        subtitle={`The master cost sheet — edit a head once and it flows to MIS, AOP, MoM & ${ASSISTANT}. Payroll, Travel & Admin split Direct / Mid / Support.`}
       />
       <CostControlClient bus={bus ?? []} buShares={buShares} cost={cost} canEdit={canEdit} />
     </>
