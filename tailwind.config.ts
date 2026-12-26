@@ -65,7 +65,12 @@ const config: Config = {
         },
       },
       borderRadius: {
-        DEFAULT: "10px",
+        // Each theme sets how round its corners are.
+        DEFAULT: "calc(10px * var(--round))",
+        md: "calc(6px * var(--round))",
+        lg: "calc(8px * var(--round))",
+        xl: "calc(12px * var(--round))",
+        "2xl": "calc(16px * var(--round))",
       },
       boxShadow: {
         soft: "var(--shadow)",

@@ -29,7 +29,7 @@ export default function YearDial({ months, totals, span, onChoose, title: name, 
       {months.map((m, i) => {
         const t = totals[i], a = i * (360 / months.length), on = peek !== null ? peek === i : span ? inside(i) : m.state === "done";
         const cost = len(Math.min(t.exp, t.rev)), rev = len(t.rev), over = len(t.exp) - rev, p = len(t.planRev);
-        const rad = ((a - 90) * Math.PI) / 180, lx = C + 229 * Math.cos(rad), ly = C + 229 * Math.sin(rad);
+        const rad = ((a - 90) * Math.PI) / 180, lx = Math.round(C + 229 * Math.cos(rad)), ly = Math.round(C + 229 * Math.sin(rad)); // whole numbers: server and browser differ in the last digit
         const say = m.state === "ahead" ? `${m.label}, AOP ${money(t.planRev)}` : `${m.label}${m.state === "running" ? ", still running" : ""}, revenue ${money(t.rev)}, AOP ${money(t.planRev)}, EBITDA ${money(ebitda(t))}`;
         return (
           <g key={m.label} role="button" tabIndex={0} aria-label={say} aria-pressed={inside(i)} className="fm-dial-month cursor-pointer outline-none"
@@ -51,7 +51,7 @@ export default function YearDial({ months, totals, span, onChoose, title: name, 
               {p > 0 && <line x1={C - 14} x2={C + 14} y1={C - R0 - p} y2={C - R0 - p} stroke={m.state === "ahead" ? "var(--target)" : "var(--brand)"} strokeWidth={1.5} />}
             </g>
             <text x={lx} y={ly} textAnchor="middle" dominantBaseline="central" fill="#fff" opacity={inside(i) ? 1 : 0.78} style={{ fontSize: 15, fontWeight: inside(i) ? 700 : 500 }}>{m.label.split(" ")[0]}</text>
-            {inside(i) && <circle cx={C + 247 * Math.cos(rad)} cy={C + 247 * Math.sin(rad)} r={2.5} fill="var(--earn)" />}
+            {inside(i) && <circle cx={Math.round(C + 247 * Math.cos(rad))} cy={Math.round(C + 247 * Math.sin(rad))} r={2.5} fill="var(--earn)" />}
           </g>
         );
       })}

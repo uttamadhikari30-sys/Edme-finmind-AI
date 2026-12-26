@@ -6,7 +6,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div
       className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 relative overflow-hidden"
-      style={{ background: "#0b1a45" }}
+      style={{ background: "var(--deep-2)" }}
     >
       <Suspense fallback={null}>
         <AuthBackground />
@@ -32,7 +32,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             />
             <div className="mt-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-card/5 px-3 py-1 text-[11px] font-semibold tracking-wide text-white/80 backdrop-blur-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#00d4a8]" style={{ animation: "blink 1.6s infinite" }} />
+                <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--target)]" style={{ animation: "blink 1.6s infinite" }} />
                 Enterprise Finance Intelligence
               </div>
               <div className="mt-4 font-serif text-[40px] font-bold leading-[0.95] tracking-tight">

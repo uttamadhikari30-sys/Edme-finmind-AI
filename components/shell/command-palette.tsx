@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useOrg } from "@/components/shell/org-context";
 import { HOME, NAV_SECTIONS, navFor } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/client";
-import { setAppearance } from "@/lib/ui/appearance";
+import { setAppearance, THEMES } from "@/lib/ui/appearance";
 import { useMyPages } from "@/lib/ui/my-pages";
 import { ASSISTANT } from "@/lib/ui/assistant";
 import { useSignOut } from "@/components/shell/sign-out";
@@ -125,6 +125,7 @@ export default function CommandPalette() {
         close();
       },
     }));
+    const looks = THEMES.map<Item>((t) => ({ id: `theme:${t.id}`, label: `${t.label} theme`, sub: "Change the theme", group: "Actions", icon: "◐", run: () => { setAppearance({ theme: t.id }); close(); } }));
     const signOutAction: Item = {
       id: "action:signout",
       label: "Sign out",
@@ -141,7 +142,7 @@ export default function CommandPalette() {
         const p = pages.find((x) => x.id === `page:${h}`);
         return p ? [{ ...p, id: `${group}:${h}`, group, sub: p.group }] : [];
       });
-    return [...again(mine.pins, "Pinned"), ...again(mine.recent.filter((h) => !mine.pins.includes(h)), "Recent"), ...pages, ...verts, ...themeActions, signOutAction];
+    return [...again(mine.pins, "Pinned"), ...again(mine.recent.filter((h) => !mine.pins.includes(h)), "Recent"), ...pages, ...verts, ...themeActions, ...looks, signOutAction];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verticals, role, isMd, mine]);
 

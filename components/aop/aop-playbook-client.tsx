@@ -159,9 +159,9 @@ export default function AopPlaybookClient({
                 <tr>
                   <th>Vertical</th>
                   <th className="r">Committed (base)</th>
-                  <th className="r" style={{ background: "#0c1e50", color: "#fff" }}>Committed (scenario)</th>
+                  <th className="r" style={{ background: "var(--deep-2)", color: "#fff" }}>Committed (scenario)</th>
                   <th className="r">Est. Profit (base)</th>
-                  <th className="r" style={{ background: "#0c1e50", color: "#fff" }}>Est. Profit (scenario)</th>
+                  <th className="r" style={{ background: "var(--deep-2)", color: "#fff" }}>Est. Profit (scenario)</th>
                   <th className="r">Δ Profit</th>
                 </tr>
               </thead>

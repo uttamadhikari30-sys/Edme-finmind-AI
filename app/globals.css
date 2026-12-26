@@ -31,7 +31,7 @@
 .fm-engraved::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background: var(--engrave, rgb(var(--navy-3-rgb) / 0.35));
-  -webkit-mask: url(/engraving.svg) center / 360px 180px; mask: url(/engraving.svg) center / 360px 180px;
+  -webkit-mask: var(--pattern) center / var(--pattern-size); mask: var(--pattern) center / var(--pattern-size);
 }
 
 * { -webkit-tap-highlight-color: transparent; }
@@ -53,8 +53,8 @@ html, body {
 }
 .fm-sidebar::before {
   content: ""; position: absolute; inset: 0; pointer-events: none; background: rgb(255 255 255 / 0.07);
-  -webkit-mask: url(/engraving.svg) center bottom / 360px 180px, linear-gradient(transparent 45%, #000); -webkit-mask-composite: source-in;
-  mask: url(/engraving.svg) center bottom / 360px 180px, linear-gradient(transparent 45%, #000); mask-composite: intersect;
+  -webkit-mask: var(--pattern) center bottom / var(--pattern-size), linear-gradient(transparent 45%, #000); -webkit-mask-composite: source-in;
+  mask: var(--pattern) center bottom / var(--pattern-size), linear-gradient(transparent 45%, #000); mask-composite: intersect;
 }
 .fm-sidebar > * { position: relative; }
 .fm-sb-item {
@@ -80,7 +80,7 @@ html, body {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #00d4a8;
+  background: var(--target);
   animation: blink 1.5s infinite;
 }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }

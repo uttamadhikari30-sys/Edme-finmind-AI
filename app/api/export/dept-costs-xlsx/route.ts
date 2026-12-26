@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     title: `${dept ? deptLabel(dept) : "Department"} Costs · ${fy} ${sheet === "actual" ? "Actual" : "AOP"}`,
     note: fill ? "Fill in the cost, change any name, or use the empty lines for new vendors. Then use Upload Excel." : sheet === "actual" ? "Cost for each month in rupees." : "Full-year cost in rupees.",
     columns: sheet === "actual" ? months.map((m) => monthLabel(fy, m)) : [sheet === "next" ? `${fy} AOP (₹)` : "Cost (₹)"],
-    reference: sheet === "next" ? `${years.current} AOP (₹)` : undefined, fill, rows, verticals, logo,
+    reference: sheet === "next" ? `${years.current} AOP (₹)` : undefined, fill, rows, verticals, logo, perDepartment: !dept,
   });
   return new NextResponse(await wb.xlsx.writeBuffer(), {
     headers: {

@@ -49,6 +49,8 @@ export default function DeptCostsClient({ actor, years, lines, sheets, verticals
   const inTab = (key: string, t: Tab) => { const s = parseSheet(key); return t === "actual" ? s.month > 0 && s.fy === year.fy : s.month === 0 && s.fy === (t === "next" ? years.next : years.current); };
   const linesOf = (d: DeptId | null) => lines.filter((l) => inTab(l.fiscal_year, tab) && (!d || l.department === d));
   const aopOf = (d: DeptId | null, y: string) => lines.filter((l) => l.fiscal_year === y && (!d || l.department === d));
+  const cur = useCurrency();
+  const tabTotal = (d: DeptId | null) => { const v = totals(linesOf(d)).total; return v > 0 ? formatCurrencyLakhs(v, cur) : "No cost yet"; };
   const sheetsOf = (d: DeptId) => sheets.filter((s) => s.department === d && inTab(s.fiscal_year, tab));
   // Actual is compared with its own year's AOP, and next year's AOP with this year's.
   const compare = tab === "aop" ? null : { fy: tab === "actual" ? year.fy : years.current, label: `${tab === "actual" ? year.fy : years.current} AOP` };
@@ -95,11 +97,12 @@ export default function DeptCostsClient({ actor, years, lines, sheets, verticals
       </div>
 
       {depts.length > 1 && (
-        <div ref={deptStrip} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--border)]">
+        <div ref={deptStrip} role="group" aria-label="Department" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--border)]">
           {[{ id: null, label: "All departments" }, ...depts].map((d) => (
             <button key={d.id ?? "all"} aria-pressed={dept === d.id} onClick={() => dept !== d.id && leave(() => setDept(d.id as DeptId | null))}
-              className={cn("whitespace-nowrap px-4 py-2.5 text-[13px] font-semibold border-b-2 -mb-px transition", dept === d.id ? "border-navy text-navy" : "border-transparent text-ink-subtle hover:text-navy")}>
-              {d.label}
+              className={cn("-mb-px whitespace-nowrap rounded-t-lg border border-b-0 px-4 py-2 text-left transition", dept === d.id ? "border-[var(--border)] bg-card text-navy shadow-[inset_0_3px_0_var(--navy-3)]" : "border-transparent text-ink-muted hover:bg-bg-alt hover:text-navy")}>
+              <span className="block text-[13.5px] font-bold">{d.label}</span>
+              <span className="block font-mono text-[12px] text-ink-subtle">{tabTotal(d.id as DeptId | null)}</span>
             </button>
           ))}
         </div>

@@ -1,5 +1,5 @@
-/* The Edme theme, light and dark, from the logo: blue #1c3687, red #ed1b2f. Red is the brand
-   accent and the AOP mark, never profit. Text and button pairs are checked at 4.5:1. */
+/* Six themes, each in light and dark. Edme's comes from the logo: blue #1c3687, red #ed1b2f. The
+   accent (--brand, --target) marks the AOP, never profit. Text pairs are checked at 4.5:1. */
 /* What a colour means never changes with the theme. */
 :root {
   --red:#af321a; --red-rgb:175 50 26; --edred-50-rgb:254 231 226;
@@ -25,13 +25,14 @@
 [data-mode="dark"] .text-edpurple { color:var(--purple); }
 [data-mode="dark"] .text-edteal { color:var(--teal); }
 /* edme */
-:root {
+:root, [data-theme="edme"] {
   --bg-rgb:239 242 249; --bg-2-rgb:229 234 243; --surface-rgb:252 253 254; --surface-2-rgb:245 247 251; --text-rgb:27 34 52; --text-2-rgb:68 77 97; --text-3-rgb:93 101 118;
   --bg:#eff2f9; --bg-2:#e5eaf3; --text:#1b2234; --text-2:#444d61; --text-3:#5d6576;
   --navy:#1c3687; --navy-2:#0c1d52; --navy-3:#486dd1; --navy-4:#dfe8fb; --navy-rgb:28 54 135; --navy-3-rgb:72 109 209; --navy-50-rgb:223 232 251;
   --border:rgb(27 34 52 / .15); --border-2:rgb(27 34 52 / .08); --ink-text:#1c3687;
   --deep-1:#040c2a; --deep-2:#0c1d52; --deep-3:#1c3687; --on-deep:#a3bdf9; --cost-deep:#7d9ce6; --earn:#ffffff; --target:#ff6367; --brand:#ed1b2f;
   --cost-a:#5070c0; --cost-b:#a9bdec; --profit:#1c3687;
+  --pattern:url(/engraving.svg); --pattern-size:360px 180px; --round:1;
 }
 [data-mode="dark"] {
   --bg-rgb:13 18 30; --bg-2-rgb:35 42 58; --surface-rgb:23 29 44; --surface-2-rgb:19 24 38; --text-rgb:236 240 249; --text-2-rgb:194 201 216; --text-3-rgb:155 163 181;
@@ -39,4 +40,89 @@
   --navy:#4162b7; --navy-2:#0c1d52; --navy-3:#84a8fd; --navy-4:#2a354d; --navy-rgb:65 98 183; --navy-3-rgb:132 168 253; --navy-50-rgb:42 53 77;
   --border:rgb(236 240 249 / .16); --border-2:rgb(236 240 249 / .09); --ink-text:#b3cafe;
   --cost-a:#38539a; --cost-b:#7b97d7; --profit:#e8effc;
+}
+/* emerald */
+[data-theme="emerald"] {
+  --bg-rgb:245 243 233; --bg-2-rgb:237 234 220; --surface-rgb:253 253 250; --surface-2-rgb:248 247 241; --text-rgb:17 40 31; --text-2-rgb:59 83 73; --text-3-rgb:85 106 97;
+  --bg:#f5f3e9; --bg-2:#edeadc; --text:#11281f; --text-2:#3b5349; --text-3:#556a61;
+  --navy:#034934; --navy-2:#00281b; --navy-3:#2d8667; --navy-4:#d7eee4; --navy-rgb:3 73 52; --navy-3-rgb:45 134 103; --navy-50-rgb:215 238 228;
+  --border:rgb(17 40 31 / .15); --border-2:rgb(17 40 31 / .08); --ink-text:#034934;
+  --deep-1:#00130b; --deep-2:#00281b; --deep-3:#024531; --on-deep:#87d0b1; --cost-deep:#72ad94; --earn:#ffffff; --target:#dfb956; --brand:#b48e23;
+  --cost-a:#3c8469; --cost-b:#92cdb3; --profit:#003726;
+  --pattern:url(/fans.svg); --pattern-size:88px 44px; --round:0.75;
+}
+[data-theme="emerald"][data-mode="dark"] {
+  --bg-rgb:7 22 16; --bg-2-rgb:27 47 39; --surface-rgb:15 34 26; --surface-2-rgb:12 29 22; --text-rgb:233 243 238; --text-2-rgb:189 205 198; --text-3-rgb:148 169 159;
+  --bg:#071610; --bg-2:#1b2f27; --text:#e9f3ee; --text-2:#bdcdc6; --text-3:#94a99f;
+  --navy:#2d775c; --navy-2:#00281b; --navy-3:#6dbe9d; --navy-4:#1e3c30; --navy-rgb:45 119 92; --navy-3-rgb:109 190 157; --navy-50-rgb:30 60 48;
+  --border:rgb(233 243 238 / .16); --border-2:rgb(233 243 238 / .09); --ink-text:#94ddbe;
+  --cost-a:#1a674d; --cost-b:#62a98c; --profit:#e3f3eb;
+}
+/* plum */
+[data-theme="plum"] {
+  --bg-rgb:247 240 244; --bg-2-rgb:240 230 236; --surface-rgb:254 252 253; --surface-2-rgb:250 246 248; --text-rgb:44 29 42; --text-2-rgb:88 71 86; --text-3-rgb:110 95 109;
+  --bg:#f7f0f4; --bg-2:#f0e6ec; --text:#2c1d2a; --text-2:#584756; --text-3:#6e5f6d;
+  --navy:#5f1d5b; --navy-2:#360a34; --navy-3:#a2519c; --navy-4:#f3e2f0; --navy-rgb:95 29 91; --navy-3-rgb:162 81 156; --navy-50-rgb:243 226 240;
+  --border:rgb(44 29 42 / .15); --border-2:rgb(44 29 42 / .08); --ink-text:#5f1d5b;
+  --deep-1:#1b041a; --deep-2:#360a34; --deep-3:#591b56; --on-deep:#dfa9da; --cost-deep:#c486be; --earn:#ffffff; --target:#f69c8d; --brand:#d27c6e;
+  --cost-a:#9c5797; --cost-b:#d8aed3; --profit:#4b1048;
+  --pattern:url(/rosette.svg); --pattern-size:200px 200px; --round:1.4;
+}
+[data-theme="plum"][data-mode="dark"] {
+  --bg-rgb:25 14 24; --bg-2-rgb:51 36 50; --surface-rgb:37 24 36; --surface-2-rgb:32 20 31; --text-rgb:245 237 244; --text-2-rgb:210 196 208; --text-3-rgb:174 157 171;
+  --bg:#190e18; --bg-2:#332432; --text:#f5edf4; --text-2:#d2c4d0; --text-3:#ae9dab;
+  --navy:#8e4a89; --navy-2:#360a34; --navy-3:#d98cd2; --navy-4:#432d40; --navy-rgb:142 74 137; --navy-3-rgb:217 140 210; --navy-50-rgb:67 45 64;
+  --border:rgb(245 237 244 / .16); --border-2:rgb(245 237 244 / .09); --ink-text:#edb6e7;
+  --cost-a:#7c3b77; --cost-b:#bb81b6; --profit:#f7eaf5;
+}
+/* platinum */
+[data-theme="platinum"] {
+  --bg-rgb:242 242 244; --bg-2-rgb:232 233 235; --surface-rgb:252 253 253; --surface-2-rgb:247 247 248; --text-rgb:33 35 38; --text-2-rgb:75 77 81; --text-3-rgb:99 101 104;
+  --bg:#f2f2f4; --bg-2:#e8e9eb; --text:#212326; --text-2:#4b4d51; --text-3:#636568;
+  --navy:#23272c; --navy-2:#1e2125; --navy-3:#70757d; --navy-4:#e6e8eb; --navy-rgb:35 39 44; --navy-3-rgb:112 117 125; --navy-50-rgb:230 232 235;
+  --border:rgb(33 35 38 / .15); --border-2:rgb(33 35 38 / .08); --ink-text:#23272c;
+  --deep-1:#0d0e11; --deep-2:#1e2125; --deep-3:#36393f; --on-deep:#b9bec6; --cost-deep:#9b9fa5; --earn:#ffffff; --target:#2ad7d7; --brand:#07a4a4;
+  --cost-a:#71757c; --cost-b:#b9bec6; --profit:#2b2e33;
+  --pattern:url(/ledger.svg); --pattern-size:56px 56px; --round:0.35;
+}
+[data-theme="platinum"][data-mode="dark"] {
+  --bg-rgb:17 19 21; --bg-2-rgb:40 42 46; --surface-rgb:28 29 33; --surface-2-rgb:23 25 28; --text-rgb:239 240 242; --text-2-rgb:199 201 204; --text-3-rgb:161 163 167;
+  --bg:#111315; --bg-2:#282a2e; --text:#eff0f2; --text-2:#c7c9cc; --text-3:#a1a3a7;
+  --navy:#64686f; --navy-2:#1e2125; --navy-3:#a6abb3; --navy-4:#33353b; --navy-rgb:100 104 111; --navy-3-rgb:166 171 179; --navy-50-rgb:51 53 59;
+  --border:rgb(239 240 242 / .16); --border-2:rgb(239 240 242 / .09); --ink-text:#c6cbd3;
+  --cost-a:#54585f; --cost-b:#9498a0; --profit:#eaeff7;
+}
+/* pacific */
+[data-theme="pacific"] {
+  --bg-rgb:235 245 247; --bg-2-rgb:223 236 239; --surface-rgb:251 253 254; --surface-2-rgb:242 248 250; --text-rgb:11 39 45; --text-2-rgb:54 82 89; --text-3-rgb:81 105 111;
+  --bg:#ebf5f7; --bg-2:#dfecef; --text:#0b272d; --text-2:#365259; --text-3:#51696f;
+  --navy:#04515e; --navy-2:#00252d; --navy-3:#048397; --navy-4:#d4edf3; --navy-rgb:4 81 94; --navy-3-rgb:4 131 151; --navy-50-rgb:212 237 243;
+  --border:rgb(11 39 45 / .15); --border-2:rgb(11 39 45 / .08); --ink-text:#04515e;
+  --deep-1:#001116; --deep-2:#00252d; --deep-3:#00414c; --on-deep:#79ccdf; --cost-deep:#67aaba; --earn:#ffffff; --target:#fa9d6b; --brand:#d67c4a;
+  --cost-a:#298193; --cost-b:#88cad9; --profit:#00343e;
+  --pattern:url(/waves.svg); --pattern-size:240px 72px; --round:1.5;
+}
+[data-theme="pacific"][data-mode="dark"] {
+  --bg-rgb:2 22 26; --bg-2-rgb:19 47 53; --surface-rgb:7 33 39; --surface-2-rgb:5 28 33; --text-rgb:231 243 246; --text-2-rgb:184 205 211; --text-3-rgb:142 168 175;
+  --bg:#02161a; --bg-2:#132f35; --text:#e7f3f6; --text-2:#b8cdd3; --text-3:#8ea8af;
+  --navy:#157485; --navy-2:#00252d; --navy-3:#5cbacf; --navy-4:#0f3c45; --navy-rgb:21 116 133; --navy-3-rgb:92 186 207; --navy-50-rgb:15 60 69;
+  --border:rgb(231 243 246 / .16); --border-2:rgb(231 243 246 / .09); --ink-text:#86d9ec;
+  --cost-a:#076373; --cost-b:#53a6b8; --profit:#e0f2f7;
+}
+/* bronze */
+[data-theme="bronze"] {
+  --bg-rgb:249 241 231; --bg-2-rgb:242 232 217; --surface-rgb:254 252 250; --surface-2-rgb:251 246 240; --text-rgb:49 30 20; --text-2-rgb:93 72 61; --text-3-rgb:116 96 86;
+  --bg:#f9f1e7; --bg-2:#f2e8d9; --text:#311e14; --text-2:#5d483d; --text-3:#746056;
+  --navy:#5c2f16; --navy-2:#351707; --navy-3:#9e6446; --navy-4:#f9e3d8; --navy-rgb:92 47 22; --navy-3-rgb:158 100 70; --navy-50-rgb:249 227 216;
+  --border:rgb(49 30 20 / .15); --border-2:rgb(49 30 20 / .08); --ink-text:#5c2f16;
+  --deep-1:#1a0903; --deep-2:#351707; --deep-3:#562c15; --on-deep:#e7b094; --cost-deep:#c0937c; --earn:#ffffff; --target:#edb161; --brand:#c28836;
+  --cost-a:#99674d; --cost-b:#e4b197; --profit:#48220b;
+  --pattern:url(/lattice.svg); --pattern-size:64px 64px; --round:0.6;
+}
+[data-theme="bronze"][data-mode="dark"] {
+  --bg-rgb:27 16 10; --bg-2-rgb:54 38 30; --surface-rgb:39 26 19; --surface-2-rgb:34 21 15; --text-rgb:246 238 234; --text-2-rgb:212 198 191; --text-3-rgb:176 159 150;
+  --bg:#1b100a; --bg-2:#36261e; --text:#f6eeea; --text-2:#d4c6bf; --text-3:#b09f96;
+  --navy:#8b5a41; --navy-2:#351707; --navy-3:#d69b7d; --navy-4:#462f24; --navy-rgb:139 90 65; --navy-3-rgb:214 155 125; --navy-50-rgb:70 47 36;
+  --border:rgb(246 238 234 / .16); --border-2:rgb(246 238 234 / .09); --ink-text:#f4bca0;
+  --cost-a:#7a4a31; --cost-b:#bf8b70; --profit:#fbebe3;
 }
