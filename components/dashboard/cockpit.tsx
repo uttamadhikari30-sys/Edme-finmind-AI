@@ -91,6 +91,7 @@ export default function Cockpit({ year, book, verticals, companies, locked, pers
               <Key swatch={<i className="h-3 w-2.5 rounded-sm" style={{ background: "var(--cost-deep)" }} />}>Cost</Key>
               <Key swatch={<i className="h-3 w-2.5 rounded-sm" style={{ background: "var(--earn)" }} />}>EBITDA</Key>
               <Key swatch={<i className="h-[3px] w-4 rounded" style={{ background: "var(--target)" }} />}>AOP revenue</Key>
+              <Key swatch={<i className="flex h-3 w-5 gap-px overflow-hidden rounded-sm"><i className="flex-1" style={{ background: "var(--cost-deep)" }} /><i className="w-1.5" style={{ background: "var(--earn)" }} /></i>}>Actual revenue (full bar)</Key>
               {span && done > 0 && <button onClick={() => setSpan(null)} className="rounded-md border border-white/35 px-2.5 py-1 font-semibold text-white hover:bg-white/10">Reset to year to date</button>}
             </div>
           </div>
