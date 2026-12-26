@@ -14,6 +14,8 @@ export type PolicyRow = {
   premium: number;
   brokerage: number;
   window: "current" | "prior" | null;
+  /** The month the policy started, "2026-11". */
+  month: string | null;
   business_type: "new" | "renewal" | null;
   renewal_status: string | null;
   business_unit_id: string | null;
@@ -107,6 +109,7 @@ export async function loadSalesData(supabase: SupabaseClient, orgId: string): Pr
     premium: Number(r.premium) || 0,
     brokerage: Number(r.brokerage_amt) || 0,
     window: windowOf(r.inception_date ?? null),
+    month: r.inception_date ? String(r.inception_date).slice(0, 7) : null,
     business_type: r.business_type ?? null,
     renewal_status: r.renewal_status ?? null,
     business_unit_id: r.business_unit_id ?? null,

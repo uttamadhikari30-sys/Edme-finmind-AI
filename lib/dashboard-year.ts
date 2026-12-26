@@ -100,6 +100,20 @@ export function inPeriod(months: YearMonth[], span: Span | null): { at: number[]
   return { at, mode: ended.length ? "actual" : live.length ? "running" : "plan", label: name(at), waiting: ended.length ? name(open) : live.length ? name(open.filter((i) => !live.includes(i))) : "" };
 }
 
+/** Policies of the last year by vertical, start month (April being 0, null before April), line of business and state. */
+export type Book = { unit: string; month: number | null; product: string | null; state: string | null; revenue: number }[];
+
+/** The policies behind the revenue of the chosen months. They supply the split only: each
+ *  vertical adds up to its revenue in the ledger, so the mix agrees with the rest of the page.
+ *  A vertical with no policy starting in those months keeps its split for the whole year. */
+export function mixOf(book: Book, units: UnitYear[], at: number[]): Book {
+  return units.flatMap((u) => {
+    const all = book.filter((b) => b.unit === u.id), then = all.filter((b) => b.month !== null && at.includes(b.month)), rows = then.some((b) => b.revenue > 0) ? then : all;
+    const rev = at.reduce((t, i) => t + u.rev[i], 0), sum = rows.reduce((t, b) => t + b.revenue, 0);
+    return rev > 0 && sum > 0 ? rows.map((b) => ({ ...b, revenue: (b.revenue * rev) / sum })) : [];
+  });
+}
+
 export const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
 
 /** The chosen verticals added together, month by month. */

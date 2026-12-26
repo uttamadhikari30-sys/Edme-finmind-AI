@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { Banknote, Check, Monitor, Moon, Palette, Sun } from "lucide-react";
 import { CURRENCIES, setView, useCurrency, type Unit } from "@/lib/currency";
 import { isDark, setAppearance, THEMES, useAppearance, type Mode } from "@/lib/ui/appearance";
 import { cn } from "@/lib/utils";
@@ -42,13 +42,9 @@ function Preview({ id, dark }: { id: string; dark: boolean }) {
   );
 }
 
-/** How the app looks. With `money`, a second tab sets the unit and currency of every amount. */
-export default function ThemeSwitcher({ money }: { money?: boolean }) {
-  const look = useAppearance();
-  const { mode, theme } = look;
-  const cur = useCurrency();
+/** A button in the top bar with a panel under it. */
+function Panel({ name, label, icon, children }: { /** Read out in place of the label. */ name: string; label: React.ReactNode; icon: React.ReactNode; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"amounts" | "theme">(money ? "amounts" : "theme");
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -61,57 +57,51 @@ export default function ThemeSwitcher({ money }: { money?: boolean }) {
 
   return (
     <div ref={box} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-label={money ? `Display settings. Amounts in ${cur.code}, ${UNITS.find((u) => u.id === cur.unit)?.label}` : "Display settings"}
-        className="flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-bg-alt px-2.5 text-[12.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy"
-      >
-        <SlidersHorizontal className="h-4 w-4" aria-hidden />
-        {money ? <span className="whitespace-nowrap">{cur.symbol} {UNITS.find((u) => u.id === cur.unit)?.label}</span> : <span className="hidden md:inline">Theme</span>}
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={name} className="flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-bg-alt px-2.5 text-[12.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy">
+        {icon}{label}
       </button>
-
-      {open && (
-        <div className="absolute right-0 top-full z-[96] mt-2 max-h-[calc(100vh-80px)] w-[340px] overflow-y-auto rounded-xl border border-[var(--border)] bg-card p-3.5 shadow-card max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[62px] max-sm:w-auto">
-          {money && (
-            <div role="tablist" aria-label="Display settings" className="-mx-3.5 -mt-1 mb-3.5 flex border-b border-[var(--border)] px-3.5">
-              {([["amounts", "Amounts"], ["theme", "Theme"]] as const).map(([id, label]) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cn("-mb-px flex-1 border-b-2 pb-2.5 pt-1 text-[13px] font-bold", tab === id ? "border-navy text-navy" : "border-transparent text-ink-subtle hover:text-navy")}>{label}</button>
-              ))}
-            </div>
-          )}
-          {tab === "amounts" ? (
-            <>
-              <Title>Show amounts in</Title>
-              <div className="flex rounded-lg bg-bg-alt p-0.5">{UNITS.map((u) => <Choice key={u.id} on={cur.unit === u.id} onClick={() => setView({ unit: u.id })}>{u.label}</Choice>)}</div>
-              <Title>Currency</Title>
-              <div className="flex rounded-lg bg-bg-alt p-0.5">{Object.values(CURRENCIES).map((c) => <Choice key={c.code} on={cur.code === c.code} onClick={() => setView({ code: c.code })}>{c.code}</Choice>)}</div>
-              {cur.code !== "INR" && <p className="px-0.5 pt-1.5 text-[12px] text-ink-subtle">Indicative, at a fixed rate of 1 {cur.code} = ₹{(1 / cur.rate).toFixed(1)}. The books are maintained in INR.</p>}
-            </>
-          ) : (
-            <>
-              <Title>Theme</Title>
-              <div className="grid grid-cols-2 gap-x-2.5 gap-y-3">
-                {THEMES.map((t) => (
-                  <button key={t.id} type="button" aria-pressed={theme === t.id} onClick={() => setAppearance({ theme: t.id })} className="group text-left">
-                    <span className={cn("block rounded-[10px] p-[3px]", theme === t.id ? "bg-navy" : "group-hover:bg-bg-alt")}><Preview id={t.id} dark={isDark(look)} /></span>
-                    <span className={cn("mt-1 flex items-center gap-1 px-1 text-[12.5px] font-semibold", theme === t.id ? "text-navy" : "text-ink-muted")}>{t.label}{theme === t.id && <Check className="h-3.5 w-3.5" aria-hidden />}</span>
-                  </button>
-                ))}
-              </div>
-              <Title>Mode</Title>
-              <div className="flex rounded-lg bg-bg-alt p-0.5">
-                {MODES.map(({ id, label, Icon }) => (
-                  <Choice key={id} on={mode === id} onClick={() => setAppearance({ mode: id })}>
-                    <span className="flex items-center justify-center gap-1.5"><Icon className="h-3.5 w-3.5" aria-hidden />{label}</span>
-                  </Choice>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      {open && <div className="absolute right-0 top-full z-[96] mt-2 max-h-[calc(100vh-80px)] w-[340px] overflow-y-auto rounded-xl border border-[var(--border)] bg-card p-3.5 shadow-card max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[62px] max-sm:w-auto">{children}</div>}
     </div>
+  );
+}
+
+/** How the app looks: one of the themes, light or dark. */
+export default function ThemeSwitcher() {
+  const look = useAppearance();
+  const { mode, theme } = look;
+  return (
+    <Panel name="Theme" icon={<Palette className="h-4 w-4" aria-hidden />} label={<span className="hidden md:inline">Theme</span>}>
+      <Title>Theme</Title>
+      <div className="grid grid-cols-2 gap-x-2.5 gap-y-3">
+        {THEMES.map((t) => (
+          <button key={t.id} type="button" aria-pressed={theme === t.id} onClick={() => setAppearance({ theme: t.id })} className="group text-left">
+            <span className={cn("block rounded-[10px] p-[3px]", theme === t.id ? "bg-navy" : "group-hover:bg-bg-alt")}><Preview id={t.id} dark={isDark(look)} /></span>
+            <span className={cn("mt-1 flex items-center gap-1 px-1 text-[12.5px] font-semibold", theme === t.id ? "text-navy" : "text-ink-muted")}>{t.label}{theme === t.id && <Check className="h-3.5 w-3.5" aria-hidden />}</span>
+          </button>
+        ))}
+      </div>
+      <Title>Mode</Title>
+      <div className="flex rounded-lg bg-bg-alt p-0.5">
+        {MODES.map(({ id, label, Icon }) => (
+          <Choice key={id} on={mode === id} onClick={() => setAppearance({ mode: id })}>
+            <span className="flex items-center justify-center gap-1.5"><Icon className="h-3.5 w-3.5" aria-hidden />{label}</span>
+          </Choice>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+/** The unit and currency of every amount. */
+export function AmountsSwitcher() {
+  const cur = useCurrency(), unit = UNITS.find((u) => u.id === cur.unit)?.label;
+  return (
+    <Panel name={`Amounts in ${cur.code}, ${unit}`} icon={<Banknote className="h-4 w-4 max-sm:hidden" aria-hidden />} label={<span className="whitespace-nowrap">{cur.symbol}<span className="max-sm:hidden"> {unit}</span></span>}>
+      <Title>Show amounts in</Title>
+      <div className="flex rounded-lg bg-bg-alt p-0.5">{UNITS.map((u) => <Choice key={u.id} on={cur.unit === u.id} onClick={() => setView({ unit: u.id })}>{u.label}</Choice>)}</div>
+      <Title>Currency</Title>
+      <div className="flex rounded-lg bg-bg-alt p-0.5">{Object.values(CURRENCIES).map((c) => <Choice key={c.code} on={cur.code === c.code} onClick={() => setView({ code: c.code })}>{c.code}</Choice>)}</div>
+      {cur.code !== "INR" && <p className="px-0.5 pt-1.5 text-[12px] text-ink-subtle">Indicative, at a fixed rate of 1 {cur.code} = ₹{(1 / cur.rate).toFixed(1)}. The books are maintained in INR.</p>}
+    </Panel>
   );
 }

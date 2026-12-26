@@ -1,14 +1,15 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
-import Cockpit, { type Book } from "@/components/dashboard/cockpit";
+import Cockpit from "@/components/dashboard/cockpit";
 import BhTargetPopup from "@/components/dashboard/bh-target-popup";
 import NoVertical from "@/components/ui/no-vertical";
-import { addUp, byMonth, ebitda, loadYear, planEbitda, share } from "@/lib/dashboard-year";
+import { addUp, byMonth, ebitda, loadYear, planEbitda, share, type Book } from "@/lib/dashboard-year";
 import { teamOf } from "@/lib/aop/managing-directors";
 import { ownVertical } from "@/lib/own-vertical";
 import { loadSalesData } from "@/lib/sales/policy-rollups";
 import { loadTasks } from "@/lib/tasks";
+import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
 
@@ -49,14 +50,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   );
 }
 
-/** The policy book, added up by vertical, line of business and state. */
+/** The policy book, added up by vertical, month, line of business and state. */
 async function loadBook(supabase: ReturnType<typeof createClient>, orgId: string, only?: string): Promise<Book> {
   try {
     const { rows, productLines } = await loadSalesData(supabase, orgId);
-    const name = new Map(productLines.map((p) => [p.id, p.name])), by = new Map<string, Book[number]>();
+    const name = new Map(productLines.map((p) => [p.id, p.name])), by = new Map<string, Book[number]>(), april = Number(fyFor(0).slice(3, 7));
     for (const r of rows) {
       if (r.window !== "current" || !r.business_unit_id || (only && r.business_unit_id !== only)) continue;
-      const b = { unit: r.business_unit_id, product: name.get(r.product_line_id ?? "") ?? null, state: r.state, revenue: 0 }, k = `${b.unit}|${b.product}|${b.state}`;
+      const [y, m] = (r.month ?? "").split("-").map(Number), i = m ? (y - april) * 12 + m - 4 : -1;
+      const b = { unit: r.business_unit_id, month: i >= 0 && i < 12 ? i : null, product: name.get(r.product_line_id ?? "") ?? null, state: r.state, revenue: 0 }, k = `${b.unit}|${b.month}|${b.product}|${b.state}`;
       if (!by.has(k)) by.set(k, b);
       by.get(k)!.revenue += r.brokerage;
     }

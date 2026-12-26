@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Menu, Search, Star } from "lucide-react";
-import ThemeSwitcher from "@/components/shell/theme-switcher";
+import ThemeSwitcher, { AmountsSwitcher } from "@/components/shell/theme-switcher";
 import SignOutButton from "@/components/shell/sign-out";
 import TaskBell from "@/components/shell/task-bell";
 import { useOrg } from "@/components/shell/org-context";
@@ -60,7 +60,8 @@ export default function Header({ tasks }: { tasks: Task[] }) {
         <span className="hidden lg:inline">Search or ask</span>
         <kbd className="hidden rounded border border-[var(--border)] bg-card px-1.5 py-0.5 text-[11px] font-semibold lg:inline">Ctrl K</kbd>
       </button>
-      <ThemeSwitcher money />
+      <ThemeSwitcher />
+      <AmountsSwitcher />
       <TaskBell tasks={tasks} />
       <SignOutButton />
     </header>
