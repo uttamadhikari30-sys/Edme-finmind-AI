@@ -5,7 +5,9 @@ import AIInsightsCard from "@/components/ai/ai-insights-card";
 import MarketToTargetClient, { type MTTRow } from "@/components/market/market-to-target-client";
 import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
+import VarianceAccountability from "@/components/market/variance-accountability";
 import { loadPerformance } from "@/lib/performance";
+import { loadVariance } from "@/lib/variance";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +23,20 @@ export default async function MarketToTargetPage() {
   const orgId = membership.org_id;
   const role = (membership.role || "").toLowerCase();
 
+  const variance = await loadVariance(supabase);
   let scopeBuId: string | null = null;
   if (role === "bh" && user) {
     const mine = await ownVertical(supabase, orgId, user.id);
-    if (!mine) return <NoVertical />;
+    if (!mine) {
+      // A Managing Director without a vertical of their own reviews their team here.
+      if (!variance?.units.length) return <NoVertical />;
+      return (
+        <>
+          <PageHeader title="Performance to Target" subtitle="Shortfalls against AOP in your team, and the recovery each director has committed to" />
+          <VarianceAccountability board={variance} />
+        </>
+      );
+    }
     scopeBuId = mine.id;
   }
 
@@ -71,6 +83,8 @@ export default async function MarketToTargetPage() {
         title="Performance to Target"
         subtitle={scopeBuId ? "Revenue, P&L and run rate of your vertical against the AOP" : "Revenue, P&L, shortfall and full-year run rate of each vertical against the AOP"}
       />
+
+      {variance && <VarianceAccountability board={variance} />}
 
       <MarketToTargetClient
         rows={rows}

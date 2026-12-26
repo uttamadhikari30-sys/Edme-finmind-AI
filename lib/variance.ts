@@ -1,0 +1,62 @@
+/** Variance accountability: a vertical below its AOP by more than the limit has to
+ *  explain it and commit to a recovery. The database decides who is short, who may
+ *  see it and who acts next (migration 023); this only names things for the screen. */
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export type State = "ok" | "awaiting" | "explain" | "running" | "md_review" | "cfo_review" | "accepted" | "returned";
+export type VarianceUnit = {
+  id: string; name: string; has_head: boolean; md: string | null; own: boolean; led: boolean;
+  revenue: number; revenue_aop: number; ebitda: number; ebitda_aop: number; on_sample: boolean;
+  measure: "revenue" | "ebitda" | null; response_id: string | null; state: State;
+};
+export type VarianceResponse = {
+  id: string; unit: string; name: string; month: string; month_end: string; measure: "revenue" | "ebitda"; gap: number; on_sample: boolean;
+  cause: string; reason: string; action: string; amount: number; by: string | null; recovered: number | null; reached: boolean; status: State;
+  submitted_name: string | null; submitted_at: string; md_name: string | null; md_at: string | null; cfo_name: string | null; cfo_at: string | null; note: string | null; note_name: string | null;
+};
+export type VarianceBoard = {
+  limit: number; days: number; all: boolean; can_set: boolean; can_cfo: boolean; is_owner: boolean; today: string;
+  month: { label: string; end: string; due: string } | null; months: { label: string; end: string }[]; units: VarianceUnit[]; responses: VarianceResponse[];
+};
+
+export const CAUSES: Record<string, string> = {
+  client_loss: "Client loss", renewal_delay: "Renewals delayed", new_business_delay: "New business delayed", rate_change: "Premium or commission rate change",
+  booking_timing: "Timing of booking", cost_overrun: "Cost above AOP", other: "Other",
+};
+export const STATES: Record<State, { label: string; pill: string }> = {
+  ok: { label: "Within limit", pill: "pill-green" }, awaiting: { label: "Figures awaited", pill: "pill-navy" }, explain: { label: "Explanation required", pill: "pill-red" },
+  returned: { label: "Returned", pill: "pill-red" }, md_review: { label: "With the Managing Director", pill: "pill-gold" }, cfo_review: { label: "With the CFO", pill: "pill-gold" },
+  accepted: { label: "Accepted", pill: "pill-green" }, running: { label: "Recovery in progress", pill: "pill-navy" },
+};
+export const MEASURE = { revenue: "Revenue", ebitda: "EBITDA" } as const;
+
+export const gapOf = (u: VarianceUnit, m = u.measure) => (m === "ebitda" ? u.ebitda_aop - u.ebitda : u.revenue_aop - u.revenue);
+/** Percentage above (+) or below (−) AOP; null when the AOP is not above zero. */
+export const variancePct = (actual: number, aop: number) => (aop > 0 ? ((actual - aop) / aop) * 100 : null);
+
+export type Result = "met" | "part" | "missed" | "open";
+/** How an accepted commitment turned out. Within one rupee counts as recovered. */
+export function resultOf(r: VarianceResponse): Result {
+  if (!r.reached) return "open";
+  const got = r.recovered ?? 0;
+  return got >= r.amount - 1 ? "met" : got > 0 ? "part" : "missed";
+}
+export const RESULTS: Record<Result, { label: string; pill: string }> = {
+  met: { label: "Recovered", pill: "pill-green" }, part: { label: "Partly recovered", pill: "pill-gold" }, missed: { label: "Not recovered", pill: "pill-red" }, open: { label: "In progress", pill: "pill-navy" },
+};
+
+/** Null until migration 023 is applied, or when the person has no company access. */
+export async function loadVariance(supabase: SupabaseClient): Promise<VarianceBoard | null> {
+  const { data, error } = await supabase.rpc("fn_variance_board");
+  return error ? null : ((data as VarianceBoard) ?? null);
+}
+
+/** Whose move it is, for this person. */
+export function pendingFor(b: VarianceBoard) {
+  return {
+    explain: b.units.filter((u) => u.own && (u.state === "explain" || u.state === "returned")),
+    asMd: b.units.filter((u) => u.led && u.state === "md_review"),
+    asCfo: b.can_cfo ? b.units.filter((u) => u.state === "cfo_review") : [],
+    open: b.all ? b.units.filter((u) => u.state === "explain" || u.state === "returned") : [],
+  };
+}

@@ -139,7 +139,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "targets",
         label: "Targets & Variable Pay",
         pages: [
-          { href: "/market-to-target", label: "Performance to Target", kw: "attainment gap" },
+          { href: "/market-to-target", label: "Performance to Target", kw: "attainment gap shortfall variance explanation recovery commitment" },
           { href: "/vpb", label: "Variable Pay (VPB)", kw: "incentive bonus payout" },
         ],
       },
@@ -203,7 +203,7 @@ export const NAV_SECTIONS: NavSection[] = [
 
 /** Business Heads only see pages fully scoped to their own vertical. The
  *  middleware enforces the same list on the server. */
-export const BH_ALLOWED = ["/dashboard", "/pl", "/mom", "/vertical", "/clients", "/client-movement", "/aop-builder", "/le-forecast", "/renewal-radar", "/md-review"];
+export const BH_ALLOWED = ["/dashboard", "/pl", "/mom", "/vertical", "/clients", "/client-movement", "/aop-builder", "/le-forecast", "/renewal-radar", "/market-to-target", "/md-review"];
 
 /** The menu as this role sees it. isMd: directors report to this person. Empty items and sections are dropped. */
 export function navFor(role: string, isMd = false): NavSection[] {

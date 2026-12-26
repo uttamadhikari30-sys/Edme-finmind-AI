@@ -5,6 +5,7 @@ import { teamOf } from "@/lib/aop/managing-directors";
 import { countLate } from "@/lib/dept-costs/server";
 import { fyFor } from "@/lib/dept-costs/model";
 import { dayLabel, istDate, leftLabel } from "@/lib/dept-costs/timeline";
+import { loadVariance, pendingFor } from "@/lib/variance";
 
 export type Task = { id: string; menu: string; title: string; detail?: string; href: string; count: number; urgent: boolean };
 
@@ -21,10 +22,21 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
     return { text: `Due ${dayLabel(due)}, ${leftLabel(left)}`, late: left < 0 };
   };
 
-  const team = await teamOf(supabase, orgId, userId);
+  const [team, variance] = await Promise.all([teamOf(supabase, orgId, userId), loadVariance(supabase)]);
   if (team?.length) {
     const { count } = await supabase.from("aop_submissions").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("fiscal_year", planFy).eq("status", "md_review").in("business_unit_id", team);
     if (count) out.push({ id: "aop-md", menu: "aop-approve", title: `${n(count, "director's AOP needs", "directors' AOPs need")} your approval`, href: "/md-review", count, urgent: false });
+  }
+
+  if (variance?.month) {
+    const { explain, asMd, asCfo, open } = pendingFor(variance), due = dueText(variance.month.due), href = "/market-to-target#shortfalls", menu = "targets";
+    for (const u of explain) {
+      const back = u.state === "returned" ? variance.responses.find((r) => r.id === u.response_id)?.note : null;
+      out.push({ id: `var-${u.id}`, menu, title: u.state === "returned" ? `Your ${variance.month.label} shortfall explanation was returned` : `Explain the ${variance.month.label} shortfall against AOP`, detail: back || due.text, href, count: 1, urgent: u.state === "returned" || due.late });
+    }
+    if (asMd.length) out.push({ id: "var-md", menu, title: `${n(asMd.length, "shortfall explanation needs", "shortfall explanations need")} your review`, href, count: asMd.length, urgent: false });
+    if (asCfo.length) out.push({ id: "var-cfo", menu, title: `${n(asCfo.length, "shortfall explanation needs", "shortfall explanations need")} your approval`, href, count: asCfo.length, urgent: false });
+    if (open.length && role !== "viewer") out.push({ id: "var-open", menu, title: `${n(open.length, "vertical must", "verticals must")} explain a shortfall against AOP`, detail: due.text, href, count: open.length, urgent: due.late });
   }
 
   if (role === "bh") {
