@@ -33,7 +33,7 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
   const scopes = buildScopes(dc.dims);
   const start = scopes.find((s) => s.id === opts.scopeId) ?? scopes[0];
   const filterText = DIMS.filter((d) => opts.filters[d] !== undefined).map((d) => `${DIM_LABEL[d]}: ${dc.dims[d][opts.filters[d]!]}`).join("   ·   ");
-  const demoText = dc.demo.inputs || dc.demo.businessType ? "   ·   includes DEMO data" : "";
+  const demoText = dc.demo.inputs || dc.demo.businessType ? "   ·   includes sample data" : "";
 
   const ws = wb.addWorksheet("Data Cuts", { views: [{ showGridLines: false, state: "frozen", ySplit: 5 }] });
   const data = wb.addWorksheet("_data", { state: "veryHidden" });
@@ -70,7 +70,7 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
   pick.font = { bold: true, color: { argb: NAVY } };
   scopes.forEach((s, i) => (ws.getCell(i + 1, 26).value = s.label));
   ws.getColumn(26).hidden = true;
-  pick.dataValidation = { type: "list", allowBlank: false, formulae: [`=$Z$1:$Z$${scopes.length}`], showErrorMessage: true, errorTitle: "Reporting level", error: "Pick a level from the list." };
+  pick.dataValidation = { type: "list", allowBlank: false, formulae: [`=$Z$1:$Z$${scopes.length}`], showErrorMessage: true, errorTitle: "Reporting level", error: "Select a level from the list." };
 
   const band = (row: number, cells: [number, string][]) => {
     for (const [c, v] of cells) {
@@ -106,7 +106,7 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
   // ---- KPIs
   let r = 6;
   section(r++, "Key performance indicators");
-  band(r++, [[1, "KPI"], [2, "MIS ACTUAL"], [3, "AOP PLAN"], [4, "CHANGE %"]]);
+  band(r++, [[1, "KPI"], [2, "MIS ACTUAL"], [3, "AOP"], [4, "CHANGE %"]]);
   for (const k of KPIS) {
     const m = got("KPI", k.name, 0, "—"), a = got("KPI", k.name, 1, "—");
     const strong = k.name === "Premium" ? NAVY : k.name === "Yield" ? GOLD : undefined;
@@ -122,7 +122,7 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
   for (const d of DIMS) {
     r++;
     section(r, `Revenue by ${DIM_LABEL[d]}`);
-    [[2, "MIS ACTUAL"], [8, "AOP PLAN"]].forEach(([c, t]) => { const x = ws.getCell(r, c as number); x.value = t as string; x.font = { bold: true, size: 10, color: { argb: GREY } }; x.alignment = { horizontal: "right" }; });
+    [[2, "MIS ACTUAL"], [8, "AOP"]].forEach(([c, t]) => { const x = ws.getCell(r, c as number); x.value = t as string; x.font = { bold: true, size: 10, color: { argb: GREY } }; x.alignment = { horizontal: "right" }; });
     r++;
     band(r++, [[1, DIM_LABEL[d].toUpperCase()], ...heads6.map((h, i) => [2 + i, h] as [number, string]), ...heads6.map((h, i) => [8 + i, h] as [number, string]), [14, "GROWTH"]]);
     const first = r, tot = first + labels[d].length;

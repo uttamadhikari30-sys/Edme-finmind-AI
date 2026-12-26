@@ -124,8 +124,8 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
       const r = await fetch("/api/dept-costs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ department, fy, ...body }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ok) return j;
-      setErr(j.error || (r.redirected ? "You have been signed out. Sign in again in another tab, then come back and save." : "This did not go through. Try again."));
-    } catch { setErr("This did not go through. Check your connection and try again."); }
+      setErr(j.error || (r.redirected ? "Your session has ended. Please sign in again in another tab, then return here to save." : "The request could not be completed. Please try again."));
+    } catch { setErr("The request could not be completed. Please check your connection and try again."); }
     return null;
   }
   async function save(): Promise<Record<number, number> | null> {
@@ -162,7 +162,7 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
       setTried(true);
       const bad = rows.findIndex(problem);
       if (bad >= 0) return setErr(`Line ${bad + 1}: ${problem(rows[bad])!.toLowerCase()}.`);
-      if (!choices(a).length) return setErr("There is no finished month with a cost to submit. Enter 0 for a month where nothing was spent.");
+      if (!choices(a).length) return setErr("No closed month has a cost to submit. Enter 0 for months with no expenditure.");
     }
     const c = choices(a);
     setPicked(["return", "reopen"].includes(a) && c.length > 1 ? [] : c);
@@ -171,8 +171,8 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
   async function confirm() {
     if (!ask) return;
     const reason = ask === "return" || ask === "reopen";
-    if (!picked.length) return setErr("Choose at least one month.");
-    if (reason && !note.trim()) return setErr(ask === "return" ? "Say what needs to change." : "Say why this is being unfrozen.");
+    if (!picked.length) return setErr("Select at least one month.");
+    if (reason && !note.trim()) return setErr(ask === "return" ? "Please specify the changes required." : "Please state the reason for unfreezing.");
     setBusy(true); setErr(null);
     const v = ask === "submit" && dirty ? await save() : versions;
     if (v && (await call({ action: ask, months: picked.map((m) => ({ month: m, version: v[m] })), note: reason ? note.trim() : undefined }))) setAsk(null);
@@ -182,14 +182,14 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
 
   const forgotten = months.filter((m) => m <= over && enters(m) && !linesFor(rows, m).length);
   const pickedTotal = picked.reduce((s, m) => s + monthTotal(m), 0);
-  const VERB: Record<Action, string> = { submit: `Submit to ${next}`, hod_approve: "Approve", approve: "Approve and freeze", return: "Send back", reopen: "Unfreeze" };
+  const VERB: Record<Action, string> = { submit: `Submit to ${next}`, hod_approve: "Approve", approve: "Approve and freeze", return: "Return for revision", reopen: "Unfreeze" };
   const actions = (actor.kind === "hod" ? ["hod_approve", "return"] : ["approve", "return", "reopen"]).filter((a) => choices(a as Action).length) as Action[];
   const canReviseAny = months.some((m) => canRevise(actor, status(m)));
   const sentBack = group(months.filter((m) => status(m) === "returned" && sheetOf(m)?.note), (m) => `${sheetOf(m)!.reviewed_by_name}|${sheetOf(m)!.note}`);
   const changedBy = group(months.filter((m) => sheetOf(m)?.edited_at && !isHidden(actor, department, status(m))), (m) => sheetOf(m)!.edited_by_name ?? "");
   const pillOf = (m: number): [string, string] => {
     const s = status(m);
-    return s === "approved" ? ["Frozen", "text-edgreen"] : s === "submitted" ? [`With ${head}`, "text-gold"] : s === "hod_approved" ? ["With CFO", "text-gold"] : s === "returned" ? ["Sent back", "text-edred"] : m > over ? ["Not over yet", "text-ink-subtle"] : ["Not submitted", "text-ink-subtle"];
+    return s === "approved" ? ["Frozen", "text-edgreen"] : s === "submitted" ? [`With ${head}`, "text-gold"] : s === "hod_approved" ? ["With CFO", "text-gold"] : s === "returned" ? ["Returned", "text-edred"] : m > over ? ["In progress", "text-ink-subtle"] : ["Not submitted", "text-ink-subtle"];
   };
   const cellWidth = canEdit ? 134 : 112;
   const stick = "sticky left-0 z-[1] bg-card";
@@ -200,16 +200,16 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
         <div className="flex items-start gap-x-8 gap-y-4 flex-wrap">
           <div className="min-w-[180px]">
             <h3 className="font-serif text-[18px] font-bold text-navy">{deptLabel(department)} · {fy} Actual</h3>
-            <p className="mt-1 text-[12.5px] text-ink-subtle">{months.filter((m) => status(m) === "approved").length} of {over} finished months final{sheets.some((x) => x.loaded && x.status === "approved") && ". Loaded from Excel; to correct it, load the file again from All departments"}</p>
+            <p className="mt-1 text-[12.5px] text-ink-subtle">{months.filter((m) => status(m) === "approved").length} of {over} closed months approved{sheets.some((x) => x.loaded && x.status === "approved") && ". Imported from Excel; to correct it, import the file again from All departments"}</p>
             {due}
           </div>
           <Stat label={`Actual, ${monthsLabel(fy, months.slice(0, lastWith))}`} value={rs(t.total)} strong />
-          <Stat label="AOP, full year" value={planTotal > 0 ? rs(planTotal) : "No AOP to show yet"} note={planTotal > 0 ? `${((t.total / planTotal) * 100).toFixed(1)}% spent` : undefined} />
+          <Stat label="AOP, full year" value={planTotal > 0 ? rs(planTotal) : "No AOP available"} note={planTotal > 0 ? `${((t.total / planTotal) * 100).toFixed(1)}% spent` : undefined} />
           <Stat label="Common cost" value={rs(t.common)} />
-          <Stat label="Specific verticals" value={rs(t.vertical)} />
+          <Stat label="Direct to verticals" value={rs(t.vertical)} />
         </div>
-        {sentBack.map((g) => <div key={g[0]} className="mt-3 rounded-lg border border-edred/30 bg-edred/[0.06] px-4 py-2.5 text-[13px] text-ink"><b>{sheetOf(g[0])!.reviewed_by_name} sent back {monthsLabel(fy, g)}:</b> {sheetOf(g[0])!.note}</div>)}
-        {changedBy.map((g) => <p key={g[0]} className="mt-2 text-[13px] text-ink"><b>Changed during review</b> by {sheetOf(g[0])!.edited_by_name}: {monthsLabel(fy, g)}. Before that it was {rs(g.reduce((s, m) => s + Number(sheetOf(m)!.submitted_inr ?? 0), 0))}.</p>)}
+        {sentBack.map((g) => <div key={g[0]} className="mt-3 rounded-lg border border-edred/30 bg-edred/[0.06] px-4 py-2.5 text-[13px] text-ink"><b>{sheetOf(g[0])!.reviewed_by_name} returned {monthsLabel(fy, g)}:</b> {sheetOf(g[0])!.note}</div>)}
+        {changedBy.map((g) => <p key={g[0]} className="mt-2 text-[13px] text-ink"><b>Changed during review</b> by {sheetOf(g[0])!.edited_by_name}: {monthsLabel(fy, g)}. The earlier amount was {rs(g.reduce((s, m) => s + Number(sheetOf(m)!.submitted_inr ?? 0), 0))}.</p>)}
 
         {!canEdit && (actions.length > 0 || canReviseAny) && (
           <div className="mt-4 flex gap-2 flex-wrap">
@@ -222,7 +222,7 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
         {ask && (
           <div className="mt-4 rounded-xl border border-navy/25 bg-navy/[0.04] p-4">
             <p className="text-[13.5px] font-semibold text-ink">
-              {{ submit: `Which months go to the ${next}? You cannot edit them unless they are sent back.`, hod_approve: "Which months do you approve? They go to Finance and the CFO.", approve: "Which months do you approve? They are added to the P&L and frozen.", return: "Which months need changes, and what needs to change?", reopen: "Which months should be unfrozen, and why? They leave the P&L until approved again." }[ask]}
+              {{ submit: `Select the months to submit to the ${next}. Submitted months cannot be edited unless they are returned.`, hod_approve: "Select the months to approve. They will be forwarded to Finance and the CFO.", approve: "Select the months to approve. They will be included in the P&L and frozen.", return: "Select the months to return and state the changes required.", reopen: "Select the months to unfreeze and state the reason. They are excluded from the P&L until approved again." }[ask]}
             </p>
             <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Months">
               {choices(ask).map((m) => {
@@ -230,7 +230,7 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
                 return <button key={m} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== m) : [...picked, m])} className={cn("rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold", on ? "border-navy bg-navy text-white" : "border-[var(--border)] bg-card text-ink-muted")}>{monthLabel(fy, m)}<span className={cn("ml-2 font-mono font-normal", on ? "text-white/80" : "text-ink-subtle")}>{rs(monthTotal(m))}</span></button>;
               })}
             </div>
-            {ask === "submit" && forgotten.length > 0 && <p className="mt-2 text-[12.5px] text-gold">No cost entered for {monthsLabel(fy, forgotten)}. Enter 0 where nothing was spent.</p>}
+            {ask === "submit" && forgotten.length > 0 && <p className="mt-2 text-[12.5px] text-gold">No cost entered for {monthsLabel(fy, forgotten)}. Enter 0 where there was no expenditure.</p>}
             {(ask === "return" || ask === "reopen") && <textarea aria-label="Reason" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} rows={2} className={cn(field, "mt-3")} />}
             <div className="mt-3 flex items-center gap-2">
               <Btn main busy={busy || !picked.length} onClick={confirm}>{busy ? "Working…" : VERB[ask]}</Btn>
@@ -246,11 +246,11 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
       <Card><CardBody className="p-0">
         {canEdit && (
           <div className="flex items-center gap-2 flex-wrap px-5 py-3.5 border-b border-[var(--border)]">
-            <Btn onClick={() => change((x) => [...x, { department, vendor_name: "", expense_head: "", allocation: "common", business_unit_id: null, remarks: null, cells: months.map(() => ""), plan: false, id: ++seq }])}>+ Add vendor</Btn>
+            <Btn onClick={() => change((x) => [...x, { department, vendor_name: "", expense_head: "", allocation: "common", business_unit_id: null, remarks: null, cells: months.map(() => ""), plan: false, id: ++seq }])}>Add vendor</Btn>
             {!revising && <UploadSheet department={department} sheet="actual" fy={fy} onRows={fromFile} onError={setErr} />}
-            <span className="text-[12px] text-ink-subtle">{read && dirty ? read : "You can also paste a block of numbers from Excel."}</span>
+            <span className="text-[12px] text-ink-subtle">{read && dirty ? read : "Figures can also be pasted from Excel."}</span>
             <div className="flex-1" />
-            {dirty && <span className="text-[12.5px] text-gold font-semibold">Not saved</span>}
+            {dirty && <span className="text-[12.5px] text-gold font-semibold">Unsaved changes</span>}
             {revising && <Btn busy={busy} onClick={() => { setRows(start()); setDirty(false); setTried(false); setErr(null); setRevising(false); }}>Cancel</Btn>}
             <Btn main={revising} busy={busy || !dirty} onClick={onSave}>{busy ? "Saving…" : revising ? "Save changes" : "Save draft"}</Btn>
             {!revising && canReviseAny && <Btn busy={busy || dirty} onClick={() => { setRevising(true); setAsk(null); }}>Edit submitted months</Btn>}
@@ -259,8 +259,8 @@ export default function ActualSheet({ actor, department, year, sheets, lines, ao
         )}
         {!rows.length ? (
           <div className="px-6 py-14 text-center">
-            <p className="text-[15px] font-semibold text-ink">{canEdit ? "No vendors added yet" : "Nothing to show yet"}</p>
-            <p className="mt-1.5 text-[13px] text-ink-subtle">{canEdit ? "Add a vendor, then enter its cost for each month. Vendors in your AOP appear here by themselves." : head ? `You will see a month here once the ${head} approves it.` : "You will see a month here once it is submitted."}</p>
+            <p className="text-[15px] font-semibold text-ink">{canEdit ? "No vendors added" : "No costs to display"}</p>
+            <p className="mt-1.5 text-[13px] text-ink-subtle">{canEdit ? "Add a vendor, then enter its cost for each month. Vendors in your AOP are listed automatically." : head ? `Months are displayed once the ${head} approves it.` : "Months are displayed once submitted."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">

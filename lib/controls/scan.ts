@@ -70,7 +70,7 @@ export function scanControls(
         severity: "high",
         category: "Unbalanced entry",
         title: `Entry ${e?.entry_number ?? eid} does not balance`,
-        detail: `Debits ${inr(v.dr)} vs credits ${inr(v.cr)} — out by ${inr(Math.abs(diff))}.`,
+        detail: `Debits ${inr(v.dr)} vs credits ${inr(v.cr)}, a difference of ${inr(Math.abs(diff))}.`,
         amount: Math.abs(diff),
         ref: e?.entry_number,
         date: e?.entry_date ?? null,
@@ -87,7 +87,7 @@ export function scanControls(
         severity: "high",
         category: "Negative amount",
         title: `Negative value on ${l.account_code} ${l.account_name}`,
-        detail: `Entry ${e?.entry_number ?? ""} has a negative debit/credit — post a reversal instead.`,
+        detail: `Entry ${e?.entry_number ?? ""} has a negative debit/credit. Please post a reversal instead.`,
         amount: Math.abs(Math.min(l.debit, l.credit)),
         ref: e?.entry_number,
         date: e?.entry_date ?? null,
@@ -116,7 +116,7 @@ export function scanControls(
         severity: "medium",
         category: "Possible duplicate",
         title: `${arr.length}× identical postings to ${l.account_code} ${l.account_name}`,
-        detail: `${arr.length} lines of ${inr(l.debit + l.credit)} on ${e?.entry_date ?? "—"} across ${distinctEntries.size} entries — verify these aren't double-booked.`,
+        detail: `${arr.length} lines of ${inr(l.debit + l.credit)} on ${e?.entry_date ?? "—"} across ${distinctEntries.size} entries. Please confirm they are not recorded twice.`,
         amount: l.debit + l.credit,
         ref: [...distinctEntries].map((id) => entryById.get(id)?.entry_number).filter(Boolean).slice(0, 3).join(", "),
         date: e?.entry_date ?? null,
@@ -148,7 +148,7 @@ export function scanControls(
         alerts.push({
           id: `out-${l.id}`,
           severity: amt > mean * 5 ? "medium" : "low",
-          category: "Outlier amount",
+          category: "Unusual amount",
           title: `${l.account_code} ${l.account_name}: ${inr(amt)} is ${(amt / mean).toFixed(1)}× the usual`,
           detail: `Entry ${e?.entry_number ?? ""} is well above the average posting of ${inr(mean)} for this account.`,
           amount: amt,
@@ -165,9 +165,9 @@ export function scanControls(
       alerts.push({
         id: `draft-${e.id}`,
         severity: "medium",
-        category: "Unposted backlog",
+        category: "Pending posting",
         title: `${e.status} entry ${e.entry_number} dated ${e.entry_date}`,
-        detail: `This entry is still "${e.status}" in a prior period — post or delete it before close.`,
+        detail: `This entry is still "${e.status}" in a prior period. Please post or delete it before close.`,
         ref: e.entry_number,
         date: e.entry_date,
       });
@@ -191,7 +191,7 @@ export function scanControls(
       severity: "low",
       category: "Unallocated to vertical",
       title: `${sample?.account_code} ${sample?.account_name}: ${v.n} line(s) with no vertical`,
-      detail: `${inr(v.amt)} posted without a business unit — allocate so vertical P&L is complete.`,
+      detail: `${inr(v.amt)} posted without a business unit. Please allocate it so that the vertical P&L is complete.`,
       amount: v.amt,
     });
   }
@@ -215,7 +215,7 @@ export function scanControls(
         severity: "medium",
         category: "Future-dated",
         title: `Entry ${e.entry_number} dated in the future (${e.entry_date})`,
-        detail: `Posted with a date after today (${today}) — confirm the date is correct.`,
+        detail: `Posted with a date after today (${today}). Please confirm the date.`,
         ref: e.entry_number,
         date: e.entry_date,
       });

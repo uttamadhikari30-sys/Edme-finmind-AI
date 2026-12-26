@@ -124,7 +124,7 @@ export default function LedgerUploadClient({
     try {
       const rows = csvRows(text);
       if (rows.length < 2) {
-        setErr("File appears empty.");
+        setErr("The file is empty.");
         return;
       }
       const bad: string[] = [];
@@ -146,7 +146,7 @@ export default function LedgerUploadClient({
         const colDesc    = headers.findIndex((h) => /description|narration|memo/.test(h));
 
         if (colCode < 0 || (colDebit < 0 && colCredit < 0)) {
-          setErr("Could not detect required columns. Need at least: Account Code, Debit, Credit.");
+          setErr("Required columns were not found. The file must include: Account Code, Debit, Credit.");
           return;
         }
 
@@ -183,7 +183,7 @@ export default function LedgerUploadClient({
         const colDesc    = headers.findIndex((h) => /description|memo|narration/.test(h));
 
         if (colVert < 0 || colBrok < 0) {
-          setErr("Could not detect required columns. Need at least: Vertical Code, Brokerage.");
+          setErr("Required columns were not found. The file must include: Vertical Code, Brokerage.");
           return;
         }
 
@@ -212,14 +212,14 @@ export default function LedgerUploadClient({
         setSunRows([]);
       }
     } catch (e: any) {
-      setErr(`Failed to parse: ${e?.message ?? "Unknown error"}`);
+      setErr(`The file could not be read: ${e?.message ?? "unexpected error"}`);
     }
   }
 
   /** Real figures for a month take the place of its sample ones, never on top of them. */
   async function dropSample(types: ("revenue" | "expense")[]) {
     try { if (types.length) await retireSample(supabase, orgId, periodId, types); }
-    catch { setErr("The file is in, but the sample figures of this month are still counted as well. Ask the Owner or Finance to upload it, or tell your administrator."); }
+    catch { setErr("The file has been imported, but the sample figures for this month are still included. Please contact Finance or your administrator."); }
   }
 
   async function processBatch() {
@@ -228,14 +228,14 @@ export default function LedgerUploadClient({
     setSuccess(null);
     if (!periodId) {
       setBusy(false);
-      setErr("Pick a fiscal period first.");
+      setErr("Select a fiscal period first.");
       return;
     }
 
     if (mode === "sunsystem") {
       if (sunRows.length === 0) {
         setBusy(false);
-        setErr("No rows parsed.");
+        setErr("No rows were read from the file.");
         return;
       }
       const payload = sunRows
@@ -262,13 +262,13 @@ export default function LedgerUploadClient({
       await dropSample((["revenue", "expense"] as const).filter((t) => sunRows.some((r) => r.mapped && r.category === t)));
       const d = data as any;
       setSuccess({
-        title: "✅ SunSystem GL imported · MIS updated",
-        detail: `Entry ${d.entry_number} posted. All P&L, Dashboard, Cash Flow, Variance and Vertical reports now reflect these numbers.`,
+        title: "SunSystem ledger imported",
+        detail: `Entry ${d.entry_number} posted. All reports now include these figures.`,
         counts: [
           { left: "Lines imported", right: `${d.lines_imported}` },
           { left: "Total debits",   right: formatCurrencyLakhs(Number(d.total_debit), currency) },
           { left: "Total credits",  right: formatCurrencyLakhs(Number(d.total_credit), currency) },
-          { left: "Unmapped (skipped)", right: `${d.unmapped_accounts}` },
+          { left: "Unmapped (excluded)", right: `${d.unmapped_accounts}` },
         ],
       });
       setSunRows([]);
@@ -277,7 +277,7 @@ export default function LedgerUploadClient({
     } else {
       if (revRows.length === 0) {
         setBusy(false);
-        setErr("No rows parsed.");
+        setErr("No rows were read from the file.");
         return;
       }
       const payload = revRows
@@ -305,12 +305,12 @@ export default function LedgerUploadClient({
       await dropSample(["revenue"]);
       const d = data as any;
       setSuccess({
-        title: "✅ Revenue imported · MIS updated",
-        detail: `${d.journal_entries_created} vertical-level journal entries posted. Dashboards, Vertical Performance, MoM and LE are now live.`,
+        title: "Revenue imported",
+        detail: `${d.journal_entries_created} vertical-level journal entries posted. All reports have been updated.`,
         counts: [
-          { left: "JEs created",       right: `${d.journal_entries_created}` },
+          { left: "Journal entries created",       right: `${d.journal_entries_created}` },
           { left: "Total revenue",     right: formatCurrencyLakhs(Number(d.total_revenue), currency) },
-          { left: "Rows skipped",      right: `${d.rows_skipped}` },
+          { left: "Rows excluded",      right: `${d.rows_skipped}` },
         ],
       });
       setRevRows([]);
@@ -351,13 +351,13 @@ export default function LedgerUploadClient({
           <span className="text-ink">Upload Ledger / Revenue file</span>
           <span className="text-ink-subtle">→</span>
           <span className="pill pill-gold">Step 2</span>
-          <span className="text-ink-muted">Review parsed rows + auto-mapping</span>
+          <span className="text-ink-muted">Review the rows and account mapping</span>
           <span className="text-ink-subtle">→</span>
           <span className="pill pill-green">Step 3</span>
-          <span className="text-ink-muted">Click <b>Process & Map to FINMIND</b></span>
+          <span className="text-ink-muted">Select <b>Post to ledger</b></span>
           <span className="text-ink-subtle">→</span>
           <span className="pill pill-purple">Step 4</span>
-          <span className="text-edpurple font-semibold">All Reports auto-update with Actual numbers</span>
+          <span className="text-edpurple font-semibold">All reports update with actual figures</span>
         </CardBody>
       </Card>
 
@@ -380,7 +380,6 @@ export default function LedgerUploadClient({
                 }`}
               >
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[20px]">{m === "sunsystem" ? "🏦" : "💰"}</span>
                   <span className="font-serif text-[16px] font-bold text-navy">{info.title}</span>
                   {isActive && <span className="ml-auto pill pill-green">Selected</span>}
                 </div>
@@ -415,7 +414,7 @@ export default function LedgerUploadClient({
                 </select>
               </div>
               <label className="flex items-center justify-center w-full px-4 py-8 rounded-lg border-2 border-dashed border-navy/30 bg-navy-50/30 text-navy font-semibold text-sm cursor-pointer hover:bg-navy-50/60 transition">
-                📁 {filename ? filename : "Browse Files"}
+                {filename ? filename : "Browse files"}
                 <input
                   type="file"
                   accept=".csv,.tsv,.txt"
@@ -433,16 +432,16 @@ export default function LedgerUploadClient({
                 disabled={busy || rowsParsed === 0 || unmapped > 0 || (mode === "sunsystem" && !sunSummary.balanced)}
                 className="w-full rounded-lg bg-edgreen text-white font-semibold text-sm py-3 hover:brightness-110 disabled:opacity-50 shadow-soft"
               >
-                {busy ? "Processing…" : `✅ Process & Map to FINMIND${rowsParsed > 0 ? ` (${rowsParsed} rows)` : ""}`}
+                {busy ? "Processing…" : `Post to ledger${rowsParsed > 0 ? ` (${rowsParsed} rows)` : ""}`}
               </button>
               {unmapped > 0 && (
                 <div className="mt-2 rounded-lg border border-edred/20 bg-edred-50 px-3 py-2 text-[11.5px] font-medium text-edred">
-                  {unmapped} {unmapped === 1 ? "row has a code" : "rows have codes"} that {unmapped === 1 ? "is" : "are"} not set up. Add {unmapped === 1 ? "it" : "them"} first, or correct the file, so nothing is left out.
+                  {unmapped} {unmapped === 1 ? "row has a code" : "rows have codes"} that {unmapped === 1 ? "is" : "are"} not set up. Add {unmapped === 1 ? "it" : "them"} first, or correct the file, so that all rows are included.
                 </div>
               )}
               {mode === "sunsystem" && sunRows.length > 0 && !sunSummary.balanced && (
                 <div className="text-[11px] font-medium text-edred">
-                  ⚠ Debit ≠ Credit. Total Dr {formatCurrencyLakhs(sunSummary.dr, currency)} vs Cr{" "}
+                  Debit ≠ Credit. Total debit {formatCurrencyLakhs(sunSummary.dr, currency)} vs Cr{" "}
                   {formatCurrencyLakhs(sunSummary.cr, currency)}. Cannot post.
                 </div>
               )}
@@ -451,7 +450,7 @@ export default function LedgerUploadClient({
         </Card>
 
         <Card>
-          <CardHeader title="📋 Expected Format" tag={{ label: "Spec", tone: "navy" }} />
+          <CardHeader title="Required format" tag={{ label: "Specification", tone: "navy" }} />
           <CardBody>
             {mode === "sunsystem" ? (
               <div className="text-[12px] text-ink-muted space-y-1.5">
@@ -475,7 +474,7 @@ export default function LedgerUploadClient({
                 <div><b>Advisory</b> — advisory fees · optional</div>
                 <div><b>Description</b> — narration · optional</div>
                 <div className="mt-2 text-[11px] text-ink-subtle italic">
-                  Creates one JE per row: <b>Dr</b> Trade Receivables, <b>Cr</b> Brokerage/Trail/Advisory.
+                  One journal entry is created for each row: <b>Dr</b> Trade Receivables, <b>Cr</b> Brokerage/Trail/Advisory.
                 </div>
               </div>
             )}
@@ -484,7 +483,7 @@ export default function LedgerUploadClient({
               download={mode === "sunsystem" ? "finmind-sunsystem-template.csv" : "finmind-revenue-template.csv"}
               className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-bg-alt text-[11.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy"
             >
-              ⬇ Download Template
+              Download template
             </a>
           </CardBody>
         </Card>
@@ -506,7 +505,7 @@ export default function LedgerUploadClient({
             </div>
             <div className="mt-4 flex gap-2 flex-wrap">
               <Link href="/dashboard" className="px-4 py-2 rounded-lg bg-navy text-white text-[12.5px] font-semibold hover:bg-navy-800">
-                View Dashboard →
+                View dashboard
               </Link>
               <Link href="/pl" className="px-4 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink hover:border-navy hover:text-navy">
                 P&L Statement
@@ -515,7 +514,7 @@ export default function LedgerUploadClient({
                 Vertical Performance
               </Link>
               <Link href="/mom" className="px-4 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink hover:border-navy hover:text-navy">
-                MoM P&L
+                Month-on-Month P&L
               </Link>
             </div>
           </CardBody>
@@ -528,7 +527,7 @@ export default function LedgerUploadClient({
           <div className="lg:col-span-2">
             <Card>
               <CardHeader
-                title="Parsed Rows"
+                title="File Contents"
                 tag={{ label: `${sunRows.length} rows`, tone: sunSummary.balanced ? "green" : "red" }}
               />
               <CardBody className="p-0">
@@ -573,7 +572,7 @@ export default function LedgerUploadClient({
                           </td>
                           <td>
                             <span className={`pill ${r.mapped ? "pill-green" : "pill-red"}`}>
-                              {r.mapped ? "✅ Mapped" : "⚠ Unmapped"}
+                              {r.mapped ? "Mapped" : "Unmapped"}
                             </span>
                           </td>
                         </tr>
@@ -586,7 +585,7 @@ export default function LedgerUploadClient({
           </div>
           <Card>
             <CardHeader
-              title="📊 Reconciliation"
+              title="Reconciliation"
               tag={{ label: sunSummary.balanced ? "Balanced" : "Unbalanced", tone: sunSummary.balanced ? "green" : "red" }}
             />
             <CardBody>
@@ -595,7 +594,7 @@ export default function LedgerUploadClient({
                 <Row label="Total Credits" value={formatCurrencyLakhs(sunSummary.cr, currency)} tone="navy" />
                 <Row label="Revenue (net)" value={formatCurrencyLakhs(sunSummary.rev, currency)} tone="green" />
                 <Row label="Expense (net)" value={formatCurrencyLakhs(sunSummary.exp, currency)} tone="red" />
-                <Row label="EBITDA estimate" value={formatCurrencyLakhs(sunSummary.rev - sunSummary.exp, currency)} tone={sunSummary.rev - sunSummary.exp >= 0 ? "green" : "red"} />
+                <Row label="Estimated EBITDA" value={formatCurrencyLakhs(sunSummary.rev - sunSummary.exp, currency)} tone={sunSummary.rev - sunSummary.exp >= 0 ? "green" : "red"} />
                 <Row label="Unmapped accounts" value={`${sunSummary.unmapped}`} tone={sunSummary.unmapped > 0 ? "red" : "green"} />
               </div>
             </CardBody>
@@ -608,7 +607,7 @@ export default function LedgerUploadClient({
           <div className="lg:col-span-2">
             <Card>
               <CardHeader
-                title="Parsed Rows"
+                title="File Contents"
                 tag={{ label: `${revRows.length} rows · ${formatCurrencyLakhs(revSummary.total, currency)}`, tone: "green" }}
               />
               <CardBody className="p-0">
@@ -638,7 +637,7 @@ export default function LedgerUploadClient({
                           <td className="r font-mono">{r.advisory ? formatCurrencyLakhs(r.advisory, currency) : "—"}</td>
                           <td>
                             <span className={`pill ${r.mapped ? "pill-green" : "pill-red"}`}>
-                              {r.mapped ? "✅ Mapped" : "⚠ Unknown vertical"}
+                              {r.mapped ? "Mapped" : "Unknown vertical"}
                             </span>
                           </td>
                         </tr>
@@ -650,11 +649,11 @@ export default function LedgerUploadClient({
             </Card>
           </div>
           <Card>
-            <CardHeader title="📊 Revenue Summary" tag={{ label: "By Vertical", tone: "gold" }} />
+            <CardHeader title="Revenue Summary" tag={{ label: "By Vertical", tone: "gold" }} />
             <CardBody>
               <div className="space-y-2 text-[12.5px]">
                 <Row label="Total Revenue" value={formatCurrencyLakhs(revSummary.total, currency)} tone="green" />
-                <Row label="Rows / JEs" value={`${revRows.length}`} tone="navy" />
+                <Row label="Rows / Entries" value={`${revRows.length}`} tone="navy" />
                 <Row label="Unmapped" value={`${revSummary.unmapped}`} tone={revSummary.unmapped > 0 ? "red" : "green"} />
               </div>
               <div className="mt-3 border-t border-[var(--border-2)] pt-3 space-y-1.5">
@@ -676,14 +675,14 @@ export default function LedgerUploadClient({
         <CardHeader title="Upload History" tag={{ label: `${history.length} files`, tone: "navy" }} />
         <CardBody className="p-0">
           {history.length === 0 ? (
-            <div className="px-5 py-6 text-sm text-ink-subtle text-center">No uploads yet.</div>
+            <div className="px-5 py-6 text-sm text-ink-subtle text-center">No uploads recorded.</div>
           ) : (
             <table className="fm-table">
               <thead>
                 <tr>
                   <th>Filename</th>
                   <th>Source</th>
-                  <th className="r">Rows / JEs</th>
+                  <th className="r">Rows / Entries</th>
                   <th>Status</th>
                   <th>Uploaded</th>
                 </tr>
@@ -694,9 +693,9 @@ export default function LedgerUploadClient({
                     <td className="font-semibold">{u.filename}</td>
                     <td className="text-ink-muted">
                       {u.data_type === "sunsystem_gl"
-                        ? "🏦 SunSystem GL"
+                        ? "SunSystem GL"
                         : u.data_type === "revenue_system"
-                        ? "💰 Revenue System"
+                        ? "Revenue System"
                         : u.data_type.replace("_", " ")}
                     </td>
                     <td className="r font-mono">{u.row_count}</td>

@@ -40,8 +40,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               </div>
               <div className="mt-2.5 h-[3px] w-20 rounded-full" style={{ background: "var(--target)" }} />
               <p className="mt-3 text-[12.5px] text-white/70 leading-relaxed">
-                Edme&apos;s monthly MIS and annual AOP in one platform — live P&amp;L, variance,
-                forecasting and board-ready plans.
+                Monthly MIS and the Annual Operating Plan on one platform: P&amp;L, variance analysis,
+                forecasting and Board reporting.
               </p>
             </div>
 

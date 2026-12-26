@@ -73,7 +73,7 @@ export default function AopVerticalDetail({
               <table className="w-full text-[12.5px]">
                 <tbody>
                   <PLRow label="Committed Brokerage" value={L(detail.brokerage)} tone="green" bold />
-                  <PLRow label="less: BH / own cost" value={<>({L(detail.ownCost)})</>} indent />
+                  <PLRow label="less: Own cost" value={<>({L(detail.ownCost)})</>} indent />
                   <PLRow label="CM1 (Contribution Margin)" value={L(detail.cm1)} subtotal />
                   <PLRow label="less: Mid Office Cost" value={<>({L(detail.midOffice)})</>} indent />
                   <PLRow label="CM2 (Contribution Margin)" value={L(detail.cm2)} subtotal />
@@ -94,7 +94,7 @@ export default function AopVerticalDetail({
 
             {/* Chart */}
             <div className="rounded-xl border border-[var(--border)] p-4">
-              <div className="text-[12.5px] font-bold text-navy mb-2">Where the money goes</div>
+              <div className="text-[12.5px] font-bold text-navy mb-2">Cost composition</div>
               <PLCompositionBar brokerage={detail.brokerage} ownCost={detail.ownCost} midOffice={detail.midOffice} support={detail.support} profit={detail.profit} />
               <div className="text-[12.5px] font-bold text-navy mt-4 mb-2">Top clients by brokerage</div>
               <TopClientsChart rows={topClients} />
@@ -104,7 +104,7 @@ export default function AopVerticalDetail({
           {/* Customer Details */}
           <div className="rounded-xl border border-[var(--border)] overflow-hidden">
             <div className="px-4 py-2.5 bg-bg-alt/50 border-b border-[var(--border)] text-[12.5px] font-bold text-navy flex items-center gap-2">
-              👥 Customer Details <span className="text-[11px] font-semibold text-ink-subtle">({detail.customers.length} lines)</span>
+              Client Details <span className="text-[11px] font-semibold text-ink-subtle">({detail.customers.length} lines)</span>
             </div>
             <div className="overflow-x-auto max-h-[320px] overflow-y-auto">
               <table className="w-full text-[12px]">
@@ -114,8 +114,8 @@ export default function AopVerticalDetail({
                     <th className="text-left py-2 px-3 font-bold">Product</th>
                     <th className="text-left py-2 px-3 font-bold">Basis</th>
                     <th className="text-right py-2 px-3 font-bold">Premium</th>
-                    <th className="text-right py-2 px-3 font-bold">Brok %</th>
-                    <th className="text-right py-2 px-3 font-bold">Conv %</th>
+                    <th className="text-right py-2 px-3 font-bold">Brokerage %</th>
+                    <th className="text-right py-2 px-3 font-bold">Conversion %</th>
                     <th className="text-right py-2 px-4 font-bold">Brokerage</th>
                   </tr>
                 </thead>
@@ -136,7 +136,7 @@ export default function AopVerticalDetail({
                     </tr>
                   ))}
                   {detail.customers.length === 0 && (
-                    <tr><td colSpan={7} className="text-center text-ink-subtle py-6">No client lines planned for this vertical.</td></tr>
+                    <tr><td colSpan={7} className="text-center text-ink-subtle py-6">No client lines have been planned for this vertical.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -146,7 +146,7 @@ export default function AopVerticalDetail({
           {/* Cost Details */}
           <div className="rounded-xl border border-[var(--border)] overflow-hidden">
             <div className="px-4 py-2.5 bg-bg-alt/50 border-b border-[var(--border)] text-[12.5px] font-bold text-navy flex items-center gap-2">
-              💸 Cost Details <span className="text-[11px] font-semibold text-ink-subtle">({detail.costs.length} lines)</span>
+              Cost Details <span className="text-[11px] font-semibold text-ink-subtle">({detail.costs.length} lines)</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-[12px]">
@@ -170,13 +170,13 @@ export default function AopVerticalDetail({
                     </tr>
                   ))}
                   {detail.costs.length === 0 && (
-                    <tr><td colSpan={4} className="text-center text-ink-subtle py-6">No cost lines entered for this vertical.</td></tr>
+                    <tr><td colSpan={4} className="text-center text-ink-subtle py-6">No cost lines have been entered for this vertical.</td></tr>
                   )}
                 </tbody>
                 {detail.costs.length > 0 && (
                   <tfoot>
                     <tr className="border-t-2 border-[var(--border)] font-bold">
-                      <td className="py-2 px-4 text-navy" colSpan={3}>Total cost (BH {L(detail.ownCost)} + mid office {L(detail.midOffice)} + support {L(detail.support)})</td>
+                      <td className="py-2 px-4 text-navy" colSpan={3}>Total cost (own {L(detail.ownCost)} + mid office {L(detail.midOffice)} + support {L(detail.support)})</td>
                       <td className="py-2 px-4 text-right font-mono text-edred">{L(detail.ownCost + detail.overhead)}</td>
                     </tr>
                   </tfoot>
@@ -186,7 +186,7 @@ export default function AopVerticalDetail({
           </div>
 
           <p className="text-[11px] text-ink-subtle">
-            Committed brokerage counts renewal lines and new business with conversion ≥ 60%. CM1 = brokerage − BH/own cost; CM2 = CM1 − mid office cost; Operating Profit = CM2 − support expenses. Figures from the vertical&apos;s AOP plan &amp; cost entries.
+            Committed brokerage counts renewal lines and new business with conversion ≥ 60%. CM1 = brokerage − own cost; CM2 = CM1 − mid office cost; Operating Profit = CM2 − support expenses. Figures from the vertical&apos;s AOP plan &amp; cost entries.
           </p>
         </div>
       </div>
@@ -218,13 +218,13 @@ function PLCompositionBar({ brokerage, ownCost, midOffice, support, profit }: { 
   return (
     <div>
       <div className="h-7 w-full rounded-lg overflow-hidden flex bg-bg-alt/60 border border-[var(--border-2)]">
-        <div className="h-full bg-edred/80 flex items-center justify-center" style={{ width: seg(ownCost) }} title={`BH cost ${formatCurrencyLakhs(ownCost)}`} />
+        <div className="h-full bg-edred/80 flex items-center justify-center" style={{ width: seg(ownCost) }} title={`Own cost ${formatCurrencyLakhs(ownCost)}`} />
         <div className="h-full bg-gold flex items-center justify-center" style={{ width: seg(midOffice) }} title={`Mid office ${formatCurrencyLakhs(midOffice)}`} />
         <div className="h-full bg-edpurple/80 flex items-center justify-center" style={{ width: seg(support) }} title={`Support ${formatCurrencyLakhs(support)}`} />
         {!lossProfit && <div className="h-full bg-edgreen flex items-center justify-center" style={{ width: seg(profit) }} title={`Profit ${formatCurrencyLakhs(profit)}`} />}
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[11px]">
-        <Legend color="bg-edred/80" label="BH cost" value={L(ownCost)} />
+        <Legend color="bg-edred/80" label="Own cost" value={L(ownCost)} />
         <Legend color="bg-gold" label="Mid office" value={L(midOffice)} />
         <Legend color="bg-edpurple/80" label="Support" value={L(support)} />
         <Legend color="bg-edgreen" label="Op. profit" value={L(profit)} />

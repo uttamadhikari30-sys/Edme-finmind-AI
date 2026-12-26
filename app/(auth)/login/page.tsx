@@ -18,7 +18,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("error") === "link") setError("That link has expired or was already used. Sign in, or ask for a new link.");
+    if (new URLSearchParams(window.location.search).get("error") === "link") setError("This link has expired or has already been used. Please sign in or request a new link.");
   }, []);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
@@ -38,7 +38,7 @@ export default function LoginPage() {
       setSsoLoading(false);
       setError(
         error.message?.includes("provider is not enabled")
-          ? "Microsoft 365 sign-in isn't enabled yet. Ask your admin to turn on the Azure provider in Supabase."
+          ? "Microsoft 365 sign-in is not enabled. Please contact your administrator."
           : error.message
       );
     }
@@ -67,7 +67,7 @@ export default function LoginPage() {
         setLoading(false);
         if (error) return setError(error.message);
         setOtpSent(true);
-        setInfo(`We sent a 6-digit code to ${email}. Enter it below.`);
+        setInfo(`A 6-digit passcode has been sent to ${email}. Please enter it below.`);
       } else {
         const { error } = await supabase.auth.verifyOtp({
           email,
@@ -187,7 +187,7 @@ export default function LoginPage() {
 
           {mode === "otp" && !otpSent && (
             <p className="text-[11.5px] text-ink-muted bg-[var(--bg)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 leading-relaxed">
-              We&apos;ll email you a 6-digit one-time passcode — no password needed.
+              A 6-digit one-time passcode will be sent to your email. No password is required.
             </p>
           )}
           {mode === "otp" && otpSent && (
@@ -204,7 +204,7 @@ export default function LoginPage() {
                   onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
                   required
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-11 pr-3 py-3 text-sm tracking-[4px] font-mono text-ink focus:border-navy focus:bg-card focus:ring-4 focus:ring-navy/10 outline-none transition"
-                  placeholder="Enter 6-digit code"
+                  placeholder="Enter the 6-digit passcode"
                 />
               </div>
             </Field>
@@ -212,13 +212,11 @@ export default function LoginPage() {
 
           {error && (
             <div className="flex items-start gap-2 text-[11.5px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-xl px-3.5 py-2.5">
-              <span className="mt-px">⚠️</span>
               <span>{error}</span>
             </div>
           )}
           {info && (
             <div className="flex items-start gap-2 text-[11.5px] font-medium text-edgreen bg-edgreen-50 border border-edgreen/20 rounded-xl px-3.5 py-2.5">
-              <span className="mt-px">✉️</span>
               <span>{info}</span>
             </div>
           )}
@@ -235,14 +233,14 @@ export default function LoginPage() {
                   ? "Signing in…"
                   : otpSent
                   ? "Verifying…"
-                  : "Sending code…"
+                  : "Sending passcode…"
                 : (
                   <>
                     {mode === "password"
                       ? "Sign in to FINMIND AI"
                       : otpSent
-                      ? "Verify & sign in"
-                      : "Send OTP code"}
+                      ? "Verify and sign in"
+                      : "Send passcode"}
                     <ArrowIcon />
                   </>
                 )}

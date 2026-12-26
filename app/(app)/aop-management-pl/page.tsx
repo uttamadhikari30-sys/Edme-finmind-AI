@@ -66,8 +66,8 @@ export default async function AopManagementPLPage() {
   return (
     <>
       <PageHeader
-        title="AOP P&L — Management"
-        subtitle={`${PLAN_FY} management estimate, modelled on ${BASIS_FY}. For the plans the verticals submitted, see Board Review`}
+        title="Management P&L (Yearly)"
+        subtitle={`${PLAN_FY} Management estimate based on ${BASIS_FY}. For plans submitted by the verticals, refer to Board Review`}
       />
       <AopHeadPLClient
         planFy={PLAN_FY}

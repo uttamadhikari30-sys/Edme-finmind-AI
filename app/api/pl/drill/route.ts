@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: membership } = await supabase
     .from("org_members")
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
-  if (!membership) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!membership) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (membership as any).org_id as string;
 
   const accountId = req.nextUrl.searchParams.get("accountId");
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
   const bu = req.nextUrl.searchParams.get("bu") || null;
   const type = req.nextUrl.searchParams.get("type") === "revenue" ? "revenue" : "expense";
 
-  if (!accountId) return NextResponse.json({ error: "accountId required" }, { status: 400 });
+  if (!accountId) return NextResponse.json({ error: "Select an account." }, { status: 400 });
   if (periods.length === 0) return NextResponse.json({ lines: [], total: 0 });
 
   const rows = await fetchAll((from, to) => {

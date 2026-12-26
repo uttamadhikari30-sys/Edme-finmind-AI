@@ -67,7 +67,7 @@ export default async function RenewalRadarPage() {
     <>
       <PageHeader
         title="Renewal Radar"
-        subtitle="Revenue-at-risk engine — the renewal book, scored by probability, by vertical and insurer."
+        subtitle="Revenue at risk in the renewal portfolio, by probability of renewal, vertical and insurer."
       />
       <RenewalRadarClient policies={policies} isBH={role === "bh"} />
     </>

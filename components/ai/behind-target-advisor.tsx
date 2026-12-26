@@ -48,11 +48,11 @@ export default function BehindTargetAdvisor({
     return (
       <div className="fm-glass rounded-[16px] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[var(--border-2)] bg-gradient-to-r from-edgreen-50/50 to-transparent flex items-center gap-2.5">
-          <span className="font-serif text-[15.5px] font-bold text-navy flex-1">Behind-target advisor</span>
+          <span className="font-serif text-[15.5px] font-bold text-navy flex-1">Recovery Advisor</span>
           <span className="pill pill-green">On track</span>
         </div>
         <div className="p-5 text-[12.5px] text-ink-muted">
-          {scoped ? "Your vertical is" : `All ${onTrackCount} verticals are`} at or above AOP target for {period}. No recovery plan needed — keep the run-rate and protect renewals.
+          {scoped ? "Your vertical is" : `All ${onTrackCount} verticals are`} at or above AOP target for {period}. No recovery plan is required. Maintain the run rate and protect renewals.
         </div>
       </div>
     );
@@ -68,8 +68,8 @@ export default function BehindTargetAdvisor({
     <div className="space-y-3">
       <div className="fm-glass rounded-[16px] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[var(--border-2)] bg-gradient-to-r from-edred-50/50 to-transparent flex items-center gap-2.5 flex-wrap">
-          <span className="font-serif text-[15.5px] font-bold text-navy flex-1">Behind-target advisor</span>
-          <span className="pill pill-red">{behind.length} behind target</span>
+          <span className="font-serif text-[15.5px] font-bold text-navy flex-1">Recovery Advisor</span>
+          <span className="pill pill-red">{behind.length} below AOP</span>
           <span className="pill pill-green">{onTrackCount} on track</span>
         </div>
 
@@ -112,16 +112,16 @@ export default function BehindTargetAdvisor({
 
           {/* Recovery metrics */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-            <Metric label="Gap to date" value={money(focus.gap)} tone="red" sub={`${Math.round((1 - focus.ach) * 100)}% behind`} />
+            <Metric label="Shortfall to date" value={money(focus.gap)} tone="red" sub={`${Math.round((1 - focus.ach) * 100)}% behind`} />
             <Metric label="Months left in FY" value={`${left}`} tone="navy" sub={`${elapsed} elapsed`} />
-            <Metric label="Current run-rate" value={`${money(currentMonthly)}/mo`} tone="navy" sub="actual to date" />
-            <Metric label="Run-rate needed" value={`${money(neededMonthly)}/mo`} tone="gold" sub={`${upliftPct >= 0 ? "+" : ""}${upliftPct.toFixed(0)}% on today's pace`} />
+            <Metric label="Current run rate" value={`${money(currentMonthly)}/mo`} tone="navy" sub="actual to date" />
+            <Metric label="Required run rate" value={`${money(neededMonthly)}/mo`} tone="gold" sub={`${upliftPct >= 0 ? "+" : ""}${upliftPct.toFixed(0)}% on the current run rate`} />
           </div>
 
           <div className="mt-3 text-[12px] text-ink-muted bg-navy/[0.04] rounded-lg px-3 py-2.5 leading-relaxed">
             {focus.name} is <b className="text-edred">{money(focus.gap)}</b> behind its AOP for {period}. To finish the year on its AOP of{" "}
             <b className="text-navy">{money(focus.fyAOP)}</b> it needs <b className="text-navy">{money(neededMonthly)}</b> a month for the remaining <b>{left} months</b>,
-            against <b>{money(currentMonthly)}</b> a month so far. The plan below turns that into concrete moves.
+            against <b>{money(currentMonthly)}</b> a month to date. The recommended actions are set out below.
           </div>
         </div>
       </div>
@@ -130,7 +130,7 @@ export default function BehindTargetAdvisor({
       <AIInsightsCard
         page="behind-target"
         density="wide"
-        title="How to reach the target"
+        title="Recommended recovery actions"
         context={{
           org: "Edme Insurance Brokers Limited",
           vertical: focus.name,

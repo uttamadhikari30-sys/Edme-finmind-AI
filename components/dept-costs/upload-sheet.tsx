@@ -18,9 +18,9 @@ export default function UploadSheet({ department, sheet, fy, onRows, onError }: 
       for (const [k, v] of Object.entries({ file, department, sheet, fy })) fd.append(k, v);
       const r = await fetch("/api/dept-costs/read", { method: "POST", body: fd });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.ok) onError(j.error || "The file did not go through. Try again.");
-      else onRows(j.rows, `${j.rows.length} line${j.rows.length === 1 ? "" : "s"} read from ${file.name}.${j.ignored ? ` ${j.ignored} for other departments were left out.` : ""} Check them, then save.`);
-    } catch { onError("The file did not go through. Check your connection and try again."); }
+      if (!r.ok || !j.ok) onError(j.error || "The file could not be uploaded. Please try again.");
+      else onRows(j.rows, `${j.rows.length} line${j.rows.length === 1 ? "" : "s"} read from ${file.name}.${j.ignored ? ` ${j.ignored} for other departments were excluded.` : ""} Please review and save.`);
+    } catch { onError("The file could not be uploaded. Please check your connection and try again."); }
     setBusy(false);
     if (pick.current) pick.current.value = "";
   }

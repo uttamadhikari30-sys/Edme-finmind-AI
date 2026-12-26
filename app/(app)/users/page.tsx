@@ -49,8 +49,8 @@ export default async function UsersPage() {
         title="Users & Roles"
         subtitle={
           isAdmin
-            ? "Invite teammates, manage roles, assign Business Heads to verticals."
-            : "Workspace members. Only admins can invite or change roles."
+            ? "Manage user access, roles and Business Head assignments."
+            : "Users of this workspace. Only administrators can invite users or change roles."
         }
       />
       <UsersClient

@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) {
     return NextResponse.json(
-      { error: "SUPABASE_SERVICE_ROLE_KEY not configured in Vercel env vars." },
+      { error: "Password reset is not configured on the server. The service key must be added in the hosting settings." },
       { status: 503 }
     );
   }
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user: caller },
   } = await supabase.auth.getUser();
-  if (!caller) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!caller) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: callerMember } = await supabase
     .from("org_members")
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     .limit(1)
     .maybeSingle();
   if (!callerMember || !["owner", "cfo"].includes(callerMember.role)) {
-    return NextResponse.json({ error: "Only Owner / CFO can reset passwords." }, { status: 403 });
+    return NextResponse.json({ error: "Only the Owner or CFO can reset passwords." }, { status: 403 });
   }
 
   const body = (await req.json()) as { user_id?: string; new_password?: string };
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
 
   if (!res.ok) {
     const t = await res.text();
-    return NextResponse.json({ error: `Reset failed: ${t.slice(0, 200)}` }, { status: 500 });
+    return NextResponse.json({ error: `The password could not be reset: ${t.slice(0, 200)}` }, { status: 500 });
   }
 
   await logAudit(supabase, {

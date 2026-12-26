@@ -59,7 +59,7 @@ export default async function CostControlPage() {
     <>
       <PageHeader
         title="Cost Control"
-        subtitle={`The master cost sheet — edit a head once and it flows to MIS, AOP, MoM & ${ASSISTANT}. Payroll, Travel & Admin split Direct / Mid / Support.`}
+        subtitle={`The master cost sheet. A change to any expense head updates MIS, AOP, month-on-month and ${ASSISTANT}. Payroll, travel and administrative cost by Direct, Mid Office and Support.`}
       />
       <CostControlClient bus={bus ?? []} buShares={buShares} cost={cost} canEdit={canEdit} />
     </>

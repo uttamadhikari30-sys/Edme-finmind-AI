@@ -17,7 +17,7 @@ export default async function MarketOpportunityPage() {
     <>
       <PageHeader
         title="Market Opportunity"
-        subtitle="Future of insurance · target industries · revenue, cost-to-serve & profit if we enter a market"
+        subtitle="Target industries with projected revenue, cost to serve and profit on market entry"
       />
       <MarketOpportunityClient base={{ brokerage: company.revenue / 1e7, profit: (company.revenue - company.expense) / 1e7, label: `actual, ${label}` }} />
       <div className="mt-4">

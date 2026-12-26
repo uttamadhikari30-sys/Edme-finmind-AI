@@ -53,7 +53,7 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
   const sum = (k: "mid" | "support" | "now" | "was") => result.reduce((t, r) => t + r[k], 0);
 
   function choose(p: Purpose) {
-    if (p === purpose || (unsaved && !confirm("You have changes that are not saved. Leave them?"))) return;
+    if (p === purpose || (unsaved && !confirm("You have unsaved changes. Do you want to discard them?"))) return;
     setDirty({});
     setPurpose(p);
   }
@@ -84,7 +84,7 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
       <Volumes key={`v-${purpose}`} purpose={purpose} fy={years[purpose]} pools={mine} units={units} volumes={volumes} canEdit={canEdit} onDirty={mark("volumes")} />
 
       <Card><CardBody className="p-0">
-        <Head title="Result by vertical" note={unsaved ? "Save your changes to update this table." : "Mid Office and Support cost each vertical carries, compared with sharing everything by revenue."} />
+        <Head title="Result by vertical" note={unsaved ? "Save your changes to update this table." : "Mid Office and Support cost allocated to each vertical, compared with allocation by revenue."} />
         <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 760 }}>
           <thead><tr><th>Vertical</th><th className="r">Mid Office</th><th className="r">Support</th><th className="r">By drivers</th><th className="r">By revenue</th><th className="r">Difference</th></tr></thead>
           <tbody>
@@ -126,7 +126,7 @@ function PoolCard({ purpose, category, stored, shares, amount, fmt, canEdit, onD
   const edit = (i: number, patch: Partial<Pool>) => { setRows((r) => r.map((p, n) => (n === i ? { ...p, ...patch } : p))); setDirty(true); clear(); };
 
   async function save(on: boolean) {
-    if (await post("/api/allocation", { action: "pools", purpose, category, active: on, pools: rows }, on === active ? "Saved." : on ? "Saved. The P&L now uses these drivers." : "Switched off. The P&L is back to revenue share.")) setDirty(false);
+    if (await post("/api/allocation", { action: "pools", purpose, category, active: on, pools: rows }, on === active ? "Saved." : on ? "Saved. The P&L now uses these drivers." : "Drivers deactivated. The P&L has reverted to revenue share.")) setDirty(false);
   }
 
   return (
@@ -135,7 +135,7 @@ function PoolCard({ purpose, category, stored, shares, amount, fmt, canEdit, onD
         <span className={cn("pill", active ? "pill-green" : "pill-navy")}>{active ? "In use" : "Not in use"}</span>
         {canEdit && <>
           <Btn disabled={busy || !dirty || !!problem} main={dirty} onClick={() => save(active)}>{busy ? "Saving…" : "Save"}</Btn>
-          <Btn disabled={busy || !!problem} onClick={() => { if (confirm(active ? `Stop using these drivers? ${CATEGORY_LABEL[category]} cost goes back to revenue share.` : `Use these drivers in the ${purpose === "mis" ? "MIS" : "AOP"} P&L? Each vertical's ${CATEGORY_LABEL[category]} cost will change. The company total stays the same.`)) save(!active); }}>{active ? "Switch off" : "Use in P&L"}</Btn>
+          <Btn disabled={busy || !!problem} onClick={() => { if (confirm(active ? `Deactivate these drivers? ${CATEGORY_LABEL[category]} cost will revert to revenue share.` : `Apply these drivers to the ${purpose === "mis" ? "MIS" : "AOP"} P&L? Each vertical's ${CATEGORY_LABEL[category]} cost will change. The company total stays the same.`)) save(!active); }}>{active ? "Deactivate" : "Apply to P&L"}</Btn>
         </>}
       </Head>
       <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 980 }}>
@@ -157,10 +157,10 @@ function PoolCard({ purpose, category, stored, shares, amount, fmt, canEdit, onD
                         <span className="text-[12.5px] text-ink-subtle whitespace-nowrap">% and {+(100 - p.mix_pct).toFixed(2)}%</span>
                         <DriverSelect label={`${p.name}, second driver`} disabled={!canEdit} value={p.driver2} onChange={(d) => edit(i, { driver2: d })} />
                       </>}
-                      {canEdit && <button className="text-[12.5px] font-semibold text-navy whitespace-nowrap hover:underline" onClick={() => edit(i, p.driver2 === null ? { driver2: p.driver === "revenue" ? "headcount" : "revenue", mix_pct: 50 } : { driver2: null, mix_pct: 100 })}>{p.driver2 === null ? "+ Second driver" : "Remove"}</button>}
+                      {canEdit && <button className="text-[12.5px] font-semibold text-navy whitespace-nowrap hover:underline" onClick={() => edit(i, p.driver2 === null ? { driver2: p.driver === "revenue" ? "headcount" : "revenue", mix_pct: 50 } : { driver2: null, mix_pct: 100 })}>{p.driver2 === null ? "Add second driver" : "Remove"}</button>}
                     </div>
                   </td>
-                  <td>{b && !dirty ? <span className={cn("pill", BASIS[b].pill)}>{BASIS[b].label}</span> : <span className="text-[12.5px] text-ink-subtle">Save to check</span>}</td>
+                  <td>{b && !dirty ? <span className={cn("pill", BASIS[b].pill)}>{BASIS[b].label}</span> : <span className="text-[12.5px] text-ink-subtle">Save to validate</span>}</td>
                   {canEdit && <td><button aria-label={`Remove ${p.name || "pool"}`} title="Remove" onClick={() => { setRows((r) => r.filter((_, n) => n !== i)); setDirty(true); clear(); }} className="px-2 py-1 text-[15px] text-ink-subtle hover:text-edred">×</button></td>}
                 </tr>
                 {[p.driver, p.driver2].includes("claims_count") && (
@@ -177,7 +177,7 @@ function PoolCard({ purpose, category, stored, shares, amount, fmt, canEdit, onD
         </tbody>
       </table></div>
       <div className="flex items-center gap-3 flex-wrap px-5 py-3.5">
-        {canEdit && <Btn onClick={() => { setRows((r) => [...r, { name: "", pool_pct: +Math.max(0, 100 - total).toFixed(2), driver: category === "mid" ? "rfq" : "headcount", driver2: null, mix_pct: 100, band_weights: DEFAULT_BAND_WEIGHTS }]); setDirty(true); clear(); }}>+ Add cost pool</Btn>}
+        {canEdit && <Btn onClick={() => { setRows((r) => [...r, { name: "", pool_pct: +Math.max(0, 100 - total).toFixed(2), driver: category === "mid" ? "rfq" : "headcount", driver2: null, mix_pct: 100, band_weights: DEFAULT_BAND_WEIGHTS }]); setDirty(true); clear(); }}>Add cost pool</Btn>}
         {dirty && problem && <span className="text-[13px] text-edred">{problem}.</span>}
         {note && <span role="status" className={cn("text-[13px]", note.ok ? "text-edgreen" : "text-edred")}>{note.text}</span>}
       </div>
@@ -199,20 +199,20 @@ function Volumes({ purpose, fy, pools, units, volumes, canEdit, onDirty }: {
 
   async function save() {
     const rows = Object.entries(edits).map(([k, value]) => { const [business_unit_id, driver] = k.split("|"); return { business_unit_id, driver, value }; });
-    if (await post("/api/allocation", { action: "volumes", purpose, rows }, "Volumes saved.")) setEdits({});
+    if (await post("/api/allocation", { action: "volumes", purpose, rows }, "Driver volumes saved.")) setEdits({});
   }
   async function upload(f: File | undefined) {
     if (!f) return;
     const fd = new FormData();
     fd.append("file", f);
     fd.append("purpose", purpose);
-    if (await post("/api/allocation/upload", fd, "Volumes uploaded.")) setEdits({});
+    if (await post("/api/allocation/upload", fd, "Driver volumes uploaded.")) setEdits({});
     if (file.current) file.current.value = "";
   }
 
   return (
     <Card><CardBody className="p-0">
-      <Head title={`Driver volumes · ${fy}`} note={cols.length ? "Only the figures your pools need. Revenue, premium, policies and clients come from the platform." : "These pools use figures the platform already holds, so there is nothing to enter."}>
+      <Head title={`Driver volumes · ${fy}`} note={cols.length ? "Only the figures your pools need. Revenue, premium, policies and clients come from the platform." : "These pools use figures the platform already holds, so no entry is required."}>
         {canEdit && cols.length > 0 && <>
           <a href={`/api/allocation/template?purpose=${purpose}`} download className="px-3.5 py-2 rounded-lg text-[12.5px] font-semibold border border-[var(--border)] bg-card text-ink-muted hover:text-navy hover:border-navy">Download Excel</a>
           <Btn disabled={busy} onClick={() => file.current?.click()}>Upload Excel</Btn>
@@ -251,10 +251,10 @@ function useSave() {
       const r = await fetch(url, body instanceof FormData ? { method: "POST", body } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
       ok = r.ok && j.ok === true; // an expired session answers with the sign-in page, which also looks "ok"
-      setNote({ ok, text: ok ? done : j.error || (r.redirected ? "You have been signed out. Sign in again and retry." : "This did not go through. Try again.") });
+      setNote({ ok, text: ok ? done : j.error || (r.redirected ? "Your session has ended. Please sign in again and retry." : "The request could not be completed. Please try again.") });
       if (ok) router.refresh();
     } catch {
-      setNote({ ok: false, text: "This did not go through. Check your connection and try again." });
+      setNote({ ok: false, text: "The request could not be completed. Please check your connection and try again." });
     }
     setBusy(false);
     return ok;

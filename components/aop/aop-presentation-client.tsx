@@ -29,7 +29,7 @@ const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 const SCENARIOS: { key: "cons" | "base" | "aggr"; label: string; mult: number; tone: string }[] = [
   { key: "cons", label: "Conservative", mult: 0.92, tone: "var(--ink-text)" },
   { key: "base", label: "Base", mult: 1.0, tone: "var(--green)" },
-  { key: "aggr", label: "Aggressive", mult: 1.12, tone: "var(--red)" },
+  { key: "aggr", label: "Ambitious", mult: 1.12, tone: "var(--red)" },
 ];
 
 function compute(rows: PresRow[], mult: number, brokUplift: number, costAdj: number) {
@@ -89,7 +89,7 @@ export default function AopPresentationClient({
         <div className="ml-auto flex items-center gap-2">
           {dirty && (
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-edred">
-              <span className="w-2 h-2 rounded-full bg-edred animate-blink" /> Live scenario — off plan
+              <span className="w-2 h-2 rounded-full bg-edred animate-blink" /> Scenario view, differs from the AOP
             </span>
           )}
           <button onClick={reset} disabled={!dirty}
@@ -99,7 +99,7 @@ export default function AopPresentationClient({
           <Link
             href={`/aop-board-pack?scenario=${scenario}&brokUplift=${brokUplift}&costAdj=${costAdj}`}
             className="px-3 py-1.5 rounded-lg bg-edred text-white text-[11.5px] font-semibold hover:bg-edred-600 transition inline-flex items-center gap-1.5">
-            ⬇ Export board pack
+            Export Board presentation
           </Link>
         </div>
       </div>
@@ -114,7 +114,7 @@ export default function AopPresentationClient({
           <HeroKpi label={`Growth vs ${basisFy}`} value={pct(live.growth)} deltaPts={live.growth - plan.growth} accent="#f472b6" />
         </div>
         <div className="relative mt-4 text-[11px] text-white/55">
-          Baseline (committed plan): brokerage {Cr(plan.brokerage)} · profit {Cr(plan.profit)} · margin {plan.margin.toFixed(1)}%. Move a lever below — every figure updates live.
+          Baseline (committed plan): brokerage {Cr(plan.brokerage)} · profit {Cr(plan.profit)} · margin {plan.margin.toFixed(1)}%. Adjust the levers below to update every figure.
         </div>
       </div>
 
@@ -140,7 +140,7 @@ export default function AopPresentationClient({
 
         {/* Scenario range strip */}
         <div className="lg:col-span-3 rounded-2xl border border-[var(--border)] p-4">
-          <div className="text-[12.5px] font-bold text-navy mb-3">The board&apos;s range — all three scenarios at a glance</div>
+          <div className="text-[12.5px] font-bold text-navy mb-3">Scenario range for the Board</div>
           <div className="grid grid-cols-3 gap-3">
             {range.map((s) => {
               const on = s.key === scenario;
@@ -184,8 +184,8 @@ export default function AopPresentationClient({
       {/* ── Per-vertical live bars ── */}
       <div className="rounded-2xl border border-[var(--border)] p-5">
         <div className="flex items-center gap-2 mb-4">
-          <div className="text-[13px] font-bold text-navy">Vertical contribution — live</div>
-          <span className="ml-auto text-[11px] text-ink-subtle">top {topVerts.length} by committed brokerage · bars move with the levers</span>
+          <div className="text-[13px] font-bold text-navy">Contribution by vertical</div>
+          <span className="ml-auto text-[11px] text-ink-subtle">top {topVerts.length} by committed brokerage · updates with the levers</span>
         </div>
         <div className="space-y-2.5">
           {topVerts.map((v) => {
@@ -195,7 +195,7 @@ export default function AopPresentationClient({
               <div key={v.code}>
                 <div className="flex items-baseline justify-between text-[11.5px] mb-1">
                   <span className="font-semibold text-ink">{v.code} · {v.name}</span>
-                  <span className="text-ink-subtle">brok <b className="font-mono text-navy tabular-nums">{L(v.brokerage)}</b> · profit <b className="font-mono text-edgreen tabular-nums">{L(v.profit)}</b></span>
+                  <span className="text-ink-subtle">brokerage <b className="font-mono text-navy tabular-nums">{L(v.brokerage)}</b> · profit <b className="font-mono text-edgreen tabular-nums">{L(v.profit)}</b></span>
                 </div>
                 <div className="h-6 rounded-md bg-bg-alt/60 overflow-hidden transition-all duration-500 ease-out" style={{ width: `${Math.max(w, 6)}%`, minWidth: "30%" }}>
                   <div className="h-full flex">
@@ -218,7 +218,7 @@ export default function AopPresentationClient({
       </div>
 
       <p className="text-[11px] text-ink-subtle">
-        Live scenario modelling on the committed {planFy} AOP. Brokerage counts renewals and new business above the conversion threshold. Illustrative — levers do not change the booked plan until it is re-entered and approved.
+        Scenario modelling on the committed {planFy} AOP. Brokerage counts renewals and new business above the conversion threshold. Illustrative only; the approved AOP is not changed.
       </p>
     </div>
   );
@@ -273,7 +273,7 @@ function Waterfall({ brokerage, ownCost, midOffice, support, profit }: { brokera
   const cm2 = cm1 - midOffice;
   const bars = [
     { label: "Committed Brokerage", value: brokerage, color: "var(--ink-text)", from: 0, to: brokerage },
-    { label: "less: BH / own cost", value: -ownCost, color: "var(--red)", from: cm1, to: brokerage },
+    { label: "less: Own cost", value: -ownCost, color: "var(--red)", from: cm1, to: brokerage },
     { label: "CM1 (Contribution Margin)", value: cm1, color: "#0E7490", from: 0, to: cm1, subtotal: true },
     { label: "less: Mid Office Cost", value: -midOffice, color: "var(--gold)", from: cm2, to: cm1 },
     { label: "CM2 (Contribution Margin)", value: cm2, color: "#0E7490", from: 0, to: cm2, subtotal: true },

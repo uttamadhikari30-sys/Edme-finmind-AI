@@ -59,9 +59,9 @@ export default function YearDial({ months, totals, span, onChoose, title: name, 
         <text x={C} y={C - 36} fill="#fff" opacity={0.78} style={{ fontSize: 15, fontWeight: 500 }}>{title}</text>
         <text x={C} y={C + 2} fill="#fff" style={{ fontSize: size(money(plan ? show.planRev : show.rev)), fontWeight: 650, fontFamily: "var(--font-cormorant)" }}>{money(plan ? show.planRev : show.rev)}</text>
         <text x={C} y={C + 30} fill={plan ? "#fff" : profit < 0 ? "#ffab9c" : "var(--earn)"} style={{ fontSize: 16, fontWeight: 600, fontFamily: "var(--font-cormorant)" }}>
-          {plan ? "AOP, still to come" : `EBITDA ${profit < 0 ? "loss " : ""}${money(Math.abs(profit))}`}
+          {plan ? "AOP, upcoming" : `EBITDA ${profit < 0 ? "loss " : ""}${money(Math.abs(profit))}`}
         </text>
-        {!plan && <text x={C} y={C + 52} fill="#fff" opacity={0.78} style={{ fontSize: 14 }}>{state === "running" ? "Month still running" : `${share(profit, show.rev).toFixed(1)}% margin`}</text>}
+        {!plan && <text x={C} y={C + 52} fill="#fff" opacity={0.78} style={{ fontSize: 14 }}>{state === "running" ? "Month in progress" : `${share(profit, show.rev).toFixed(1)}% margin`}</text>}
       </g>
     </svg>
   );

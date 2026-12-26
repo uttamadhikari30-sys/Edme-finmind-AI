@@ -44,7 +44,7 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/api/cron/"); // scheduled jobs check their own secret
 
   if (isLinkPage) return response;
-  if (!user && path.startsWith("/api/") && !isPublic) return NextResponse.json({ error: "Your session has ended. Sign in again." }, { status: 401 });
+  if (!user && path.startsWith("/api/") && !isPublic) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
   if (!user && !isAuthPage && !isPublic) return go("/login");
   if (user && isAuthPage) return go("/dashboard");
 

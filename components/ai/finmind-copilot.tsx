@@ -55,12 +55,12 @@ export default function FinmindCopilot() {
       if (res.ok && data.text) {
         setMessages((m) => [...m, { role: "assistant", content: data.text }]);
       } else if (data.fallback) {
-        setErr("The AI service isn't configured yet (ANTHROPIC_API_KEY). Ask your admin to enable it.");
+        setErr("The AI service is not configured. Please contact your administrator.");
       } else {
-        setErr(data.error || "Something went wrong. Try again.");
+        setErr(data.error || "The request could not be completed. Please try again.");
       }
     } catch {
-      setErr("Network error — please try again.");
+      setErr("The service could not be reached. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -91,7 +91,7 @@ export default function FinmindCopilot() {
                 <div className="font-serif text-[17px] font-bold leading-none">
                   {ASSISTANT} <span className="text-[color:var(--target)] text-[12px] font-sans font-semibold align-middle">FINMIND AI</span>
                 </div>
-                <div className="text-[11px] text-white/70 mt-1">Grounded in your live MIS &amp; AOP data</div>
+                <div className="text-[11px] text-white/70 mt-1">Based on your current MIS and AOP data</div>
               </div>
               {messages.length > 0 && (
                 <button onClick={() => { setMessages([]); setErr(null); }} className="text-white/60 hover:text-white text-[11px] px-2 py-1 rounded border border-white/15">
@@ -108,8 +108,7 @@ export default function FinmindCopilot() {
               {messages.length === 0 && (
                 <div className="mt-2">
                   <div className="text-[13px] text-ink-muted leading-relaxed mb-3">
-                    I&apos;m your finance analyst. Ask me about revenue, EBITDA, variances, verticals, the AOP plan — or
-                    have me draft board commentary. Everything I say is grounded in your live numbers.
+                    I&apos;m your finance analyst. Ask me about revenue, EBITDA, variances, verticals, the AOP plan — or request Board commentary. Every answer is based on your current figures.
                   </div>
                   <div className="flex flex-col gap-1.5">
                     {SUGGESTIONS.map((s) => (
@@ -144,7 +143,7 @@ export default function FinmindCopilot() {
                   <span className="w-1.5 h-1.5 rounded-full bg-navy animate-blink" />
                   <span className="w-1.5 h-1.5 rounded-full bg-navy animate-blink" style={{ animationDelay: "0.2s" }} />
                   <span className="w-1.5 h-1.5 rounded-full bg-navy animate-blink" style={{ animationDelay: "0.4s" }} />
-                  <span className="ml-1">Analysing your numbers…</span>
+                  <span className="ml-1">Analysing the figures…</span>
                 </div>
               )}
 

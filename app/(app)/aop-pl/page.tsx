@@ -14,8 +14,8 @@ export default async function AOPPLPage() {
   return (
     <>
       <PageHeader
-        title="AOP P&L"
-        subtitle={`${d.planFy} · auto-generated from the AOP + opening balances, phased month-on-month`}
+        title="AOP P&L (Statutory)"
+        subtitle={`${d.planFy} · Derived from the AOP and opening balances, phased by month`}
       />
       <FinancialsClient
         fiscalYear={d.planFy}

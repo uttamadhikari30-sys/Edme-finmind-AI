@@ -58,8 +58,8 @@ export default function MisDeckClient({ deck }: { deck: MisDeck }) {
         ["EBITDA", money(c.ebitda), GREEN],
         ["EBITDA Margin", `${c.margin.toFixed(1)}%`, GREEN],
         ["PAT (est.)", money(c.pat), NAVY],
-        ["Attainment vs AOP", `${attain.toFixed(0)}%`, attain >= 95 ? GREEN : RED],
-        [`Verticals on plan`, `${onPlan}/${deck.verticals.length}`, GOLD],
+        ["Achievement vs AOP", `${attain.toFixed(0)}%`, attain >= 95 ? GREEN : RED],
+        [`Verticals on AOP`, `${onPlan}/${deck.verticals.length}`, GOLD],
       ];
       tiles.forEach((t, i) => {
         const col = i % 3, row = Math.floor(i / 3);
@@ -111,15 +111,15 @@ export default function MisDeckClient({ deck }: { deck: MisDeck }) {
           { x: 0.7, y: 1.5, w: 12.0, h: 5.2, barDir: "col", chartColors: [NAVY, RED], showLegend: true, legendPos: "b", showValue: false, catAxisLabelFontSize: 10, valAxisTitle: "₹ Lakh", showTitle: false }
         );
       } else {
-        s4.addText("No posted months yet.", { x: 0.8, y: 2.4, w: 11, h: 1, fontSize: 15, color: MUT, italic: true });
+        s4.addText("No months have been posted.", { x: 0.8, y: 2.4, w: 11, h: 1, fontSize: 15, color: MUT, italic: true });
       }
 
       // ── Slide 5: Vertical Scorecard ──
       const s5 = p.addSlide();
       slideTitle(p, s5, "Vertical Scorecard", `${deck.verticals.length} verticals`);
-      const vHead = ["Vertical", "AOP", "Actual", "Attainment", "Status"].map((h) => cell(h, { bold: true, color: "FFFFFF", fill: NAVY, align: h === "Vertical" ? "left" : "right" }));
+      const vHead = ["Vertical", "AOP", "Actual", "Achievement", "Status"].map((h) => cell(h, { bold: true, color: "FFFFFF", fill: NAVY, align: h === "Vertical" ? "left" : "right" }));
       const vRows = deck.verticals.slice(0, 12).map((v) => {
-        const st = v.attainment >= 100 ? "Above" : v.attainment >= 95 ? "On plan" : v.attainment >= 85 ? "At risk" : "Behind";
+        const st = v.attainment >= 100 ? "Above" : v.attainment >= 95 ? "On AOP" : v.attainment >= 85 ? "At risk" : "Behind";
         const col = v.attainment >= 95 ? GREEN : v.attainment >= 85 ? GOLD : RED;
         return [
           cell(v.name, { align: "left" }),
@@ -162,7 +162,7 @@ export default function MisDeckClient({ deck }: { deck: MisDeck }) {
       s7.background = { color: NAVY };
       s7.addText("Summary", { x: 0.8, y: 1.6, w: 11.7, h: 0.7, fontSize: 30, bold: true, color: "FFFFFF" });
       s7.addText(
-        `As at ${deck.asAt}, revenue of ${money(c.revenue)} is ${attain.toFixed(0)}% of AOP at a ${c.margin.toFixed(1)}% EBITDA margin (${money(c.ebitda)}), with ${onPlan} of ${deck.verticals.length} verticals on plan. Estimated PAT ${money(c.pat)}.`,
+        `As at ${deck.asAt}, revenue of ${money(c.revenue)} is ${attain.toFixed(0)}% of AOP at a ${c.margin.toFixed(1)}% EBITDA margin (${money(c.ebitda)}), with ${onPlan} of ${deck.verticals.length} verticals on AOP. Estimated PAT ${money(c.pat)}.`,
         { x: 0.8, y: 2.5, w: 11.2, h: 1.2, fontSize: 15, color: "D7DEF5", lineSpacingMultiple: 1.3 }
       );
       s7.addText("FINMIND AI · Edme MIS Platform", { x: 0.8, y: 6.4, w: 11, h: 0.4, fontSize: 11, color: "8EA0D6" });
@@ -178,12 +178,12 @@ export default function MisDeckClient({ deck }: { deck: MisDeck }) {
       <Card>
         <CardBody className="py-4 flex items-center justify-between flex-wrap gap-3">
           <div>
-            <div className="text-[13.5px] font-bold text-navy">Monthly MIS deck · {deck.fy} · as at {deck.asAt}</div>
-            <div className="text-[11.5px] text-ink-muted">7 slides — cover, executive summary, P&L vs AOP, revenue &amp; cost trend, vertical scorecard, cost variance, summary. Downloads as an editable PowerPoint.</div>
+            <div className="text-[13.5px] font-bold text-navy">Monthly MIS presentation · {deck.fy} · as at {deck.asAt}</div>
+            <div className="text-[11.5px] text-ink-muted">Seven slides: cover, executive summary, P&L vs AOP, revenue &amp; cost trend, vertical scorecard, cost variance, summary. Downloads as an editable PowerPoint.</div>
           </div>
           <button onClick={downloadPPT} disabled={busy}
             className="px-5 py-2 rounded-lg bg-edred text-white text-[13px] font-semibold hover:bg-edred-600 disabled:opacity-60">
-            {busy ? "Building deck…" : "⬇ Download MIS Deck (.pptx)"}
+            {busy ? "Preparing presentation…" : "Download presentation"}
           </button>
         </CardBody>
       </Card>
@@ -192,23 +192,23 @@ export default function MisDeckClient({ deck }: { deck: MisDeck }) {
         <Stat label="Revenue (YTD)" value={L(c.revenue)} tone="navy" />
         <Stat label="EBITDA" value={L(c.ebitda)} tone="green" sub={`${c.margin.toFixed(1)}% margin`} />
         <Stat label="PAT (est.)" value={L(c.pat)} tone="navy" sub={`after ${c.taxRate.toFixed(0)}% tax`} />
-        <Stat label="Attainment vs AOP" value={`${attain.toFixed(0)}%`} tone={attain >= 95 ? "green" : "red"} sub={`${onPlan}/${deck.verticals.length} verticals on plan`} />
+        <Stat label="Achievement vs AOP" value={`${attain.toFixed(0)}%`} tone={attain >= 95 ? "green" : "red"} sub={`${onPlan}/${deck.verticals.length} verticals on AOP`} />
       </div>
 
       <Card>
-        <CardHeader title="Deck contents" tag={{ label: "7 slides", tone: "navy" }} />
+        <CardHeader title="Presentation contents" tag={{ label: "7 slides", tone: "navy" }} />
         <CardBody className="p-0">
           <table className="fm-table">
             <thead><tr><th>#</th><th>Slide</th><th>Contents</th></tr></thead>
             <tbody>
               {[
                 ["1", "Cover", `Monthly MIS Review · ${deck.fy} · as at ${deck.asAt}`],
-                ["2", "Executive Summary", "Revenue, EBITDA, margin, PAT, attainment, verticals on plan"],
+                ["2", "Executive Summary", "Revenue, EBITDA, margin, PAT, achievement, verticals on AOP"],
                 ["3", "P&L — AOP vs Actual", "Revenue / cost / EBITDA variance + margin & PAT tiles"],
                 ["4", "Revenue & Cost Trend", `Monthly bars across ${deck.monthsPosted} closed months`],
-                ["5", "Vertical Scorecard", "Each vertical — AOP vs actual, attainment & status"],
+                ["5", "Vertical Scorecard", "Each vertical — AOP vs actual, achievement & status"],
                 ["6", "Cost Variance", "AOP vs actual by cost line, with totals"],
-                ["7", "Summary", "Headline read-out for management"],
+                ["7", "Summary", "Summary for management"],
               ].map((r) => (
                 <tr key={r[0]}>
                   <td className="text-ink-muted">{r[0]}</td>

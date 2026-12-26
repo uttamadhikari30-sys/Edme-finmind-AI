@@ -50,14 +50,13 @@ export default function OnboardingPage() {
     <div className="max-w-xl mx-auto bg-card rounded-2xl shadow-card border border-[var(--border)] p-8 mt-12">
       <h1 className="font-serif text-2xl font-bold text-navy">Welcome to FINMIND AI</h1>
       <p className="text-sm text-ink-muted mt-1">
-        Set up your organization to get started. We&apos;ll seed your fiscal periods, chart of
-        accounts, and verticals so you can post entries right away.
+        Set up your organisation. Fiscal periods, chart of accounts and verticals are created automatically.
       </p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
           <label className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">
-            Organization name
+            Organisation name
           </label>
           <input
             value={name}
@@ -67,7 +66,7 @@ export default function OnboardingPage() {
           />
         </div>
         <div>
-          <label className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">URL slug</label>
+          <label className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Web address name</label>
           <input
             value={slug}
             onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
@@ -87,7 +86,7 @@ export default function OnboardingPage() {
           disabled={loading}
           className="w-full rounded-lg bg-navy text-white font-semibold text-sm py-3 hover:bg-navy-800 transition disabled:opacity-60"
         >
-          {loading ? "Setting things up…" : "Create my workspace →"}
+          {loading ? "Creating your workspace…" : "Create workspace"}
         </button>
       </form>
     </div>

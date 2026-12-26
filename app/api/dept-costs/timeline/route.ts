@@ -15,7 +15,7 @@ const Body = z.union([z.object({ submit_day: Num, head_day: Num, cfo_day: Num })
 export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
   const b = Body.safeParse(await req.json().catch(() => null));
   if (!b.success) return NextResponse.json({ error: "Enter all three dates." }, { status: 400 });
   const d = b.data as { submit_day?: number; head_day?: number; cfo_day?: number; fy?: string; submit_by?: string; head_by?: string; cfo_by?: string };

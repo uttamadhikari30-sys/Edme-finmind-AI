@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members")
@@ -28,20 +28,20 @@ export async function POST(req: NextRequest) {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
 
   const body = (await req.json()) as { client_name?: string; business_unit_id?: string };
   const name = body.client_name?.trim();
-  if (!name) return NextResponse.json({ error: "Client name required" }, { status: 400 });
+  if (!name) return NextResponse.json({ error: "Enter the client name." }, { status: 400 });
 
   let buId = body.business_unit_id ?? null;
   if (role === "bh") {
     buId = (await ownVertical(supabase, orgId, user.id))?.id ?? null;
-    if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
+    if (!buId) return NextResponse.json({ error: "No vertical has been assigned to you." }, { status: 403 });
   } else if (!["owner", "cfo", "ceo"].includes(role)) {
-    return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+    return NextResponse.json({ error: "You do not have permission to perform this action." }, { status: 403 });
   }
   if (!buId) return NextResponse.json({ error: "business_unit_id required" }, { status: 400 });
 

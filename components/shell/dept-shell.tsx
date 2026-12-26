@@ -25,8 +25,8 @@ export default function DeptShell({ user, children }: { user: { department: stri
       <main className="mx-auto max-w-[1440px] p-6 page-in">
         {user.is_active ? children : (
           <div className="mx-auto mt-16 max-w-md rounded-2xl border border-[var(--border)] bg-card p-8 text-center">
-            <h1 className="font-serif text-[20px] font-bold text-navy">This login is switched off</h1>
-            <p className="mt-2 text-[13.5px] text-ink-muted">Ask the Finance team to switch it back on if you still need it.</p>
+            <h1 className="font-serif text-[20px] font-bold text-navy">This login is inactive</h1>
+            <p className="mt-2 text-[13.5px] text-ink-muted">Please contact the Finance team if you require access.</p>
           </div>
         )}
       </main>

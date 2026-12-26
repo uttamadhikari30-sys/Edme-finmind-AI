@@ -112,16 +112,16 @@ export default function RenewalRadarClient({ policies, isBH }: { policies: Polic
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi label={`Book up for renewal (${horizon}d)`} value={formatCurrencyLakhs(bookValue, currency)} sub={`${upForRenewal.length} policies`} tone="navy" />
-        <Kpi label="Revenue at risk" value={formatCurrencyLakhs(revenueAtRisk, currency)} sub={`${bookValue > 0 ? ((revenueAtRisk / bookValue) * 100).toFixed(0) : 0}% of book`} tone="red" />
-        <Kpi label="High-risk policies" value={String(highRiskCount)} sub="renewal prob < 55%" tone="gold" />
-        <Kpi label="Retention rate" value={`${retention.toFixed(0)}%`} sub={`${renewedCount}/${closed.length} closed renewals`} tone="green" />
+        <Kpi label={`Renewals due (${horizon}d)`} value={formatCurrencyLakhs(bookValue, currency)} sub={`${upForRenewal.length} policies`} tone="navy" />
+        <Kpi label="Revenue at risk" value={formatCurrencyLakhs(revenueAtRisk, currency)} sub={`${bookValue > 0 ? ((revenueAtRisk / bookValue) * 100).toFixed(0) : 0}% of renewals due`} tone="red" />
+        <Kpi label="High-risk policies" value={String(highRiskCount)} sub="renewal probability below 55%" tone="gold" />
+        <Kpi label="Retention rate" value={`${retention.toFixed(0)}%`} sub={`${renewedCount}/${closed.length} decided renewals`} tone="green" />
       </div>
 
       {/* Horizon buckets */}
       <Card>
         <CardBody>
-          <h3 className="font-serif text-[15px] font-bold text-navy mb-3">Renewal runway — brokerage &amp; revenue at risk</h3>
+          <h3 className="font-serif text-[15px] font-bold text-navy mb-3">Upcoming renewals: brokerage and revenue at risk</h3>
           <div className="space-y-2.5">
             {buckets.map((b) => (
               <div key={b.label} className="flex items-center gap-3">
@@ -137,9 +137,9 @@ export default function RenewalRadarClient({ policies, isBH }: { policies: Polic
             ))}
           </div>
           <div className="flex items-center gap-4 mt-3 text-[11px] text-ink-subtle">
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-navy/80 inline-block" /> Brokerage up for renewal</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-navy/80 inline-block" /> Brokerage due for renewal</span>
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-edred/70 inline-block" /> Revenue at risk</span>
-            <span className="ml-auto">Right columns: brokerage · at-risk · # policies</span>
+            <span className="ml-auto">Columns on the right: brokerage, revenue at risk and number of policies</span>
           </div>
         </CardBody>
       </Card>
@@ -168,7 +168,7 @@ export default function RenewalRadarClient({ policies, isBH }: { policies: Polic
       <Card>
         <CardBody className="p-0">
           <div className="px-5 py-3 border-b border-[var(--border)] flex items-center gap-2">
-            <h3 className="font-serif text-[15px] font-bold text-navy">Policies up for renewal — prioritised by revenue at risk</h3>
+            <h3 className="font-serif text-[15px] font-bold text-navy">Policies due for renewal, by revenue at risk</h3>
             <span className="text-[11px] text-ink-subtle ml-auto">{tableRows.length} policies within {horizon} days</span>
           </div>
           <div className="overflow-x-auto">
@@ -182,7 +182,7 @@ export default function RenewalRadarClient({ policies, isBH }: { policies: Polic
                   <th>PRODUCT</th>
                   <th className="r">EXPIRY</th>
                   <th className="r">BROKERAGE</th>
-                  <th className="r">RENEWAL PROB</th>
+                  <th className="r">RENEWAL PROBABILITY</th>
                   <th className="r">AT RISK</th>
                 </tr>
               </thead>
@@ -212,7 +212,7 @@ export default function RenewalRadarClient({ policies, isBH }: { policies: Polic
                   );
                 })}
                 {tableRows.length === 0 && (
-                  <tr><td colSpan={isBH ? 8 : 9} className="text-center text-ink-subtle py-6">No policies up for renewal in this horizon.</td></tr>
+                  <tr><td colSpan={isBH ? 8 : 9} className="text-center text-ink-subtle py-6">No policies are due for renewal in this period.</td></tr>
                 )}
               </tbody>
             </table>
@@ -222,7 +222,7 @@ export default function RenewalRadarClient({ policies, isBH }: { policies: Polic
 
       <div className="text-[11px] text-ink-subtle italic px-2">
         Revenue at risk = brokerage × (1 − renewal probability). Renewal probability is a per-policy score; High &lt; 55%, Medium 55–74%, Low ≥ 75%.
-        Figures are in {currency.code}. Demo policy book — replace with your live policy register before go-live.
+        Figures are in {currency.code}. Sample policies are shown until the policy register is imported.
       </div>
     </div>
   );

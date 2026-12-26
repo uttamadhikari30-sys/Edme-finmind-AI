@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members")
@@ -31,11 +31,11 @@ export async function POST(req: NextRequest) {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
   if (!["owner", "cfo", "ceo", "finance"].includes(role)) {
-    return NextResponse.json({ error: "Only Finance can post mid & support cost." }, { status: 403 });
+    return NextResponse.json({ error: "Only Finance can post Mid Office and Support cost." }, { status: 403 });
   }
 
   const body = (await req.json()) as {
@@ -54,9 +54,9 @@ export async function POST(req: NextRequest) {
     .eq("business_unit_id", buId)
     .eq("fiscal_year", fy)
     .maybeSingle();
-  if (!sub) return NextResponse.json({ error: "This vertical hasn't submitted yet." }, { status: 409 });
+  if (!sub) return NextResponse.json({ error: "This vertical has not submitted its AOP yet." }, { status: 409 });
   if (!["submitted", "finance_updated"].includes((sub as any).status)) {
-    return NextResponse.json({ error: `Plan is ${(sub as any).status} — can't update cost now.` }, { status: 409 });
+    return NextResponse.json({ error: `Plan is ${(sub as any).status}, so cost cannot be updated.` }, { status: 409 });
   }
 
   // Mid & support cost lives in the Cost Planner. A figure typed here is stored
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
     })
     .eq("id", (sub as any).id)
     .select("id");
-  if (error || !saved?.length) return NextResponse.json({ error: error?.message ?? "Nothing was changed. The plan moved on, or your role cannot post this." }, { status: 409 });
+  if (error || !saved?.length) return NextResponse.json({ error: error?.message ?? "No changes were made. The AOP has moved to the next stage, or your role does not permit this posting." }, { status: 409 });
 
   await logAudit(supabase, {
     orgId,

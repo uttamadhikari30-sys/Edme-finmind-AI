@@ -47,7 +47,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
       s1.background = { color: NAVY };
       s1.addShape(p.ShapeType.rect, { x: 0, y: 5.0, w: W, h: 0.09, fill: { color: RED } });
       s1.addText("ANNUAL OPERATING PLAN", { x: 0.8, y: 2.1, w: 11.7, h: 0.6, fontSize: 34, bold: true, color: "FFFFFF", fontFace: "Arial" });
-      s1.addText(`${deck.planFy}  ·  Board Approval Pack`, { x: 0.8, y: 2.95, w: 11.7, h: 0.5, fontSize: 20, color: "D7DEF5" });
+      s1.addText(`${deck.planFy}  ·  Board Approval`, { x: 0.8, y: 2.95, w: 11.7, h: 0.5, fontSize: 20, color: "D7DEF5" });
       s1.addText(deck.org, { x: 0.8, y: 3.5, w: 11.7, h: 0.5, fontSize: 16, color: "AAB6E0" });
       if (scenarioNote) {
         s1.addShape(p.ShapeType.roundRect, { x: 0.8, y: 4.15, w: 7.6, h: 0.55, fill: { color: "2A47A0" }, line: { color: "5E7AD6", width: 1 }, rectRadius: 0.08 });
@@ -75,7 +75,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
         s2.addText(t[1], { x: x + 0.25, y: y + 0.6, w: 3.2, h: 0.7, fontSize: 26, bold: true, color: t[2] });
       });
       if (scenarioNote) {
-        s2.addText(`Figures reflect the ${scenarioNote}. Baseline committed plan is shown in the AOP Board.`,
+        s2.addText(`Figures reflect the ${scenarioNote}. The committed baseline AOP is shown under Board Review.`,
           { x: 0.8, y: 6.5, w: 11.7, h: 0.4, fontSize: 11, italic: true, color: MUT });
       }
 
@@ -174,21 +174,21 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
         <CardBody className="py-4 flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="text-[13.5px] font-bold text-navy">Board-approval deck · {deck.planFy}</div>
+              <div className="text-[13.5px] font-bold text-navy">Board approval presentation · {deck.planFy}</div>
               {deck.scenario?.offPlan && (
                 <span className="px-2 py-0.5 rounded-full bg-navy/10 text-navy text-[11px] font-bold uppercase tracking-wider">
-                  {deck.scenario.label} · brok {deck.scenario.brokUplift >= 0 ? "+" : ""}{deck.scenario.brokUplift}% · cost {deck.scenario.costAdj >= 0 ? "+" : ""}{deck.scenario.costAdj}%
+                  {deck.scenario.label} · brokerage {deck.scenario.brokUplift >= 0 ? "+" : ""}{deck.scenario.brokUplift}% · cost {deck.scenario.costAdj >= 0 ? "+" : ""}{deck.scenario.costAdj}%
                 </span>
               )}
             </div>
             <div className="text-[11.5px] text-ink-muted">
-              6 slides — cover, executive summary, AOP by vertical, P&amp;L, balance sheet &amp; cash flow, approval. Downloads as an editable PowerPoint.
+              Six slides: cover, executive summary, AOP by vertical, P&amp;L, balance sheet &amp; cash flow, approval. Downloads as an editable PowerPoint.
               {deck.scenario?.offPlan ? " Figures reflect the scenario carried over from the AOP Presentation." : ""}
             </div>
           </div>
           <button onClick={downloadPPT} disabled={busy}
             className="px-5 py-2 rounded-lg bg-edred text-white text-[13px] font-semibold hover:bg-edred-600 disabled:opacity-60">
-            {busy ? "Building deck…" : "⬇ Download Board PPT (.pptx)"}
+            {busy ? "Preparing presentation…" : "Download presentation"}
           </button>
         </CardBody>
       </Card>
@@ -224,7 +224,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
 
       {!deck.hasFinancials && (
         <p className="text-[11.5px] text-ink-muted">
-          Tip: enter the opening balance sheet in <strong>AOP Balance Sheet</strong> to include the full Balance Sheet &amp; Cash Flow slide in the deck.
+          Enter the opening balance sheet in <strong>AOP Balance Sheet</strong> to include the full Balance Sheet &amp; Cash Flow slide.
         </p>
       )}
     </div>

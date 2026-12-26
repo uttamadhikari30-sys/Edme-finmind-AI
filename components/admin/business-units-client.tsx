@@ -95,7 +95,7 @@ export default function BusinessUnitsClient({
     setErr(null);
     if (!form.code || !form.name) {
       setBusy(false);
-      setErr("Code and Name are required.");
+      setErr("Enter both the code and the name.");
       return;
     }
 
@@ -158,7 +158,7 @@ export default function BusinessUnitsClient({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         <Stat label="Total Verticals" value={verticals.length} tone="navy" />
         <Stat label="Active"          value={active}           tone="green" />
-        <Stat label="BH Assigned"     value={`${assigned} / ${verticals.length}`} tone="gold" />
+        <Stat label="Business Heads Assigned"     value={`${assigned} / ${verticals.length}`} tone="gold" />
       </div>
 
       <Card>
@@ -171,7 +171,7 @@ export default function BusinessUnitsClient({
                 onClick={() => (showForm ? setShowForm(false) : startCreate())}
                 className="px-3 py-1.5 rounded-lg bg-navy text-white text-xs font-semibold hover:bg-navy-800"
               >
-                {showForm ? "Cancel" : "+ New Vertical"}
+                {showForm ? "Cancel" : "New vertical"}
               </button>
             )
           }
@@ -192,7 +192,7 @@ export default function BusinessUnitsClient({
                 <input
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="e.g. Praveen Ladia"
+                  placeholder="Name of the Business Head"
                   className={inp}
                   required
                 />
@@ -254,7 +254,7 @@ export default function BusinessUnitsClient({
               <thead>
                 <tr>
                   <th>Code</th>
-                  <th>Vertical / BH Name</th>
+                  <th>Vertical / Business Head</th>
                   <th>Description</th>
                   <th>Company</th>
                   <th>Manager</th>
@@ -335,9 +335,9 @@ export default function BusinessUnitsClient({
       </Card>
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        Assigning a user as <b>Manager</b> here, combined with their role being{" "}
-        <b>Business Head (BH)</b>, automatically scopes all their dashboard / P&L / vertical views to{" "}
-        only their own vertical. CFO / CEO / Finance / Owner roles always see Consolidated.
+        Assigning a user as <b>Manager</b> here, together with the role of{" "}
+        <b>Business Head</b>, limits their dashboard, P&L and vertical reports to their own vertical.
+        The Owner, CFO, CEO and Finance always see consolidated figures.
       </div>
     </div>
   );

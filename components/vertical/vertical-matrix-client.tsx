@@ -100,7 +100,7 @@ export default function VerticalMatrixClient({
       <Card>
         <CardHeader
           title={`All Verticals · ${currentPeriodLabel}`}
-          tag={{ label: "incl. VPB Tier", tone: "purple" }}
+          tag={{ label: "including variable pay tier", tone: "purple" }}
           right={<ExportButtons reportName={`Vertical Performance · ${currentPeriodLabel}`} containerRef={tableRef} />}
         />
         <CardBody className="p-0">
@@ -109,9 +109,9 @@ export default function VerticalMatrixClient({
               <thead>
                 <tr>
                   <th>Business Head</th>
-                  <th className="r">Rev Actual</th>
-                  <th className="r">Rev AOP</th>
-                  <th className="r">Rev%</th>
+                  <th className="r">Revenue Actual</th>
+                  <th className="r">Revenue AOP</th>
+                  <th className="r">Revenue %</th>
                   <th className="r">EBITDA</th>
                   <th className="r">EBITDA AOP</th>
                   <th className="r">EBITDA%</th>

@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members")
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
 
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   let buId = body.business_unit_id ?? null;
   if (role === "bh") {
     buId = (await ownVertical(supabase, orgId, user.id))?.id ?? null;
-    if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
+    if (!buId) return NextResponse.json({ error: "No vertical has been assigned to you." }, { status: 403 });
   } else if (role !== "owner") {
     return NextResponse.json({ error: "Only the vertical's Business Head can submit its plan." }, { status: 403 });
   }
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
 
   const econ = await computeVerticalEconomics(supabase, orgId, buId, fy, priorFiscalYear(fy));
   if (econ.planLines === 0) {
-    return NextResponse.json({ error: "Save at least one client line before submitting." }, { status: 400 });
+    return NextResponse.json({ error: "Save at least one client line before submission." }, { status: 400 });
   }
 
   const now = new Date().toISOString();

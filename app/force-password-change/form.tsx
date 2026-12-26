@@ -50,7 +50,7 @@ export default function ForcePasswordChangeForm({ userEmail }: { userEmail: stri
           />
           <h1 className="mt-4 font-serif text-[24px] font-bold text-navy">Set your password</h1>
           <p className="text-[13px] text-ink-muted mt-1">
-            First-time login. Choose a new password to continue.
+            First sign-in. Please set a new password to continue.
           </p>
           <div className="mt-3 rounded-lg bg-edgreen-50 border border-edgreen/30 px-3 py-2 text-[11.5px] text-edgreen font-semibold">
             ✓ Signed in as {userEmail}
@@ -80,7 +80,7 @@ export default function ForcePasswordChangeForm({ userEmail }: { userEmail: stri
                 tabIndex={-1}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-subtle text-[13px] px-1"
               >
-                {showPwd ? "🙈" : "👁️"}
+                {showPwd ? "Hide" : "Show"}
               </button>
             </div>
             <div className="mt-1 text-[11px] text-ink-subtle">
@@ -116,7 +116,7 @@ export default function ForcePasswordChangeForm({ userEmail }: { userEmail: stri
             className="w-full rounded-lg text-white font-semibold text-sm py-3 transition disabled:opacity-60 hover:brightness-110 shadow-[0_8px_24px_rgb(var(--red-rgb) / 0.35)]"
             style={{ background: "var(--navy)" }}
           >
-            {loading ? "Saving…" : "Set password & continue →"}
+            {loading ? "Saving…" : "Set password and continue"}
           </button>
         </form>
 

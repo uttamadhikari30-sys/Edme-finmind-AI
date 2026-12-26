@@ -21,4 +21,4 @@ export function useUnsaved(dirty: boolean) {
 export const useAnyUnsaved = () =>
   useSyncExternalStore((cb) => { listeners.add(cb); return () => void listeners.delete(cb); }, () => open.size > 0, () => false);
 
-export const okToLeave = () => open.size === 0 || window.confirm("You have changes that are not saved. Leave without saving them?");
+export const okToLeave = () => open.size === 0 || window.confirm("You have unsaved changes. Do you want to leave without saving?");

@@ -88,8 +88,8 @@ export default function CostSheet({ actor, department, fy, sheet, lines, previou
       const j = await r.json().catch(() => ({}));
       // An expired session answers with the sign-in page, which also looks "ok".
       if (r.ok && j.ok) return j;
-      setErr(j.error || (r.redirected ? "You have been signed out. Sign in again in another tab, then come back and save." : "This did not go through. Try again."));
-    } catch { setErr("This did not go through. Check your connection and try again."); }
+      setErr(j.error || (r.redirected ? "Your session has ended. Please sign in again in another tab, then return here to save." : "The request could not be completed. Please try again."));
+    } catch { setErr("The request could not be completed. Please check your connection and try again."); }
     return null;
   }
 
@@ -117,7 +117,7 @@ export default function CostSheet({ actor, department, fy, sheet, lines, previou
     setBusy(null);
   }
   async function decide(action: "hod_approve" | "approve" | "return" | "reopen") {
-    if ((action === "return" || action === "reopen") && !note.trim()) return setErr(action === "return" ? "Say what needs to change." : "Say why this is being unfrozen.");
+    if ((action === "return" || action === "reopen") && !note.trim()) return setErr(action === "return" ? "Please specify the changes required." : "Please state the reason for unfreezing.");
     setBusy(action); setErr(null);
     if (await call({ action, version, note: note.trim() || undefined })) setAsk(null);
     router.refresh();
@@ -136,21 +136,21 @@ export default function CostSheet({ actor, department, fy, sheet, lines, previou
           </div>
           {!hidden && <>
           <Stat label="Total cost" value={rs(t.total)} strong />
-          {previousLabel && <Stat label={previousLabel} value={prevTotal > 0 ? rs(prevTotal) : "No costs yet"} note={change === null || change <= -100 ? undefined : `${change >= 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}% this time`} />}
+          {previousLabel && <Stat label={previousLabel} value={prevTotal > 0 ? rs(prevTotal) : "No costs recorded"} note={change === null || change <= -100 ? undefined : `${change >= 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}% change`} />}
           <Stat label="Common cost" value={rs(t.common)} />
-          <Stat label="Specific verticals" value={rs(t.vertical)} />
+          <Stat label="Direct to verticals" value={rs(t.vertical)} />
           </>}
         </div>
-        {status === "submitted" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {actor.kind === "hod" ? "Approving sends it to Finance and the CFO." : `It is locked while the ${head} reviews it, then it goes to Finance and the CFO.`}</p>}
-        {status === "hod_approved" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{actor.kind === "cfo" ? "You can edit it, send it back, or approve it. Approving adds it to the P&L and freezes it." : actor.kind === "finance" ? "You can edit it or send it back." : "It is locked while Finance and the CFO review it."}</p>}
-        {status === "approved" && <p className="mt-3 text-[13px] text-ink-muted">{sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{sheet!.loaded ? `Loaded from Excel by ${sheet!.submitted_by_name}, ${when(sheet!.submitted_at)}. To correct it, load the file again from All departments.` : `Final approval by ${sheet!.reviewed_by_name}, ${when(sheet!.reviewed_at)}.`} Vertical costs are in that vertical&apos;s P&amp;L, and common cost is shared through the Allocation Rules.</p>}
-        {!hidden && sheet?.edited_at && <p className="mt-2 text-[13px] text-ink"><b>Changed during review</b> by {sheet.edited_by_name}, {when(sheet.edited_at)}.{sheet.submitted_inr != null && ` Before that it was ${rs(Number(sheet.submitted_inr))}.`}</p>}
-        {status === "returned" && <div className="mt-3 rounded-lg border border-edred/30 bg-edred/[0.06] px-4 py-2.5 text-[13px] text-ink"><b>{sheet!.reviewed_by_name} sent this back:</b> {sheet!.note}</div>}
+        {status === "submitted" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {actor.kind === "hod" ? "On approval it is forwarded to Finance and the CFO." : `It is locked during review by the ${head}, after which it is forwarded to Finance and the CFO.`}</p>}
+        {status === "hod_approved" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{actor.kind === "cfo" ? "You may edit it, return it or approve it. On approval it is included in the P&L and frozen." : actor.kind === "finance" ? "You may edit it or return it for revision." : "It is locked while Finance and the CFO review it."}</p>}
+        {status === "approved" && <p className="mt-3 text-[13px] text-ink-muted">{sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{sheet!.loaded ? `Imported from Excel by ${sheet!.submitted_by_name}, ${when(sheet!.submitted_at)}. To correct it, import the file again from All departments.` : `Final approval by ${sheet!.reviewed_by_name}, ${when(sheet!.reviewed_at)}.`} Direct cost is included in the respective vertical&apos;s P&amp;L; common cost is distributed through the Allocation Rules.</p>}
+        {!hidden && sheet?.edited_at && <p className="mt-2 text-[13px] text-ink"><b>Changed during review</b> by {sheet.edited_by_name}, {when(sheet.edited_at)}.{sheet.submitted_inr != null && ` The earlier amount was ${rs(Number(sheet.submitted_inr))}.`}</p>}
+        {status === "returned" && <div className="mt-3 rounded-lg border border-edred/30 bg-edred/[0.06] px-4 py-2.5 text-[13px] text-ink"><b>{sheet!.reviewed_by_name} returned this for revision:</b> {sheet!.note}</div>}
 
         {returns && !revising && (
           <div className="mt-4 flex gap-2 flex-wrap">
             {decides && <Btn main onClick={() => { setAsk(actor.kind === "hod" ? "hod_approve" : "approve"); setErr(null); }}>{actor.kind === "hod" ? "Approve" : "Approve and freeze"}</Btn>}
-            <Btn onClick={() => { setAsk("return"); setNote(""); setErr(null); }}>Send back</Btn>
+            <Btn onClick={() => { setAsk("return"); setNote(""); setErr(null); }}>Return for revision</Btn>
             {revises && <Btn onClick={() => { setRevising(true); setAsk(null); setErr(null); setDone(null); }}>Edit costs</Btn>}
             {actor.kind === "finance" && <span className="self-center text-[12.5px] text-ink-subtle">The CFO gives the final approval.</span>}
           </div>
@@ -160,15 +160,15 @@ export default function CostSheet({ actor, department, fy, sheet, lines, previou
         {ask && (
           <div className="mt-4 rounded-xl border border-navy/25 bg-navy/[0.04] p-4">
             <p className="text-[13.5px] font-semibold text-ink">
-              {ask === "submit" && `Submit ${filled.length} line${filled.length === 1 ? "" : "s"} totalling ${rs(t.total)} to the ${next}? You cannot edit it unless it is sent back.${empty ? ` ${empty} line${empty === 1 ? " has" : "s have"} no cost and will be left out.` : ""}`}
-              {ask === "hod_approve" && `Approve ${rs(t.total)} for ${deptLabel(department)}? It goes to Finance and the CFO for final approval.`}
-              {ask === "approve" && `Approve ${rs(t.total)} for ${deptLabel(department)}? ${rs(t.vertical)} goes to the chosen verticals and ${rs(t.common)} to allocation.`}
-              {ask === "return" && "What needs to change?"}
-              {ask === "reopen" && "Unfreezing takes this cost out of the P&L until it is approved again. Why is it being unfrozen?"}
+              {ask === "submit" && `Submit ${filled.length} line${filled.length === 1 ? "" : "s"} totalling ${rs(t.total)} to the ${next}? It cannot be edited unless it is returned.${empty ? ` ${empty} line${empty === 1 ? " has" : "s have"} no cost and will be excluded.` : ""}`}
+              {ask === "hod_approve" && `Approve ${rs(t.total)} for ${deptLabel(department)}? It will be forwarded to Finance and the CFO for final approval.`}
+              {ask === "approve" && `Approve ${rs(t.total)} for ${deptLabel(department)}? ${rs(t.vertical)} will be charged to the selected verticals and ${rs(t.common)} distributed through allocation.`}
+              {ask === "return" && "State the changes required."}
+              {ask === "reopen" && "Once unfrozen, this cost is excluded from the P&L until it is approved again. State the reason."}
             </p>
             {(ask === "return" || ask === "reopen") && <textarea autoFocus aria-label="Reason" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} rows={2} className={cn(field, "mt-3")} />}
             <div className="mt-3 flex gap-2">
-              <Btn main busy={!!busy} onClick={() => (ask === "submit" ? onSubmit() : decide(ask))}>{busy ? "Working…" : { submit: `Submit to ${next}`, hod_approve: "Approve", approve: "Approve and freeze", return: "Send back", reopen: "Unfreeze" }[ask]}</Btn>
+              <Btn main busy={!!busy} onClick={() => (ask === "submit" ? onSubmit() : decide(ask))}>{busy ? "Working…" : { submit: `Submit to ${next}`, hod_approve: "Approve", approve: "Approve and freeze", return: "Return for revision", reopen: "Unfreeze" }[ask]}</Btn>
               <Btn onClick={() => setAsk(null)}>Cancel</Btn>
             </div>
           </div>
@@ -180,7 +180,7 @@ export default function CostSheet({ actor, department, fy, sheet, lines, previou
       <Card><CardBody className="p-0">
         {canEdit && (
           <div className="flex items-center gap-2 flex-wrap px-5 py-3.5 border-b border-[var(--border)]">
-            <Btn onClick={() => add([blank()])}>+ Add vendor</Btn>
+            <Btn onClick={() => add([blank()])}>Add vendor</Btn>
             {enters && <UploadSheet department={department} sheet={previousLabel ? "next" : "aop"} fy={fy} onRows={fromFile} onError={setErr} />}
             {enters && empty > 0 && (
               <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
@@ -189,7 +189,7 @@ export default function CostSheet({ actor, department, fy, sheet, lines, previou
               </span>
             )}
             <div className="flex-1" />
-            {dirty && <span className="text-[12.5px] text-gold font-semibold">Not saved</span>}
+            {dirty && <span className="text-[12.5px] text-gold font-semibold">Unsaved changes</span>}
             {revises && <Btn busy={!!busy} onClick={() => { setRows(carryForward(previous, lines, false).map(toRow)); setDirty(false); setTried(false); setErr(null); setRevising(false); }}>Cancel</Btn>}
             <Btn main={revises} busy={!!busy || !dirty || (revises && !filled.length)} onClick={onSave}>{busy === "save" ? "Saving…" : revises ? "Save changes" : "Save draft"}</Btn>
             {enters && <Btn main busy={!!busy || !filled.length} onClick={() => { setTried(true); setErr(null); const i = rows.findIndex((r) => problemOf(r)); if (i >= 0) setErr(`Line ${i + 1}: ${problemOf(rows[i])!.toLowerCase()}.`); else setAsk("submit"); }}>Submit to {next}</Btn>}
@@ -197,8 +197,8 @@ export default function CostSheet({ actor, department, fy, sheet, lines, previou
         )}
         {!rows.length ? (
           <div className="px-6 py-14 text-center">
-            <p className="text-[15px] font-semibold text-ink">{hidden ? (status === "submitted" ? `Waiting for the ${head}` : `${deptLabel(department)} is still preparing this`) : revises ? "Keep at least one line" : "No vendors added yet"}</p>
-            <p className="mt-1.5 text-[13px] text-ink-subtle">{hidden ? `You will see the detail here once the ${head ?? "department"} ${head ? "approves" : "submits"} it.` : revises ? "Add a vendor, or cancel and send the cost back to the department." : canEdit ? "Add a vendor, or use Upload Excel. Download Excel gives you the file to fill in." : "This department has not entered any cost."}</p>
+            <p className="text-[15px] font-semibold text-ink">{hidden ? (status === "submitted" ? `Pending with the ${head}` : `${deptLabel(department)} has not submitted this cost`) : revises ? "At least one line is required" : "No vendors added"}</p>
+            <p className="mt-1.5 text-[13px] text-ink-subtle">{hidden ? `Details are displayed once the ${head ?? "department"} ${head ? "approves" : "submits"} it.` : revises ? "Add a vendor, or cancel and return the cost to the department." : canEdit ? "Add a vendor, or use Upload Excel. Use Download Excel for the template." : "This department has not entered any cost."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">

@@ -25,7 +25,7 @@ export default function TaskBell({ tasks }: { tasks: Task[] }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-label={tasks.length ? `Waiting for you: ${tasks.length}` : "Nothing is waiting for you"}
+        aria-label={tasks.length ? `Pending actions: ${tasks.length}` : "No pending actions"}
         className="relative grid h-9 w-9 place-items-center rounded-lg border border-[var(--border)] bg-bg-alt text-ink-muted hover:border-navy hover:text-navy"
       >
         <Bell className="h-[17px] w-[17px]" aria-hidden />
@@ -35,10 +35,10 @@ export default function TaskBell({ tasks }: { tasks: Task[] }) {
       </button>
       {open && (
         <div className="absolute right-0 top-full z-[96] mt-2 w-[min(360px,calc(100vw-24px))] max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[62px] max-sm:w-auto rounded-xl border border-[var(--border)] bg-card p-2 shadow-card">
-          <div className="px-2.5 pb-1.5 pt-1 text-[13px] font-bold text-navy">Waiting for you</div>
+          <div className="px-2.5 pb-1.5 pt-1 text-[13px] font-bold text-navy">Pending actions</div>
           {tasks.length === 0 ? (
             <div className="flex items-center gap-2.5 px-2.5 py-4 text-[13px] text-ink-muted">
-              <CircleCheck className="h-5 w-5 text-edgreen" aria-hidden /> You are up to date.
+              <CircleCheck className="h-5 w-5 text-edgreen" aria-hidden /> There are no pending actions.
             </div>
           ) : (
             tasks.map((t) => (

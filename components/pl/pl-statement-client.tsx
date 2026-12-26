@@ -78,8 +78,8 @@ export default function PLStatementClient({
       { type: "varPct", key: "varpct", label: "Var %", a: headActual, b: headAop },
       { type: "value", key: "py", label: "Prior Year", vals: headPY },
       { type: "varPct", key: "yoy", label: "YoY %", a: headActual, b: headPY },
-      { type: "value", key: "le", label: "LE (FY)", vals: headLE },
-      { type: "varPct", key: "leaop", label: "LE vs AOP %", a: headLE, b: headAopFY },
+      { type: "value", key: "le", label: "Latest Estimate (FY)", vals: headLE },
+      { type: "varPct", key: "leaop", label: "Estimate vs AOP %", a: headLE, b: headAopFY },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [headMonthIdxs, allMonths, share]);
@@ -181,10 +181,10 @@ export default function PLStatementClient({
       </div>
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        Numbers are in {currency.code}. The P&amp;L follows Edme&apos;s contribution-margin head structure — Premium &amp;
+        Numbers are in {currency.code}. The P&amp;L follows Edme&apos;s contribution-margin structure: Premium &amp;
         yield, New / Renewal / Consultancy revenue, Front- &amp; Mid-office direct cost split into payroll and non-payroll,
         CM1 / CM2, allocated Common Cost and Normalised &amp; Revised EBITDA.
-        {!lockedBuId && " Select a vertical to see its slice of the company P&L."}
+        {!lockedBuId && " Select a vertical to view its P&L."}
       </div>
     </div>
   );

@@ -43,11 +43,11 @@ const L = (v: number | string) => <Money v={v} />;
 export const STATUS_PILL: Record<ApprovalStatus, { label: string; cls: string }> = {
   not_submitted: { label: "Not submitted", cls: "bg-ink-subtle/10 text-ink-subtle" },
   draft: { label: "Draft", cls: "bg-ink-subtle/10 text-ink-subtle" },
-  md_review: { label: "With MD", cls: "bg-edpurple/10 text-edpurple" },
+  md_review: { label: "With Managing Director", cls: "bg-edpurple/10 text-edpurple" },
   submitted: { label: "With Finance", cls: "bg-gold/15 text-gold" },
-  finance_updated: { label: "With CEO/CFO", cls: "bg-navy/10 text-navy" },
+  finance_updated: { label: "With CEO / CFO", cls: "bg-navy/10 text-navy" },
   approved: { label: "Approved", cls: "bg-edgreen/15 text-edgreen" },
-  changes_requested: { label: "Changes requested", cls: "bg-edred/10 text-edred" },
+  changes_requested: { label: "Revision requested", cls: "bg-edred/10 text-edred" },
 };
 
 const STANCE_PILL: Record<string, string> = {
@@ -109,7 +109,7 @@ export default function AopApprovalsClient({
     });
     const data = await res.json();
     setBusy(null);
-    if (!res.ok) { setMsg(`⚠ ${data.error}`); return; }
+    if (!res.ok) { setMsg(`${data.error}`); return; }
     if (okText) setOkMsg(data.note ? `✓ ${data.note}` : `✓ ${okText}`);
     router.refresh();
   }
@@ -127,7 +127,7 @@ export default function AopApprovalsClient({
 
   function financePost(r: ApprovalRow) {
     const overhead = r.overhead_from_planner ? r.planned_overhead : ohDraft[r.bu_id] ?? r.planned_overhead;
-    if (!overhead && !window.confirm(`Post no mid & support cost for ${r.name}?`)) return;
+    if (!overhead && !window.confirm(`Confirm nil Mid Office and Support cost for ${r.name}?`)) return;
     post("/api/aop/finance-update", { fiscal_year: fiscalYear, business_unit_id: r.bu_id, overhead_cost: overhead }, `fin-${r.bu_id}`);
   }
   function decide(r: ApprovalRow, action: "approve" | "request_changes") {
@@ -149,13 +149,12 @@ export default function AopApprovalsClient({
     <div className="space-y-4">
       {/* Submission cycle / reminder control */}
       <div className="rounded-2xl border p-4 flex items-center gap-3 flex-wrap" style={{ background: `color-mix(in srgb, ${cycleTone} 6%, transparent)`, borderColor: `color-mix(in srgb, ${cycleTone} 20%, transparent)` }}>
-        <span className="text-[22px]">⏱️</span>
         <div className="flex-1 min-w-[220px]">
           {cycle ? (
             <>
               <div className="text-[13px] font-bold" style={{ color: cycleTone }}>
                 {overdue
-                  ? `AOP window closed ${Math.abs(cycle.daysLeft)} days ago, ${pendingCount} verticals still pending`
+                  ? `AOP window closed ${Math.abs(cycle.daysLeft)} days ago, ${pendingCount} verticals pending`
                   : `${cycle.daysLeft === 0 ? "Due today" : `${cycle.daysLeft} days left`}, ${pendingCount} of ${totalVerticals} verticals pending`}
               </div>
               <div className="text-[11px] text-ink-muted mt-0.5">
@@ -164,8 +163,8 @@ export default function AopApprovalsClient({
             </>
           ) : (
             <>
-              <div className="text-[13px] font-bold text-ink">No AOP submission cycle open.</div>
-              <div className="text-[11px] text-ink-muted mt-0.5">Set a due date to start the daily reminders.</div>
+              <div className="text-[13px] font-bold text-ink">No AOP submission cycle is open.</div>
+              <div className="text-[11px] text-ink-muted mt-0.5">Set a due date to begin daily reminders.</div>
             </>
           )}
         </div>
@@ -190,7 +189,7 @@ export default function AopApprovalsClient({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="In review / approved" value={`${totals.submittedPlus} / ${totalVerticals}`} sub="verticals submitted" tone="navy" />
         <Stat label="Committed Brokerage" value={L(totals.committed)} sub="submitted verticals" tone="green" />
-        <Stat label="Mid & Support (posted)" value={L(totals.overhead)} sub="by Finance" tone="gold" />
+        <Stat label="Mid Office & Support (posted)" value={L(totals.overhead)} sub="by Finance" tone="gold" />
         <Stat label="Estimated Profit" value={L(totals.estimated)} sub={`${totals.approved} approved`} tone={totals.estimated >= 0 ? "navy" : "red"} />
       </div>
 
@@ -206,11 +205,11 @@ export default function AopApprovalsClient({
                 <tr>
                   <th>Vertical</th>
                   <th>Status</th>
-                  <th>Stance</th>
+                  <th>Growth Profile</th>
                   <th className="r">Committed</th>
                   <th className="r">Operating Profit</th>
                   <th className="r">Mid &amp; Support</th>
-                  <th className="r">Est. Profit</th>
+                  <th className="r">Estimated Profit</th>
                   <th className="r">Growth</th>
                   <th>Action</th>
                 </tr>
@@ -237,7 +236,7 @@ export default function AopApprovalsClient({
                       </td>
                       <td><span className={`pill ${pill.cls}`}>{pill.label}</span></td>
                       <td>
-                        {r.stance ? <span className={`pill ${STANCE_PILL[r.stance] ?? ""}`}>{r.stance}</span> : <span className="text-ink-subtle">—</span>}
+                        {r.stance ? <span className={`pill ${STANCE_PILL[r.stance] ?? ""}`}>{r.stance === "aggressive" ? "ambitious" : r.stance}</span> : <span className="text-ink-subtle">—</span>}
                       </td>
                       <td className="r font-mono text-edgreen font-semibold">{r.committed_brokerage ? L(r.committed_brokerage) : "—"}</td>
                       <td className="r font-mono">{r.status === "not_submitted" ? "—" : L(r.operating_profit)}</td>
@@ -280,25 +279,25 @@ export default function AopApprovalsClient({
                           {canSendBack && (
                             <button onClick={() => decide(r, "request_changes")} disabled={busy === `dec-${r.bu_id}`}
                               className="px-2.5 py-1 rounded-md border border-edred/40 text-edred text-[11px] font-semibold hover:bg-edred-50">
-                              Changes
+                              Request revision
                             </button>
                           )}
-                          {r.status === "approved" && <span className="text-[11px] text-edgreen font-semibold">✓ Signed off</span>}
+                          {r.status === "approved" && <span className="text-[11px] text-edgreen font-semibold">✓ Approved</span>}
                           {r.status === "md_review" && <Link href="/md-review" className="text-[12px] font-semibold text-navy hover:underline">With the Managing Director</Link>}
                           {waiting && isFinance && (
                             <button onClick={() => remind(r)} disabled={busy === `rem-${r.bu_id}`}
                               className="px-2.5 py-1 rounded-md border border-navy/30 text-navy text-[11px] font-semibold hover:bg-navy/5 disabled:opacity-60">
-                              {busy === `rem-${r.bu_id}` ? "…" : "📧 Remind"}
+                              {busy === `rem-${r.bu_id}` ? "…" : "Remind"}
                             </button>
                           )}
-                          {waiting && !isFinance && <span className="text-[11px] text-ink-subtle">Awaiting BH</span>}
+                          {waiting && !isFinance && <span className="text-[11px] text-ink-subtle">With Business Head</span>}
                         </div>
                       </td>
                     </tr>
                   );
                 })}
                 {rows.length === 0 && (
-                  <tr><td colSpan={9} className="text-center text-ink-subtle py-6">No verticals.</td></tr>
+                  <tr><td colSpan={9} className="text-center text-ink-subtle py-6">No verticals to display.</td></tr>
                 )}
               </tbody>
             </table>
@@ -308,9 +307,9 @@ export default function AopApprovalsClient({
 
       {msg && <div className="text-[12.5px] font-semibold rounded-lg px-4 py-2.5 bg-edred-50 text-edred border border-edred/20">{msg}</div>}
       <p className="text-[11px] text-ink-muted">
-        Flow per vertical: the Business Head <b>submits</b> → their <b>Managing Director</b> approves → Finance posts <b>mid &amp; support</b> cost (Est. Profit updates) →
-        CEO/CFO <b>approve</b> or <b>request changes</b> (which unlocks the BH to edit and resubmit). Approve needs Finance's cost posted first.
-        Click any vertical name for its customer, cost &amp; P&amp;L detail.
+        Flow per vertical: the Business Head <b>submits</b> → their <b>Managing Director</b> approves → Finance posts <b>mid &amp; support</b> cost (Estimated Profit updates) →
+        CEO/CFO <b>approve</b> or <b>request changes</b> (which reopens the AOP for the Business Head). Approval requires Finance's cost to be posted.
+        Select any vertical name for its customer, cost &amp; P&amp;L detail.
       </p>
 
       <AopVerticalDetail

@@ -218,7 +218,7 @@ export default function MoMTrackerClient({
                     </td>
                     <td>
                       {r.isFuture ? (
-                        <span className="text-ink-subtle text-[11px]">To come</span>
+                        <span className="text-ink-subtle text-[11px]">Upcoming</span>
                       ) : r.aop ? (
                         <span className={`pill pill-${r.tier.tone === "purple" ? "navy" : r.tier.tone}`}>
                           {r.tier.label}
@@ -253,8 +253,8 @@ export default function MoMTrackerClient({
 
       <div className="text-[11px] text-ink-subtle italic px-2">
         VPB pool = 4.2% of revenue. Tier ladder: Stretch ≥110% · Above Target ≥100% · On Target ≥90% · Threshold ≥80%.
-        Earned VPB = Pool × Tier %. Set up budget in{" "}
-        <a href="/aop-builder" className="text-navy font-semibold hover:underline">Budget / AOP</a> to populate AOP and Rev% columns.
+        Earned VPB = Pool × Tier %. Set up the AOP in{" "}
+        <a href="/aop-builder" className="text-navy font-semibold hover:underline">Budget / AOP</a> to complete the AOP and revenue % columns.
       </div>
     </div>
   );

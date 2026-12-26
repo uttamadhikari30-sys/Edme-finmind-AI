@@ -67,11 +67,11 @@ export default function DirectCostClient({
     });
     const data = await res.json();
     setSaving(false);
-    setMsg(res.ok ? `✓ Saved — overhead ${formatCurrencyLakhs(Number(data.total_cost))}` : `⚠ ${data.error}`);
+    setMsg(res.ok ? `✓ Saved. Overhead ${formatCurrencyLakhs(Number(data.total_cost))}` : `${data.error}`);
   }
 
   async function freezeAction(action: "freeze" | "reopen") {
-    if (action === "freeze" && !confirm(`Freeze mid-office & back-office overhead for ${fiscalYear}? Each Business Head will then see their full P&L including allocated overhead.`)) return;
+    if (action === "freeze" && !confirm(`Freeze Mid Office and Support overhead for ${fiscalYear}? Each Business Head will then see their full P&L including allocated overhead.`)) return;
     if (action === "reopen" && !confirm(`Reopen overhead for ${fiscalYear} for editing?`)) return;
     setBusy(true); setMsg(null);
     const res = await fetch("/api/aop/freeze-overhead", {
@@ -82,7 +82,7 @@ export default function DirectCostClient({
     const data = await res.json();
     setBusy(false);
     if (res.ok) router.refresh();
-    else setMsg(`⚠ ${data.error}`);
+    else setMsg(`${data.error}`);
   }
 
   const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none disabled:bg-paper disabled:text-ink-subtle";
@@ -98,11 +98,11 @@ export default function DirectCostClient({
         <CardBody className="py-3 flex items-center gap-3 flex-wrap">
           <span className={`text-[12px] font-bold px-3 py-1.5 rounded-lg border ${
             frozen ? "bg-edgreen/10 text-edgreen border-edgreen/30" : "bg-navy/10 text-navy border-navy/30"
-          }`}>{frozen ? "● Overhead frozen" : "● Draft — open for entry"}</span>
+          }`}>{frozen ? "● Overhead frozen" : "● Draft, open for entry"}</span>
           {!frozen ? (
             <button onClick={() => freezeAction("freeze")} disabled={busy}
               className="px-4 py-1.5 rounded-lg bg-edgreen text-white text-[12px] font-semibold hover:opacity-90 disabled:opacity-60">
-              {busy ? "…" : "Freeze overhead → unlock BH P&L"}
+              {busy ? "…" : "Freeze overhead and release P&L"}
             </button>
           ) : (
             <button onClick={() => freezeAction("reopen")} disabled={busy}
@@ -126,8 +126,8 @@ export default function DirectCostClient({
       {/* AOP P&L for the selected vertical */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Metric label="Committed Brokerage" value={L(sel.committedBrokerage)} tone="green" />
-        <Metric label="BH Cost (hiring+direct)" value={L(sel.bhCost)} tone="gold" />
-        <Metric label="Overhead (mid+back)" value={L(totals.overhead)} tone="red" />
+        <Metric label="Own Cost (hiring and direct)" value={L(sel.bhCost)} tone="gold" />
+        <Metric label="Overhead (Mid Office and Support)" value={L(totals.overhead)} tone="red" />
         <Metric label="AOP Profit" value={L(aopProfit)} tone={aopProfit >= 0 ? "navy" : "red"} />
         <Metric label="Margin" value={`${margin.toFixed(1)}%`} tone={margin >= 0 ? "navy" : "red"} />
       </div>
@@ -195,7 +195,7 @@ function OverheadSection({ title, subtitle, rows, total, frozen, inp, numInp, on
               <td className="r">{!frozen && <button onClick={() => remove(i)} className="text-ink-subtle hover:text-edred text-[14px] leading-none px-1" title="Remove">×</button>}</td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={3} className="text-center text-ink-subtle py-4 text-[12px]">No lines yet.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={3} className="text-center text-ink-subtle py-4 text-[12px]">No lines entered.</td></tr>}
         </tbody>
       </table>
     </div>

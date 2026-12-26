@@ -46,8 +46,8 @@ export default async function LedgerUploadPage() {
   return (
     <>
       <PageHeader
-        title="Ledger Upload — Step 1 of MIS"
-        subtitle="Upload from Infor SunSystem or Revenue system. Once mapped, P&L · Dashboard · Cash Flow · Vertical Performance · MoM and all reports update with Actuals automatically."
+        title="Ledger Upload"
+        subtitle="Import actual figures from Infor SunSystem or the revenue system. All reports update once the entries are posted."
       />
       {["owner", "cfo", "finance"].includes(membership.role) && <div className="mb-4"><ActualRevenue /></div>}
       <LedgerUploadClient

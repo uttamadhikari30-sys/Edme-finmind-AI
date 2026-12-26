@@ -59,7 +59,7 @@ export default async function AopBuilderPage({
   }
 
   if (!bu) {
-    return <PageHeader title="AOP Builder" subtitle="No vertical assigned to you yet." />;
+    return <PageHeader title="AOP Builder" subtitle="No vertical has been assigned to you yet." />;
   }
 
   // Split a 4-month lump into Dec/Jan/Feb/Mar (used as a default for carried lines).
@@ -262,7 +262,7 @@ export default async function AopBuilderPage({
     <>
       <PageHeader
         title="AOP Builder"
-        subtitle={`${bu.name} · Next year (${PLAN_FY}) · carried forward from ${BASIS_FY} actuals`}
+        subtitle={`${bu.name} · Planning year (${PLAN_FY}) · carried forward from ${BASIS_FY} actuals`}
       />
       {allVerticals.length > 0 && (
         <VerticalSwitcher verticals={allVerticals} current={bu.id} canEdit={canEdit} />
@@ -300,7 +300,7 @@ export default async function AopBuilderPage({
         <div className="text-[15px] font-bold text-navy mb-1">Cost Plan &amp; AOP P&amp;L</div>
         <p className="text-[11.5px] text-ink-muted mb-3">
           {canEdit
-            ? "Add your vertical's people costs. Save the client plan above first — AOP Profit uses the last saved committed brokerage."
+            ? "Enter your vertical's people costs. Save the client plan above before proceeding; AOP profit is based on the last saved committed brokerage."
             : "Hiring and direct costs entered by the Business Head."}
         </p>
         <CostPlannerClient

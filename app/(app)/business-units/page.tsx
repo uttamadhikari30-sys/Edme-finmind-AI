@@ -41,8 +41,8 @@ export default async function BusinessUnitsPage() {
         title="Business Verticals"
         subtitle={
           isAdmin
-            ? "Manage Edme's verticals · add, edit, deactivate · assign Business Heads"
-            : "Read-only — your verticals across Edme. Admins can edit."
+            ? "Maintain verticals and assign Business Heads"
+            : "View only. Administrators can make changes."
         }
       />
       <BusinessUnitsClient

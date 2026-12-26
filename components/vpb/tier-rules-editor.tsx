@@ -100,7 +100,7 @@ export default function TierRulesEditor({
   return (
     <Card>
       <CardHeader
-        title="🏆 Tier Rules"
+        title="Tier Rules"
         tag={{ label: `${tiers.length} tiers`, tone: "purple" }}
         right={
           canEdit && (
@@ -108,7 +108,7 @@ export default function TierRulesEditor({
               onClick={() => (showNew ? setShowNew(false) : startNew())}
               className="px-3 py-1.5 rounded-lg bg-navy text-white text-xs font-semibold hover:bg-navy-800"
             >
-              {showNew ? "Cancel" : "+ New Tier"}
+              {showNew ? "Cancel" : "New tier"}
             </button>
           )
         }
@@ -181,7 +181,7 @@ export default function TierRulesEditor({
           </tbody>
         </table>
         <div className="px-5 py-3 text-[11.5px] text-ink-muted border-t border-[var(--border-2)]">
-          <b>How it works:</b> Each Business Head&apos;s achievement % places them in a tier; the tier determines what % of their VPB pool they earn. Pool = 4.2% of revenue achieved. {canEdit ? "Edit any tier to change the ladder for FY 2025-26 onward." : "Only CFO / Owner can edit the tier ladder."}
+          <b>Method:</b> Each Business Head&apos;s achievement % places them in a tier; the tier determines what % of their VPB pool they earn. Pool = 4.2% of revenue achieved. {canEdit ? "Tiers can be amended for FY 2025-26 onward." : "Only the CFO or Owner can amend the tiers."}
         </div>
       </CardBody>
     </Card>

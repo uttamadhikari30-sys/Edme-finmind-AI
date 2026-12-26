@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
       const a = audience(x, people), r = a.act.map((p) => result.get(p.email));
       await db.from("dept_cost_reminders").update({
         sent_to: a.act.map((p) => p.email), escalated_to: a.info.map((p) => p.email),
-        sent: r.length > 0 && r.every((y) => y?.sent), detail: r.length ? r.find((y) => !y?.sent)?.reason ?? null : "Nobody to send to.",
+        sent: r.length > 0 && r.every((y) => y?.sent), detail: r.length ? r.find((y) => !y?.sent)?.reason ?? null : "There are no recipients.",
       }).match({ org_id: orgId, fiscal_year: x.fiscal_year, department: x.department, step: x.step, run_on: today });
     }
     summary.push({ org: orgId, due: mine.length, people: result.size, emailed: [...result.values()].filter((r) => r.sent).length });

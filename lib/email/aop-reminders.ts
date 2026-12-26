@@ -80,31 +80,31 @@ export function individualReminder(p: {
 }) {
   const url = `${APP_URL()}/aop-builder`;
   const urgency = p.overdue
-    ? `<p style="font-size:14px;line-height:1.55;color:#ED1B2F;font-weight:600;margin:0 0 14px;">Your ${esc(p.fiscalYear)} AOP plan is <b>overdue by ${Math.abs(p.daysLeft)} day(s)</b>. Leadership has been notified.</p>`
-    : `<p style="font-size:14px;line-height:1.55;color:#4a5365;margin:0 0 14px;">You have <b>${p.daysLeft} day(s) left</b> to submit your ${esc(p.fiscalYear)} AOP plan.</p>`;
+    ? `<p style="font-size:14px;line-height:1.55;color:#ED1B2F;font-weight:600;margin:0 0 14px;">Your ${esc(p.fiscalYear)} AOP plan is <b>overdue by ${Math.abs(p.daysLeft)} day(s)</b>. Senior management has been notified.</p>`
+    : `<p style="font-size:14px;line-height:1.55;color:#4a5365;margin:0 0 14px;">You have <b>${p.daysLeft} day(s) remaining</b> to submit your ${esc(p.fiscalYear)} AOP plan.</p>`;
   const html = shell(
     "AOP plan reminder",
-    `<h1 style="font-family:Georgia,serif;font-size:20px;margin:0 0 10px;">Reminder — ${esc(p.verticalName)} AOP</h1>
-     <p style="font-size:14px;color:#4a5365;margin:0 0 6px;">Hi ${esc(p.bhName)},</p>
+    `<h1 style="font-family:Georgia,serif;font-size:20px;margin:0 0 10px;">Reminder: ${esc(p.verticalName)} AOP</h1>
+     <p style="font-size:14px;color:#4a5365;margin:0 0 6px;">Dear ${esc(p.bhName)},</p>
      ${urgency}
-     <p style="font-size:13px;color:#7a8395;margin:0 0 4px;">Day ${p.daysPending} of the submission window. Build your client plan, costs and conversion, then submit for review.</p>
+     <p style="font-size:13px;color:#7a8395;margin:0 0 4px;">Day ${p.daysPending} of the submission window. Please complete your client plan, costs and conversion, and submit the AOP for review.</p>
      ${cta("Open AOP Builder", url)}`
   );
   const text = [
-    `Reminder — ${p.verticalName} AOP (${p.fiscalYear})`,
+    `Reminder: ${p.verticalName} AOP (${p.fiscalYear})`,
     ``,
-    `Hi ${p.bhName},`,
+    `Dear ${p.bhName},`,
     p.overdue
-      ? `Your AOP plan is OVERDUE by ${Math.abs(p.daysLeft)} day(s). Leadership has been notified.`
-      : `You have ${p.daysLeft} day(s) left to submit your AOP plan.`,
+      ? `Your AOP plan is overdue by ${Math.abs(p.daysLeft)} day(s). Senior management has been notified.`
+      : `You have ${p.daysLeft} day(s) remaining to submit your AOP plan.`,
     `Day ${p.daysPending} of the submission window.`,
     ``,
-    `Submit here: ${url}`,
-    `— FINMIND AI`,
+    `Submit your AOP: ${url}`,
+    `FINMIND AI`,
   ].join("\n");
   const subject = p.overdue
-    ? `OVERDUE: ${p.verticalName} AOP plan (${Math.abs(p.daysLeft)}d late)`
-    : `Reminder: submit ${p.verticalName} AOP — ${p.daysLeft}d left`;
+    ? `Overdue: ${p.verticalName} AOP plan (${Math.abs(p.daysLeft)} days overdue)`
+    : `Reminder: submit ${p.verticalName} AOP — ${p.daysLeft} days remaining`;
   return { subject, html, text };
 }
 
@@ -123,8 +123,8 @@ export function consolidatedPendency(p: {
     )
     .join("");
   const html = shell(
-    "AOP pendency",
-    `<h1 style="font-family:Georgia,serif;font-size:20px;margin:0 0 10px;">AOP pendency — ${esc(p.fiscalYear)}</h1>
+    "Pending AOP submissions",
+    `<h1 style="font-family:Georgia,serif;font-size:20px;margin:0 0 10px;">Pending AOP submissions — ${esc(p.fiscalYear)}</h1>
      <p style="font-size:14px;color:#4a5365;margin:0 0 12px;"><b>${p.pending.length} of ${p.total}</b> verticals have not submitted (day ${p.daysPending} of the window).</p>
      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12.5px;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
        <tr style="background:#fafbfc;"><td style="padding:7px 10px;font-weight:700;">Code</td><td style="padding:7px 10px;font-weight:700;">Vertical</td><td style="padding:7px 10px;font-weight:700;">Business Head</td></tr>
@@ -133,15 +133,15 @@ export function consolidatedPendency(p: {
      ${cta("Open AOP Approvals", url)}`
   );
   const text = [
-    `AOP pendency — ${p.fiscalYear}`,
+    `Pending AOP submissions — ${p.fiscalYear}`,
     `${p.pending.length} of ${p.total} verticals not submitted (day ${p.daysPending}).`,
     ``,
     ...p.pending.map((v) => `  • ${v.code} — ${v.name} (${v.bhName})`),
     ``,
     `Review: ${url}`,
-    `— FINMIND AI`,
+    `FINMIND AI`,
   ].join("\n");
-  const subject = `AOP pendency ${p.fiscalYear}: ${p.pending.length}/${p.total} not submitted (day ${p.daysPending})`;
+  const subject = `Pending AOP submissions ${p.fiscalYear}: ${p.pending.length}/${p.total} not submitted (day ${p.daysPending})`;
   return { subject, html, text };
 }
 

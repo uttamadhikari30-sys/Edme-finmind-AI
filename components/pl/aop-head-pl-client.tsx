@@ -127,8 +127,7 @@ export default function AopHeadPLClient({
 
       <div className="text-[11px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}. The AOP management P&amp;L phases the {planFy} plan into Edme&apos;s
-        contribution-margin head structure, against {basisFy} actual and AOP. Pick a vertical to see its slice of the
-        plan. The statutory{" "}
+        contribution-margin structure, against {basisFy} actual and AOP. Select a vertical to view its AOP. The statutory{" "}
         <a href="/aop-pl" className="text-navy font-semibold hover:underline not-italic">AOP Financials</a>{" "}
         (Companies-Act P&amp;L, Balance Sheet &amp; Cash Flow) are generated separately and are unchanged.
       </div>

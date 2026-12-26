@@ -55,7 +55,7 @@ export async function readCostSheet(buf: ArrayBuffer, verticals: Vertical[], fy:
   const missing = [!category && "Category of expenses", !vertical && "Vertical", !aopCol && "FY … AOP Total", !ytd && "YTD (month)"].filter(Boolean);
   if (missing.length) return { error: `These columns are missing: ${missing.join(", ")}.` };
   const fileFy = aopCol![0].slice(0, 10).toUpperCase();
-  if (fileFy !== fy) return { error: `The file is for ${fileFy}. Only the current year, ${fy}, can be loaded.` };
+  if (fileFy !== fy) return { error: `The file is for ${fileFy}. Only the current year, ${fy}, can be imported.` };
   const upTo = MONTHS.indexOf(ytd![0].slice(4, 7)) + 1;
   if (!upTo) return { error: `"${ytd![0]}" does not name a month.` };
 
@@ -74,9 +74,9 @@ export async function readCostSheet(buf: ArrayBuffer, verticals: Vertical[], fy:
     if (!aop && !actual) continue;
     if (centre.toLowerCase() === PAYROLL) { payroll.lines++; payroll.aop += aop; payroll.actual += actual; continue; }
     const department = DEPT[dep.toLowerCase()];
-    if (!department) return { error: `Row ${n}: "${dep || "blank"}" is not a department in the app.` };
+    if (!department) return { error: `Row ${n}: "${dep || "blank"}" is not a department in the system.` };
     const charge = chargeOf(centre, verticals);
-    if (!charge) return { error: `Row ${n}: "${centre}" is not a vertical or a shared cost centre the app knows.` };
+    if (!charge) return { error: `Row ${n}: "${centre}" is not a vertical or a shared cost centre in the system.` };
     const { allocation, business_unit_id } = charge;
     const head = cat || cell(nature) || "Miscellaneous", kind = cell(nature);
     // The office or branch stays readable in the remarks once the cost is shared.

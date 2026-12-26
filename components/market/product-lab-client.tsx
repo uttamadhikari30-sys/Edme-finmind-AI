@@ -27,7 +27,7 @@ type ViralProduct = {
 
 const VIRAL: ViralProduct[] = [
   {
-    icon: "📉", name: "Streak Shield", hook: "“The algorithm demoted me — and I still got paid.”",
+    icon: "📉", name: "Streak Shield", hook: "“My reach fell, and my income was protected.”",
     how: "Parametric income-protection for creators: if verified reach / payout drops beyond a threshold month-on-month (not due to policy violations), auto-pays an income top-up.",
     target: "Creator Economy", first: "No underwriter covers algorithmic de-ranking as a parametric trigger.",
     structure: "Parametric income protection · monthly index trigger · reinsurer-backed",
@@ -42,9 +42,9 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Monthly income insured", siUnit: "₹/mo", min: 10000, max: 500000, step: 5000, defaultSI: 100000, baseRatePct: 7, expectedLossRatio: 55, tiers: [{ label: "Nano / stable niche", mult: 0.8 }, { label: "Mid creator", mult: 1.0 }, { label: "Top / volatile reach", mult: 1.4 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }, { label: "Quarter", factor: 0.35 }], payoutLabel: "Monthly benefit paid on a valid drop", payoutPctOfSI: 100 },
   },
   {
-    icon: "⚡", name: "Scam-Back 24h", hook: "“Scammed at 2pm, money back by tomorrow.”",
+    icon: "⚡", name: "Scam-Back 24h", hook: "“Defrauded today, reimbursed by tomorrow.”",
     how: "Micro-cover embedded in UPI / pay apps: provisional payout within 24h on a reported UPI/phishing fraud up to a capped limit, while the bank investigates.",
-    target: "Cyber & UPI Scam", first: "World-first instant provisional payout on UPI fraud, embedded at the point of payment.",
+    target: "Cyber & UPI Scam", first: "New concept instant provisional payout on UPI fraud, embedded at the point of payment.",
     structure: "Embedded micro-cover · per-incident limit · 24h provisional payout",
     steps: [
       "Cover is attached at checkout inside the pay app for a small monthly premium.",
@@ -57,9 +57,9 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Per-incident cover limit", siUnit: "₹", min: 5000, max: 100000, step: 1000, defaultSI: 25000, baseRatePct: 4, expectedLossRatio: 60, tiers: [{ label: "Light user", mult: 0.8 }, { label: "Regular UPI", mult: 1.0 }, { label: "Heavy / merchant", mult: 1.3 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }, { label: "Monthly", factor: 0.12 }], payoutLabel: "Provisional payout per valid fraud", payoutPctOfSI: 100 },
   },
   {
-    icon: "🌧️", name: "Rain-or-Refund", hook: "“It rained on my event — the payout hit my phone before the guests left.”",
+    icon: "🌧️", name: "Rain-or-Refund", hook: "“Rain disrupted my event, and the claim was paid the same day.”",
     how: "Parametric weather cover on a booked date & pin-code: rainfall/heat above a trigger auto-pays, zero claim form, settled against a weather index.",
-    target: "Climate & Parametric Agri", first: "Consumer-grade, one-tap parametric weather cover for events & trips at scale.",
+    target: "Climate & Parametric Agri", first: "Parametric weather cover for events and trips, purchased in one step.",
     structure: "Parametric weather · pin-code + date index · auto-settled",
     steps: [
       "Buyer picks the event date, pin-code and cover amount; a weather station/grid is mapped.",
@@ -72,7 +72,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Cover amount (event spend)", siUnit: "₹", min: 25000, max: 2000000, step: 25000, defaultSI: 200000, baseRatePct: 9, expectedLossRatio: 65, tiers: [{ label: "Dry season", mult: 0.6 }, { label: "Shoulder", mult: 1.0 }, { label: "Monsoon window", mult: 1.8 }], periods: [{ label: "Single event / day", factor: 1 }, { label: "Weekend (2 days)", factor: 1.7 }, { label: "Week", factor: 3.5 }], payoutLabel: "Payout if the trigger is breached", payoutPctOfSI: 100 },
   },
   {
-    icon: "📝", name: "Exam Guardian", hook: "“Fell sick on exam day — didn't lose the year.”",
+    icon: "📝", name: "Exam Guardian", hook: "“Illness on examination day did not cost me the year.”",
     how: "Parametric student cover: hospitalisation on/around a notified exam date, or an official exam postponement, pays re-coaching / drop-year support.",
     target: "Senior & Elder Care / Family", first: "No one prices India's exam-day risk as an insurable, auto-triggered event.",
     structure: "Parametric student cover · date-linked trigger · lump-sum benefit",
@@ -87,7 +87,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Benefit (re-coaching / drop-year)", siUnit: "₹", min: 25000, max: 500000, step: 25000, defaultSI: 100000, baseRatePct: 5, expectedLossRatio: 55, tiers: [{ label: "Single exam", mult: 0.8 }, { label: "Multi-exam year", mult: 1.0 }, { label: "Competitive (NEET/JEE/UPSC)", mult: 1.3 }], periods: [{ label: "Full exam season", factor: 1 }, { label: "Single sitting", factor: 0.5 }], payoutLabel: "Lump-sum benefit on a valid claim", payoutPctOfSI: 100 },
   },
   {
-    icon: "🔥", name: "Heatwave Halt", hook: "“Too hot to work — income didn't stop.”",
+    icon: "🔥", name: "Heatwave Halt", hook: "“Extreme heat stopped work, not income.”",
     how: "Parametric day-wage protection for gig & outdoor workers and small shops: temperature above a city threshold triggers a per-day income top-up.",
     target: "Gig & Platform Workers", first: "First climate-indexed income cover for India's informal workforce.",
     structure: "Parametric day-wage top-up · city heat index · per-day benefit",
@@ -102,7 +102,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Daily income benefit", siUnit: "₹/day", min: 200, max: 3000, step: 100, defaultSI: 600, baseRatePct: 8, expectedLossRatio: 65, tiers: [{ label: "Mild-heat zone", mult: 0.7 }, { label: "Hot zone", mult: 1.0 }, { label: "Extreme-heat city", mult: 1.5 }], periods: [{ label: "Summer season (90d)", factor: 1 }, { label: "Peak months (60d)", factor: 0.7 }], payoutLabel: "Benefit per qualifying hot day", payoutPctOfSI: 100 },
   },
   {
-    icon: "🪞", name: "Deepfake Defense", hook: "“Someone faked my face — insurance fixed it.”",
+    icon: "🪞", name: "Deepfake Defense", hook: "“My identity was misused, and the cost of recovery was covered.”",
     how: "Cover for takedown, legal and reputation-repair costs if your likeness or voice is deepfaked, plus a rapid-response concierge.",
     target: "Creator Economy", first: "First consumer deepfake-liability & reputation-repair product.",
     structure: "First-party indemnity · takedown + legal + PR · concierge response",
@@ -117,7 +117,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Sum insured (legal + repair)", siUnit: "₹", min: 100000, max: 5000000, step: 100000, defaultSI: 500000, baseRatePct: 3, expectedLossRatio: 50, tiers: [{ label: "Private individual", mult: 0.8 }, { label: "Creator / influencer", mult: 1.2 }, { label: "Public figure", mult: 1.6 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }], payoutLabel: "Indemnity up to sum insured", payoutPctOfSI: 100 },
   },
   {
-    icon: "💍", name: "Ghosted Cover", hook: "“The wedding was called off — the deposits weren't lost.”",
+    icon: "💍", name: "Ghosted Cover", hook: "“The wedding was cancelled, and the deposits were recovered.”",
     how: "Event-cancellation cover that pays non-refundable vendor deposits if a wedding is called off within a notice window, incl. cold-feet, cleanly defined.",
     target: "Specialty / Parametric", first: "First to insure the emotional, non-force-majeure wedding cancellation in India.",
     structure: "Event-cancellation indemnity · deposits basis · defined notice window",
@@ -132,8 +132,8 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Non-refundable deposits", siUnit: "₹", min: 100000, max: 5000000, step: 100000, defaultSI: 500000, baseRatePct: 4, expectedLossRatio: 55, tiers: [{ label: "Booked >6 months out", mult: 0.8 }, { label: "Standard", mult: 1.0 }, { label: "Within 60 days", mult: 1.3 }], periods: [{ label: "To event date", factor: 1 }], payoutLabel: "Indemnity for forfeited deposits", payoutPctOfSI: 100 },
   },
   {
-    icon: "🐾", name: "Pet-Parent Peace", hook: "“Lost my dog — the city helped me find him, and it was covered.”",
-    how: "Pet health bundled with a lost-pet reunion package: funds a social-reward alert, QR tag and vet-network, viral by design via the reunion stories.",
+    icon: "🐾", name: "Pet-Parent Peace", hook: "“My dog was lost, and the cost of the search was covered.”",
+    how: "Pet health bundled with a lost-pet reunion package: funds a social-reward alert, QR tag and vet-network.",
     target: "Pet & Companion Animal", first: "First to package lost-pet reunion mechanics into a mainstream pet cover.",
     structure: "Pet health indemnity + lost-pet reunion module · vet network",
     steps: [
@@ -147,7 +147,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Annual health sum insured", siUnit: "₹", min: 20000, max: 300000, step: 10000, defaultSI: 50000, baseRatePct: 6, expectedLossRatio: 60, tiers: [{ label: "Young pet", mult: 0.8 }, { label: "Adult", mult: 1.0 }, { label: "Senior / breed-prone", mult: 1.4 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }], payoutLabel: "Reimbursement up to sum insured", payoutPctOfSI: 100 },
   },
   {
-    icon: "✈️", name: "Flight-Delay Dost", hook: "“My flight was 3 hours late — the payout landed before I did.”",
+    icon: "✈️", name: "Flight-Delay Dost", hook: "“My flight was three hours late, and I was paid before landing.”",
     how: "Parametric flight-delay cover linked to your PNR: if the flight is delayed beyond the trigger, it auto-pays to your UPI — no claim form, no boarding-pass photos.",
     target: "Travel & Mobility", first: "First one-tap, PNR-linked parametric flight-delay payout at consumer scale in India.",
     structure: "Parametric travel · PNR-linked delay index · auto-settled",
@@ -162,9 +162,9 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Trip cover amount", siUnit: "₹", min: 2000, max: 200000, step: 1000, defaultSI: 20000, baseRatePct: 6, expectedLossRatio: 60, tiers: [{ label: "Domestic", mult: 0.8 }, { label: "International", mult: 1.2 }, { label: "Red-eye / monsoon", mult: 1.5 }], periods: [{ label: "Single trip", factor: 1 }, { label: "Round trip", factor: 1.7 }, { label: "Annual multi-trip", factor: 6 }], payoutLabel: "Payout per qualifying delay", payoutPctOfSI: 100 },
   },
   {
-    icon: "🤝", name: "Brand-Deal Default", hook: "“The brand ghosted my invoice — insurance paid me.”",
+    icon: "🤝", name: "Brand-Deal Default", hook: "“The brand did not pay my invoice, and my cover did.”",
     how: "Receivables protection for creators: if a brand fails to pay for a completed, contracted sponsorship within terms, we advance the agreed fee and chase recovery.",
-    target: "Creator Economy", first: "World-first receivables cover for creator brand-deal non-payment.",
+    target: "Creator Economy", first: "New concept receivables cover for creator brand-deal non-payment.",
     structure: "Trade-credit style indemnity · contracted deals · advance + recovery",
     steps: [
       "Creator registers the signed brand contract and deliverables.",
@@ -177,7 +177,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Deal value insured", siUnit: "₹", min: 10000, max: 2000000, step: 10000, defaultSI: 200000, baseRatePct: 5, expectedLossRatio: 55, tiers: [{ label: "Blue-chip brand", mult: 0.7 }, { label: "Mid brand", mult: 1.0 }, { label: "New / unrated brand", mult: 1.5 }], periods: [{ label: "Single deal", factor: 1 }, { label: "Quarterly deals", factor: 2.5 }, { label: "Annual", factor: 6 }], payoutLabel: "Advance on a defaulted deal", payoutPctOfSI: 90 },
   },
   {
-    icon: "🔌", name: "Power-Cut Payout", hook: "“The grid went down for 8 hours — my shop still got paid.”",
+    icon: "🔌", name: "Power-Cut Payout", hook: "“An eight-hour power cut did not cost my shop its income.”",
     how: "Parametric outage cover for small shops, clinics and work-from-home pros: if grid power at your pin-code is out beyond the trigger, a per-hour benefit covers lost income and spoilage.",
     target: "SME Embedded", first: "First consumer/SME parametric grid-outage income cover in India.",
     structure: "Parametric outage · DISCOM / smart-meter index · per-hour benefit",
@@ -192,7 +192,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Daily income / spoilage cover", siUnit: "₹/day", min: 500, max: 50000, step: 500, defaultSI: 5000, baseRatePct: 7, expectedLossRatio: 62, tiers: [{ label: "Stable grid", mult: 0.7 }, { label: "Average", mult: 1.0 }, { label: "Outage-prone", mult: 1.6 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }, { label: "Summer peak", factor: 0.5 }], payoutLabel: "Benefit per qualifying outage day", payoutPctOfSI: 100 },
   },
   {
-    icon: "📱", name: "Screen-Crack 60s", hook: "“Cracked my phone at lunch — new screen booked by 1 pm.”",
+    icon: "📱", name: "Screen-Crack 60s", hook: "“My phone was damaged, and the repair was arranged within the hour.”",
     how: "Instant gadget-damage micro-cover embedded at purchase: a crack or liquid damage triggers a cashless repair booked in minutes, with AI photo-triage and no paperwork.",
     target: "Gadget & Embedded", first: "60-second cashless screen-repair cover, embedded right at checkout.",
     structure: "Embedded gadget indemnity · cashless repair network · instant booking",
@@ -207,7 +207,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Device value insured", siUnit: "₹", min: 8000, max: 200000, step: 1000, defaultSI: 40000, baseRatePct: 8, expectedLossRatio: 65, tiers: [{ label: "Budget phone", mult: 0.8 }, { label: "Flagship", mult: 1.2 }, { label: "Foldable / premium", mult: 1.6 }], periods: [{ label: "Annual", factor: 1 }, { label: "2-year", factor: 1.8 }], payoutLabel: "Repair / replacement up to value", payoutPctOfSI: 100 },
   },
   {
-    icon: "🛂", name: "Visa-Refusal Refund", hook: "“My visa got rejected — my fees didn't vanish with it.”",
+    icon: "🛂", name: "Visa-Refusal Refund", hook: "“My visa was refused, and my fees were reimbursed.”",
     how: "Study-abroad protection: if your student visa is refused after you've paid tuition deposits or application fees, we refund the non-recoverable amounts.",
     target: "Study-Abroad & Edtech", first: "First consumer visa-refusal fee-refund cover for Indian students.",
     structure: "Fee-refund indemnity · visa-decision trigger · non-recoverable basis",
@@ -222,7 +222,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Non-recoverable fees", siUnit: "₹", min: 50000, max: 3000000, step: 50000, defaultSI: 500000, baseRatePct: 5, expectedLossRatio: 55, tiers: [{ label: "Low-refusal country", mult: 0.8 }, { label: "Standard route", mult: 1.0 }, { label: "High-refusal route", mult: 1.5 }], periods: [{ label: "Per application", factor: 1 }, { label: "Two applications", factor: 1.7 }], payoutLabel: "Refund of non-recoverable fees", payoutPctOfSI: 100 },
   },
   {
-    icon: "📄", name: "Offer Rescue", hook: "“My offer got revoked a week before joining — a cushion landed instead.”",
+    icon: "📄", name: "Offer Rescue", hook: "“My offer was withdrawn, and I received income support.”",
     how: "Offer-protection for fresh graduates and job-switchers: if a written job offer is revoked before your join date (not for cause), it pays a monthly bridging income while you re-search.",
     target: "Early Careers", first: "First job-offer-revocation income bridge in India.",
     structure: "Fixed-benefit income bridge · offer-revocation trigger",
@@ -237,9 +237,9 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Monthly bridge benefit", siUnit: "₹/mo", min: 15000, max: 300000, step: 5000, defaultSI: 50000, baseRatePct: 4, expectedLossRatio: 55, tiers: [{ label: "Established employer", mult: 0.8 }, { label: "Startup", mult: 1.2 }, { label: "Early-stage / unfunded", mult: 1.6 }], periods: [{ label: "3-month bridge", factor: 1 }, { label: "6-month bridge", factor: 1.8 }], payoutLabel: "Monthly bridge paid on revocation", payoutPctOfSI: 100 },
   },
   {
-    icon: "🤖", name: "Model-Drift Cover", hook: "“Our AI quietly got worse — the fix was already paid for.”",
+    icon: "🤖", name: "Model-Drift Cover", hook: "“Our AI model declined in accuracy, and the correction was covered.”",
     how: "Performance insurance for AI/ML products: if a deployed model's live accuracy drifts below the agreed SLA (continuously monitored), it funds retraining, rollback and remediation costs.",
-    target: "Deep-tech & SME", first: "World-first parametric cover for AI model-accuracy drift.",
+    target: "Deep-tech & SME", first: "New concept parametric cover for AI model-accuracy drift.",
     structure: "Parametric tech cover · monitored accuracy SLA · remediation benefit",
     steps: [
       "The team connects a read-only monitoring hook that logs live model accuracy / drift metrics.",
@@ -252,7 +252,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Remediation sum insured", siUnit: "₹", min: 100000, max: 10000000, step: 100000, defaultSI: 1000000, baseRatePct: 4, expectedLossRatio: 55, tiers: [{ label: "Stable / low-stakes", mult: 0.8 }, { label: "Production SaaS", mult: 1.1 }, { label: "High-stakes (credit/health)", mult: 1.6 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }], payoutLabel: "Remediation funded per valid drift", payoutPctOfSI: 100 },
   },
   {
-    icon: "🛵", name: "Charge-Gap Cover", hook: "“No charger for miles — the cab home was on them.”",
+    icon: "🛵", name: "Charge-Gap Cover", hook: "“No charger was available, and my onward travel was covered.”",
     how: "Parametric EV cover: if public charging on your route / pin-code is down or unavailable beyond a trigger while your battery is low, it pays a tow or alternate-transport benefit.",
     target: "Mobility & EV", first: "First parametric EV charging-availability cover.",
     structure: "Parametric mobility · charger-uptime index · alternate-transport benefit",
@@ -267,7 +267,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Alternate-transport benefit", siUnit: "₹", min: 1000, max: 50000, step: 1000, defaultSI: 8000, baseRatePct: 6, expectedLossRatio: 60, tiers: [{ label: "Metro (dense chargers)", mult: 0.8 }, { label: "Tier-2 city", mult: 1.1 }, { label: "Highway / sparse", mult: 1.6 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }], payoutLabel: "Benefit per qualifying stranding", payoutPctOfSI: 100 },
   },
   {
-    icon: "🧊", name: "Cold-Chain Keeper", hook: "“The fridge failed overnight — the spoiled stock was covered by breakfast.”",
+    icon: "🧊", name: "Cold-Chain Keeper", hook: "“The cold store failed overnight, and the lost stock was covered.”",
     how: "IoT parametric cover for small pharmacies, clinics and food vendors: if cold-storage temperature breaches the safe band (sensor-verified), it auto-pays for spoiled stock.",
     target: "SME Embedded / Pharma", first: "First IoT-sensor parametric spoilage cover for micro cold-chains.",
     structure: "Parametric IoT cover · temperature-band index · spoilage benefit",
@@ -282,7 +282,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Stock value insured", siUnit: "₹", min: 10000, max: 1000000, step: 10000, defaultSI: 100000, baseRatePct: 7, expectedLossRatio: 62, tiers: [{ label: "Backup-powered", mult: 0.7 }, { label: "Standard", mult: 1.0 }, { label: "Outage-prone area", mult: 1.5 }], periods: [{ label: "Annual", factor: 1 }, { label: "Summer peak", factor: 0.5 }], payoutLabel: "Spoilage paid per valid breach", payoutPctOfSI: 100 },
   },
   {
-    icon: "🤰", name: "NICU Nights", hook: "“Our newborn needed the NICU — one worry was already handled.”",
+    icon: "🤰", name: "NICU Nights", hook: "“Our newborn needed intensive care, and the cost was covered.”",
     how: "Fixed-benefit parametric cover: if a newborn is admitted to the NICU, it pays a daily cash benefit for lost work and care — on the admission record, no bills to itemise.",
     target: "Family & Health", first: "First parametric NICU-admission cash benefit in India.",
     structure: "Fixed-benefit parametric · NICU-admission trigger · per-day cash",
@@ -297,9 +297,9 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Daily NICU benefit", siUnit: "₹/day", min: 1000, max: 25000, step: 1000, defaultSI: 5000, baseRatePct: 5, expectedLossRatio: 58, tiers: [{ label: "Low-risk pregnancy", mult: 0.8 }, { label: "Standard", mult: 1.0 }, { label: "High-risk / multiples", mult: 1.4 }], periods: [{ label: "Full-term cover", factor: 1 }], payoutLabel: "Cash per NICU day", payoutPctOfSI: 100 },
   },
   {
-    icon: "🪪", name: "Gig-Rating Rescue", hook: "“One fake review got me suspended — the income gap didn't.”",
+    icon: "🪪", name: "Gig-Rating Rescue", hook: "“A false review suspended my account, and my income was protected.”",
     how: "Income bridge for gig workers: if a platform wrongly drops your rating or suspends you over a disputed / fraudulent review, it pays a daily benefit while your appeal is heard.",
-    target: "Gig & Platform Workers", first: "World-first income cover for disputed gig-rating suspensions.",
+    target: "Gig & Platform Workers", first: "New concept income cover for disputed gig-rating suspensions.",
     structure: "Fixed-benefit income bridge · suspension / appeal trigger",
     steps: [
       "Worker links their platform profile (read-only) and sets a daily benefit.",
@@ -312,7 +312,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Daily bridge benefit", siUnit: "₹/day", min: 300, max: 5000, step: 100, defaultSI: 1000, baseRatePct: 6, expectedLossRatio: 60, tiers: [{ label: "Multi-platform", mult: 0.8 }, { label: "Single platform", mult: 1.1 }, { label: "New / low-rating", mult: 1.4 }], periods: [{ label: "Annual", factor: 1 }, { label: "6 months", factor: 0.6 }], payoutLabel: "Benefit per suspension day", payoutPctOfSI: 100 },
   },
   {
-    icon: "🌫️", name: "AQI Shield", hook: "“The air turned toxic — the purifier and the clinic were already paid for.”",
+    icon: "🌫️", name: "AQI Shield", hook: "“Air quality became hazardous, and our health costs were covered.”",
     how: "Parametric air-quality cover: if your city's AQI stays in the hazardous band beyond a trigger number of days, it auto-pays toward air purifiers, medication and, at extremes, relocation for respiratory-vulnerable members.",
     target: "Senior & Elder Care / Family", first: "First consumer parametric cover indexed to sustained hazardous air quality.",
     structure: "Parametric health-shield · city AQI index · tiered day trigger",
@@ -327,9 +327,9 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Seasonal benefit", siUnit: "₹", min: 10000, max: 300000, step: 10000, defaultSI: 50000, baseRatePct: 7, expectedLossRatio: 60, tiers: [{ label: "Clean-air city", mult: 0.6 }, { label: "Moderate-AQI city", mult: 1.0 }, { label: "Severe-AQI metro", mult: 1.7 }], periods: [{ label: "Winter season (120d)", factor: 1 }, { label: "Peak smog (60d)", factor: 0.65 }], payoutLabel: "Benefit once the day trigger is crossed", payoutPctOfSI: 100 },
   },
   {
-    icon: "🌱", name: "Fertility Forward", hook: "“The cycle didn't work — but the next one was already funded.”",
+    icon: "🌱", name: "Fertility Forward", hook: "“The first cycle was unsuccessful, and the next was funded.”",
     how: "A fixed-benefit cover for assisted fertility: on a medically confirmed failed IVF/IUI cycle, it pays a set benefit toward the next attempt — removing the all-or-nothing cost cliff.",
-    target: "Women & Femtech Health", first: "World-first per-cycle failure benefit for assisted fertility in India.",
+    target: "Women & Femtech Health", first: "New concept per-cycle failure benefit for assisted fertility in India.",
     structure: "Fixed-benefit health cover · per-cycle failure trigger · lump-sum",
     steps: [
       "Member enrols before treatment and selects the per-cycle benefit, after a waiting period.",
@@ -342,7 +342,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Benefit per failed cycle", siUnit: "₹", min: 50000, max: 500000, step: 25000, defaultSI: 150000, baseRatePct: 12, expectedLossRatio: 65, tiers: [{ label: "Under 32", mult: 0.8 }, { label: "32–37", mult: 1.1 }, { label: "38+", mult: 1.5 }], periods: [{ label: "3-cycle plan", factor: 1 }, { label: "Single cycle", factor: 0.4 }], payoutLabel: "Benefit on each failed cycle", payoutPctOfSI: 100 },
   },
   {
-    icon: "🌾", name: "Harvest Price Guard", hook: "“Prices crashed at harvest — the floor held.”",
+    icon: "🌾", name: "Harvest Price Guard", hook: "“Prices fell at harvest, and my minimum price was protected.”",
     how: "Parametric price cover for farmers: if the mandi price of the insured crop at harvest falls below an agreed floor, it auto-pays the shortfall per quintal — no yield survey.",
     target: "Climate & Parametric Agri", first: "First consumer-grade parametric price-floor cover tied to live mandi indices.",
     structure: "Parametric price-floor · mandi index · per-quintal shortfall",
@@ -357,7 +357,7 @@ const VIRAL: ViralProduct[] = [
     calc: { siLabel: "Cover (floor × quintals)", siUnit: "₹", min: 20000, max: 1000000, step: 20000, defaultSI: 200000, baseRatePct: 10, expectedLossRatio: 65, tiers: [{ label: "Stable-price crop", mult: 0.7 }, { label: "Normal", mult: 1.0 }, { label: "Volatile crop", mult: 1.6 }], periods: [{ label: "One harvest", factor: 1 }, { label: "Two seasons", factor: 1.7 }], payoutLabel: "Shortfall paid if below the floor", payoutPctOfSI: 100 },
   },
   {
-    icon: "🍷", name: "Vault & Vino", hook: "“The cellar failed overnight — the collection was covered to the bottle.”",
+    icon: "🍷", name: "Vault & Vino", hook: "“Storage failed overnight, and the collection was fully covered.”",
     how: "Premium cover for fine wine, art and collectibles with IoT-monitored storage: an auto-logged temperature/humidity breach, theft or transit damage pays against an agreed valuation — concierge-handled.",
     target: "Retail / HNW", first: "First IoT-parametric collectibles cover for Indian HNW collectors.",
     structure: "Agreed-value indemnity · IoT environment trigger · concierge claims",
@@ -376,14 +376,14 @@ const VIRAL: ViralProduct[] = [
 /* How each cover reaches people — distribution channel, embedding partner and the
    viral loop that makes it spread. Keyed by product name. */
 const GTM: Record<string, { reach: string; partner: string; loop: string }> = {
-  "Streak Shield": { reach: "In-app offer inside creator-payout dashboards & MCNs", partner: "Creator platforms, MCNs, payout fintechs", loop: "Protected creators post their “still got paid” moment" },
+  "Streak Shield": { reach: "In-app offer inside creator-payout dashboards & MCNs", partner: "Creator platforms, MCNs, payout fintechs", loop: "Policyholders share their claim payment experience" },
   "Scam-Back 24h": { reach: "Embedded at checkout inside UPI / pay apps", partner: "PSPs, pay-apps & bank partners", loop: "Each fast refund becomes a trust story in family groups" },
-  "Rain-or-Refund": { reach: "One-tap add-on at event & travel booking", partner: "Ticketing, wedding & travel platforms", loop: "“Payout before the guests left” screenshots spread" },
+  "Rain-or-Refund": { reach: "One-tap add-on at event & travel booking", partner: "Ticketing, wedding & travel platforms", loop: "Customers share evidence of same-day claim payment" },
   "Exam Guardian": { reach: "Sold via coaching institutes & edtech at enrolment", partner: "Coaching chains, exam-prep edtech", loop: "Parent WhatsApp groups around exam season" },
   "Heatwave Halt": { reach: "Employer / platform-sponsored worker enrolment", partner: "Gig platforms, unions, CSR programmes", loop: "Weekly auto-credits seen by peers on the same site" },
   "Deepfake Defense": { reach: "Bundled with creator tools & talent agencies", partner: "Creator SaaS, talent agencies, brand networks", loop: "Public “insurance fixed it” takedown wins" },
   "Ghosted Cover": { reach: "Add-on at wedding-vendor & venue booking", partner: "Wedding marketplaces, venues, planners", loop: "Relief stories shared across family networks" },
-  "Pet-Parent Peace": { reach: "Sold via vet clinics, pet apps & QR tags", partner: "Vet chains, pet e-commerce, pet apps", loop: "Reunion stories go viral organically" },
+  "Pet-Parent Peace": { reach: "Sold via vet clinics, pet apps & QR tags", partner: "Vet chains, pet e-commerce, pet apps", loop: "Reunion stories support organic referrals" },
   "Flight-Delay Dost": { reach: "One-tap add-on at flight booking / OTA", partner: "OTAs, airlines, travel cards", loop: "“Payout landed before I did” posts" },
   "Brand-Deal Default": { reach: "Inside creator invoicing & deal-management tools", partner: "Creator fintech, influencer platforms", loop: "“Paid when the brand ghosted” testimonials" },
   "Power-Cut Payout": { reach: "Embedded via DISCOM apps & SME neobanks", partner: "DISCOMs, smart-meter IoT, SME banks", loop: "Shopkeeper word-of-mouth in market clusters" },
@@ -406,7 +406,7 @@ export default function ProductLabClient() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader title="🧪 Product Lab — world-first covers built to go viral" tag={{ label: "Blue ocean", tone: "gold" }} />
+        <CardHeader title="New Product Concepts" tag={{ label: "New market", tone: "gold" }} />
         <CardBody>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {VIRAL.map((p) => (
@@ -418,23 +418,23 @@ export default function ProductLabClient() {
                 <div className="flex items-center gap-2">
                   <span className="text-[18px]">{p.icon}</span>
                   <span className="text-[13px] font-bold text-navy">{p.name}</span>
-                  <span className="ml-auto text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">World-first</span>
+                  <span className="ml-auto text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">New concept</span>
                 </div>
                 <div className="text-[12px] italic text-ink mt-1.5 leading-snug">{p.hook}</div>
                 <p className="text-[11.5px] text-ink-muted mt-1.5 leading-snug">{p.how}</p>
                 <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--border)]">
                   <span className="text-[11px] text-ink-subtle">Target: <span className="font-semibold text-navy">{p.target}</span></span>
-                  <span className="text-[11px] font-bold text-navy group-hover:underline">View details & premium →</span>
+                  <span className="text-[11px] font-bold text-navy group-hover:underline">View details and premium</span>
                 </div>
                 <div className="text-[11px] text-edgreen font-semibold mt-1 leading-snug">★ {p.first}</div>
                 {GTM[p.name] && (
-                  <div className="text-[11px] text-ink-subtle mt-1 leading-snug">📣 Reach: <span className="text-ink-muted">{GTM[p.name].reach}</span></div>
+                  <div className="text-[11px] text-ink-subtle mt-1 leading-snug">Distribution: <span className="text-ink-muted">{GTM[p.name].reach}</span></div>
                 )}
               </button>
             ))}
           </div>
           <p className="text-[11px] text-ink-muted mt-3 leading-snug">
-            Concepts for the pipeline — each would need reinsurer capacity and IRDAI product approval before launch. The viral edge is the <b>trigger</b> (parametric, instant, no claim form) and the <b>story</b> (shareable payouts). As a broker, Edme can co-design these with insurers under a Design / Run / Service model and own the distribution.
+            Concepts under evaluation. Each requires reinsurer capacity and IRDAI product approval before launch. The differentiators are the <b>trigger</b> (parametric, instant, no claim form) and the <b>story</b> (prompt, visible claim payments). As a broker, Edme can co-design these with insurers under a Design / Run / Service model and own the distribution.
           </p>
         </CardBody>
       </Card>
@@ -477,7 +477,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-serif text-[18px] font-bold text-navy">{p.name}</h3>
-              <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">World-first</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">New concept</span>
             </div>
             <div className="text-[12.5px] italic text-ink mt-0.5">{p.hook}</div>
             <div className="text-[11px] text-ink-subtle mt-1">{p.structure} · Target: <span className="font-semibold text-navy">{p.target}</span></div>
@@ -490,7 +490,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
 
           {/* What happens after you launch */}
           <div>
-            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">What happens after you launch it</div>
+            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">How the cover operates after launch</div>
             <ol className="space-y-1.5">
               {p.steps.map((s, i) => (
                 <li key={i} className="flex gap-2.5 text-[12px] text-ink-muted leading-snug">
@@ -504,14 +504,14 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
           {/* How it reaches people — go-to-market */}
           {GTM[p.name] && (
             <div className="rounded-xl border border-gold/25 bg-gold/[0.05] p-3.5">
-              <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">How it reaches people — go-to-market</div>
+              <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">Distribution and go-to-market</div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2">
                 <GtmRow icon="📣" label="Primary channel" value={GTM[p.name].reach} />
-                <GtmRow icon="🤝" label="Embedding partners" value={GTM[p.name].partner} />
-                <GtmRow icon="🔁" label="Viral loop" value={GTM[p.name].loop} />
+                <GtmRow icon="🤝" label="Distribution partners" value={GTM[p.name].partner} />
+                <GtmRow icon="🔁" label="Referral approach" value={GTM[p.name].loop} />
               </div>
               <p className="text-[11px] text-ink-subtle mt-2.5 leading-snug">
-                Edme's edge is distribution: co-design the cover with an insurer under a Design / Run / Service model, then embed it at the exact moment of need through these partners — the parametric payout is the marketing.
+                Edme's edge is distribution: co-design the cover with an insurer under a Design / Run / Service model, then distribute it at the point of need through these partners.
               </p>
             </div>
           )}
@@ -533,7 +533,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
           <div className="rounded-xl border border-navy/20 bg-navy/[0.03] p-4">
             <div className="flex items-center gap-2 mb-3">
               <span className="text-[13px] font-bold text-navy">Premium calculator</span>
-              <span className="text-[11px] text-ink-subtle">underwriter's indicative quote</span>
+              <span className="text-[11px] text-ink-subtle">indicative quote</span>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

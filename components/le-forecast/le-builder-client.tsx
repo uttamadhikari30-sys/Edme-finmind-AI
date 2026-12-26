@@ -78,7 +78,7 @@ export default function LeBuilderClient({
     });
     const data = await res.json();
     setSaving(false);
-    setMsg(res.ok ? `✓ Saved — future LE revenue ${formatCurrencyLakhs(Number(data.le_future_revenue))}` : `⚠ ${data.error}`);
+    setMsg(res.ok ? `✓ Saved. Latest Estimate revenue for future months ${formatCurrencyLakhs(Number(data.le_future_revenue))}` : `${data.error}`);
   }
 
   const numInp = "w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
@@ -87,10 +87,10 @@ export default function LeBuilderClient({
     <div className="space-y-4">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Metric label="Actual-to-date" value={L(totals.actRev)} tone="navy" />
-        <Metric label="Full-Year LE Revenue" value={L(totals.leRev)} tone="green" />
-        <Metric label="LE Net Income" value={L(totals.leNet)} tone={totals.leNet >= 0 ? "navy" : "red"} />
+        <Metric label="Full-Year Latest Estimate Revenue" value={L(totals.leRev)} tone="green" />
+        <Metric label="Latest Estimate Net Income" value={L(totals.leNet)} tone={totals.leNet >= 0 ? "navy" : "red"} />
         <Metric
-          label="LE vs AOP"
+          label="Latest Estimate vs AOP"
           value={aopTarget > 0 ? `${totals.vsAop >= 0 ? "+" : ""}${totals.vsAop.toFixed(1)}%` : "—"}
           tone={totals.vsAop >= 0 ? "green" : "red"}
         />
@@ -99,11 +99,11 @@ export default function LeBuilderClient({
       <Card>
         <CardHeader
           title={`${verticalName} — Latest Estimate (${fiscalYear})`}
-          tag={{ label: "Actuals + LE", tone: "navy" }}
+          tag={{ label: "Actual and Latest Estimate", tone: "navy" }}
           right={
             <button onClick={save} disabled={saving}
               className="px-4 py-1.5 rounded-lg bg-edred text-white text-[12px] font-semibold hover:bg-edred-600 disabled:opacity-60">
-              {saving ? "Saving…" : "Save LE"}
+              {saving ? "Saving…" : "Save estimate"}
             </button>
           }
         />
@@ -114,9 +114,9 @@ export default function LeBuilderClient({
                 <th>Month</th>
                 <th>Type</th>
                 <th className="r">Premium</th>
-                <th className="r">Brok %</th>
+                <th className="r">Brokerage %</th>
                 <th className="r">Pipeline</th>
-                <th className="r">Conv %</th>
+                <th className="r">Conversion %</th>
                 <th className="r">Revenue</th>
                 <th className="r">Expense</th>
                 <th className="r">Net</th>
@@ -146,7 +146,7 @@ export default function LeBuilderClient({
                 return (
                   <tr key={mo.label} className="bg-gold/[0.04]">
                     <td className="font-semibold">{mo.label}</td>
-                    <td><span className="pill pill-gold">LE</span></td>
+                    <td><span className="pill pill-gold">Estimate</span></td>
                     <td className="r"><input type="number" className={numInp} value={e.premium}
                       onChange={(ev) => update(mo.label, { premium: Number(ev.target.value) })} /></td>
                     <td className="r"><input type="number" step="0.5" className="w-14 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
@@ -164,7 +164,7 @@ export default function LeBuilderClient({
             </tbody>
             <tfoot>
               <tr className="font-bold border-t-2 border-[var(--border)]">
-                <td colSpan={6}>Full-Year LE</td>
+                <td colSpan={6}>Full-Year Latest Estimate</td>
                 <td className="r text-edgreen">{L(totals.leRev)}</td>
                 <td className="r">{L(totals.leExp)}</td>
                 <td className={`r ${totals.leNet >= 0 ? "text-navy" : "text-edred"}`}>{L(totals.leNet)}</td>

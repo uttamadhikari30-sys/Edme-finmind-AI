@@ -126,8 +126,8 @@ export default async function PLPage() {
         title="Profit & Loss Statement"
         subtitle={
           scopeBuId
-            ? "Your vertical's P&L — Actual vs AOP, Prior Year, LE & Variance"
-            : "Detailed P&L with Actual vs AOP, Prior Year, LE & Variance"
+            ? "P&L of your vertical: Actual, AOP, Prior Year, Latest Estimate and variance"
+            : "Detailed P&L: Actual, AOP, Prior Year, Latest Estimate and variance"
         }
       />
       <PLStatementClient

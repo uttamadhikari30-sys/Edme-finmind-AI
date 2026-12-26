@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "SUPABASE_SERVICE_ROLE_KEY not configured. Add it in Vercel project env vars (Supabase Dashboard → Settings → API → service_role key).",
+          "User creation is not configured on the server. The service key must be added in the hosting settings.",
       },
       { status: 503 }
     );
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user: caller },
   } = await supabase.auth.getUser();
-  if (!caller) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!caller) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: callerMember } = await supabase
     .from("org_members")
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     .limit(1)
     .maybeSingle();
   if (!callerMember || !["owner", "cfo"].includes(callerMember.role)) {
-    return NextResponse.json({ error: "Only Owner / CFO can create users." }, { status: 403 });
+    return NextResponse.json({ error: "Only the Owner or CFO can create users." }, { status: 403 });
   }
 
   const body = (await req.json()) as {
@@ -70,16 +70,16 @@ export async function POST(req: NextRequest) {
   const buId = body.business_unit_id || null;
 
   if (!email || !email.includes("@")) {
-    return NextResponse.json({ error: "Valid email is required." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
   if (!["owner", "cfo", "ceo", "finance", "bh", "viewer", "dept", "hod"].includes(role)) {
-    return NextResponse.json({ error: "Invalid role." }, { status: 400 });
+    return NextResponse.json({ error: "Select a valid role." }, { status: 400 });
   }
   if (role === "owner" && callerMember.role !== "owner") {
     return NextResponse.json({ error: "Only an Owner can add another Owner." }, { status: 403 });
   }
   if (role === "bh" && !buId) {
-    return NextResponse.json({ error: "Business Head requires a vertical." }, { status: 400 });
+    return NextResponse.json({ error: "Select a vertical for the Business Head." }, { status: 400 });
   }
 
   // Department logins see the Department Costs page and nothing else.
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
   } else {
     const errText = await createRes.text();
     if (!/already (been )?registered|already exists/i.test(errText)) {
-      return NextResponse.json({ error: `Supabase create failed: ${errText.slice(0, 200)}` }, { status: 500 });
+      return NextResponse.json({ error: `The user could not be created: ${errText.slice(0, 200)}` }, { status: 500 });
     }
     // The login exists. If it belongs to nobody any more (they were removed
     // earlier), bring it back; otherwise it is managed in the Members list.
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
       password,
       user_metadata: { full_name: fullName, must_change_password: true, portal: portal ? "department" : null },
     });
-    if (error) return NextResponse.json({ error: `Could not bring this login back: ${error.message}` }, { status: 500 });
+    if (error) return NextResponse.json({ error: `This login could not be restored: ${error.message}` }, { status: 500 });
     newUserId = found;
     existed = true;
   }
@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
     }).catch(() => {});
     return NextResponse.json(
-      { error: `Membership insert failed: ${memErr.message}` },
+      { error: `The user could not be added to the organisation: ${memErr.message}` },
       { status: 500 }
     );
   }
@@ -222,7 +222,7 @@ export async function POST(req: NextRequest) {
     email_provider: emailResult.provider,
     email_error: emailResult.sent ? null : emailResult.reason ?? null,
     note: (emailResult.sent
-      ? "Temp password emailed to the user. They must change it on first login."
-      : "Email delivery is not configured — share the temp password manually. The user must change it on first login.") + verticalNote,
+      ? "The temporary password has been emailed to the user, who must change it at first sign-in."
+      : "Email delivery is not configured. Please share the temporary password securely; the user must change it at first sign-in.") + verticalNote,
   });
 }

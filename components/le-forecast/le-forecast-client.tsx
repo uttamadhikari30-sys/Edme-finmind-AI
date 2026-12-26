@@ -281,7 +281,7 @@ export default function LEForecastClient({
         <Stat big label="Full year revenue, estimate" value={formatCurrencyLakhs(fyRevenueLE, currency)} sub={against(fyRevenueLE, fyAOPRev)} />
         <Stat big label="Full year EBITDA, estimate" value={formatCurrencyLakhs(fyEbitdaLE, currency)} tone="green" sub={against(fyEbitdaLE, fyAOPEbitda)} />
         <Stat big label={`Actual, ${span(ytdPeriods)}`} value={formatCurrencyLakhs(ytdActualRev, currency)} tone="gold" sub={against(ytdActualRev, ytdAOPRev)} />
-        <Stat big label={`Estimate, ${span(futurePeriods)}`} value={formatCurrencyLakhs(futureRevLE, currency)} tone="purple" sub={entered ? `${entered} vertical months entered by Business Heads, the rest is the 3-month average` : "Average of the last 3 months. No Business Head has entered an estimate yet"} />
+        <Stat big label={`Estimate, ${span(futurePeriods)}`} value={formatCurrencyLakhs(futureRevLE, currency)} tone="purple" sub={entered ? `${entered} vertical months entered by Business Heads, the rest is the 3-month average` : "Average of the last 3 months; no Business Head estimate has been entered"} />
       </div>
 
       {/* Legend */}
@@ -291,7 +291,7 @@ export default function LEForecastClient({
           <span className="w-2 h-2 rounded-full bg-navy" /> Actual
         </span>
         <span className="flex items-center gap-1.5 text-[11.5px] text-edgreen font-semibold">
-          <span className="w-2 h-2 rounded-full bg-edgreen" /> LE
+          <span className="w-2 h-2 rounded-full bg-edgreen" /> Latest Estimate
         </span>
         <span className="flex items-center gap-1.5 text-[11.5px] text-edred font-semibold">
           <span className="w-3 h-px bg-edred border-t border-dashed border-edred" /> AOP
@@ -301,8 +301,8 @@ export default function LEForecastClient({
       {/* Monthly breakdown table */}
       <Card>
         <CardHeader
-          title={`📅 Revenue · ${periods[0]?.period_label ?? ""} → ${periods.at(-1)?.period_label ?? ""}`}
-          tag={{ label: "Actuals + LE", tone: "green" }}
+          title={`Revenue · ${periods[0]?.period_label ?? ""} → ${periods.at(-1)?.period_label ?? ""}`}
+          tag={{ label: "Actual and Latest Estimate", tone: "green" }}
         />
         <CardBody className="p-0">
           <div className="overflow-x-auto">
@@ -327,7 +327,7 @@ export default function LEForecastClient({
                       >
                         {short}
                         {isCurrent && <span className="ml-1 text-[11px]">●</span>}
-                        {isFuture && <span className="ml-1 text-[11px] font-normal opacity-70">LE</span>}
+                        {isFuture && <span className="ml-1 text-[11px] font-normal opacity-70">Est.</span>}
                       </th>
                     );
                   })}
@@ -368,7 +368,7 @@ export default function LEForecastClient({
                 {revenueAccounts.length === 0 && (
                   <tr>
                     <td colSpan={periods.length + 2} className="text-center py-8 text-ink-subtle text-sm">
-                      No posted revenue entries yet.
+                      No revenue entries have been posted.
                     </td>
                   </tr>
                 )}
@@ -412,7 +412,7 @@ function Cell({
       className={`r font-mono ${bold ? "font-bold" : ""} ${isLE ? "bg-edgreen/8 text-edgreen" : ""}`}
     >
       {compactLakhs(value, currency)}
-      {isLE && <sup className="ml-0.5 text-[11px] font-normal opacity-70">LE</sup>}
+      {isLE && <sup className="ml-0.5 text-[11px] font-normal opacity-70">Est.</sup>}
     </td>
   );
 }

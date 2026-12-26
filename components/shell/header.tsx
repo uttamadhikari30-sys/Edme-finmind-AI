@@ -45,7 +45,7 @@ export default function Header({ tasks }: { tasks: Task[] }) {
         )}
         <span className="truncate font-bold text-navy">{page?.label ?? "FINMIND AI"}</span>
         {hit && (
-          <button type="button" onClick={() => togglePin(hit.page.href)} aria-pressed={pinned} title={pinned ? "Remove from the top of the menu" : "Keep at the top of the menu"} aria-label={pinned ? `Unpin ${hit.page.label}` : `Pin ${hit.page.label}`} className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-md text-ink-subtle hover:text-gold">
+          <button type="button" onClick={() => togglePin(hit.page.href)} aria-pressed={pinned} title={pinned ? "Remove from pinned pages" : "Add to pinned pages"} aria-label={pinned ? `Unpin ${hit.page.label}` : `Pin ${hit.page.label}`} className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-md text-ink-subtle hover:text-gold">
             <Star className={cn("h-[15px] w-[15px]", pinned && "fill-gold text-gold")} aria-hidden />
           </button>
         )}

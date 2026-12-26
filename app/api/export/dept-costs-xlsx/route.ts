@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return new NextResponse("Not signed in.", { status: 401 });
+  if (!user) return new NextResponse("Your session has ended. Please sign in again.", { status: 401 });
   const actor = await getActor(supabase);
   if (!actor) return new NextResponse("You do not have access to this.", { status: 403 });
   const q = req.nextUrl.searchParams, sheet = q.get("sheet"), years = deptYears();
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   try { logo = readFileSync(join(process.cwd(), "public", "edme-logo.png")); } catch { /* no logo */ }
   const wb = buildDeptCostWorkbook({
     title: `${dept ? deptLabel(dept) : "Department"} Costs · ${fy} ${sheet === "actual" ? "Actual" : "AOP"}`,
-    note: fill ? "Fill in the cost, change any name, or use the empty lines for new vendors. Then use Upload Excel." : sheet === "actual" ? "Cost for each month in rupees." : "Full-year cost in rupees.",
+    note: fill ? "Enter the cost for each vendor. Names can be amended and new vendors added in the blank lines. Then select Upload Excel." : sheet === "actual" ? "Cost for each month in rupees." : "Full-year cost in rupees.",
     columns: sheet === "actual" ? months.map((m) => monthLabel(fy, m)) : [sheet === "next" ? `${fy} AOP (₹)` : "Cost (₹)"],
     reference: sheet === "next" ? `${years.current} AOP (₹)` : undefined, fill, rows, verticals, logo, perDepartment: !dept,
   });

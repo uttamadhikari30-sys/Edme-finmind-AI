@@ -8,11 +8,11 @@ import { createClient } from "@/lib/supabase/client";
 
 const ROLES = [
   { id: "owner",   label: "Owner",         desc: "Full control of the workspace" },
-  { id: "cfo",     label: "CFO",           desc: "Admin: full data + user management" },
-  { id: "ceo",     label: "CEO",           desc: "Read-only across all data + board reports" },
+  { id: "cfo",     label: "CFO",           desc: "Full data access and user management" },
+  { id: "ceo",     label: "CEO",           desc: "View access to all data and Board reports" },
   { id: "finance", label: "Finance",       desc: "Post entries, reconcile, generate reports" },
-  { id: "bh",      label: "Business Head", desc: "Vertical-scoped view + AOP submission" },
-  { id: "viewer",  label: "Viewer",        desc: "Read-only across the workspace" },
+  { id: "bh",      label: "Business Head", desc: "Access to own vertical and AOP submission" },
+  { id: "viewer",  label: "Viewer",        desc: "View access across the workspace" },
 ];
 
 const ROLE_TONE: Record<string, "navy" | "green" | "red" | "gold"> = {
@@ -132,7 +132,7 @@ export default function UsersClient({
       .select("user_id");
     setBusy(false);
     if (error || !data?.length) {
-      setErr(error?.message ?? "Nothing was changed.");
+      setErr(error?.message ?? "No changes were made.");
       return;
     }
     setEditing(null);
@@ -293,7 +293,7 @@ export default function UsersClient({
   const owners = members.filter((m) => m.role === "owner").length;
 
   async function changeRole(member: Member, newRole: string) {
-    if (member.role === "owner" && newRole !== "owner" && owners < 2) return setErr("This is the only Owner. Make someone else an Owner first.");
+    if (member.role === "owner" && newRole !== "owner" && owners < 2) return setErr("This is the only Owner. Please assign another Owner first.");
     setBusy(true);
     setErr(null);
     const { data, error } = await supabase
@@ -303,12 +303,12 @@ export default function UsersClient({
       .eq("user_id", member.user_id)
       .select("user_id");
     setBusy(false);
-    if (error || !data?.length) setErr(error?.message ?? "Nothing was changed. Only the Owner or CFO can change roles.");
+    if (error || !data?.length) setErr(error?.message ?? "No changes were made. Only the Owner or CFO can change roles.");
     router.refresh();
   }
 
   async function removeMember(member: Member) {
-    if (member.role === "owner" && owners < 2) return setErr("This is the only Owner. Make someone else an Owner first.");
+    if (member.role === "owner" && owners < 2) return setErr("This is the only Owner. Please assign another Owner first.");
     if (!confirm(`Remove ${member.email} from the workspace?`)) return;
     setBusy(true);
     setErr(null);
@@ -319,7 +319,7 @@ export default function UsersClient({
       .eq("user_id", member.user_id)
       .select("user_id");
     setBusy(false);
-    if (error || !data?.length) setErr(error?.message ?? "Nobody was removed. You cannot remove yourself.");
+    if (error || !data?.length) setErr(error?.message ?? "No user was removed. You cannot remove your own account.");
     router.refresh();
   }
 
@@ -343,14 +343,14 @@ export default function UsersClient({
       {isAdmin && (
         <Card>
           <CardHeader
-            title="Add a teammate"
+            title="Add a user"
             tag={{ label: "Admin", tone: "purple" }}
             right={
               <button
                 onClick={() => setShowInvite((v) => !v)}
                 className="px-3 py-1.5 rounded-lg bg-navy text-white text-xs font-semibold hover:bg-navy-800"
               >
-                {showInvite ? "Hide form" : "+ New user"}
+                {showInvite ? "Hide form" : "New user"}
               </button>
             }
           />
@@ -363,7 +363,7 @@ export default function UsersClient({
                     mode === "direct" ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
                   }`}
                 >
-                  🔐 Create user directly + send temp password
+                  Create user with a temporary password
                 </button>
                 <button
                   onClick={() => {
@@ -374,7 +374,7 @@ export default function UsersClient({
                     mode === "invite-link" ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
                   }`}
                 >
-                  ✉️ Send invite link (user signs up)
+                  Send invitation link
                 </button>
               </div>
             </CardBody>
@@ -392,7 +392,7 @@ export default function UsersClient({
                       required
                       value={inv.email}
                       onChange={(e) => setInv({ ...inv, email: e.target.value })}
-                      placeholder="teammate@edmeinsurance.com"
+                      placeholder="name@edmeinsurance.com"
                       className={inpCls}
                     />
                   </Field>
@@ -420,8 +420,8 @@ export default function UsersClient({
                       {roles.map((r) => (
                         <option key={r.id} value={r.id}>{r.label} — {r.desc}</option>
                       ))}
-                      {mode === "direct" && <option value="dept">Department — enters its own costs only</option>}
-                      {mode === "direct" && <option value="hod">Department Head — approves department costs only</option>}
+                      {mode === "direct" && <option value="dept">Department: enters its own costs only</option>}
+                      {mode === "direct" && <option value="hod">Department Head: approves department costs only</option>}
                     </select>
                   </Field>
                 </div>
@@ -458,7 +458,7 @@ export default function UsersClient({
                 {inv.role === "bh" && (
                   <div className="rounded-xl border-2 border-navy/30 bg-navy-50/40 px-4 py-3.5">
                     <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-navy mb-1.5">
-                      🏢 Assign Vertical · <span className="text-edred">required for BH</span>
+                      Assign vertical · <span className="text-edred">required for a Business Head</span>
                     </div>
                     <select
                       value={inv.business_unit_id}
@@ -498,8 +498,8 @@ export default function UsersClient({
                         ? "Creating…"
                         : "Sending…"
                       : mode === "direct"
-                      ? "🔐 Create user & generate password"
-                      : "✉ Send invite link"}
+                      ? "Create user and generate password"
+                      : "Send invitation"}
                   </button>
                 </div>
               </form>
@@ -507,22 +507,19 @@ export default function UsersClient({
               {directSuccess && (
                 <div className="mt-4 rounded-xl bg-edgreen-50 border border-edgreen/30 px-4 py-4">
                   <div className="flex items-center gap-2 mb-3">
-                    <span className="text-xl">{directSuccess.email_sent ? "📬" : "✅"}</span>
                     <div className="text-[13px] font-bold text-edgreen">
                       {directSuccess.email_sent
-                        ? `User created — temp password emailed to ${directSuccess.email}`
-                        : `User created — share these credentials with ${directSuccess.email}`}
+                        ? `User created. A temporary password has been emailed to ${directSuccess.email}`
+                        : `User created. Please share these credentials with ${directSuccess.email}`}
                     </div>
                   </div>
                   {directSuccess.email_sent ? (
                     <div className="text-[11.5px] text-ink-muted mb-3 leading-relaxed">
-                      The user will be <b>forced to change the password</b> on first login.
-                      The temp password is also shown below as a backup in case the email is not received.
+                      The user will be <b>required to change the password</b> at first sign-in. The temporary password is also shown below in case the email is not received.
                     </div>
                   ) : directSuccess.email_error ? (
                     <div className="text-[11px] text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2 mb-3 leading-relaxed">
-                      <b>Email not sent automatically.</b> {directSuccess.email_error} — share the
-                      temp password manually below.
+                      <b>Email not sent automatically.</b> {directSuccess.email_error} Please share the temporary password below.
                     </div>
                   ) : null}
                   <div className="space-y-2.5 bg-card border border-edgreen/30 rounded-lg p-3 font-mono text-[12px]">
@@ -537,7 +534,7 @@ export default function UsersClient({
                       </button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] uppercase tracking-wider text-ink-subtle w-24">Temp Password</span>
+                      <span className="text-[11px] uppercase tracking-wider text-ink-subtle w-24">Temporary password</span>
                       <code className="flex-1 font-bold text-edred select-all">{directSuccess.temp_password}</code>
                       <button
                         onClick={() => navigator.clipboard?.writeText(directSuccess.temp_password)}
@@ -562,17 +559,16 @@ export default function UsersClient({
                     </div>
                   </div>
                   <div className="mt-3 text-[11px] text-ink-muted leading-relaxed">
-                    ⚠ This temp password is shown <b>once</b>. Share it via WhatsApp, Teams or
-                    email. The user will be <b>forced to change it</b> on first login.
+                    This temporary password is shown <b>once</b>. Please share it securely. The user will be <b>required to change it</b> at first sign-in.
                   </div>
                   <button
                     onClick={() => {
-                      const msg = `Welcome to FINMIND AI!\n\nLogin URL: ${window.location.origin}/login\nEmail: ${directSuccess.email}\nTemporary password: ${directSuccess.temp_password}\n\nYou'll be asked to set your own password on first login.`;
+                      const msg = `Welcome to FINMIND AI!\n\nLogin URL: ${window.location.origin}/login\nEmail: ${directSuccess.email}\nTemporary password: ${directSuccess.temp_password}\n\nYou will be asked to set your own password at first sign-in.`;
                       navigator.clipboard?.writeText(msg);
                     }}
                     className="mt-3 px-3 py-1.5 rounded-lg bg-edgreen text-white text-[11.5px] font-semibold hover:brightness-110"
                   >
-                    📋 Copy ready-to-send message
+                    Copy message
                   </button>
                 </div>
               )}
@@ -580,17 +576,15 @@ export default function UsersClient({
               {success && (
                 <div className="mt-4 rounded-xl bg-edgreen-50 border border-edgreen/30 px-4 py-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">{success.emailSent ? "📬" : "🔗"}</span>
                     <div className="text-[13px] font-bold text-edgreen">
                       {success.emailSent
-                        ? `One-time login email sent to ${success.email}`
-                        : `Invite created — share this link manually with ${success.email}`}
+                        ? `Sign-in email sent to ${success.email}`
+                        : `Invitation created. Please share this link with ${success.email}`}
                     </div>
                   </div>
                   {success.emailSent && (
                     <div className="text-[11.5px] text-ink-muted mb-3">
-                      They&apos;ll receive an email with a one-click link. Clicking it signs them in
-                      and adds them to your workspace with the selected role.
+                      They will receive an email with a sign-in link that adds them to the workspace with the selected role.
                     </div>
                   )}
                   <div className="text-[11px] uppercase tracking-wider font-bold text-edgreen mb-1.5">
@@ -617,7 +611,7 @@ export default function UsersClient({
       {/* Pending invites */}
       {isAdmin && invites.length > 0 && (
         <Card>
-          <CardHeader title="Pending invites" tag={{ label: `${invites.length}`, tone: "gold" }} />
+          <CardHeader title="Pending invitations" tag={{ label: `${invites.length}`, tone: "gold" }} />
           <CardBody className="p-0">
             <table className="fm-table">
               <thead>
@@ -855,7 +849,7 @@ export default function UsersClient({
                 </div>
                 {resetResult && (
                   <div className="mt-2 text-[11.5px] text-edgreen font-semibold">
-                    ✓ Password set to <code className="font-mono bg-card px-1.5 py-0.5 rounded border border-edgreen/30">{resetResult}</code> — share it with the user.
+                    ✓ Password set to <code className="font-mono bg-card px-1.5 py-0.5 rounded border border-edgreen/30">{resetResult}</code>. Please share it with the user securely.
                   </div>
                 )}
                 <div className="mt-2 text-[11px] text-ink-muted leading-relaxed">

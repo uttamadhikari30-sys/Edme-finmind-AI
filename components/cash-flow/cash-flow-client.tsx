@@ -96,8 +96,7 @@ export default function CashFlowClient({
       </Card>
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        EBITDA comes from the ledger. Working capital, tax, capex, loan and dividend are typical shares of EBITDA, not your own figures. For a cash flow
-        built from your opening balances, use <a href="/aop-cfs" className="text-navy font-semibold hover:underline">AOP Cash Flow</a>.
+        EBITDA comes from the ledger. Working capital, tax, capex, loan and dividend are industry-typical shares of EBITDA, not company figures. For a cash flow based on your opening balances, refer to <a href="/aop-cfs" className="text-navy font-semibold hover:underline">AOP Cash Flow</a>.
       </div>
     </div>
   );

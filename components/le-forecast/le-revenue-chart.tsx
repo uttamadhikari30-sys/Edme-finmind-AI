@@ -46,7 +46,7 @@ export default function LERevenueChart({ data, periodLabel }: { data: Row[]; per
                 <ReferenceLine x={data[currentIdx - 1]?.month} stroke="var(--text-3)" strokeDasharray="4 4" />
               )}
               <Bar dataKey="actual" name="Actual" fill="var(--ink-text)" radius={[4, 4, 0, 0]} barSize={28} />
-              <Bar dataKey="le" name="LE" fill="var(--green)" radius={[4, 4, 0, 0]} barSize={28} fillOpacity={0.55} />
+              <Bar dataKey="le" name="Latest Estimate" fill="var(--green)" radius={[4, 4, 0, 0]} barSize={28} fillOpacity={0.55} />
               <Line dataKey="aop" name="AOP" stroke="var(--red)" strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3, fill: "var(--red)" }} />
             </ComposedChart>
           </ResponsiveContainer>

@@ -13,7 +13,7 @@ function confidenceFor(leRev: number, aop: number): { label: string; tone: "gree
   if (aop === 0) return { label: "—", tone: "gold" };
   const pct = Math.abs((leRev - aop) / aop) * 100;
   if (pct <= 10) return { label: "High", tone: "green" };
-  if (pct <= 20) return { label: "Med", tone: "gold" };
+  if (pct <= 20) return { label: "Medium", tone: "gold" };
   return { label: "Low", tone: "red" };
 }
 
@@ -23,7 +23,7 @@ export default function VerticalLEConfidence({ rows }: { rows: Row[] }) {
     <div className="bg-card rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)]">
         <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">
-          👥 Vertical LE Confidence
+          Estimate Confidence by Vertical
         </h3>
       </div>
       <div className="p-0 overflow-x-auto">
@@ -31,7 +31,7 @@ export default function VerticalLEConfidence({ rows }: { rows: Row[] }) {
           <thead>
             <tr>
               <th>Business Head</th>
-              <th className="r" style={{ color: "var(--green)" }}>LE Rev</th>
+              <th className="r" style={{ color: "var(--green)" }}>Estimated Revenue</th>
               <th className="r">AOP</th>
               <th className="r">Gap</th>
               <th>Confidence</th>

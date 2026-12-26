@@ -47,9 +47,9 @@ export default async function ReconciliationFSPage() {
 
   const diff = perf.ledger.debits - perf.ledger.credits;
   const checks = [
-    { label: "Ledger balances", detail: <>Debits {L(perf.ledger.debits)}, credits {L(perf.ledger.credits)}</>, ok: Math.abs(diff) < 1, bad: <>Out by {L(diff)}</> },
-    { label: "All revenue has a vertical", detail: "So the vertical P&Ls add up to the company", ok: Math.abs(perf.unallocated.revenue) < 1, bad: <>{L(perf.unallocated.revenue)} has none</> },
-    { label: "All cost has a vertical", detail: "Shared cost stays here until it is allocated", ok: Math.abs(perf.unallocated.expense) < 1, bad: <>{L(perf.unallocated.expense)} is not allocated</> },
+    { label: "Ledger balances", detail: <>Debits {L(perf.ledger.debits)}, credits {L(perf.ledger.credits)}</>, ok: Math.abs(diff) < 1, bad: <>Difference of {L(diff)}</> },
+    { label: "All revenue has a vertical", detail: "The vertical P&Ls reconcile to the company P&L", ok: Math.abs(perf.unallocated.revenue) < 1, bad: <>{L(perf.unallocated.revenue)} has none</> },
+    { label: "All cost has a vertical", detail: "Common cost remains here until it is allocated", ok: Math.abs(perf.unallocated.expense) < 1, bad: <>{L(perf.unallocated.expense)} is not allocated</> },
   ];
   const passed = checks.filter((c) => c.ok).length;
 

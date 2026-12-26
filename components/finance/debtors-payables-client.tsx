@@ -76,7 +76,7 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
   }, [items]);
 
   async function save(row: DP) {
-    if (!row.party.trim()) { setMsg("⚠ Party name required"); return; }
+    if (!row.party.trim()) { setMsg("Enter the party name"); return; }
     setBusy(true); setMsg(null);
     const res = await fetch("/api/finance/save-dp", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -84,7 +84,7 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
     });
     const data = await res.json();
     setBusy(false);
-    if (!res.ok) { setMsg(`⚠ ${data.error}`); return; }
+    if (!res.ok) { setMsg(`${data.error}`); return; }
     setForm(null);
     setMsg("✓ Saved");
     router.refresh();
@@ -95,7 +95,7 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
     setBusy(true);
     const res = await fetch("/api/finance/save-dp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "delete", item: { id } }) });
     setBusy(false);
-    if (!res.ok) { setMsg(`⚠ ${(await res.json().catch(() => ({}))).error ?? "Not deleted"}`); return; }
+    if (!res.ok) { setMsg(`${(await res.json().catch(() => ({}))).error ?? "The entry was not deleted"}`); return; }
     setItems((xs) => xs.filter((x) => x.id !== id));
   }
 
@@ -141,10 +141,10 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
         if (res.ok) saved++;
         else failed.push(`${item.party}: ${(await res.json().catch(() => ({}))).error ?? "not saved"}`);
       }
-      setMsg(`${failed.length ? "⚠" : "✓"} Imported ${saved} of ${rows.length}${failed.length ? `. Not imported: ${failed.slice(0, 5).join("; ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}` : ""}`);
+      setMsg(`${failed.length ? "" : "✓ "}Imported ${saved} of ${rows.length}${failed.length ? `. Not imported: ${failed.slice(0, 5).join("; ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}` : ""}`);
       router.refresh();
     } catch (e: any) {
-      setMsg(`⚠ ${e?.message ?? "Could not read file"}`);
+      setMsg(`${e?.message ?? "The file could not be read"}`);
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -169,9 +169,9 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
           right={
             <div className="flex items-center gap-2">
               <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }} />
-              <button onClick={downloadTemplate} className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-ink-muted text-[12px] font-semibold hover:bg-bg-alt">⬇ Template</button>
-              <button onClick={() => fileRef.current?.click()} disabled={busy} className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5 disabled:opacity-60">⬆ Upload</button>
-              <button onClick={exportReport} className="px-4 py-1.5 rounded-lg bg-edgreen text-white text-[12px] font-semibold hover:opacity-90">⬇ Export Report (CSV)</button>
+              <button onClick={downloadTemplate} className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-ink-muted text-[12px] font-semibold hover:bg-bg-alt">Template</button>
+              <button onClick={() => fileRef.current?.click()} disabled={busy} className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5 disabled:opacity-60">Upload</button>
+              <button onClick={exportReport} className="px-4 py-1.5 rounded-lg bg-edgreen text-white text-[12px] font-semibold hover:opacity-90">Export report</button>
             </div>
           }
         />
@@ -227,7 +227,7 @@ function DPTable({ title, rows, out, onEdit, onDelete, onAdd, tone }: {
   return (
     <Card>
       <CardHeader title={title} tag={{ label: `${rows.length} open`, tone: tone === "green" ? "green" : "gold" }}
-        right={<button onClick={onAdd} className="px-3 py-1.5 rounded-lg bg-navy text-white text-[12px] font-semibold hover:opacity-90">+ Add</button>} />
+        right={<button onClick={onAdd} className="px-3 py-1.5 rounded-lg bg-navy text-white text-[12px] font-semibold hover:opacity-90">Add</button>} />
       <CardBody className="p-0">
         <table className="fm-table">
           <thead>
@@ -253,7 +253,7 @@ function DPTable({ title, rows, out, onEdit, onDelete, onAdd, tone }: {
                 </tr>
               );
             })}
-            {rows.length === 0 && <tr><td colSpan={8} className="text-center text-ink-subtle py-5">None yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={8} className="text-center text-ink-subtle py-5">No entries recorded.</td></tr>}
           </tbody>
         </table>
       </CardBody>

@@ -45,9 +45,9 @@ export function headsForCat(cat: CostCat): CostHead[] {
 export type CostRow = { name: string; isTotal?: boolean; direct: number; mid: number; support: number; total: number };
 
 export const COST_CATS: { key: CostCat; label: string; icon: string; note: string }[] = [
-  { key: "payroll", label: "Payroll Cost", icon: "👥", note: "Fixed, variable, JB, LTIP & car — fully loaded people cost." },
+  { key: "payroll", label: "Payroll Cost", icon: "👥", note: "Fixed, variable, JB, LTIP & car  — total people cost." },
   { key: "travel", label: "Travel Cost", icon: "✈️", note: "Front-, mid-office and common travelling cost." },
-  { key: "admin", label: "Admin Cost", icon: "🏢", note: "Non-payroll, non-travel overheads (rent, tech, services)." },
+  { key: "admin", label: "Administrative Cost", icon: "🏢", note: "Non-payroll, non-travel overheads (rent, tech, services)." },
 ];
 
 const ALL = Array.from({ length: 12 }, (_, i) => i);

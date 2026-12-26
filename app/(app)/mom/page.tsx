@@ -149,8 +149,8 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
         title="Month-on-Month P&L"
         subtitle={
           locked
-            ? "Your vertical · Monthly Revenue & Expense Trends"
-            : "Track all 12 months · Revenue & Expense Trends"
+            ? "Monthly revenue and expense trends for your vertical"
+            : "Monthly revenue and expense trends for the full year"
         }
       />
       <MoMTrackerClient

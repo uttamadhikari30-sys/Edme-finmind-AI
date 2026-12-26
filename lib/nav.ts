@@ -27,7 +27,7 @@ export const NAV_SECTIONS: NavSection[] = [
         pages: [
           { href: "/market-opportunity", label: "Opportunity", kw: "market opportunity tam segments markets" },
           { href: "/market-opportunity/playbook", label: "Go-to-Market Playbook", kw: "dealer specialty target cost to hit distribution" },
-          { href: "/market-opportunity/product-lab", label: "Product Lab", kw: "viral world first products" },
+          { href: "/market-opportunity/product-lab", label: "Product Innovation", kw: "viral world first products" },
         ],
       },
       one("insurance-market", "Insurance Market", "/insurance-market", "news irdai regulator global"),
@@ -46,7 +46,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { href: "/cash-flow", label: "Cash Flow", kw: "cash movement" },
         ],
       },
-      one("le-forecast", "LE & Forecast", "/le-forecast", "latest estimate"),
+      one("le-forecast", "Latest Estimate & Forecast", "/le-forecast", "latest estimate"),
       {
         id: "reconciliation",
         label: "Reconciliation",
@@ -60,8 +60,8 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "mis-deck",
         label: "Reports",
         pages: [
-          { href: "/mis-deck", label: "MIS Deck", kw: "ppt presentation slides" },
-          { href: "/board-reports", label: "Monthly Report", kw: "board pack pdf excel download" },
+          { href: "/mis-deck", label: "MIS Presentation", kw: "ppt presentation slides" },
+          { href: "/board-reports", label: "Monthly Reports", kw: "board pack pdf excel download" },
         ],
       },
     ],
@@ -72,9 +72,9 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       {
         id: "aop-build",
-        label: "Build",
+        label: "Preparation",
         pages: [
-          { href: "/aop-builder", label: "Builder & Budget", kw: "aop annual operating plan" },
+          { href: "/aop-builder", label: "AOP Builder", kw: "aop annual operating plan" },
           { href: "/aop-costs", label: "Cost Planner", kw: "aop cost finance" },
           { href: "/allocation-rules", label: "Allocation Rules", kw: "cost allocation" },
         ],
@@ -93,7 +93,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "aop-fin",
         label: "Financials",
         pages: [
-          { href: "/management-pl-mom", label: "Management P&L (MOM)", kw: "aop monthly" },
+          { href: "/management-pl-mom", label: "Management P&L (Monthly)", kw: "aop monthly" },
           { href: "/aop-management-pl", label: "Management P&L (Yearly)", kw: "aop cm1 cm2" },
           { href: "/aop-pl", label: "P&L (Statutory)", kw: "aop profit loss" },
           { href: "/aop-bs", label: "Balance Sheet", kw: "aop" },
@@ -102,11 +102,11 @@ export const NAV_SECTIONS: NavSection[] = [
       },
       {
         id: "aop-present",
-        label: "Present",
+        label: "Presentation",
         pages: [
-          { href: "/aop-playbook", label: "Playbook", kw: "aop scenario simulator what-if drivers" },
-          { href: "/aop-presentation", label: "Presentation", kw: "aop slides" },
-          { href: "/aop-board-pack", label: "Board Deck", kw: "aop ppt" },
+          { href: "/aop-playbook", label: "Scenario Analysis", kw: "aop scenario simulator what-if drivers" },
+          { href: "/aop-presentation", label: "Scenario Presentation", kw: "aop slides" },
+          { href: "/aop-board-pack", label: "Board Presentation", kw: "aop ppt" },
         ],
       },
     ],
@@ -139,7 +139,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "targets",
         label: "Targets & Variable Pay",
         pages: [
-          { href: "/market-to-target", label: "Market to Target", kw: "attainment gap" },
+          { href: "/market-to-target", label: "Performance to Target", kw: "attainment gap" },
           { href: "/vpb", label: "Variable Pay (VPB)", kw: "incentive bonus payout" },
         ],
       },
@@ -149,7 +149,7 @@ export const NAV_SECTIONS: NavSection[] = [
         pages: [
           { href: "/renewal-radar", label: "Renewal Radar", kw: "expiry retention" },
           { href: "/clients", label: "Clients", kw: "customers book status" },
-          { href: "/client-movement", label: "New & Lost Clients", kw: "movement added lapsed" },
+          { href: "/client-movement", label: "Client Acquisition & Attrition", kw: "movement added lapsed" },
         ],
       },
     ],
@@ -164,8 +164,8 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "expense-listing",
         label: "Expense Listing",
         pages: [
-          { href: "/admin-expenses", label: "Admin Expenses", kw: "overheads" },
-          { href: "/salary-costs", label: "Salary Cost", kw: "payroll headcount" },
+          { href: "/admin-expenses", label: "Administrative Expenses", kw: "overheads" },
+          { href: "/salary-costs", label: "Payroll Cost", kw: "payroll headcount" },
         ],
       },
       {
@@ -184,7 +184,7 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     id: "admin",
-    label: "Admin",
+    label: "Administration",
     items: [
       one("users", "Users & Roles", "/users", "members team permissions department login"),
       {

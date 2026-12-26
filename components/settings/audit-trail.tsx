@@ -91,7 +91,7 @@ export default function AuditTrail({ rows }: { rows: AuditRow[] }) {
       <CardHeader
         title="Audit Trail"
         tag={{ label: `${rows.length} events`, tone: "navy" }}
-        right={<span className="text-[11px] text-ink-subtle">Append-only · admin-visible</span>}
+        right={<span className="text-[11px] text-ink-subtle">Permanent record, visible to administrators</span>}
       />
       <CardBody>
         {/* Controls */}
@@ -111,7 +111,7 @@ export default function AuditTrail({ rows }: { rows: AuditRow[] }) {
         </div>
 
         {shown.length === 0 ? (
-          <div className="text-[12.5px] text-ink-muted py-8 text-center">No audit events{q || group !== "all" ? " match your filter" : " yet"}.</div>
+          <div className="text-[12.5px] text-ink-muted py-8 text-center">No activity recorded{q || group !== "all" ? " match your filter" : " yet"}.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[12px] border-collapse">

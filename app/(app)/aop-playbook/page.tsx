@@ -98,8 +98,8 @@ export default async function AopPlaybookPage() {
   return (
     <>
       <PageHeader
-        title="AOP Playbook"
-        subtitle={`${PLAN_FY} · live what-if for the AOP meeting — change one driver, see company profit move (Finance / CFO)`}
+        title="Scenario Analysis"
+        subtitle={`${PLAN_FY} · Scenario analysis for the AOP review: the effect of each driver on company profit (Finance and CFO)`}
       />
       <AopPlaybookClient rows={rows} planFy={PLAN_FY} basisFy={BASIS_FY} />
 

@@ -19,9 +19,9 @@ export default async function DepartmentCostsPage() {
       <PageHeader
         title={actor.kind === "hod" ? "Department Cost Approvals" : actor.department ? `${deptLabel(actor.department)} Department Costs` : "Department Costs"}
         subtitle={
-          actor.kind === "dept" ? `Enter each vendor and cost, choose who it is for, then submit to the ${headOf(actor.department!) ?? "CFO"}`
-          : actor.kind === "hod" ? `Check the cost from ${actor.departments.map(deptLabel).join(", ")}, then approve it or send it back`
-          : "Non-payroll costs. The current year comes from Excel. Next year's AOP comes from each department"
+          actor.kind === "dept" ? `Record each vendor and cost, assign it to a vertical or common cost, and submit to the ${headOf(actor.department!) ?? "CFO"}`
+          : actor.kind === "hod" ? `Review the cost submitted by ${actor.departments.map(deptLabel).join(", ")}, then approve it or return it for revision`
+          : "Non-payroll costs by department. Current-year figures are imported from Excel; next year's AOP is submitted by each department"
         }
       />
       <DeptCostsClient actor={{ kind: actor.kind, department: actor.department, departments: actor.departments }} {...data} />

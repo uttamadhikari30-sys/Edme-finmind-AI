@@ -29,7 +29,7 @@ export default async function IndustryPerformancePage() {
 
   return (
     <>
-      <PageHeader title="Industry Performance" subtitle="Revenue (brokerage), GWP, yield & growth by client industry — from the policy book, last 12 months" />
+      <PageHeader title="Industry Performance" subtitle="Revenue (brokerage), GWP, yield & growth by client industry from policies placed in the last 12 months" />
       <DimensionPerfClient rows={rows} totals={tot} dimLabel="industries" dimHeader="INDUSTRY" />
     </>
   );

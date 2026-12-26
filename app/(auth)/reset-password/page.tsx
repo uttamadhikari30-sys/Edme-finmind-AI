@@ -40,7 +40,7 @@ export default function ResetPasswordPage() {
           className="mx-auto"
         />
         <h1 className="mt-4 font-serif text-[24px] font-bold text-navy">Set a new password</h1>
-        <p className="text-[13px] text-ink-muted mt-1">Choose something strong — at least 8 characters.</p>
+        <p className="text-[13px] text-ink-muted mt-1">Use a strong password of at least 8 characters.</p>
       </div>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
@@ -58,7 +58,7 @@ export default function ResetPasswordPage() {
           disabled={loading}
           className="w-full rounded-lg bg-navy text-white font-semibold text-sm py-3 hover:bg-navy-800 transition disabled:opacity-60"
         >
-          {loading ? "Saving…" : "Update password →"}
+          {loading ? "Saving…" : "Update password"}
         </button>
       </form>
     </div>

@@ -44,7 +44,7 @@ export default async function SalesMapPage() {
     <>
       <PageHeader
         title="Sales Map — India"
-        subtitle="Revenue (brokerage) by state · click a state to drill into its branches, industries & sales heads"
+        subtitle="Revenue (brokerage) by state · Select a state to view its branches, industries and sales heads"
       />
       <SalesMapClient byState={byState} drill={drill} total={tot.revenue} totals={tot} />
     </>

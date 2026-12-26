@@ -66,13 +66,12 @@ export default async function AdminExpensesPage() {
   return (
     <>
       <PageHeader
-        title="Admin & Overhead Expenses"
-        subtitle="Listing of mid/back-office cost accounts after ledger upload — apply allocation rules to distribute across verticals"
+        title="Administrative Expenses"
+        subtitle="Mid office and support cost accounts from the ledger, distributed across verticals through the Allocation Rules"
       />
       <CostListingClient
-        title="Admin & Overhead"
+        title="Administrative Expenses"
         subtitle="Office rent, marketing, travel, professional fees, other overheads"
-        emoji="🏢"
         orgId={orgId}
         role={membership.role}
         filterCategories={["admin_overhead", "other"]}

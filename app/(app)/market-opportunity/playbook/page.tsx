@@ -11,7 +11,7 @@ export default async function DistributionPlaybookPage() {
     <>
       <PageHeader
         title="Go-to-Market Playbook"
-        subtitle="Which markets to hit, what each costs to get in, and the P&L across the Edme Platform — opportunities, why these markets, target market, business model & financials"
+        subtitle="Priority markets, the cost of entry for each, and the P&L across the Edme Platform"
       />
       <AiDistributorsClient />
       <div className="mt-4">
@@ -23,7 +23,7 @@ export default async function DistributionPlaybookPage() {
             org: "Edme Platform — Edme Insurance Brokers Limited (EIBL), Edme Services Private Limited (ESPL), Edme Global Capital IFSC Private Limited (EGCL)",
             focus: "entering 20 new insurance markets (creator economy, gig, EV & solar, SME-embedded, cyber, parametric agri & white-space lines) via three go-to-market motions mapped to the three entities — embedded (EIBL), aggregator-led (ESPL) and reinsurer-backed programmes (EGCL)",
             regulatory: "IRDAI commission-cap proposals push cost-efficient, tech-led distribution",
-            note: "One capture scenario (Conservative 4% / Moderate 7% / Aggressive 10%) drives every view; figures illustrative, not a forecast.",
+            note: "One capture scenario (Conservative 4% / Moderate 7% / Ambitious 10%) drives every view; figures illustrative, not a forecast.",
           }}
         />
       </div>

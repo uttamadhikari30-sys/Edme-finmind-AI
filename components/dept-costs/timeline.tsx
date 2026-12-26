@@ -46,8 +46,8 @@ export default function Timeline({ actor, fy, sheets, deadline, today, emailOn }
     try {
       const r = await fetch("/api/dept-costs/timeline", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fy, ...v }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j.ok) { setEdit(false); router.refresh(); } else setErr(j.error || "The dates were not saved. Try again.");
-    } catch { setErr("The dates were not saved. Check your connection and try again."); }
+      if (r.ok && j.ok) { setEdit(false); router.refresh(); } else setErr(j.error || "The dates were not saved. Please try again.");
+    } catch { setErr("The dates were not saved. Please check your connection and try again."); }
     setBusy(false);
   }
   const btn = "rounded-lg px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-50";
@@ -56,9 +56,9 @@ export default function Timeline({ actor, fy, sheets, deadline, today, emailOn }
     <Card><CardBody className="py-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-serif text-[16px] font-bold text-navy">Timeline · {fy} AOP</h3>
-        {late > 0 && <span className="pill pill-red">{late} late</span>}
+        {late > 0 && <span className="pill pill-red">{late} overdue</span>}
         <div className="flex-1" />
-        {manage && !edit && <button onClick={() => { setF({ submit_by: deadline?.submit_by ?? "", head_by: deadline?.head_by ?? "", cfo_by: deadline?.cfo_by ?? "" }); setErr(null); setEdit(true); }} className={cn(btn, deadline ? "border border-[var(--border)] bg-card text-ink-muted hover:text-navy" : "bg-navy text-white")}>{deadline ? "Change dates" : "Set dates"}</button>}
+        {manage && !edit && <button onClick={() => { setF({ submit_by: deadline?.submit_by ?? "", head_by: deadline?.head_by ?? "", cfo_by: deadline?.cfo_by ?? "" }); setErr(null); setEdit(true); }} className={cn(btn, deadline ? "border border-[var(--border)] bg-card text-ink-muted hover:text-navy" : "bg-navy text-white")}>{deadline ? "Edit dates" : "Set dates"}</button>}
       </div>
 
       {(deadline || edit) && (
@@ -90,8 +90,8 @@ export default function Timeline({ actor, fy, sheets, deadline, today, emailOn }
 
       {manage && (
         <p className="mt-3 text-[12px] leading-relaxed text-ink-subtle">
-          {deadline || edit ? "Reminders go to whoever holds the cost 3 days before, 1 day before, on the date, and while it is late. A late department is escalated to its head after 1 day, to Finance and the CFO after 3, and to the CEO and Owner after 5." : "No dates set for this year, so nobody is reminded."}
-          {!emailOn && <b className="block text-gold">Reminder emails are not switched on yet. Until then, dates and late costs show on screen only.</b>}
+          {deadline || edit ? "Reminders are sent to the responsible person 3 days before, 1 day before, on the due date, and while the cost is overdue. An overdue department is escalated to its head after 1 day, to Finance and the CFO after 3, and to the CEO and Owner after 5." : "No dates have been set for this year, so reminders are inactive."}
+          {!emailOn && <b className="block text-gold">Reminder emails are not active. Dates and overdue costs are shown on screen only.</b>}
         </p>
       )}
     </CardBody></Card>
@@ -123,8 +123,8 @@ export function MonthTimeline({ actor, sheets, days, items, today, emailOn }: { 
     try {
       const r = await fetch("/api/dept-costs/timeline", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j.ok) { setEdit(false); router.refresh(); } else setErr(j.error || "The days were not saved. Try again.");
-    } catch { setErr("The days were not saved. Check your connection and try again."); }
+      if (r.ok && j.ok) { setEdit(false); router.refresh(); } else setErr(j.error || "The dates were not saved. Please try again.");
+    } catch { setErr("The dates were not saved. Please check your connection and try again."); }
     setBusy(false);
   }
   const btn = "rounded-lg px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-50";
@@ -132,9 +132,9 @@ export function MonthTimeline({ actor, sheets, days, items, today, emailOn }: { 
     <Card><CardBody className="py-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-serif text-[16px] font-bold text-navy">Timeline · every month</h3>
-        {late > 0 && <span className="pill pill-red">{late} late</span>}
+        {late > 0 && <span className="pill pill-red">{late} overdue</span>}
         <div className="flex-1" />
-        {manage && !edit && <button onClick={() => { if (days) setF({ submit_day: days.submit_day, head_day: days.head_day, cfo_day: days.cfo_day }); setErr(null); setEdit(true); }} className={cn(btn, days ? "border border-[var(--border)] bg-card text-ink-muted hover:text-navy" : "bg-navy text-white")}>{days ? "Change days" : "Set days"}</button>}
+        {manage && !edit && <button onClick={() => { if (days) setF({ submit_day: days.submit_day, head_day: days.head_day, cfo_day: days.cfo_day }); setErr(null); setEdit(true); }} className={cn(btn, days ? "border border-[var(--border)] bg-card text-ink-muted hover:text-navy" : "bg-navy text-white")}>{days ? "Edit days" : "Set days"}</button>}
       </div>
       {(days || edit) && (
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -144,7 +144,7 @@ export function MonthTimeline({ actor, sheets, days, items, today, emailOn }: { 
               {edit
                 ? <select aria-label={`${s.label} by`} value={f[s.key]} onChange={(e) => setF({ ...f, [s.key]: Number(e.target.value) })} className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-2 text-[13px] text-ink outline-none focus:border-navy">{Array.from({ length: 28 }, (_, n) => <option key={n} value={n + 1}>{nth(n + 1)} of the next month</option>)}</select>
                 : <div className="mt-1 text-[15px] font-bold text-navy">{nth(days![s.key])} of the next month</div>}
-              {!edit && <div className="mt-0.5 text-[12px] text-ink-subtle">{s.done} of {s.of} done so far</div>}
+              {!edit && <div className="mt-0.5 text-[12px] text-ink-subtle">{s.done} of {s.of} completed to date</div>}
             </div>
           ))}
         </div>
@@ -159,8 +159,8 @@ export function MonthTimeline({ actor, sheets, days, items, today, emailOn }: { 
       {err && <p role="alert" className="mt-2 text-[12.5px] font-medium text-edred">{err}</p>}
       {manage && (
         <p className="mt-3 text-[12px] leading-relaxed text-ink-subtle">
-          {days || edit ? "Reminders and escalation work as for the AOP, with one line per department for all its open months. Months that ended before you first set the days are counted from that date." : "No days set, so nobody is reminded about actual cost."}
-          {!emailOn && <b className="block text-gold">Reminder emails are not switched on yet. Until then, dates and late costs show on screen only.</b>}
+          {days || edit ? "Reminders and escalation work as for the AOP, with one line per department for all its open months. Months that ended before you first set the days are counted from that date." : "No dates have been set, so reminders for actual cost are inactive."}
+          {!emailOn && <b className="block text-gold">Reminder emails are not active. Dates and overdue costs are shown on screen only.</b>}
         </p>
       )}
     </CardBody></Card>

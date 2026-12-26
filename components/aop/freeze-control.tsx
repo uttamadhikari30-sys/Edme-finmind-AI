@@ -15,7 +15,7 @@ export default function FreezeControl({
   const [msg, setMsg] = useState<string | null>(null);
 
   async function act(action: "freeze" | "approve" | "reopen") {
-    if (action === "reopen" && !confirm(`Reopen the ${fiscalYear} AOP for editing? Business Heads and Finance will be able to change numbers again.`)) return;
+    if (action === "reopen" && !confirm(`Reopen the ${fiscalYear} AOP for editing? Business Heads and Finance will be able to amend the figures.`)) return;
     setBusy(true);
     setMsg(null);
     const res = await fetch("/api/aop/freeze", {
@@ -29,7 +29,7 @@ export default function FreezeControl({
       setMsg(null);
       router.refresh();
     } else {
-      setMsg(`⚠ ${data.error}`);
+      setMsg(`${data.error}`);
     }
   }
 
@@ -38,7 +38,7 @@ export default function FreezeControl({
       ? { label: "● Board Approved", cls: "bg-edgreen/10 text-edgreen border-edgreen/30" }
       : status === "frozen"
       ? { label: "● Frozen", cls: "bg-gold/10 text-gold border-gold/30" }
-      : { label: "● Draft — open for entry", cls: "bg-navy/10 text-navy border-navy/30" };
+      : { label: "● Draft, open for entry", cls: "bg-navy/10 text-navy border-navy/30" };
 
   return (
     <div className="flex items-center gap-3 flex-wrap">

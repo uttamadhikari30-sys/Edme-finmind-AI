@@ -34,16 +34,16 @@ export default async function AuditPage() {
 
   return (
     <>
-      <PageHeader title="Audit Trail" subtitle="Who changed what across the Edme Platform — every posting, approval and edit." />
+      <PageHeader title="Audit Trail" subtitle="A complete record of every posting, approval and change across the Edme Platform." />
 
       {isAdmin ? (
         <AuditTrail rows={auditRows} />
       ) : (
         <Card>
-          <CardHeader title="Audit Trail" tag={{ label: "Admins only", tone: "navy" }} />
+          <CardHeader title="Audit Trail" tag={{ label: "Restricted to administrators", tone: "navy" }} />
           <CardBody>
             <p className="text-sm text-ink-muted">
-              The audit trail records who changed what across the workspace. It is visible to Owner, CFO and CEO roles.
+              The audit trail records every change made in the workspace. It is available to the Owner, CFO and CEO.
             </p>
           </CardBody>
         </Card>

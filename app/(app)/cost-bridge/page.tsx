@@ -53,7 +53,7 @@ export default async function CostBridgePage() {
       />
 
       <p className="text-[11px] text-ink-muted mt-2">
-        Green movement = spend below plan (favourable); red = overspend. Largest swing: {biggest ? <>{biggest.label} (<Money v={biggest.actual - biggest.aop} plus />)</> : "—"}.
+        Green indicates cost below AOP (favourable); red indicates cost above AOP. Largest movement: {biggest ? <>{biggest.label} (<Money v={biggest.actual - biggest.aop} plus />)</> : "—"}.
       </p>
 
       <div className="mt-4">

@@ -49,7 +49,7 @@ export default async function JournalEntriesPage({ searchParams }: { searchParam
             href="/journal-entries/new"
             className="px-4 py-2 rounded-lg bg-navy text-white text-sm font-semibold hover:bg-navy-800 transition shadow-soft"
           >
-            + New Entry
+            New entry
           </Link>
         }
       />
@@ -59,9 +59,8 @@ export default async function JournalEntriesPage({ searchParams }: { searchParam
         <CardBody className="p-0">
           {rows.length === 0 ? (
             <EmptyState
-              icon="📝"
-              title="No journal entries yet"
-              body="Create your first entry to start tracking financial activity."
+              title="No journal entries recorded"
+              body="Create an entry to begin recording financial activity."
               cta={{ label: "New Entry", href: "/journal-entries/new" }}
             />
           ) : (

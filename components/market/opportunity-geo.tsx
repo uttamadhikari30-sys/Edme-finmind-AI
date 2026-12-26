@@ -39,7 +39,7 @@ export default function OpportunityGeo({
         { label: "Opportunity", value: cr(o.revenue), tone: "text-white" },
         { label: "Pool", value: cr0(o.pool) },
         { label: "Untapped", value: cr0(o.untapped) },
-        { label: "Op profit", value: cr(o.profit), tone: "text-edgreen" },
+        { label: "Operating profit", value: cr(o.profit), tone: "text-edgreen" },
         { label: "Share", value: `${totRev > 0 ? ((o.revenue / totRev) * 100).toFixed(1) : "0"}%` },
       ],
     };
@@ -47,7 +47,7 @@ export default function OpportunityGeo({
 
   const KPIS = [
     { label: "Addressable pool", value: cr0(totPool), tone: "text-navy", sub: "premium across target markets" },
-    { label: "Untapped / white-space", value: cr0(totUnt), tone: "text-edpurple", sub: "not yet targeted by insurers" },
+    { label: "Untapped market", value: cr0(totUnt), tone: "text-edpurple", sub: "not yet targeted by insurers" },
     { label: `Captured brokerage · ${sharePct}`, value: cr(totRev), tone: "text-edgreen", sub: `${scenarioLabel} capture` },
     { label: "Operating profit", value: cr(totProfit), tone: "text-gold", sub: `${totRev > 0 ? ((totProfit / totRev) * 100).toFixed(0) : 0}% blended margin` },
   ];
@@ -85,11 +85,11 @@ export default function OpportunityGeo({
               <>
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   <Mini label="Opportunity" value={cr(selO.revenue)} tone="text-edpurple" />
-                  <Mini label="Op profit" value={cr(selO.profit)} tone="text-edgreen" />
+                  <Mini label="Operating profit" value={cr(selO.profit)} tone="text-edgreen" />
                   <Mini label="Pool" value={cr0(selO.pool)} tone="text-navy" />
                   <Mini label="Untapped" value={cr0(selO.untapped)} tone="text-gold" />
                 </div>
-                <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold mt-3 mb-1">Top target markets here</div>
+                <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold mt-3 mb-1">Priority markets in this state</div>
                 {selO.topMarkets.map((m) => (
                   <div key={m.name} className="py-1 border-b border-[var(--border)] last:border-0">
                     <div className="flex items-center justify-between gap-2 text-[12px]">
@@ -120,7 +120,7 @@ export default function OpportunityGeo({
                   <th className="r">OPPORTUNITY</th>
                   <th className="r">POOL</th>
                   <th className="r">UNTAPPED</th>
-                  <th className="r">OP PROFIT</th>
+                  <th className="r">OPERATING PROFIT</th>
                   <th className="r">MARGIN</th>
                   <th className="r">% SHARE</th>
                 </tr>

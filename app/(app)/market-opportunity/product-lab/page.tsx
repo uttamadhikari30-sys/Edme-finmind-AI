@@ -10,8 +10,8 @@ export default async function ProductLabPage() {
   return (
     <>
       <PageHeader
-        title="Product Lab"
-        subtitle="World-first covers built to go viral — each with how it works, how it reaches people, an underwriter's view and a live premium calculator"
+        title="Product Innovation"
+        subtitle="New product concepts with cover design, distribution approach, underwriting view and an indicative premium calculator"
       />
       <ProductLabClient />
       <div className="mt-4">
@@ -21,7 +21,7 @@ export default async function ProductLabPage() {
           title="FINMIND Product Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
-            focus: "blue-ocean, India-relevant insurance products built to go viral — parametric income protection, UPI scam cover, weather/heat parametric, exam-day, deepfake, event cancellation, pet reunion; viral edge = instant parametric trigger + shareable story",
+            focus: "new, India-relevant insurance product concepts: parametric income protection, UPI scam cover, weather/heat parametric, exam-day, deepfake, event cancellation, pet reunion; differentiators = instant parametric trigger and prompt claim payment",
             regulatory: "each concept needs reinsurer capacity and IRDAI product approval before launch",
             note: "Illustrative pipeline concepts; premiums are indicative only.",
           }}

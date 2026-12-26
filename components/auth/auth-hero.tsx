@@ -4,10 +4,10 @@
 // MONTHLY MIS loop with the ANNUAL AOP as its yearly anchor. Each step is
 // tagged with its cadence. Pure SVG + CSS, no dependencies.
 const STEPS = [
-  { t: "MIS", tag: "Monthly", d: "Monthly MIS closure — ledger, payroll & debtors, reconciled." },
-  { t: "Forecast", tag: "Monthly", d: "Latest Estimate refreshes the full-year outlook." },
-  { t: "Insight", tag: "Monthly", d: "Live P&L, variance, MoM & cash flow — AI on every module." },
-  { t: "Annual AOP", tag: "Yearly", d: "Build & freeze the AOP." },
+  { t: "MIS", tag: "Monthly", d: "Monthly MIS close: ledger, payroll and debtors reconciled." },
+  { t: "Forecast", tag: "Monthly", d: "Latest Estimate updates the full-year outlook." },
+  { t: "Insight", tag: "Monthly", d: "P&L, variance, trend and cash flow with AI analysis." },
+  { t: "Annual AOP", tag: "Yearly", d: "Prepare, approve and freeze the AOP." },
 ];
 
 export default function AuthHero() {
@@ -23,7 +23,7 @@ export default function AuthHero() {
       `}</style>
 
       <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-card/[0.05] px-3 py-1 mb-3.5 text-[11px] font-bold tracking-[1.5px] uppercase text-white/70 backdrop-blur-sm">
-        The FINMIND Rhythm · Monthly MIS · Annual AOP
+        Monthly MIS · Annual Operating Plan
       </div>
 
       <div className="relative pl-7">

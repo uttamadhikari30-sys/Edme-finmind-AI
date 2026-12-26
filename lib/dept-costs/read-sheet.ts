@@ -18,7 +18,7 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; f
     const h = Array.from({ length: Math.min(60, s.columnCount) }, (_, i) => { const v = plain(s.getCell(r, i + 1).value); return (v instanceof Date ? monthLabel(`FY ${v.getUTCFullYear() - (v.getUTCMonth() < 3 ? 1 : 0)}-00`, ((v.getUTCMonth() + 9) % 12) + 1) : text(v)).toLowerCase(); });
     if (h.some((x) => /^vendor( name)?$/.test(x))) { ws = s; at = r; heads = h; }
   }
-  if (!ws) return { error: "No row with the heading Vendor Name was found. Download Excel gives you a file to fill in." };
+  if (!ws) return { error: "No row with the heading Vendor Name was found. Use Download Excel for the template." };
   // Our own file names its sheet in the title; stop a file meant for another year or tab.
   for (let r = 1; r < at; r++) for (let c = 1; c <= 3; c++) {
     const m = /costs · (fy \d{4}-\d{2}) (aop|actual)$/i.exec(text(ws.getCell(r, c).value));
@@ -46,7 +46,7 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; f
     }
     const d = cell(dep);
     if (d && (DEPT[d.toLowerCase()] ?? "") !== department) {
-      if (!DEPT[d.toLowerCase()]) return { error: `Row ${n}: "${d}" is not a department in the app.` };
+      if (!DEPT[d.toLowerCase()]) return { error: `Row ${n}: "${d}" is not a department in the system.` };
       ignored++; continue;
     }
     const amounts: (number | null)[] = [];
@@ -57,7 +57,7 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; f
       amounts.push(a === null ? null : paise(a));
     }
     const to = chargeOf(cell(charge), verticals);
-    if (!to) return { error: `Row ${n}: "${cell(charge)}" is not a vertical or a common cost the app knows.` };
+    if (!to) return { error: `Row ${n}: "${cell(charge)}" is not a vertical or a common cost in the system.` };
     rows.push({ vendor_name: v.slice(0, 200), expense_head: h.slice(0, 200), ...to, remarks: (nature && nature !== head ? cell(nature).slice(0, 500) : "") || null, source_key: cell(ref) || null, amounts });
   }
   if (rows.length > 2000) return { error: "A sheet can hold up to 2,000 lines." };

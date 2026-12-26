@@ -17,7 +17,7 @@ const Body = z.object({
 export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
   const { data: m } = await supabase.from("org_members").select("org_id, role").eq("user_id", user.id).limit(1).maybeSingle();
   if (!["owner", "cfo"].includes((m as any)?.role)) return NextResponse.json({ error: "Only the Owner or CFO can change the reporting structure." }, { status: 403 });
   const parsed = Body.safeParse(await req.json().catch(() => null));

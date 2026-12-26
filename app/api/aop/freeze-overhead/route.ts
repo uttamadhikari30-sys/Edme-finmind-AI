@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members")
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
 

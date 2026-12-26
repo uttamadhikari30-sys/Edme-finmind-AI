@@ -20,11 +20,11 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Workspace and account preferences." />
+      <PageHeader title="Settings" subtitle="Organisation and account settings." />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card>
-          <CardHeader title="Organization" />
+          <CardHeader title="Organisation" />
           <CardBody>
             <Row label="Name" value={org?.name} />
             <Row label="Currency" value={org?.currency} />

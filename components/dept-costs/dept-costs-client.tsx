@@ -17,8 +17,8 @@ export const statusOf = (s: Status, d: DeptId, loaded?: boolean): { label: strin
   draft: { label: "Not submitted", pill: "pill-navy" },
   submitted: { label: `With ${headOf(d)} for approval`, pill: "pill-gold" },
   hod_approved: { label: "With CFO for approval", pill: "pill-gold" },
-  returned: { label: "Sent back", pill: "pill-red" },
-  approved: { label: loaded ? "Loaded from Excel" : "Approved and frozen", pill: "pill-green" },
+  returned: { label: "Returned for revision", pill: "pill-red" },
+  approved: { label: loaded ? "Imported from Excel" : "Approved and frozen", pill: "pill-green" },
 }[s]);
 
 export default function DeptCostsClient({ actor, years, lines, sheets, verticals, dates }: {
@@ -40,7 +40,7 @@ export default function DeptCostsClient({ actor, years, lines, sheets, verticals
   }, [tab, dept]);
 
   const leave = (go: () => void) => {
-    if (dirty && !confirm("You have changes that are not saved. Leave without saving?")) return;
+    if (dirty && !confirm("You have unsaved changes. Do you want to leave without saving?")) return;
     setDirty(false); go();
   };
   const year = years.actual.find((y) => y.fy === actualFy) ?? years.actual[0];
@@ -50,7 +50,7 @@ export default function DeptCostsClient({ actor, years, lines, sheets, verticals
   const linesOf = (d: DeptId | null) => lines.filter((l) => inTab(l.fiscal_year, tab) && (!d || l.department === d));
   const aopOf = (d: DeptId | null, y: string) => lines.filter((l) => l.fiscal_year === y && (!d || l.department === d));
   const cur = useCurrency();
-  const tabTotal = (d: DeptId | null) => { const v = totals(linesOf(d)).total; return v > 0 ? formatCurrencyLakhs(v, cur) : "No cost yet"; };
+  const tabTotal = (d: DeptId | null) => { const v = totals(linesOf(d)).total; return v > 0 ? formatCurrencyLakhs(v, cur) : "No cost recorded"; };
   const sheetsOf = (d: DeptId) => sheets.filter((s) => s.department === d && inTab(s.fiscal_year, tab));
   // Actual is compared with its own year's AOP, and next year's AOP with this year's.
   const compare = tab === "aop" ? null : { fy: tab === "actual" ? year.fy : years.current, label: `${tab === "actual" ? year.fy : years.current} AOP` };
@@ -91,7 +91,7 @@ export default function DeptCostsClient({ actor, years, lines, sheets, verticals
               {years.actual.map((y) => <option key={y.fy}>{y.fy}</option>)}
             </select>
           )}
-          {canLoad && !loading && <button onClick={() => setLoading(true)} className="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink-muted hover:text-navy">Load from Excel</button>}
+          {canLoad && !loading && <button onClick={() => setLoading(true)} className="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink-muted hover:text-navy">Import from Excel</button>}
           <a href={`/api/export/dept-costs-xlsx?sheet=${tab}&fy=${encodeURIComponent(fy)}${dept ? `&dept=${dept}` : ""}`} download className="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink-muted hover:text-navy">Download Excel</a>
         </div>
       </div>
@@ -176,9 +176,9 @@ function Overview({ due, actor, depts, mine, title, year, linesOf, sheetsOf, com
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[
-          { label: `Total cost · ${title}`, value: C(all.total), sub: pending > 0 ? `Not counting costs in ${pending} department${pending === 1 ? "" : "s"} that the head has not approved` : compare ? (prev > 0 ? `${compare.label}: ${C(prev)}${year ? ` for the full year, ${((all.total / prev) * 100).toFixed(1)}% spent` : ""}` : `${compare.label} has no costs yet`) : "Full year" },
-          { label: "Common cost", value: C(all.common), sub: "Shared through the Allocation Rules" },
-          { label: "Specific verticals", value: C(all.vertical), sub: "Charged straight to the vertical" },
+          { label: `Total cost · ${title}`, value: C(all.total), sub: pending > 0 ? `Excludes costs in ${pending} department${pending === 1 ? "" : "s"}  pending approval by the head` : compare ? (prev > 0 ? `${compare.label}: ${C(prev)}${year ? ` for the full year, ${((all.total / prev) * 100).toFixed(1)}% spent` : ""}` : `${compare.label} has no costs recorded`) : "Full year" },
+          { label: "Common cost", value: C(all.common), sub: "Distributed through the Allocation Rules" },
+          { label: "Direct to verticals", value: C(all.vertical), sub: "Charged directly to the vertical" },
         ].map((k) => (
           <Card key={k.label}><CardBody className="py-4">
             <div className="text-[12px] font-semibold text-ink-subtle">{k.label}</div>
@@ -192,7 +192,7 @@ function Overview({ due, actor, depts, mine, title, year, linesOf, sheetsOf, com
         <table className="fm-table">
           <thead><tr>
             <th>Department</th><th>{year ? "Months" : "Status"}</th>{compare && <th className="r">{compare.label}</th>}
-            <th className="r">{title}</th><th className="r">Common</th><th className="r">Specific verticals</th><th />
+            <th className="r">{title}</th><th className="r">Common</th><th className="r">Direct to verticals</th><th />
           </tr></thead>
           <tbody>
             {depts.map((d) => {
@@ -203,7 +203,7 @@ function Overview({ due, actor, depts, mine, title, year, linesOf, sheetsOf, com
                   <td className="text-[13px] font-semibold text-ink"><span className="mr-2">{d.icon}</span>{d.label}</td>
                   <td>{status(d.id)}{due(d.id)}</td>
                   {compare && <td className="r text-ink-subtle">{C(totals(compare.of(d.id)).total)}</td>}
-                  {hide ? <td colSpan={3} className="r text-[12px] text-ink-subtle">Shown once the {headOf(d.id) ?? "department"} {headOf(d.id) ? "approves" : "submits"}</td> : <><td className="r font-bold text-navy">{C(t.total)}</td><td className="r">{C(t.common)}</td><td className="r">{C(t.vertical)}</td></>}
+                  {hide ? <td colSpan={3} className="r text-[12px] text-ink-subtle">Displayed once the {headOf(d.id) ?? "department"} {headOf(d.id) ? "approves" : "submits"}</td> : <><td className="r font-bold text-navy">{C(t.total)}</td><td className="r">{C(t.common)}</td><td className="r">{C(t.vertical)}</td></>}
                   <td className="text-right"><button onClick={() => open(d.id)} className={cn("px-3 py-1.5 rounded-lg text-[12px] font-semibold", act ? "bg-navy text-white" : "text-navy hover:underline")}>{act ? "Review" : "Open"}</button></td>
                 </tr>
               );
@@ -214,11 +214,11 @@ function Overview({ due, actor, depts, mine, title, year, linesOf, sheetsOf, com
 
       {actor.kind !== "hod" && <Card><CardBody className="p-0 overflow-x-auto">
         <div className="px-5 py-3.5">
-          <h3 className="font-serif text-[16px] font-bold text-navy">Where the cost goes</h3>
-          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Fills in once a department&apos;s head approves. The P&amp;L uses a cost once the CFO approves it, or as soon as it is loaded from Excel.</p>
+          <h3 className="font-serif text-[16px] font-bold text-navy">Cost allocation summary</h3>
+          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Updated when a department&apos;s head approves. Cost is included in the P&amp;L on CFO approval, or on import from Excel.</p>
         </div>
         <table className="fm-table">
-          <thead><tr><th>Charged to</th><th className="r">Waiting for CFO</th><th className="r">In the P&amp;L</th></tr></thead>
+          <thead><tr><th>Charged to</th><th className="r">Pending with the CFO</th><th className="r">Included in P&amp;L</th></tr></thead>
           <tbody>
             {flow.rows.map((r) => <tr key={r.name}><td className="text-[13px] text-ink">{r.name}</td><td className="r text-gold">{C(r.waiting)}</td><td className="r font-bold text-navy">{C(r.approved)}</td></tr>)}
             <tr><td className="text-[13px] font-semibold text-ink">Common Cost, through Allocation Rules</td><td className="r text-gold">{C(flow.common.waiting)}</td><td className="r font-bold text-navy">{C(flow.common.approved)}</td></tr>
@@ -233,9 +233,9 @@ function Overview({ due, actor, depts, mine, title, year, linesOf, sheetsOf, com
 function Months({ year, department, sheets }: { year: Years["actual"][number]; department: DeptId; sheets: Sheet[] }) {
   const list = Array.from({ length: year.over }, (_, i) => ({ m: i + 1, s: sheets.find((x) => x.fiscal_year === sheetKey(year.fy, i + 1))?.status ?? ("draft" as Status) }));
   const n = (s: Status) => list.filter((x) => x.s === s).length;
-  const words = [[n("approved"), "final"], [n("hod_approved"), "with CFO"], [n("submitted"), `with ${headOf(department)}`], [n("returned"), "sent back"], [n("draft"), "not submitted"]].filter(([c]) => c).map(([c, w]) => `${c} ${w}`).join(", ");
+  const words = [[n("approved"), "approved"], [n("hod_approved"), "with the CFO"], [n("submitted"), `with ${headOf(department)}`], [n("returned"), "returned"], [n("draft"), "not submitted"]].filter(([c]) => c).map(([c, w]) => `${c} ${w}`).join(", ");
   const tone: Record<Status, string> = { approved: "bg-edgreen/20 text-edgreen", hod_approved: "bg-gold/20 text-gold", submitted: "bg-gold/20 text-gold", returned: "bg-edred/20 text-edred", draft: "border border-[var(--border)] text-ink-subtle" };
-  if (!list.length) return <span className="text-[12px] text-ink-subtle">No month has ended yet</span>;
+  if (!list.length) return <span className="text-[12px] text-ink-subtle">No month has closed</span>;
   return (
     <>
       <div className="flex gap-1" aria-hidden>{list.map(({ m, s }) => <span key={m} title={`${monthLabel(year.fy, m)}: ${statusOf(s, department).label}`} className={cn("grid h-5 w-8 place-items-center rounded text-[11px] font-semibold", tone[s])}>{monthName(m)}</span>)}</div>

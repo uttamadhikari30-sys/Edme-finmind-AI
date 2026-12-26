@@ -53,7 +53,6 @@ const CATEGORY_TONE: Record<string, "navy" | "green" | "red" | "gold" | "purple"
 export default function CostListingClient({
   title,
   subtitle,
-  emoji,
   orgId,
   role,
   filterCategories,
@@ -65,7 +64,6 @@ export default function CostListingClient({
 }: {
   title: string;
   subtitle: string;
-  emoji: string;
   orgId: string;
   role: string;
   filterCategories: string[];
@@ -153,7 +151,7 @@ export default function CostListingClient({
 
       <Card>
         <CardHeader
-          title={`${emoji} ${title} — by account`}
+          title={`${title} by account`}
           tag={{ label: `${filteredAccounts.length} accounts`, tone: "navy" }}
         />
         <CardBody className="p-0">
@@ -173,11 +171,11 @@ export default function CostListingClient({
                 {filteredAccounts.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-8 text-ink-subtle text-sm">
-                      No accounts classified in this bucket yet. Use the Category dropdown on any expense account in{" "}
+                      No accounts are classified in this category. Assign a category to an expense account in{" "}
                       <a href="/chart-of-accounts" className="text-navy font-semibold hover:underline">
                         Chart of Accounts
                       </a>{" "}
-                      to tag it.
+                      .
                     </td>
                   </tr>
                 ) : (
@@ -215,9 +213,9 @@ export default function CostListingClient({
                             </span>
                           ) : (
                             <span className="text-ink-subtle">
-                              No rule —{" "}
+                              No rule.{" "}
                               <a href="/allocation-rules" className="text-navy font-semibold hover:underline">
-                                create
+                                Create
                               </a>
                             </span>
                           )}
@@ -284,7 +282,7 @@ export default function CostListingClient({
       )}
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        {subtitle}. Allocations use the live <a href="/allocation-rules" className="text-navy font-semibold hover:underline">MIS Allocation Rules</a> — change the rule book to re-distribute these costs across verticals.
+        {subtitle}. Allocations use the live <a href="/allocation-rules" className="text-navy font-semibold hover:underline">MIS Allocation Rules</a>. Amend the rules to change the distribution across verticals.
       </div>
     </div>
   );

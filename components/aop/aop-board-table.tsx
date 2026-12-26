@@ -34,7 +34,7 @@ export default function AopBoardTable({
       <CardHeader
         title="AOP by Vertical"
         tag={{ label: `${rows.length} verticals`, tone: "navy" }}
-        right={<span className="text-[11px] text-ink-subtle">click a vertical for customer, cost &amp; P&amp;L detail</span>}
+        right={<span className="text-[11px] text-ink-subtle">select a vertical for customer, cost &amp; P&amp;L detail</span>}
       />
       <CardBody className="p-0">
         <table className="fm-table">
@@ -42,7 +42,7 @@ export default function AopBoardTable({
             <tr>
               <th>Vertical</th>
               <th className="r">Committed Brokerage</th>
-              <th className="r">BH Cost</th>
+              <th className="r">Own Cost</th>
               <th className="r">Overhead</th>
               <th className="r">AOP Profit</th>
               <th className="r">Margin</th>
@@ -69,7 +69,7 @@ export default function AopBoardTable({
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={7} className="text-center text-ink-subtle py-6">No AOP data yet.</td></tr>
+              <tr><td colSpan={7} className="text-center text-ink-subtle py-6">No AOP data is available.</td></tr>
             )}
           </tbody>
           {rows.length > 0 && (
@@ -90,7 +90,7 @@ export default function AopBoardTable({
 
       <AopVerticalDetail
         title={openRow?.name ?? ""}
-        subtitle={`AOP Board · ${fyFor(1)}`}
+        subtitle={`Board Review · ${fyFor(1)}`}
         detail={openId ? details[openId] ?? EMPTY : null}
         onClose={() => setOpenId(null)}
       />

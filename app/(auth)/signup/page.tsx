@@ -41,7 +41,7 @@ export default function SignupPage() {
       router.push("/onboarding");
       router.refresh();
     } else {
-      setInfo("Check your email to confirm your account, then sign in.");
+      setInfo("Please confirm your account from the email sent to you, then sign in.");
       setLoading(false);
     }
   }
@@ -55,7 +55,7 @@ export default function SignupPage() {
       </div>
 
       <h1 className="font-serif text-2xl font-bold text-navy">Create your account</h1>
-      <p className="text-sm text-ink-muted mt-1">Start a new FINMIND AI workspace.</p>
+      <p className="text-sm text-ink-muted mt-1">Register for FINMIND AI.</p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
@@ -66,7 +66,7 @@ export default function SignupPage() {
             onChange={(e) => setFullName(e.target.value)}
             required
             className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-navy focus:bg-card transition"
-            placeholder="Praveen Ladia"
+            placeholder="Full name"
           />
         </div>
         <div>
@@ -107,7 +107,7 @@ export default function SignupPage() {
           disabled={loading}
           className="w-full rounded-lg bg-navy text-white font-semibold text-sm py-3 hover:bg-navy-800 transition disabled:opacity-60 shadow-soft"
         >
-          {loading ? "Creating account…" : "Create account →"}
+          {loading ? "Creating account…" : "Create account"}
         </button>
       </form>
 

@@ -24,14 +24,14 @@ const PRESETS: { key: string; label: string; d: Drivers; c: string }[] = [
   { key: "cons", label: "Conservative", d: { rev: -8, irdai: -2, cost: 2, overhead: 2 }, c: "var(--ink-text)" },
   { key: "base", label: "Base plan", d: ZERO, c: "var(--text-3)" },
   { key: "mod", label: "Moderate", d: { rev: 6, irdai: 0, cost: 4, overhead: 3 }, c: "var(--green)" },
-  { key: "aggr", label: "Aggressive", d: { rev: 15, irdai: 1, cost: 8, overhead: 6 }, c: "var(--red)" },
+  { key: "aggr", label: "Ambitious", d: { rev: 15, irdai: 1, cost: 8, overhead: 6 }, c: "var(--red)" },
 ];
 
 // Growth of the committed plan vs the prior-year actual → the owner's natural stance.
 function growthStance(growthPct: number): { key: string; label: string; c: string } {
   if (growthPct < 5) return { key: "cons", label: "Conservative", c: "var(--ink-text)" };
   if (growthPct <= 18) return { key: "mod", label: "Moderate", c: "var(--green)" };
-  return { key: "aggr", label: "Aggressive", c: "var(--red)" };
+  return { key: "aggr", label: "Ambitious", c: "var(--red)" };
 }
 
 function scenarioRow(r: PlaybookRow, d: Drivers) {
@@ -97,12 +97,12 @@ export default function AopPlaybookClient({
           </div>
 
           <div className="min-w-[160px]">
-            <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-white/50 mb-1.5">Impact vs base plan</div>
+            <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-white/50 mb-1.5">Impact against base plan</div>
             <div className={`font-mono text-[30px] font-bold leading-none ${profitDelta >= 0 ? "text-edgreen" : "text-edred"}`}>
               {profitDelta >= 0 ? "+" : ""}{Lc(profitDelta)}
             </div>
             <div className={`mt-2 text-[12px] font-semibold ${profitDelta >= 0 ? "text-edgreen" : "text-edred"}`}>
-              {signed(profitDeltaPct)} vs base
+              {signed(profitDeltaPct)} against base
             </div>
           </div>
 
@@ -136,15 +136,15 @@ export default function AopPlaybookClient({
 
       {/* Drivers */}
       <Card>
-        <CardHeader title="Drivers" tag={{ label: "change one — see it everywhere", tone: "purple" }} />
+        <CardHeader title="Drivers" tag={{ label: "a change to any driver updates all figures", tone: "purple" }} />
         <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
           <Slider label="Revenue (committed brokerage)" value={d.rev} min={-25} max={25}
             onChange={(v) => setD((s) => ({ ...s, rev: v }))} tone="var(--green)" />
           <Slider label="IRDAI consultation-paper %" value={d.irdai} min={-10} max={10} step={0.5}
             onChange={(v) => setD((s) => ({ ...s, irdai: v }))} tone="var(--purple)" />
-          <Slider label="BH cost (hiring + direct)" value={d.cost} min={-25} max={25}
+          <Slider label="Own cost (hiring and direct)" value={d.cost} min={-25} max={25}
             onChange={(v) => setD((s) => ({ ...s, cost: v }))} tone="var(--red)" />
-          <Slider label="Mid & support overhead" value={d.overhead} min={-25} max={25}
+          <Slider label="Mid Office and Support overhead" value={d.overhead} min={-25} max={25}
             onChange={(v) => setD((s) => ({ ...s, overhead: v }))} tone="var(--orange)" />
         </CardBody>
       </Card>
@@ -160,8 +160,8 @@ export default function AopPlaybookClient({
                   <th>Vertical</th>
                   <th className="r">Committed (base)</th>
                   <th className="r" style={{ background: "var(--deep-2)", color: "#fff" }}>Committed (scenario)</th>
-                  <th className="r">Est. Profit (base)</th>
-                  <th className="r" style={{ background: "var(--deep-2)", color: "#fff" }}>Est. Profit (scenario)</th>
+                  <th className="r">Estimated Profit (base)</th>
+                  <th className="r" style={{ background: "var(--deep-2)", color: "#fff" }}>Estimated Profit (scenario)</th>
                   <th className="r">Δ Profit</th>
                 </tr>
               </thead>
@@ -182,7 +182,7 @@ export default function AopPlaybookClient({
                   );
                 })}
                 {rows.length === 0 && (
-                  <tr><td colSpan={6} className="text-center text-ink-subtle py-6">No AOP data yet — build vertical plans first.</td></tr>
+                  <tr><td colSpan={6} className="text-center text-ink-subtle py-6">No AOP data is available. Please complete the vertical plans first.</td></tr>
                 )}
               </tbody>
               {rows.length > 0 && (
@@ -206,8 +206,8 @@ export default function AopPlaybookClient({
       {focusRow && ownerBase && ownerScen && (
         <Card>
           <CardHeader
-            title="Owner focus — stance impact"
-            tag={{ label: "one owner → own & company P&L", tone: "purple" }}
+            title="Impact by Business Owner"
+            tag={{ label: "effect on own and company P&L", tone: "purple" }}
           />
           <CardBody className="space-y-4">
             <div className="flex flex-wrap items-end gap-4">
@@ -239,7 +239,7 @@ export default function AopPlaybookClient({
                 {ownerGrowth !== null && (
                   <>
                     {" "}
-                    · natural stance{" "}
+                    · current profile{" "}
                     <span className="font-bold" style={{ color: ownerNatural.c }}>
                       {ownerNatural.label}
                     </span>
@@ -272,11 +272,11 @@ export default function AopPlaybookClient({
               {/* Owner's own P&L */}
               <div className="rounded-xl border-2 border-[var(--border)] p-4">
                 <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-3">
-                  {focusRow.name} — own P&amp;L
+                  {focusRow.name}: own P&amp;L
                 </div>
                 <FocusLine label="Committed brokerage" base={ownerBase.committed} scen={ownerScen.committed} />
-                <FocusLine label="BH cost (hiring + direct)" base={ownerBase.ownCost} scen={ownerScen.ownCost} invert />
-                <FocusLine label="Mid & support overhead" base={ownerBase.overhead} scen={ownerScen.overhead} invert />
+                <FocusLine label="Own cost (hiring and direct)" base={ownerBase.ownCost} scen={ownerScen.ownCost} invert />
+                <FocusLine label="Mid Office and Support overhead" base={ownerBase.overhead} scen={ownerScen.overhead} invert />
                 <div className="mt-2 pt-2 border-t border-[var(--border)]">
                   <FocusLine label="Estimated profit" base={ownerBase.estimated} scen={ownerScen.estimated} strong />
                 </div>
@@ -289,10 +289,10 @@ export default function AopPlaybookClient({
               {/* Company P&L with only this owner moved */}
               <div className="rounded-xl border-2 border-navy/20 bg-navy/5 p-4">
                 <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-3">
-                  Company P&amp;L — only {focusRow.name} on {PRESETS.find((p) => p.key === focusKey)?.label}
+                  Company P&amp;L with only {focusRow.name} on {PRESETS.find((p) => p.key === focusKey)?.label}
                 </div>
-                <FocusLine label="Company est. profit (base)" base={base.estimated} scen={base.estimated} muted />
-                <FocusLine label="Company est. profit (now)" base={base.estimated} scen={companyFocusEstimated} strong />
+                <FocusLine label="Company estimated profit (base)" base={base.estimated} scen={base.estimated} muted />
+                <FocusLine label="Company estimated profit (scenario)" base={base.estimated} scen={companyFocusEstimated} strong />
                 <div className="mt-3">
                   <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Impact on company</div>
                   <div className={`font-mono text-[26px] font-bold leading-none mt-1 ${companyFocusDelta >= 0 ? "text-edgreen" : "text-edred"}`}>
@@ -307,8 +307,7 @@ export default function AopPlaybookClient({
               </div>
             </div>
             <p className="text-[11px] text-ink-muted">
-              Moves <span className="font-semibold text-ink">{focusRow.name}</span> to the selected stance while every
-              other owner stays on base plan — so you see exactly how one owner&apos;s call ripples into the company P&amp;L.
+              Moves <span className="font-semibold text-ink">{focusRow.name}</span> to the selected profile while all other owners remain on the base plan, showing the effect of one owner on the company P&amp;L.
               The company-wide sliders above are independent of this focus.
             </p>
           </CardBody>
@@ -316,8 +315,8 @@ export default function AopPlaybookClient({
       )}
 
       <p className="text-[11px] text-ink-muted">
-        Live what-if for the AOP review meeting — move any driver and every vertical and the company profit re-compute instantly.
-        Base plan = the saved AOP ({planFy}); margins are on committed brokerage. Nothing here is saved; it's a presentation tool for Finance &amp; CFO.
+        Scenario analysis for the AOP review. A change to any driver recalculates every vertical and the company profit.
+        Base plan = the saved AOP ({planFy}); margins are on committed brokerage. Scenarios are not saved; this view is for discussion by Finance and the CFO.
       </p>
     </div>
   );

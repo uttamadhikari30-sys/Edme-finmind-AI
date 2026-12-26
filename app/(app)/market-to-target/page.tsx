@@ -68,8 +68,8 @@ export default async function MarketToTargetPage() {
   return (
     <>
       <PageHeader
-        title="Market to Target"
-        subtitle={scopeBuId ? "Your vertical — revenue, P&L & pace vs AOP target" : "Each vertical — revenue, P&L, gap to close & full-year pace vs AOP target"}
+        title="Performance to Target"
+        subtitle={scopeBuId ? "Revenue, P&L and run rate of your vertical against the AOP" : "Revenue, P&L, shortfall and full-year run rate of each vertical against the AOP"}
       />
 
       <MarketToTargetClient

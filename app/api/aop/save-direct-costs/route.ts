@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members")
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
 
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
     }));
 
   const failed = await replaceRows(supabase, "aop_cost_lines", (q) => q.eq("org_id", orgId).eq("business_unit_id", buId).eq("fiscal_year", fy).in("category", FINANCE_CATEGORIES), rows);
-  if (failed) return NextResponse.json({ error: `Not saved, the earlier cost lines are unchanged. ${failed}` }, { status: 500 });
+  if (failed) return NextResponse.json({ error: `The changes were not saved. The earlier cost lines are unchanged. ${failed}` }, { status: 500 });
 
   const total = rows.reduce((s, r) => s + r.amount, 0);
   await logAudit(supabase, {

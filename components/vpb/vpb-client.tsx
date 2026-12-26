@@ -120,8 +120,8 @@ export default function VPBClient({
           tone="purple"
         />
         <Stat
-          label="Needs Attention"
-          value={`${needsAttention} BHs`}
+          label="Requires Attention"
+          value={`${needsAttention} Business Head${needsAttention === 1 ? "" : "s"}`}
           sub={`${needsAttention === 0 ? "All above threshold" : "0% VPB — below threshold"}`}
           tone="red"
         />
@@ -160,9 +160,9 @@ export default function VPBClient({
                 <thead>
                   <tr>
                     <th>Business Head</th>
-                    <th className="r">Rev Actual</th>
-                    <th className="r">Rev AOP</th>
-                    <th className="r">Rev %</th>
+                    <th className="r">Revenue Actual</th>
+                    <th className="r">Revenue AOP</th>
+                    <th className="r">Revenue %</th>
                     <th className="r">EBITDA</th>
                     <th className="r">EBITDA AOP</th>
                     <th className="r">EBITDA %</th>
@@ -228,7 +228,7 @@ export default function VPBClient({
                         <td className="r font-mono text-ink-muted">{formatCurrencyLakhs(c.remaining, currency)}</td>
                         <td className="text-[11px] text-ink-muted">
                           {c.nextTier && c.revAOP > 0
-                            ? `Need avg ≥${Number(c.nextTier.min_pct)}% for ${c.nextTier.label} — gap: ${c.gap.toFixed(1)}pp`
+                            ? `Requires an average of at least ${Number(c.nextTier.min_pct)}% for ${c.nextTier.label} — gap: ${c.gap.toFixed(1)}pp`
                             : "—"}
                         </td>
                       </tr>
@@ -253,12 +253,12 @@ export default function VPBClient({
 
       {tab === "fy-projection" && (
         <Card>
-          <CardHeader title="If the year continues at today's pace" tag={{ label: `${months} of 12 months`, tone: "navy" }} />
+          <CardHeader title="Projection at the current run rate" tag={{ label: `${months} of 12 months`, tone: "navy" }} />
           <CardBody className="p-0">
             <div className="overflow-x-auto">
               <table className="fm-table">
                 <thead>
-                  <tr><th>Business Head</th><th className="r">Revenue, full year</th><th className="r">AOP, full year</th><th className="r">Reaches</th><th>Tier today</th><th className="r">Variable pay, full year</th></tr>
+                  <tr><th>Business Head</th><th className="r">Revenue, full year</th><th className="r">AOP, full year</th><th className="r">Projected achievement</th><th>Current tier</th><th className="r">Variable pay, full year</th></tr>
                 </thead>
                 <tbody>
                   {calc.map((c) => {
@@ -277,7 +277,7 @@ export default function VPBClient({
                 </tbody>
               </table>
             </div>
-            <p className="px-5 py-3 text-[11px] text-ink-subtle">Average month so far times 12, at the tier each head is in today.</p>
+            <p className="px-5 py-3 text-[11px] text-ink-subtle">Average monthly figure to date × 12, at each head's current tier.</p>
           </CardBody>
         </Card>
       )}

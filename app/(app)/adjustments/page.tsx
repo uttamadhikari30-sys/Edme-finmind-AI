@@ -29,9 +29,9 @@ export default async function AdjustmentsPage() {
         <Card>
           <CardBody>
             <div className="rounded-xl bg-edred-50 border border-edred/30 px-4 py-4">
-              <div className="text-[14px] font-bold text-edred mb-1">🔒 Restricted</div>
+              <div className="text-[14px] font-bold text-edred mb-1">Restricted</div>
               <div className="text-[12.5px] text-ink-muted">
-                The Adjustment Sheet is only accessible to Finance, CFO, and Owner roles. Contact your admin
+                The Adjustment Sheet is only accessible to Finance, CFO, and Owner roles. Contact your administrator
                 if you need access for legitimate adjustment entries.
               </div>
             </div>

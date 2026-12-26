@@ -61,7 +61,7 @@ export default async function AOPComparisonPage() {
       const ny = nyAop.get(b.id) ?? 0;
       const delivery = pct(act, aop);
       const growth = fy > 0 && ny > 0 ? ((ny - fy) / fy) * 100 : null;
-      const dStatus = aop === 0 ? "—" : delivery >= 100 ? "Above plan" : delivery >= 95 ? "On plan" : delivery >= 85 ? "Slightly under" : "Below plan";
+      const dStatus = aop === 0 ? "—" : delivery >= 100 ? "Above AOP" : delivery >= 95 ? "On AOP" : delivery >= 85 ? "Marginally below AOP" : "Below AOP";
       return { id: b.id, code: b.code, name: b.name, aop, act, fy, ny, delivery, growth, dStatus, planned: ny > 0 };
     })
     .filter((r) => r.aop > 0 || r.act > 0 || r.ny > 0);
@@ -80,26 +80,26 @@ export default async function AOPComparisonPage() {
   const actEbitda = actRevAll - actExpAll;
 
   const DSTAT: Record<string, string> = {
-    "Above plan": "pill-green", "On plan": "pill-navy", "Slightly under": "pill-gold", "Below plan": "pill-red",
+    "Above AOP": "pill-green", "On AOP": "pill-navy", "Marginally below AOP": "pill-gold", "Below AOP": "pill-red",
   };
 
   return (
     <>
       <PageHeader
         title="AOP Comparison"
-        subtitle={`${CY_FY} plan vs delivery, and the ${NY_FY} draft plan — by vertical`}
+        subtitle={`${CY_FY} AOP against actual performance, and the ${NY_FY} draft AOP by vertical`}
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
         <Stat label="AOP to date" value={L(tot.aop)} tone="gold" sub={perf.label} />
         <Stat label="Actual to date" value={L(tot.act)} tone="navy" sub="same months" />
-        <Stat label="Delivery" value={`${totDelivery.toFixed(0)}%`} tone={totDelivery >= 95 ? "green" : "red"} sub="actual ÷ AOP" />
+        <Stat label="Achievement" value={`${totDelivery.toFixed(0)}%`} tone={totDelivery >= 95 ? "green" : "red"} sub="actual ÷ AOP" />
         <Stat label={`${NY_FY} AOP`} value={L(tot.ny)} tone="gold" sub="new draft plan" />
         <Stat label="Plan Progress" value={`${plannedCount}/${rows.length}`} tone={plannedCount === rows.length ? "green" : "gold"} sub="verticals drafted" />
       </div>
 
       <Card>
-        <CardHeader title="Plan vs Actual vs New Plan — by Vertical" tag={{ label: "Revenue (brokerage)", tone: "navy" }} />
+        <CardHeader title="AOP, Actual and Draft AOP by Vertical" tag={{ label: "Revenue (brokerage)", tone: "navy" }} />
         <CardBody className="p-0">
           <div className="overflow-x-auto">
             <table className="fm-table">
@@ -108,7 +108,7 @@ export default async function AOPComparisonPage() {
                   <th>Vertical</th>
                   <th className="r">AOP to date</th>
                   <th className="r">Actual to date</th>
-                  <th className="r">Delivery</th>
+                  <th className="r">Achievement</th>
                   <th>Status</th>
                   <th className="r">{CY_FY} AOP, full year</th>
                   <th className="r">{NY_FY} AOP</th>
@@ -130,7 +130,7 @@ export default async function AOPComparisonPage() {
                     </td>
                   </tr>
                 ))}
-                {rows.length === 0 && <tr><td colSpan={8} className="text-center text-ink-subtle py-6">No AOP or actuals loaded yet.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={8} className="text-center text-ink-subtle py-6">No AOP or actual figures are available yet.</td></tr>}
               </tbody>
               {rows.length > 0 && (
                 <tfoot>
@@ -182,7 +182,7 @@ export default async function AOPComparisonPage() {
       )}
 
       <p className="text-[11px] text-ink-muted mt-2">
-        Delivery compares the months that have ended ({perf.label}) with the AOP for the same months. Growth compares the {NY_FY} plan with this
+        Achievement compares the months that have ended ({perf.label}) with the AOP for the same months. Growth compares the {NY_FY} plan with this
         year&apos;s full AOP, for the {plannedCount} of {rows.length} verticals that have a plan so far.
       </p>
 

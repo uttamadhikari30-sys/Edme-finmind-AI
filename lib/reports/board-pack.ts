@@ -71,14 +71,14 @@ export async function fetchBoardData(): Promise<BoardData> {
   const insights: string[] = [];
   if (revenue > 0) {
     insights.push(`Revenue to date: ${L(revenue)} with ${margin.toFixed(1)}% EBITDA margin.`);
-    if (margin >= 20) insights.push(`Healthy margins — well above the 15% target threshold.`);
-    else if (margin < 10) insights.push(`Margins below target — review overhead allocation.`);
+    if (margin >= 20) insights.push(`EBITDA margin is above the 15% threshold.`);
+    else if (margin < 10) insights.push(`EBITDA margin is below the 15% threshold; overhead allocation should be reviewed.`);
     const topVertical = [...verticals].sort((a, b) => b.revenue - a.revenue)[0];
     if (topVertical && topVertical.revenue > 0)
       insights.push(`Top vertical: ${topVertical.name} at ${L(topVertical.revenue)} (${topVertical.margin.toFixed(1)}% margin).`);
-    if (expenseRatio > 80) insights.push(`Expense ratio at ${expenseRatio.toFixed(1)}% — investigate top expense accounts.`);
+    if (expenseRatio > 80) insights.push(`Expense ratio at ${expenseRatio.toFixed(1)}%; the largest expense accounts should be reviewed.`);
   } else {
-    insights.push("No posted journal entries yet for the months that have ended.");
+    insights.push("No journal entries have been posted for the closed months.");
   }
 
   return {
@@ -112,7 +112,7 @@ async function loadPptxGen(): Promise<any> {
     const s = document.createElement("script");
     s.src = "https://cdn.jsdelivr.net/gh/gitbrent/PptxGenJS@3.12.0/dist/pptxgen.bundle.js";
     s.onload = () => resolve(w.PptxGenJS);
-    s.onerror = () => reject(new Error("Failed to load pptxgenjs"));
+    s.onerror = () => reject(new Error("The presentation library could not be loaded"));
     document.head.appendChild(s);
   });
 }
@@ -148,7 +148,7 @@ export async function generateBoardPPT(data: BoardData) {
     x: 2.55, y: 0.55, w: 1, h: 0.7,
     fontFace: "Georgia", fontSize: 36, bold: true, color: COLORS.red,
   });
-  cover.addText("BOARD PACK", {
+  cover.addText("BOARD REPORT", {
     x: 0.7, y: 2.5, w: 12, h: 0.6,
     fontFace: "Calibri", fontSize: 14, color: "FFFFFF80", charSpacing: 8,
   });
@@ -361,7 +361,7 @@ export function generateBoardPDF(data: BoardData) {
   <div class="cover">
     <div class="brand">FINMIND <span class="ai">AI</span></div>
     <div class="title">${data.orgName}</div>
-    <div class="sub">BOARD PACK · ${data.periodLabel}</div>
+    <div class="sub">BOARD REPORT · ${data.periodLabel}</div>
     <div class="gen">Generated ${data.generatedAt} via FINMIND AI · Confidential · Internal use only</div>
   </div>
 
@@ -398,7 +398,7 @@ export function generateBoardPDF(data: BoardData) {
 </body></html>`;
 
   const w = window.open("", "_blank", "width=1000,height=800");
-  if (!w) { alert("Pop-up blocked — allow pop-ups for FINMIND AI to export PDF."); return; }
+  if (!w) { alert("The pop-up was blocked. Please allow pop-ups for FINMIND AI to export PDF."); return; }
   w.document.open();
   w.document.write(html);
   w.document.close();

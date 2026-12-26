@@ -128,7 +128,7 @@ export default function CostControlClient({
     try {
       const res = await fetch(url, init);
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || "Request failed");
+      if (!res.ok) throw new Error(j.error || "The request could not be completed");
       return j;
     } finally {
       setBusy(false);
@@ -166,7 +166,7 @@ export default function CostControlClient({
         return next;
       });
       setEditing(false);
-      setMsg({ kind: "ok", text: `Saved ${j.saved} ${profile === "plan" ? "AOP" : "MIS"} head${j.saved === 1 ? "" : "s"} — flowing to MIS, AOP, MoM & ${ASSISTANT}.` });
+      setMsg({ kind: "ok", text: `Saved ${j.saved} ${profile === "plan" ? "AOP" : "MIS"} head${j.saved === 1 ? "" : "s"}. Updated in MIS, AOP, month-on-month and ${ASSISTANT}.` });
       router.refresh();
     } catch (e: any) {
       setMsg({ kind: "err", text: e.message });
@@ -180,7 +180,7 @@ export default function CostControlClient({
       const fd = new FormData();
       fd.append("file", f);
       const j = await post("/api/cost-config/upload", { method: "POST", body: fd });
-      setMsg({ kind: "ok", text: `Uploaded — ${j.heads} head${j.heads === 1 ? "" : "s"} updated${j.skipped ? `, ${j.skipped} skipped` : ""}.` });
+      setMsg({ kind: "ok", text: `Uploaded: ${j.heads} head${j.heads === 1 ? "" : "s"} updated${j.skipped ? `, ${j.skipped} skipped` : ""}.` });
       router.refresh();
     } catch (err: any) {
       setMsg({ kind: "err", text: err.message });
@@ -190,12 +190,12 @@ export default function CostControlClient({
   }
 
   async function reset() {
-    if (!confirm("Reset ALL cost heads (MIS & AOP) to the calibrated default? This cannot be undone.")) return;
+    if (!confirm("Reset all MIS and AOP expense heads to the default values? This cannot be undone.")) return;
     try {
       await post("/api/cost-config/reset", { method: "POST" });
       setLiveCost((prev) => ({ ...defaultCostConfig(), dept: prev.dept }));
       setEditing(false);
-      setMsg({ kind: "ok", text: "All cost heads reset to the calibrated baseline." });
+      setMsg({ kind: "ok", text: "All expense heads have been reset to the default values." });
       router.refresh();
     } catch (e: any) {
       setMsg({ kind: "err", text: e.message });
@@ -238,7 +238,7 @@ export default function CostControlClient({
             onClick={() => setEditing(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-navy/30 bg-navy/[0.04] text-[11.5px] font-semibold text-navy hover:bg-navy/[0.1]"
           >
-            ✏️ Edit heads
+            Edit expense heads
           </button>
         )}
         <a
@@ -247,7 +247,7 @@ export default function CostControlClient({
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-navy/20 bg-card text-[11.5px] font-semibold text-ink-muted hover:text-navy"
           title="Download the editable Cost Control template"
         >
-          ⬇️ Template
+          Template
         </a>
         {canEdit && (
           <>
@@ -257,7 +257,7 @@ export default function CostControlClient({
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-navy/20 bg-card text-[11.5px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50"
               title="Upload an edited template"
             >
-              ⬆️ Upload
+              Upload
             </button>
             <input ref={fileRef} type="file" accept=".xlsx" hidden onChange={onUpload} />
           </>
@@ -268,7 +268,7 @@ export default function CostControlClient({
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-edgreen/40 bg-edgreen/[0.06] text-[11.5px] font-semibold text-edgreen hover:bg-edgreen/[0.12]"
           title="Download the 3-sheet Cost Control workbook (Payroll, Travel, Admin)"
         >
-          📊 Excel
+          Excel
         </a>
       </div>
 
@@ -312,14 +312,14 @@ export default function CostControlClient({
                   Use approved costs only
                 </button>
               )}
-              <a href="/department-costs" className="text-[12px] font-semibold text-navy hover:underline">Open Department Costs →</a>
+              <a href="/department-costs" className="text-[12px] font-semibold text-navy hover:underline">Open Department Costs</a>
             </div>
             <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
               {deptRows.map((r) => (
                 <div key={r.code} className="rounded-xl border border-[var(--border)] px-4 py-3">
                   <div className="text-[12px] text-ink-muted font-semibold">{r.label}</div>
                   <div className="mt-1 font-mono text-[18px] font-bold text-edgreen">{C(r.approved)}</div>
-                  <div className="mt-0.5 text-[11.5px] text-ink-subtle">plus {C(r.estimate)} still an estimate</div>
+                  <div className="mt-0.5 text-[11.5px] text-ink-subtle">plus {C(r.estimate)} estimated</div>
                 </div>
               ))}
             </div>
@@ -335,10 +335,10 @@ export default function CostControlClient({
               <h3 className="font-serif text-[16px] font-bold text-navy">
                 Edit {catMeta.label} heads · <span className="text-edgreen">{dataset === "aop_plan" ? "AOP Plan" : "MIS Actual"}</span>
               </h3>
-              <span className="text-[11px] text-ink-subtle">Company ₹ Cr — flows to every vertical and every P&L</span>
+              <span className="text-[11px] text-ink-subtle">Company ₹ Cr, applied to every vertical and every P&L</span>
               <div className="flex-1" />
               <button onClick={() => reset()} disabled={busy} className="px-3 py-1.5 rounded-lg border border-edred/30 text-[11.5px] font-semibold text-edred hover:bg-edred/[0.08] disabled:opacity-50">
-                ↺ Reset to default
+                Reset to default
               </button>
               <button onClick={() => { setEditing(false); setMsg(null); }} disabled={busy} className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-[11.5px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50">
                 Cancel

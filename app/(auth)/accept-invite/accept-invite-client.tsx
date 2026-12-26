@@ -73,7 +73,7 @@ export default function AcceptInviteClient() {
           const inv = invite as any;
           if (inv.accepted_at) {
             setError(
-              "This invite has already been accepted. If that wasn't you, contact your admin to revoke and re-issue."
+              "This invitation has already been accepted. If this was not you, please contact your administrator."
             );
           }
           setInvitePreview({
@@ -171,7 +171,7 @@ export default function AcceptInviteClient() {
     } else {
       setLoading(false);
       setInfo(
-        `Check your inbox at ${signupEmail}. Click the confirmation link and you'll land back here to finish.`
+        `Check your inbox at ${signupEmail}. Open the confirmation link to complete your registration.`
       );
     }
   }
@@ -190,11 +190,11 @@ export default function AcceptInviteClient() {
           className="mx-auto"
         />
         <h1 className="mt-4 font-serif text-[24px] font-bold text-navy">
-          {stage === "success" ? "🎉 You're in!" : "Welcome to FINMIND AI"}
+          {stage === "success" ? "Your account is ready" : "Welcome to FINMIND AI"}
         </h1>
         <p className="text-[13px] text-ink-muted mt-1">
           {stage === "success"
-            ? "Taking you to your dashboard…"
+            ? "Opening your dashboard…"
             : invitePreview
             ? `${invitePreview.org_name ?? "Edme Insurance Brokers Limited"}`
             : "Set up your account to get started."}
@@ -204,7 +204,7 @@ export default function AcceptInviteClient() {
       {/* Invite preview card */}
       {invitePreview && stage !== "success" && (
         <div className="mt-5 rounded-xl bg-navy-50/50 border border-navy/15 px-4 py-3 text-[12px] space-y-1.5">
-          <PreviewRow label="Inviting" value={invitePreview.email} />
+          <PreviewRow label="Invitation for" value={invitePreview.email} />
           {invitePreview.full_name && <PreviewRow label="Name" value={invitePreview.full_name} />}
           <PreviewRow
             label="Role"
@@ -228,7 +228,6 @@ export default function AcceptInviteClient() {
       {/* SUCCESS state */}
       {stage === "success" && (
         <div className="mt-6 rounded-xl bg-edgreen-50 border border-edgreen/30 px-4 py-5 text-center">
-          <div className="text-3xl mb-2">✅</div>
           <div className="text-[13px] font-bold text-edgreen">
             Account ready. Redirecting to your dashboard…
           </div>
@@ -242,8 +241,7 @@ export default function AcceptInviteClient() {
             ✓ Email verified · {emailKnown}
           </div>
           <p className="text-[12px] text-ink-muted">
-            Set a password so you can sign in directly next time. (You can keep using email links
-            too — this just unlocks the password option.)
+            Set a password for direct sign-in. Sign-in by email link remains available.
           </p>
 
           <div>
@@ -267,7 +265,7 @@ export default function AcceptInviteClient() {
                 tabIndex={-1}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-subtle text-[13px] px-1"
               >
-                {showPwd ? "🙈" : "👁️"}
+                {showPwd ? "Hide" : "Show"}
               </button>
             </div>
           </div>
@@ -300,7 +298,7 @@ export default function AcceptInviteClient() {
             className="w-full rounded-lg text-white font-semibold text-sm py-3 transition disabled:opacity-60 hover:brightness-110 shadow-[0_8px_24px_rgb(var(--red-rgb) / 0.35)]"
             style={{ background: "var(--navy)" }}
           >
-            {loading ? "Setting up…" : "Set password & enter FINMIND AI →"}
+            {loading ? "Preparing your account…" : "Set password and continue"}
           </button>
         </form>
       )}
@@ -309,15 +307,14 @@ export default function AcceptInviteClient() {
       {stage === "manual-signup" && (
         <form onSubmit={submitManualSignup} className="mt-6 space-y-4">
           <p className="text-[12px] text-ink-muted">
-            We didn&apos;t detect a verified session from the email link. Create your account
-            directly below — we&apos;ll auto-bind your role and vertical from the invite token.
+            The email link could not be verified. Please create your account below; your role and vertical will be assigned from the invitation.
           </p>
 
           <Input
-            label="Invite token"
+            label="Invitation code"
             value={token}
             onChange={setToken}
-            placeholder="Paste from your invite email/link"
+            placeholder="From your invitation email"
             type="text"
           />
           <Input label="Email" value={signupEmail} onChange={setSignupEmail} type="email" />
@@ -345,7 +342,7 @@ export default function AcceptInviteClient() {
             disabled={loading || !token}
             className="w-full rounded-lg bg-navy text-white font-semibold text-sm py-3 hover:bg-navy-800 transition disabled:opacity-60"
           >
-            {loading ? "Creating account…" : "Create account & accept invite →"}
+            {loading ? "Creating account…" : "Create account and accept"}
           </button>
         </form>
       )}

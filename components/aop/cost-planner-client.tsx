@@ -136,11 +136,11 @@ export default function CostPlannerClient({
             amount,
           });
         });
-        if (!imported.length) { setMsg("⚠ No valid hiring/direct rows found."); return; }
+        if (!imported.length) { setMsg("No valid hiring or direct cost rows were found."); return; }
         setLines((ls) => [...ls.filter((l) => l.label || l.amount || l.headcount), ...imported]);
-        setMsg(`✓ Imported ${imported.length} cost line${imported.length === 1 ? "" : "s"} — click Save cost plan to persist`);
+        setMsg(`✓ Imported ${imported.length} cost line${imported.length === 1 ? "" : "s"}. Select Save cost plan to retain them`);
       } catch (e: any) {
-        setMsg(`⚠ ${e?.message ?? "Could not read the file"}`);
+        setMsg(`${e?.message ?? "The file could not be read"}`);
       } finally {
         setUploading(false);
         if (fileRef.current) fileRef.current.value = "";
@@ -157,10 +157,10 @@ export default function CostPlannerClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: businessUnitId, lines }),
     });
-    const data = await res.json().catch(() => ({ error: "The server did not answer. Try again." }));
+    const data = await res.json().catch(() => ({ error: "The server did not respond. Please try again." }));
     setSaving(false);
     if (res.ok) { setSaved(sent); router.refresh(); }
-    setMsg(res.ok ? `✓ Saved — my cost ${formatCurrencyLakhs(Number(data.total_cost))}` : `⚠ ${data.error}`);
+    setMsg(res.ok ? `✓ Saved. Own cost ${formatCurrencyLakhs(Number(data.total_cost))}` : `${data.error}`);
   }
 
   const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none";
@@ -174,30 +174,30 @@ export default function CostPlannerClient({
       {/* Two-tier AOP P&L: operating (BH-owned) then estimated (after Finance overhead) */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Metric label="Committed Brokerage" value={L(committedBrokerage)} tone="green" />
-        <Metric label={canEdit ? "My Cost (hiring + direct)" : "Own Cost (hiring + direct)"} value={L(totals.myCost)} tone="red" />
+        <Metric label={canEdit ? "Own Cost (hiring and direct)" : "Own Cost (hiring and direct)"} value={L(totals.myCost)} tone="red" />
         <Metric
           label="Operating Profit"
           value={L(operatingProfit)}
           tone={operatingProfit >= 0 ? "navy" : "red"}
-          sub={`${opMargin.toFixed(1)}% · before mid & support`}
+          sub={`${opMargin.toFixed(1)}% · before Mid Office and Support`}
         />
         <Metric
-          label="Mid & Support (overhead)"
+          label="Mid Office & Support overhead"
           value={overheadFrozen ? L(overheadCost) : "Pending"}
           tone="gold"
           sub={overheadFrozen ? "frozen by Finance" : "awaiting Finance update"}
         />
         <Metric
-          label={overheadFrozen ? "Estimated Profit" : "Est. Profit (provisional)"}
+          label={overheadFrozen ? "Estimated Profit" : "Estimated Profit (provisional)"}
           value={L(estimatedProfit)}
           tone={estimatedProfit >= 0 ? "navy" : "red"}
-          sub={overheadFrozen ? `${estMargin.toFixed(1)}% · after mid & support` : "updates when Finance posts overhead"}
+          sub={overheadFrozen ? `${estMargin.toFixed(1)}% · after Mid Office and Support` : "updated when Finance posts overhead"}
         />
       </div>
 
       <Card>
         <CardHeader
-          title={`${verticalName} — ${canEdit ? "My Cost Plan" : "Cost Plan"} (${fiscalYear})`}
+          title={`${verticalName} — ${canEdit ? "Own Cost Plan" : "Cost Plan"} (${fiscalYear})`}
           tag={{ label: `${totals.heads} new hires`, tone: "navy" }}
           right={
             canEdit ? (
@@ -206,10 +206,10 @@ export default function CostPlannerClient({
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }} />
                 <button onClick={downloadTemplate}
                   className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-ink-muted text-[12px] font-semibold hover:bg-bg-alt"
-                  title="Download CSV template">⬇ Template</button>
+                  title="Download CSV template">Template</button>
                 <button onClick={() => fileRef.current?.click()} disabled={uploading}
                   className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5 disabled:opacity-60">
-                  {uploading ? "Importing…" : "⬆ Upload CSV"}
+                  {uploading ? "Importing…" : "Upload CSV"}
                 </button>
                 <button onClick={save} disabled={saving}
                   className="px-4 py-1.5 rounded-lg bg-edred text-white text-[12px] font-semibold hover:bg-edred-600 disabled:opacity-60">
@@ -252,7 +252,7 @@ export default function CostPlannerClient({
                     <td className="r">{canEdit && <RemoveBtn onClick={() => removeLine(i)} />}</td>
                   </tr>
                 ))}
-                {hiring.length === 0 && <EmptyRow cols={7} text="No new hires planned." />}
+                {hiring.length === 0 && <EmptyRow cols={7} text="No new hiring planned." />}
               </tbody>
             </table>
           </Section>
@@ -271,7 +271,7 @@ export default function CostPlannerClient({
                     <td className="r">{canEdit && <RemoveBtn onClick={() => removeLine(i)} />}</td>
                   </tr>
                 ))}
-                {direct.length === 0 && <EmptyRow cols={3} text="No direct costs yet." />}
+                {direct.length === 0 && <EmptyRow cols={3} text="No direct costs entered." />}
               </tbody>
             </table>
           </Section>
@@ -285,9 +285,9 @@ export default function CostPlannerClient({
       )}
       <p className="text-[11px] text-ink-muted">
         {canEdit ? <>
-        You enter your vertical's own costs — new hiring (count × CTC) and direct costs (rent, travel, etc.). Those give your
+        Enter your vertical's own costs: new hiring (head count × CTC) and direct costs such as rent and travel. These determine your
         <b> Operating Profit</b> (committed brokerage − own cost). <b>Mid-office &amp; support</b> overhead is set and frozen by Finance;
-        your <b>Estimated Profit</b> (after mid &amp; support) firms up once Finance posts it.
+        your <b>Estimated Profit</b> (after Mid Office and Support) is confirmed once Finance posts it.
         </> : <>The Business Head enters these costs. Finance adds mid-office and support cost after the plan is submitted.</>}
       </p>
     </div>

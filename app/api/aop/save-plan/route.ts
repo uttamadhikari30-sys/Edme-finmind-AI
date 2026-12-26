@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members")
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = (member as any).role as string;
 
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   let buId = body.business_unit_id ?? null;
   if (role === "bh") {
     buId = (await ownVertical(supabase, orgId, user.id))?.id ?? null;
-    if (!buId) return NextResponse.json({ error: "No vertical assigned to you." }, { status: 403 });
+    if (!buId) return NextResponse.json({ error: "No vertical has been assigned to you." }, { status: 403 });
   } else if (role !== "owner") {
     // The Business Head owns the plan; Admin (owner) may correct any vertical.
     // Finance / CEO / CFO can view every vertical but not edit.
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
   const subStatus = (sub as any)?.status as string | undefined;
   if (subStatus && IN_REVIEW.includes(subStatus)) {
     return NextResponse.json(
-      { error: `Plan is ${subStatus.replace("_", " ")} and locked — ask the board to request changes to edit.` },
+      { error: `Plan is ${subStatus.replace("_", " ")} and locked. The approver must request changes before it can be edited.` },
       { status: 409 }
     );
   }
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
     }));
 
   const failed = await replaceRows(supabase, "aop_plan_lines", (q) => q.eq("org_id", orgId).eq("business_unit_id", buId).eq("fiscal_year", fy), rows);
-  if (failed) return NextResponse.json({ error: `Not saved, your earlier plan is unchanged. ${failed}` }, { status: 500 });
+  if (failed) return NextResponse.json({ error: `The changes were not saved. Your earlier plan is unchanged. ${failed}` }, { status: 500 });
 
   const plannedBrokerage = rows.reduce((s, r) => s + committedBrokerage(r), 0);
 

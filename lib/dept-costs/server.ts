@@ -76,5 +76,5 @@ export async function countLate(supabase: SupabaseClient, orgId: string): Promis
 
 /** Database messages are written for people; anything else gets a plain fallback. */
 export function plainError(e: { code?: string; message: string }): string {
-  return e.code === "P0001" ? e.message : "This could not be saved. Check the lines and try again.";
+  return e.code === "P0001" ? e.message : "The cost could not be saved. Please check the lines and try again.";
 }

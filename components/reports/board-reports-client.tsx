@@ -54,11 +54,11 @@ export default function BoardReportsClient({
         format === "pptx"
           ? "PowerPoint deck downloaded."
           : format === "pdf"
-          ? "PDF print dialog opened (save as PDF to download)."
+          ? "The print dialog has opened. Select Save as PDF to download."
           : "Excel workbook downloaded."
       );
     } catch (e: any) {
-      setErr(e?.message ?? "Generation failed");
+      setErr(e?.message ?? "The report could not be generated");
     } finally {
       setBusy(null);
     }
@@ -79,9 +79,8 @@ export default function BoardReportsClient({
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
         <ReportTile
-          title="Board PPT"
-          icon="📊"
-          desc="20-slide CFO-ready deck: cover · KPIs · monthly trend chart · vertical performance table · closing. Branded with Edme + FINMIND AI."
+          title="Board Presentation"
+          desc="Presentation with key indicators, monthly trend and vertical performance."
           format="PPTX"
           tone="navy"
           loading={busy === "pptx"}
@@ -89,7 +88,6 @@ export default function BoardReportsClient({
         />
         <ReportTile
           title="MIS PDF"
-          icon="📄"
           desc="Print-ready monthly MIS book: executive summary · KPI grid · key insights · monthly trend · vertical performance. Auto-print dialog."
           format="PDF"
           tone="red"
@@ -98,8 +96,7 @@ export default function BoardReportsClient({
         />
         <ReportTile
           title="MIS Excel"
-          icon="📗"
-          desc="Multi-sheet workbook: Summary · Insights · Monthly Trend · Vertical Performance. Open in Excel, Google Sheets, or Numbers."
+          desc="Workbook with summary, insights, monthly trend and vertical performance."
           format="XLSX"
           tone="green"
           loading={busy === "xlsx"}
@@ -108,8 +105,7 @@ export default function BoardReportsClient({
       </div>
 
       <div className="text-[11px] text-ink-subtle italic px-2 mb-4">
-        All reports pull live numbers from your posted journal entries at the moment of generation —
-        no stale exports. Brand colours and Edme MIS layout are baked in.
+        Every report is prepared from posted journal entries at the time it is generated.
       </div>
     </>
   );
@@ -117,7 +113,6 @@ export default function BoardReportsClient({
 
 function ReportTile({
   title,
-  icon,
   desc,
   format,
   tone,
@@ -125,7 +120,6 @@ function ReportTile({
   onClick,
 }: {
   title: string;
-  icon: string;
   desc: string;
   format: string;
   tone: "navy" | "red" | "green";
@@ -140,7 +134,6 @@ function ReportTile({
 
   return (
     <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden hover:shadow-card transition-all">
-      <div className="text-[36px] mb-2">{icon}</div>
       <div className="font-serif text-[16px] font-bold text-navy">{title}</div>
       <div className="text-[11.5px] text-ink-muted mt-1.5 leading-relaxed min-h-[60px]">{desc}</div>
       <div className="mt-4 flex items-center gap-2">
@@ -149,7 +142,7 @@ function ReportTile({
           disabled={loading}
           className={`px-3.5 py-1.5 rounded-lg text-white text-[11.5px] font-semibold shadow-soft disabled:opacity-60 ${btnColors[tone]}`}
         >
-          {loading ? "Generating…" : `⚡ Generate ${format}`}
+          {loading ? "Generating…" : `Generate ${format}`}
         </button>
         <span className="text-[11px] text-ink-subtle">~ {format === "PPTX" ? "5" : format === "PDF" ? "3" : "2"} sec</span>
       </div>

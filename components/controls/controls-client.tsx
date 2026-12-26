@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertTriangle, SearchCheck, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
 import type { Alert, Severity } from "@/lib/controls/scan";
@@ -43,12 +44,12 @@ export default function ControlsClient({
                 counts.high > 0 ? "bg-edred/10" : counts.medium > 0 ? "bg-gold/15" : "bg-edgreen/10"
               }`}
             >
-              {counts.high > 0 ? "⚠️" : counts.medium > 0 ? "🔎" : "✅"}
+              {counts.high > 0 ? <AlertTriangle className="h-6 w-6 text-edred" aria-hidden /> : counts.medium > 0 ? <SearchCheck className="h-6 w-6 text-gold" aria-hidden /> : <ShieldCheck className="h-6 w-6 text-edgreen" aria-hidden />}
             </div>
             <div>
               <div className="text-[15px] font-bold text-navy">
                 {alerts.length === 0
-                  ? "No control issues detected"
+                  ? "No control exceptions"
                   : `${alerts.length} control alert${alerts.length === 1 ? "" : "s"}`}
               </div>
               <div className="text-[11.5px] text-ink-subtle">
@@ -120,15 +121,15 @@ export default function ControlsClient({
         {filtered.length === 0 && (
           <Card>
             <CardBody className="py-10 text-center text-ink-subtle text-[13px]">
-              {alerts.length === 0 ? "The ledger is clean — no anomalies found. ✅" : "No alerts match this filter."}
+              {alerts.length === 0 ? "No exceptions were identified in the ledger." : "No alerts match this filter."}
             </CardBody>
           </Card>
         )}
       </div>
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        Rules: unbalanced entries, negative amounts, possible duplicates, outlier amounts (&gt;3× account average), unposted backlog,
-        unallocated-to-vertical and future-dated postings. All checks run on posted data; this is a detective control, not a block on posting.
+        Rules: unbalanced entries, negative amounts, possible duplicates, outlier amounts (&gt;3× account average), pending postings,
+        unallocated-to-vertical and future-dated postings. All checks run on posted data; this is a detective control and does not prevent posting.
       </div>
     </div>
   );

@@ -83,7 +83,7 @@ export default function Sidebar({ userName, userRole, tasks }: { userName: strin
                 >
                   <NavIcon id={s.id} className="h-[18px] w-[18px] opacity-85" />
                   <span className="flex-1">{s.label}</span>
-                  {!shown && s.items.some((i) => badge(i.id)) && <span className="h-2 w-2 rounded-full bg-[#FFD580]" title="Something is waiting for you" />}
+                  {!shown && s.items.some((i) => badge(i.id)) && <span className="h-2 w-2 rounded-full bg-[#FFD580]" title="Pending action" />}
                   {!allOpen && <ChevronRight className={cn("h-4 w-4 text-white/50 transition-transform", shown && "rotate-90")} aria-hidden />}
                 </button>
                 {shown && (
@@ -91,7 +91,7 @@ export default function Sidebar({ userName, userRole, tasks }: { userName: strin
                     {s.items.map((item) => (
                       <Link key={item.id} href={item.pages[0].href} className={cn(row, "py-[7px] font-medium", here?.item.id === item.id ? "active" : "text-white/70")}>
                         <span className="flex-1 truncate">{item.label}</span>
-                        {badge(item.id) > 0 && <span title="Waiting for you" className="min-w-[20px] rounded-full bg-[#FFD580] px-1.5 text-center text-[11.5px] font-bold text-[#1b2a4a]">{badge(item.id)}</span>}
+                        {badge(item.id) > 0 && <span title="Pending actions" className="min-w-[20px] rounded-full bg-[#FFD580] px-1.5 text-center text-[11.5px] font-bold text-[#1b2a4a]">{badge(item.id)}</span>}
                       </Link>
                     ))}
                   </div>

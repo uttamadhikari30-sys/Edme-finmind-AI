@@ -17,7 +17,7 @@ const CONV = 60;
 const SCN_MULT: Record<string, { mult: number; label: string }> = {
   cons: { mult: 0.92, label: "Conservative" },
   base: { mult: 1.0, label: "Base" },
-  aggr: { mult: 1.12, label: "Aggressive" },
+  aggr: { mult: 1.12, label: "Ambitious" },
 };
 const clamp = (v: number, lo: number, hi: number) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0);
 
@@ -118,7 +118,7 @@ export default async function BoardPackPage({
 
   return (
     <>
-      <PageHeader title="Board Pack" subtitle={offPlan ? `${PLAN_FY} · ${scn.label} scenario (brokerage ${brokUplift >= 0 ? "+" : ""}${brokUplift}%, cost ${costAdj >= 0 ? "+" : ""}${costAdj}%)` : `${PLAN_FY} · one-click board-approval deck from the AOP & financials`} />
+      <PageHeader title="Board Presentation" subtitle={offPlan ? `${PLAN_FY} · ${scn.label} scenario (brokerage ${brokUplift >= 0 ? "+" : ""}${brokUplift}%, cost ${costAdj >= 0 ? "+" : ""}${costAdj}%)` : `${PLAN_FY} · Board approval presentation prepared from the AOP and its financial statements`} />
       <BoardPackClient deck={deck} />
     </>
   );

@@ -86,7 +86,7 @@ export default async function ControlsPage() {
     <>
       <PageHeader
         title="Control Alerts"
-        subtitle="Automated anomaly & control scan of the ledger — duplicates, outliers, unbalanced entries, unposted backlog."
+        subtitle="Automated control review of the ledger: duplicates, outliers, unbalanced entries and pending postings."
       />
       <ControlsClient alerts={alerts} stats={stats} linesScanned={lines.length} />
     </>

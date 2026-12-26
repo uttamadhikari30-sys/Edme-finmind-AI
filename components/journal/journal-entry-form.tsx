@@ -103,7 +103,7 @@ export default function JournalEntryForm({
       .single();
     if (jeErr || !created) {
       setSubmitting(false);
-      return setError(jeErr?.message ?? "Could not save");
+      return setError(jeErr?.message ?? "The entry could not be saved");
     }
 
     const linesRows = lines.map((l, i) => ({
@@ -126,7 +126,7 @@ export default function JournalEntryForm({
       const { error: postErr } = await supabase.rpc("fn_post_journal_entry", { p_je_id: created.id });
       if (postErr) {
         // It is saved as a draft: go to it, so pressing Post again cannot make a second one.
-        window.alert(`Saved as a draft, but not posted: ${postErr.message}`);
+        window.alert(`Saved as a draft but not posted: ${postErr.message}`);
         router.push(`/journal-entries/${created.id}`);
         return;
       }
@@ -177,7 +177,7 @@ export default function JournalEntryForm({
       </Card>
 
       <Card>
-        <CardHeader title="Lines" tag={{ label: totals.balanced ? "Balanced" : `Diff ${formatINR(totals.diff, { compact: true })}`, tone: totals.balanced ? "green" : "red" }} />
+        <CardHeader title="Lines" tag={{ label: totals.balanced ? "Balanced" : `Difference ${formatINR(totals.diff, { compact: true })}`, tone: totals.balanced ? "green" : "red" }} />
         <CardBody className="p-0">
           <div className="overflow-x-auto">
             <table className="fm-table">
@@ -253,7 +253,7 @@ export default function JournalEntryForm({
           </div>
 
           <div className="px-5 py-3 flex items-center gap-3 border-t border-[var(--border-2)]">
-            <button onClick={addLine} className="text-xs font-semibold text-navy hover:underline">+ Add line</button>
+            <button onClick={addLine} className="text-xs font-semibold text-navy hover:underline">Add line</button>
             <div className="flex-1" />
             {error && <div className="text-xs font-medium text-edred">{error}</div>}
             <button
@@ -268,7 +268,7 @@ export default function JournalEntryForm({
               disabled={submitting || !totals.balanced}
               className="px-4 py-2 rounded-lg bg-navy text-white text-sm font-semibold hover:bg-navy-800 transition disabled:opacity-60"
             >
-              {submitting ? "Posting…" : "Save & Post →"}
+              {submitting ? "Posting…" : "Save and post"}
             </button>
           </div>
         </CardBody>

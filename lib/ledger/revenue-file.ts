@@ -73,7 +73,7 @@ export async function readRevenueFile(buf: ArrayBuffer, units: RevUnit[], months
       if (hit.length) cols.push({ month: m, c: hit[0] });
     }
   }
-  if (!ws) return { error: "No row with the heading Vertical Code was found. Download the file here, fill it in and upload it." };
+  if (!ws) return { error: "No row with the heading Vertical Code was found. Please download the template, complete it and upload it." };
   if (!cols.length) return { error: `No month of this year was found in the headings, such as ${months[0]?.label ?? "Apr 2026"}.` };
 
   const by = new Map(units.flatMap((u) => [[u.code.toLowerCase(), u], [u.name.toLowerCase(), u]] as [string, RevUnit][]));
@@ -83,7 +83,7 @@ export async function readRevenueFile(buf: ArrayBuffer, units: RevUnit[], months
     if (raw.every((x) => !x)) continue;
     if (/^(grand )?total$/i.test(key) || (!key && /^(grand )?total$/i.test(plain(ws.getCell(n, code + 1).value)))) continue;
     const u = by.get(key.toLowerCase());
-    if (!u) return { error: key ? `Row ${n}: "${key}" is not a vertical in the app.` : `Row ${n}: enter the vertical code.` };
+    if (!u) return { error: key ? `Row ${n}: "${key}" is not a vertical in the system.` : `Row ${n}: enter the vertical code.` };
     if (seen.has(u.id)) return { error: `${u.name} is on rows ${seen.get(u.id)} and ${n}. Keep one row for each vertical.` };
     seen.set(u.id, n);
     for (let i = 0; i < raw.length; i++) {
@@ -102,5 +102,5 @@ export async function readRevenueFile(buf: ArrayBuffer, units: RevUnit[], months
     const rows = units.filter((u) => g.get(u.id)).map((unit) => ({ unit, amount: g.get(unit.id)! }));
     out.push({ month, rows, total: rows.reduce((t, r) => t + r.amount, 0), blank: units.filter((u) => !g.has(u.id)).map((u) => u.name) });
   }
-  return out.length ? { months: out } : { error: "The file has no revenue in it yet." };
+  return out.length ? { months: out } : { error: "The file does not contain any revenue." };
 }

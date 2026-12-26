@@ -41,13 +41,13 @@ export default async function RevenueReconBridgePage() {
 
   return (
     <>
-      <PageHeader title="Revenue Recon Bridge" subtitle={`From AOP to actual by revenue stream · ${perf.label}`} />
+      <PageHeader title="Revenue Bridge" subtitle={`From AOP to actual by revenue stream · ${perf.label}`} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <Stat label="AOP Revenue" value={L(opening)} tone="gold" />
         <Stat label="Actual Revenue" value={L(closing)} tone="navy" />
         <Stat label="Net Variance" value={<Money v={net} plus />} tone={net >= 0 ? "green" : "red"} sub={net >= 0 ? "favourable" : "adverse"} />
-        <Stat label="Attainment" value={`${opening > 0 ? ((closing / opening) * 100).toFixed(0) : 0}%`} tone="green" sub="actual ÷ AOP" />
+        <Stat label="Achievement" value={`${opening > 0 ? ((closing / opening) * 100).toFixed(0) : 0}%`} tone="green" sub="actual ÷ AOP" />
       </div>
 
       <ReconBridge
@@ -60,7 +60,7 @@ export default async function RevenueReconBridgePage() {
       />
 
       <Card className="mt-4">
-        <CardHeader title="Top Vertical Movers" tag={{ label: "AOP vs actual", tone: "gold" }} />
+        <CardHeader title="Largest Movements by Vertical" tag={{ label: "AOP vs actual", tone: "gold" }} />
         <CardBody className="p-0">
           <table className="fm-table">
             <thead>

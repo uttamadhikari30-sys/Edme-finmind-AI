@@ -41,7 +41,7 @@ export default function ForgotPasswordPage() {
         />
         <h1 className="mt-4 font-serif text-[24px] font-bold text-navy">Reset password</h1>
         <p className="text-[13px] text-ink-muted mt-1">
-          Enter your email and we&apos;ll send you a reset link.
+          Enter your work email to receive a password reset link.
         </p>
       </div>
 
@@ -71,22 +71,21 @@ export default function ForgotPasswordPage() {
             disabled={loading}
             className="w-full rounded-lg bg-navy text-white font-semibold text-sm py-3 hover:bg-navy-800 transition disabled:opacity-60"
           >
-            {loading ? "Sending…" : "Send reset link →"}
+            {loading ? "Sending…" : "Send reset link"}
           </button>
         </form>
       ) : (
         <div className="mt-6 rounded-xl bg-edgreen-50 border border-edgreen/30 px-4 py-5 text-center">
-          <div className="text-2xl mb-2">📬</div>
-          <div className="text-[13px] font-bold text-edgreen">Check your inbox</div>
+          <div className="text-[13px] font-bold text-edgreen">Check your email</div>
           <div className="text-[12px] text-ink-muted mt-1">
-            We sent a reset link to <span className="font-semibold">{email}</span>. Click it to set a new password.
+            A password reset link has been sent to <span className="font-semibold">{email}</span>. Open it to set a new password.
           </div>
         </div>
       )}
 
       <div className="mt-5 text-center text-[12px] text-ink-subtle">
         <Link href="/login" className="text-navy font-semibold hover:underline">
-          ← Back to sign in
+          Back to sign in
         </Link>
       </div>
     </div>

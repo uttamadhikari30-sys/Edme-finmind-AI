@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   if (m.fail) return m.fail;
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   const file = (await req.formData().catch(() => null))?.get("file");
-  if (!(file instanceof File)) return bad("Choose the setup Excel file first.");
+  if (!(file instanceof File)) return bad("Select the setup Excel file to upload.");
   if (file.size > 2_000_000) return bad("That file is too large for the setup template.");
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load((await file.arrayBuffer()) as any); } catch { return bad("This file could not be read as Excel (.xlsx)."); }
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
   let header = 0;
   ws.eachRow((row, n) => { if (!header && text(row.getCell(1).value).toUpperCase() === "CODE") header = n; });
-  if (!header || SETUP_HEADERS.some((h, i) => text(ws.getCell(header, i + 1).value) !== h)) return bad("Column headings do not match. Download a fresh template and copy your numbers in.");
+  if (!header || SETUP_HEADERS.some((h, i) => text(ws.getCell(header, i + 1).value) !== h)) return bad("Column headings do not match. Download a fresh template and copy your figures in.");
 
   const { data: units } = await m.supabase.from("reporting_units").select("code, name").eq("org_id", m.orgId);
   const unitCode = new Map(((units as any[]) ?? []).map((u) => [String(u.name).toLowerCase(), u.code as string]));

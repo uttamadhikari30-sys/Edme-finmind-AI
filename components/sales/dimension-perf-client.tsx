@@ -39,7 +39,7 @@ export default function DimensionPerfClient({
     { label: "Avg yield %", value: `${totals.yieldPct.toFixed(1)}%`, tone: "gold" },
     { label: "Active clients", value: totals.clients.toLocaleString("en-IN"), tone: "navy" },
     { label: `# ${dimLabel}`, value: String(rows.length), tone: "navy" },
-    { label: "New business", value: C(totals.newRev), sub: `${total > 0 ? ((totals.newRev / totals.revenue) * 100).toFixed(0) : 0}% of rev`, tone: "gold" },
+    { label: "New business", value: C(totals.newRev), sub: `${total > 0 ? ((totals.newRev / totals.revenue) * 100).toFixed(0) : 0}% of revenue`, tone: "gold" },
   ];
 
   return (

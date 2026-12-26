@@ -18,15 +18,15 @@ const ADMIN_ROLES = ["owner", "cfo", "ceo", "finance"];
 export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members").select("org_id, role").eq("user_id", user.id).limit(1).maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
   if (!ADMIN_ROLES.includes(role)) {
-    return NextResponse.json({ error: "Only Finance / CFO / CEO can manage the AOP cycle." }, { status: 403 });
+    return NextResponse.json({ error: "Only Finance, the CFO or the CEO can manage the AOP cycle." }, { status: 403 });
   }
 
   const body = (await req.json()) as { fiscal_year?: string; action?: string; due_on?: string };
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   const today = istDate();
   const due = body.due_on ?? "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(due)) || due < today) {
-    return NextResponse.json({ error: "Choose a due date from today onwards." }, { status: 400 });
+    return NextResponse.json({ error: "Select a due date from today onwards." }, { status: 400 });
   }
   const { data: cur } = await supabase.from("aop_cycles").select("opens_on, active").eq("org_id", orgId).eq("fiscal_year", fy).maybeSingle();
   const row = {

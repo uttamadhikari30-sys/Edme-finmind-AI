@@ -1,10 +1,10 @@
 "use client";
 
 import { ASSISTANT } from "@/lib/ui/assistant";
+import { AlertTriangle, BarChart3, ShieldCheck, Target, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 type Insight = {
-  icon: string;
   tone: "good" | "warn" | "info" | "opportunity" | "protective" | "cash";
   title: string;
   body: string;
@@ -68,12 +68,12 @@ export default function AIInsightsCard({
           className="text-[11px] text-navy font-semibold hover:underline"
           disabled={loading}
         >
-          {loading ? "⏳" : "↻"}
+          {loading ? "…" : "↻"}
         </button>
       </div>
       <div className="p-4">
         {loading && !insights && (
-          <div className="text-[12px] text-ink-subtle italic">Analysing your numbers…</div>
+          <div className="text-[12px] text-ink-subtle italic">Analysing the figures…</div>
         )}
         {err && (
           <div className="text-[11.5px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
@@ -88,12 +88,14 @@ export default function AIInsightsCard({
           </div>
         )}
         {!loading && (!insights || insights.length === 0) && (
-          <div className="text-[12px] text-ink-subtle italic">No insights yet — load more data to power AI.</div>
+          <div className="text-[12px] text-ink-subtle italic">No insights are available for this data.</div>
         )}
       </div>
     </div>
   );
 }
+
+const ICONS: Record<string, LucideIcon> = { good: TrendingUp, warn: AlertTriangle, info: BarChart3, opportunity: Target, protective: ShieldCheck, cash: Wallet };
 
 function Pill({ insight }: { insight: Insight }) {
   const toneStyles: Record<string, { bg: string; border: string; text: string }> = {
@@ -105,10 +107,11 @@ function Pill({ insight }: { insight: Insight }) {
     cash:         { bg: "bg-edteal-50/50",  border: "border-edteal/25",  text: "text-edteal" },
   };
   const s = toneStyles[insight.tone] ?? toneStyles.info!;
+  const Icon = ICONS[insight.tone] ?? BarChart3;
   return (
     <div className={`rounded-xl border p-3 ${s.bg} ${s.border}`}>
       <div className="flex items-start gap-2">
-        <span className="text-[18px] leading-none mt-0.5 flex-shrink-0">{insight.icon}</span>
+        <Icon className={`mt-0.5 h-4 w-4 flex-shrink-0 ${s.text}`} aria-hidden />
         <div className="flex-1 min-w-0">
           <div className={`text-[11.5px] font-bold uppercase tracking-wider ${s.text}`}>
             {insight.title}

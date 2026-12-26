@@ -118,7 +118,7 @@ export default function AdjustmentsClient({
   async function remove(id: string) {
     if (!confirm("Delete this adjustment?")) return;
     const { data, error } = await supabase.from("adjustment_entries").delete().eq("id", id).select("id");
-    if (error || !data?.length) return setErr(error?.message ?? "Not deleted. Your role may not be allowed to.");
+    if (error || !data?.length) return setErr(error?.message ?? "The adjustment was not deleted. Your role may not have permission.");
     router.refresh();
   }
 
@@ -144,10 +144,8 @@ export default function AdjustmentsClient({
       {/* Restricted-access notice */}
       <Card>
         <CardBody className="bg-edpurple-50/40 py-3 px-4 flex items-center gap-3">
-          <span className="text-[20px]">🔒</span>
           <div className="text-[12px] text-ink-muted flex-1">
-            <span className="font-semibold text-edpurple">Restricted</span> — only Finance, CFO and
-            Owner can view and post adjustments. You&apos;re currently logged in as{" "}
+            <span className="font-semibold text-edpurple">Restricted</span> Only Finance, the CFO and the Owner can view and post adjustments. You are signed in as{" "}
             <span className="pill pill-navy">{role}</span>. This is a working list and does not change the reports by itself. When an adjustment is agreed,{" "}
             <Link href="/journal-entries/new" className="font-semibold text-navy underline underline-offset-2">post it as a journal entry</Link>.
           </div>
@@ -191,7 +189,7 @@ export default function AdjustmentsClient({
                 "bg-navy hover:bg-navy-800"
               }`}
             >
-              {showForm ? "Cancel" : "+ New Adjustment"}
+              {showForm ? "Cancel" : "New adjustment"}
             </button>
           }
         />
@@ -245,7 +243,7 @@ export default function AdjustmentsClient({
                 <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="e.g. Accrued brokerage for unbilled invoices" className={inp} required />
               </Field>
               <Field label="Reason / Audit Note" wide>
-                <input value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Optional — why this adjustment is necessary" className={inp} />
+                <input value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Optional. State the reason for the adjustment" className={inp} />
               </Field>
               <div className="md:col-span-3 flex items-center gap-3">
                 <button
@@ -269,7 +267,7 @@ export default function AdjustmentsClient({
         <CardBody className="p-0">
           {filtered.length === 0 ? (
             <div className="px-5 py-8 text-center text-sm text-ink-subtle">
-              No adjustments here yet. Click <b>+ New Adjustment</b> to add one.
+              No adjustments recorded. Select <b>New adjustment</b> to add an entry.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -342,10 +340,9 @@ export default function AdjustmentsClient({
       </Card>
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        Adjustments are kept separate from regular journal entries in the audit trail but flow through to
-        all P&L / MIS / Dashboard / LE reports via the <code>v_posted_with_adjustments</code> view. Use
-        them for accruals, prepayments, write-backs, and year-end corrections that fall outside the
-        normal posting flow.
+        Adjustments are recorded separately from journal entries in the audit trail and are included in all P&L,
+        MIS, Dashboard and Latest Estimate reports. Use them for accruals, prepayments, write-backs and
+        year-end corrections.
       </div>
     </div>
   );

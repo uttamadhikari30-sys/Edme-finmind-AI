@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 const KIND: Record<Finding["kind"], { label: string; cls: string; amount: string }> = {
   opportunity: { label: "Opportunity", cls: "pill-green", amount: "possible revenue" },
   risk: { label: "Risk", cls: "pill-red", amount: "revenue exposed" },
-  plan: { label: "Plan check", cls: "pill-gold", amount: "plan vs actual" },
+  plan: { label: "AOP review", cls: "pill-gold", amount: "plan vs actual" },
 };
 const ZERO: Levers = { yieldBps: 0, retentionPts: 0, productivityPct: 0, newRms: 0 };
 
@@ -25,12 +25,12 @@ export default function DataCutsIntelligence({ dc, heads, filters }: { dc: DataC
   const closes = sim.gap > 0 ? (sim.uplift / sim.gap) * 100 : null;
 
   if (!list.length && !bridge)
-    return <Card><CardBody className="py-10 text-center text-[13px] text-ink-muted">There is no revenue in this selection yet, so there is nothing to analyse. Pick another level or clear a filter.</CardBody></Card>;
+    return <Card><CardBody className="py-10 text-center text-[13px] text-ink-muted">There is no revenue in this selection to analyse. Select another level or clear a filter.</CardBody></Card>;
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
       <Card className="xl:col-span-3">
-        <CardHeader title="What needs attention" right={<span className="text-[11px] text-ink-subtle">largest amount first</span>} />
+        <CardHeader title="Priority findings" right={<span className="text-[11px] text-ink-subtle">by amount</span>} />
         <ul>
           {list.map((f) => (
             <li key={f.id} className="flex items-start gap-4 px-5 py-3.5 border-b border-[var(--border)] last:border-0">
@@ -53,9 +53,9 @@ export default function DataCutsIntelligence({ dc, heads, filters }: { dc: DataC
       <div className="xl:col-span-2 space-y-4">
         {bridge && (
           <Card>
-            <CardHeader title="From actual to plan" />
+            <CardHeader title="Actual to AOP bridge" />
             <CardBody>
-              {[["FY 2026-27 actual", bridge.actual, true], ["More premium at today's yield", bridge.volume, false], ["Change in yield", bridge.yieldEffect, false], ["FY 2027-28 plan", bridge.plan, true]].map(([label, v, total]) => (
+              {[["FY 2026-27 actual", bridge.actual, true], ["Premium growth at current yield", bridge.volume, false], ["Change in yield", bridge.yieldEffect, false], ["FY 2027-28 AOP", bridge.plan, true]].map(([label, v, total]) => (
                 <div key={label as string} className={cn("flex justify-between gap-3 py-1.5 text-[12.5px]", total ? "font-bold text-ink" : "text-ink-muted")}>
                   <span>{label as string}</span>
                   <span className={cn("font-mono", !total && ((v as number) >= 0 ? "text-edgreen" : "text-edred"))}>{total ? C(v as number) : S(v as number)}</span>
@@ -65,7 +65,7 @@ export default function DataCutsIntelligence({ dc, heads, filters }: { dc: DataC
           </Card>
         )}
         <Card>
-          <CardHeader title="What-if: close the gap to plan" right={<button onClick={() => setL(ZERO)} className="text-[11.5px] font-semibold text-ink-muted hover:text-ink">Reset</button>} />
+          <CardHeader title="Scenario analysis: closing the gap to AOP" right={<button onClick={() => setL(ZERO)} className="text-[11.5px] font-semibold text-ink-muted hover:text-ink">Reset</button>} />
           <CardBody>
             <Lever label="Yield" unit=" bps" max={100} step={5} value={l.yieldBps} effect={S(sim.parts.yield)} onChange={(v) => setL({ ...l, yieldBps: v })} />
             <Lever label="Renewal retention" unit=" pts" max={20} step={1} value={l.retentionPts} effect={S(sim.parts.retention)} onChange={(v) => setL({ ...l, retentionPts: v })} />
@@ -76,7 +76,7 @@ export default function DataCutsIntelligence({ dc, heads, filters }: { dc: DataC
               {closes !== null && (
                 <>
                   <div className="mt-2 h-2 rounded-full bg-navy/10 overflow-hidden"><div className="h-full bg-edgreen" style={{ width: `${Math.min(100, closes)}%` }} /></div>
-                  <div className="mt-1.5 text-[12px] text-ink-muted">Closes {closes.toFixed(0)}% of the {C(sim.gap)} gap to plan.</div>
+                  <div className="mt-1.5 text-[12px] text-ink-muted">Closes {closes.toFixed(0)}% of the {C(sim.gap)} gap to AOP.</div>
                 </>
               )}
               {l.newRms > 0 && <div className="mt-1 text-[12px] text-ink-muted">{l.newRms} new RMs cost {C(sim.hiringCost)} a year at average CTC. Year one assumes half the average productivity.</div>}

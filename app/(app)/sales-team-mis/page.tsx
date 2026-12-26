@@ -57,7 +57,7 @@ export default async function SalesTeamMisPage() {
 
   return (
     <>
-      <PageHeader title="Sales Team MIS" subtitle="Contribution-margin P&L by sales team — teams roll up their verticals · Actual vs AOP, Prior Year, LE" />
+      <PageHeader title="Sales Team MIS" subtitle="Contribution-margin P&L by sales team: Actual, AOP, Prior Year and Latest Estimate" />
       <SalesTeamMisClient {...withUnassigned((teams as any) ?? [], (bus as any) ?? [])} buShares={buShares} cost={cost} />
     </>
   );

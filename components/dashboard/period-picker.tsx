@@ -43,11 +43,11 @@ export default function PeriodPicker({ fy, months, span, onChange }: { fy: strin
         <ChevronDown className={cn("h-3.5 w-3.5 text-navy transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open && (
-        <div role="dialog" aria-label="Choose a period" className="absolute left-0 top-full z-50 mt-1.5 w-[336px] max-w-[calc(100vw-32px)] rounded-xl border border-[var(--border)] bg-card p-3.5 shadow-deep">
+        <div role="dialog" aria-label="Select a period" className="absolute left-0 top-full z-50 mt-1.5 w-[336px] max-w-[calc(100vw-32px)] rounded-xl border border-[var(--border)] bg-card p-3.5 shadow-deep">
           <div className="grid grid-cols-2 gap-1.5">
             {quick.map((k) => <button key={k.label} type="button" aria-pressed={is(k.span)} onClick={() => set(k.span)} className={pill(is(k.span))}>{k.label}</button>)}
           </div>
-          <p className="mb-2 mt-3.5 text-[12.5px] text-ink-muted" aria-live="polite">{start === null ? `${fy}. Choose a month or a quarter.` : `${months[start].label} chosen. Choose another month to make a period.`}</p>
+          <p className="mb-2 mt-3.5 text-[12.5px] text-ink-muted" aria-live="polite">{start === null ? `${fy}. Select a month or a quarter.` : `${months[start].label} selected. Select another month to define a period.`}</p>
           <div className="space-y-1.5">
             {Array.from({ length: Math.ceil(n / 3) }, (_, r) => {
               const s: Span = [r * 3, Math.min(n - 1, r * 3 + 2)];
@@ -61,7 +61,7 @@ export default function PeriodPicker({ fy, months, span, onChange }: { fy: strin
                         aria-label={`${m.label}${m.state === "ahead" ? ", AOP only" : m.state === "running" ? ", still running" : ""}`}
                         className={cn("rounded-md border px-1 py-1.5 text-center text-[12.5px] font-semibold leading-tight", on ? "border-navy bg-navy/[0.12] text-navy" : "border-transparent bg-bg-alt text-ink hover:border-navy", m.state === "ahead" && !on && "text-ink-subtle")}>
                         {m.label.split(" ")[0]}
-                        {m.state !== "done" && <span className="block text-[11px] font-medium text-ink-subtle">{m.state === "ahead" ? "AOP only" : "Running"}</span>}
+                        {m.state !== "done" && <span className="block text-[11px] font-medium text-ink-subtle">{m.state === "ahead" ? "AOP only" : "In progress"}</span>}
                       </button>
                     );
                   })}

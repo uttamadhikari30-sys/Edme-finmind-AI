@@ -59,8 +59,8 @@ export default async function VPBPage() {
   return (
     <>
       <PageHeader
-        title="Variable Pay (VPB) Calculator"
-        subtitle={`${perf.label} · actual against the AOP for the same months`}
+        title="Variable Pay (VPB)"
+        subtitle={`${perf.label} · Actual against AOP for the same months`}
       />
       <VPBClient
         verticals={verticals}

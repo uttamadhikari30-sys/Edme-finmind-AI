@@ -29,21 +29,21 @@ export default function HeadExportBar({
         href={href}
         download
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-edgreen/40 bg-edgreen/[0.06] text-[11.5px] font-semibold text-edgreen hover:bg-edgreen/[0.12]"
-        title="Download a branded multi-sheet Edme Excel (platform + each vertical, with a dropdown)"
+        title="Download the Excel workbook for the platform and each vertical"
       >
-        📊 Excel
+        Excel
       </a>
       <button
         onClick={() => exportTableToCSV(title, table())}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy"
       >
-        📄 CSV
+        CSV
       </button>
       <button
         onClick={() => exportTableToPDF(title, table())}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-edred hover:text-edred"
       >
-        📑 PDF
+        PDF
       </button>
     </div>
   );

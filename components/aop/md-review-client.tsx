@@ -45,8 +45,8 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
   if (!teams.length) {
     return (
       <Card><CardBody className="py-12 text-center">
-        <p className="text-[15px] font-semibold text-ink">{ready ? "No Managing Directors yet" : "This page opens once the database update for Managing Directors has been applied"}</p>
-        {ready && <p className="mx-auto mt-1 max-w-[52ch] text-[13.5px] text-ink-muted">Add them and say which directors report to them. Until then every AOP goes straight to Finance.</p>}
+        <p className="text-[15px] font-semibold text-ink">{ready ? "No Managing Directors added" : "This page will be available once the Managing Director set-up is complete"}</p>
+        {ready && <p className="mx-auto mt-1 max-w-[52ch] text-[13.5px] text-ink-muted">Add Managing Directors and assign their directors. Until then, every AOP is routed directly to Finance.</p>}
         {ready && canMap && <Link href="/reporting-structure" className="mt-4 inline-block rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white">Open Reporting Structure</Link>}
       </CardBody></Card>
     );
@@ -55,11 +55,11 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
   async function decide(u: TeamUnit, approve: boolean, note?: string) {
     setBusy(u.id); setMsg(null);
     const res = await fetch("/api/aop/md-decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: u.id, approve, note }) });
-    const out = await res.json().catch(() => ({ error: "The server did not answer. Try again." }));
+    const out = await res.json().catch(() => ({ error: "The server did not respond. Please try again." }));
     setBusy("");
     if (!res.ok) return setMsg({ ok: false, text: out.error });
     setBack(null);
-    setMsg({ ok: true, text: approve ? `${u.name} is approved and now with Finance. It is in the combined P&L.` : `${u.name} was sent back.` });
+    setMsg({ ok: true, text: approve ? `${u.name} is approved and has been forwarded to Finance. It is included in the combined P&L.` : `${u.name} was returned for revision.` });
     router.refresh();
   }
 
@@ -89,9 +89,9 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
       <section className="fm-engraved overflow-hidden rounded-[14px] p-5 text-white sm:p-7" style={{ background: "var(--hero-grad)", ["--engrave" as string]: "rgb(255 255 255 / 0.06)" }}>
         <p className="text-[14.5px] font-medium text-white/80">{team ? `${team.name}, combined P&L` : "All Managing Directors, combined P&L"}</p>
         <h2 className="mt-1 max-w-[48ch] font-serif text-[27px] font-semibold leading-[1.15] text-white sm:text-[33px]">
-          {done === 0 ? (units.length ? "No plan is approved yet" : "No director reports here yet") : <><Money v={all.brokerage} /> brokerage, <span style={{ color: profit(all) < 0 ? "#ffab9c" : "var(--earn)" }}><Money v={profit(all)} /></span> operating profit</>}
+          {done === 0 ? (units.length ? "No AOP has been approved" : "No directors assigned") : <><Money v={all.brokerage} /> brokerage, <span style={{ color: profit(all) < 0 ? "#ffab9c" : "var(--earn)" }}><Money v={profit(all)} /></span> operating profit</>}
         </h2>
-        <p className="mt-2 text-[14px] text-white/80">{done} of {units.length} directors approved. {done < units.length ? "The others are added once approved." : units.length ? "The combined P&L is complete." : ""}</p>
+        <p className="mt-2 text-[14px] text-white/80">{done} of {units.length} directors approved. {done < units.length ? "Remaining AOPs are added on approval." : units.length ? "The combined P&L is complete." : ""}</p>
         {units.length > 0 && <div className="mt-4 flex max-w-[520px] gap-[3px]" aria-hidden>{units.map((u) => <i key={u.id} className="h-2 flex-1 rounded-[2px]" style={{ background: cleared(u) ? "var(--earn)" : u.status === "md_review" ? "var(--cost-deep)" : "rgb(255 255 255 / 0.2)" }} />)}</div>}
       </section>
 
@@ -99,7 +99,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
 
       {waiting.length > 0 && (
         <Card>
-          <CardHeader title="Waiting for the Managing Director" />
+          <CardHeader title="Pending with the Managing Director" />
           <ul className="divide-y divide-[var(--border-2)]">
             {waiting.map(({ t, u }) => {
               const p = combine([u.detail]);
@@ -108,7 +108,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                     <div className="min-w-[180px] flex-1">
                       <button onClick={() => setOpen(u)} className="text-left text-[15px] font-semibold text-ink hover:underline">{u.name}</button>
-                      <span className="block text-[12.5px] text-ink-subtle">{team ? (u.branches.length ? list(u.branches) : "No branch tagged") : `Reports to ${t.name}`}</span>
+                      <span className="block text-[12.5px] text-ink-subtle">{team ? (u.branches.length ? list(u.branches) : "No branch assigned") : `Reports to ${t.name}`}</span>
                     </div>
                     <Figure label="Brokerage"><Money v={p.brokerage} /></Figure>
                     <Figure label="Operating profit"><Money v={profit(p)} /></Figure>
@@ -116,16 +116,16 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
                     {t.canDecide ? (
                       <div className="flex items-center gap-2">
                         <button onClick={() => decide(u, true)} disabled={!!busy} className="rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-60">{busy === u.id ? "Saving…" : t.forThem ? `Approve for ${t.name.split(" ")[0]}` : "Approve"}</button>
-                        <button onClick={() => setBack(back?.id === u.id ? null : { id: u.id, note: "" })} disabled={!!busy} className="rounded-lg border border-[var(--border)] bg-card px-4 py-2 text-[13px] font-semibold text-ink hover:border-edred hover:text-edred">Send back</button>
+                        <button onClick={() => setBack(back?.id === u.id ? null : { id: u.id, note: "" })} disabled={!!busy} className="rounded-lg border border-[var(--border)] bg-card px-4 py-2 text-[13px] font-semibold text-ink hover:border-edred hover:text-edred">Return for revision</button>
                       </div>
                     ) : <span className="text-[13px] text-ink-muted">With {t.name}</span>}
                   </div>
                   {back?.id === u.id && (
                     <div className="mt-3 flex flex-wrap items-end gap-2">
-                      <label className="min-w-[240px] flex-1 text-[12.5px] font-semibold text-ink-muted">What has to change
+                      <label className="min-w-[240px] flex-1 text-[12.5px] font-semibold text-ink-muted">Changes required
                         <textarea autoFocus rows={2} maxLength={1000} value={back.note} onChange={(e) => setBack({ id: u.id, note: e.target.value })} className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-[13px] font-normal text-ink outline-none focus:border-navy" />
                       </label>
-                      <button onClick={() => decide(u, false, back.note)} disabled={!!busy || !back.note.trim()} className="rounded-lg bg-edred px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50">Send back to {u.name}</button>
+                      <button onClick={() => decide(u, false, back.note)} disabled={!!busy || !back.note.trim()} className="rounded-lg bg-edred px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50">Return to {u.name}</button>
                     </div>
                   )}
                 </li>
@@ -173,10 +173,10 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
             </tbody>
           </table>
         </div>
-        <p className="px-5 py-3 text-[12.5px] text-ink-subtle">{team ? "Paler columns are not approved yet, so they are not in Combined. " : ""}Finance adds mid office and support cost after the Managing Director approves.</p>
+        <p className="px-5 py-3 text-[12.5px] text-ink-subtle">{team ? "Shaded columns are pending approval and are excluded from Combined. " : ""}Finance adds mid office and support cost after the Managing Director approves.</p>
       </Card>
 
-      {loose.length > 0 && <p className="text-[13px] text-ink-muted">{list(loose)} {loose.length > 1 ? "have" : "has"} no Managing Director, so {loose.length > 1 ? "their plans go" : "that plan goes"} straight to Finance. {canMap && <Link href="/reporting-structure" className="font-semibold text-navy hover:underline">Change this in Reporting Structure</Link>}</p>}
+      {loose.length > 0 && <p className="text-[13px] text-ink-muted">{list(loose)} {loose.length > 1 ? "have" : "has"} no Managing Director, so {loose.length > 1 ? "their plans go" : "that plan goes"} routed directly to Finance. {canMap && <Link href="/reporting-structure" className="font-semibold text-navy hover:underline">Change this in Reporting Structure</Link>}</p>}
 
       <AopVerticalDetail title={open?.name ?? ""} subtitle={`${fiscalYear} AOP`} detail={open ? open.detail ?? EMPTY : null} onClose={() => setOpen(null)} />
     </div>

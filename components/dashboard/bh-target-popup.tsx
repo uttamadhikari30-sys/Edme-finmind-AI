@@ -72,13 +72,13 @@ export default function BhTargetPopup({
             : "var(--hero-grad)" }}
         >
           <button onClick={() => setOpen(false)} className="absolute top-3 right-4 text-white/70 hover:text-white text-[18px]">✕</button>
-          <div className="text-[11px] uppercase tracking-[2px] text-white/60 font-bold">Your snapshot · {period}</div>
-          <div className="font-serif text-[24px] font-bold mt-1">Hi {name.split(" ")[0]} 👋</div>
+          <div className="text-[11px] uppercase tracking-[2px] text-white/60 font-bold">Performance summary · {period}</div>
+          <div className="font-serif text-[24px] font-bold mt-1">Welcome, {name.split(" ")[0]}</div>
           <div className="text-[13.5px] text-white/85 mt-1.5">
             {ahead ? (
-              <>You're <b>{(pct - 100).toFixed(0)}% ahead</b> of your revenue target. Strong month — keep it up.</>
+              <>You are <b>{(pct - 100).toFixed(0)}% above</b> your AOP revenue.</>
             ) : (
-              <>You're <b>{(100 - pct).toFixed(0)}% behind</b> target — about <b>{L(gap)}</b> of revenue to close the gap.</>
+              <>You are <b>{(100 - pct).toFixed(0)}% below</b> AOP, a shortfall of <b>{L(gap)}</b> of revenue.</>
             )}
           </div>
         </div>
@@ -94,14 +94,14 @@ export default function BhTargetPopup({
             ahead ? "bg-edgreen-50 text-edgreen border border-edgreen/20" : "bg-gold-50 text-gold border border-gold/20"
           }`}>
             {ahead
-              ? "✅ VPB eligibility: on track — you're at or above 100% of AOP."
-              : <>🎯 VPB eligibility: {pct.toFixed(0)}% of AOP — close {L(gap)} revenue ({L(profitGap)} profit) to hit target.</>}
+              ? "Variable pay: on track, at or above 100% of AOP."
+              : <>Variable pay: {pct.toFixed(0)}% of AOP. A further {L(gap)} revenue ({L(profitGap)} profit) is required to meet the AOP.</>}
           </div>
           <button
             onClick={() => setOpen(false)}
             className="mt-3 w-full rounded-lg bg-navy text-white font-semibold text-[13px] py-2.5 hover:bg-navy-800"
           >
-            View my dashboard →
+            View dashboard
           </button>
         </div>
       </div>

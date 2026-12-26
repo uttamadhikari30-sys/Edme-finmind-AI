@@ -117,9 +117,9 @@ export default function AopBuilderClient({
   }, [lines, priorBrokerage]);
 
   async function addClient() {
-    if (!nc.name.trim()) { setAddMsg("⚠ Enter a client name"); return; }
+    if (!nc.name.trim()) { setAddMsg("Enter the client name"); return; }
     const prod = products.find((p) => p.id === nc.productId);
-    if (!prod) { setAddMsg("⚠ Pick a product"); return; }
+    if (!prod) { setAddMsg("Select a product"); return; }
     setAdding(true);
     setAddMsg(null);
     // 1) create (or find) the client in the master
@@ -130,10 +130,10 @@ export default function AopBuilderClient({
     });
     const data = await res.json();
     setAdding(false);
-    if (!res.ok) { setAddMsg(`⚠ ${data.error}`); return; }
+    if (!res.ok) { setAddMsg(`${data.error}`); return; }
     // 2) add the plan line locally (persisted on Save)
     const dup = lines.some((l) => l.client_id === data.id && l.product_line_id === nc.productId);
-    if (dup) { setAddMsg("⚠ That client already has this product in the plan"); return; }
+    if (dup) { setAddMsg("This product is already in the plan for this client"); return; }
     setLines((ls) => [
       {
         client_id: data.id,
@@ -153,7 +153,7 @@ export default function AopBuilderClient({
       },
       ...ls,
     ]);
-    setAddMsg(`✓ Added ${data.name}${data.created ? " (new client)" : " (existing)"} — click Save AOP plan to persist`);
+    setAddMsg(`✓ Added ${data.name}${data.created ? " (new client)" : " (existing)"}. Select Save AOP plan to retain it`);
     setNc((v) => ({ ...v, name: "" }));
     setMsg(null);
   }
@@ -178,7 +178,7 @@ export default function AopBuilderClient({
     setMsg(null);
     try {
       const rows = parseCSV(await file.text()).filter((r) => pick(r, "client", "client name", "name"));
-      if (!rows.length) { setMsg("⚠ No data rows found in the CSV."); return; }
+      if (!rows.length) { setMsg("No data was found in the file."); return; }
 
       const codeToId = new Map(products.map((p) => [p.code.toUpperCase(), p]));
       // Resolve (or create) each unique client in the master
@@ -226,9 +226,9 @@ export default function AopBuilderClient({
         else { next.unshift(line); added++; }
       });
       setLines(next);
-      setMsg(`${problems.length ? "⚠" : "✓"} ${added} added, ${updated} updated. Press Save AOP plan to keep them.${problems.length ? ` Check ${problems.slice(0, 4).join("; ")}${problems.length > 4 ? ` and ${problems.length - 4} more` : ""}.` : ""}`);
+      setMsg(`${problems.length ? "" : "✓ "}${added} added, ${updated} updated. Select Save AOP plan to retain them.${problems.length ? ` Check ${problems.slice(0, 4).join("; ")}${problems.length > 4 ? ` and ${problems.length - 4} more` : ""}.` : ""}`);
     } catch (e: any) {
-      setMsg(`⚠ ${e?.message ?? "Could not read the file"}`);
+      setMsg(`${e?.message ?? "The file could not be read"}`);
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -244,10 +244,10 @@ export default function AopBuilderClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: businessUnitId, lines }),
     });
-    const data = await res.json().catch(() => ({ error: "The server did not answer. Try again." }));
+    const data = await res.json().catch(() => ({ error: "The server did not respond. Please try again." }));
     setSaving(false);
     if (res.ok) { setSaved(sent); router.refresh(); }
-    setMsg(res.ok ? `✓ Saved ${data.lines} lines — committed brokerage ${formatCurrencyLakhs(Number(data.planned_brokerage))}` : `⚠ ${data.error}`);
+    setMsg(res.ok ? `✓ Saved ${data.lines} lines — committed brokerage ${formatCurrencyLakhs(Number(data.planned_brokerage))}` : `${data.error}`);
   }
 
   const inp = "w-24 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
@@ -256,7 +256,7 @@ export default function AopBuilderClient({
     <div className="space-y-4">
       {/* Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <Metric label={`${basisYear} FY Estimate`} value={L(totals.fyEstimate)} tone="navy" sub="YTD actual + 4-mo est." />
+        <Metric label={`${basisYear} FY Estimate`} value={L(totals.fyEstimate)} tone="navy" sub="Year-to-date actual and four-month estimate" />
         <Metric label="Planned Premium" value={L(totals.plPrem)} tone="navy" />
         <Metric label={`Committed Brokerage (${fiscalYear})`} value={L(totals.committedBrok)} tone="green" />
         <Metric label="Pipeline (< 60%, excluded)" value={L(totals.pipelineBrok)} tone="gold" />
@@ -270,9 +270,9 @@ export default function AopBuilderClient({
       {(() => {
         const g = totals.growth;
         const stance =
-          g < 5 ? { k: "Conservative", c: "var(--ink-text)", bg: "rgb(var(--navy-rgb) / 0.08)", d: "A steady, renewals-led plan with low delivery risk." }
-          : g <= 18 ? { k: "Moderate", c: "var(--green)", bg: "rgb(var(--green-rgb) / 0.08)", d: "A balanced plan — renewals plus measured new business." }
-          : { k: "Aggressive", c: "var(--red)", bg: "rgb(var(--red-rgb) / 0.08)", d: "A stretch plan — heavy dependence on new business & pipeline conversion." };
+          g < 5 ? { k: "Conservative", c: "var(--ink-text)", bg: "rgb(var(--navy-rgb) / 0.08)", d: "A renewals-led plan with low execution risk." }
+          : g <= 18 ? { k: "Moderate", c: "var(--green)", bg: "rgb(var(--green-rgb) / 0.08)", d: "A balanced plan of renewals and measured new business." }
+          : { k: "Ambitious", c: "var(--red)", bg: "rgb(var(--red-rgb) / 0.08)", d: "An ambitious plan that depends on new business and pipeline conversion." };
         return (
           <div className="rounded-xl border px-4 py-2.5 flex items-center gap-3" style={{ background: stance.bg, borderColor: `color-mix(in srgb, ${stance.c} 20%, transparent)` }}>
             <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md text-white" style={{ background: stance.c }}>
@@ -302,17 +302,17 @@ export default function AopBuilderClient({
                 <button onClick={downloadTemplate}
                   className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-ink-muted text-[12px] font-semibold hover:bg-bg-alt"
                   title="Download CSV template">
-                  ⬇ Template
+                  Template
                 </button>
                 <button onClick={() => fileRef.current?.click()} disabled={uploading}
                   className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5 disabled:opacity-60">
-                  {uploading ? "Importing…" : "⬆ Upload CSV"}
+                  {uploading ? "Importing…" : "Upload CSV"}
                 </button>
                 <button
                   onClick={() => { setShowAdd((s) => !s); setAddMsg(null); }}
                   className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5"
                 >
-                  {showAdd ? "Close" : "+ Add client"}
+                  {showAdd ? "Close" : "Add client"}
                 </button>
                 <button
                   onClick={save}
@@ -365,7 +365,7 @@ export default function AopBuilderClient({
                 <input type="number" className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
                   value={nc.premium} onChange={(e) => setNc((v) => ({ ...v, premium: Number(e.target.value) }))} />
               </Field>
-              <Field label="Brok %">
+              <Field label="Brokerage %">
                 <input type="number" step="0.5" className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
                   value={nc.brokerage_pct} onChange={(e) => setNc((v) => ({ ...v, brokerage_pct: Number(e.target.value) }))} />
               </Field>
@@ -410,20 +410,20 @@ export default function AopBuilderClient({
                 <th>Client</th>
                 <th>Product</th>
                 <th>Basis</th>
-                <th className="r" title="Basis-year books (full year)">Prev-Yr Books</th>
+                <th className="r" title="Basis-year books (full year)">Prior-Year Business</th>
                 <th className="r" title="Booked April to November. Filled with 8/12 of the policy premium until you enter the real figure">Apr–Nov</th>
                 <th className="r" title="Estimated books December">Dec</th>
                 <th className="r" title="Estimated books January">Jan</th>
                 <th className="r" title="Estimated books February">Feb</th>
                 <th className="r" title="Estimated books March">Mar</th>
-                <th className="r" title="Full-year current estimate = YTD + Dec–Mar">FY Est.</th>
+                <th className="r" title="Full-year current estimate = YTD + Dec–Mar">FY Estimate</th>
                 <th className="r">Planned Premium</th>
-                <th className="r">Brok %</th>
+                <th className="r">Brokerage %</th>
                 <th className="r" title="IRDAI consultation-paper adjustment (signed)">IRDAI %</th>
-                <th className="r" title="Effective brokerage rate after IRDAI">Eff %</th>
-                <th className="r">Conv %</th>
+                <th className="r" title="Effective brokerage rate after IRDAI">Effective %</th>
+                <th className="r">Conversion %</th>
                 <th className="r">Brokerage</th>
-                <th>Incl.</th>
+                <th>Included</th>
                 <th></th>
               </tr>
             </thead>
@@ -514,7 +514,7 @@ export default function AopBuilderClient({
               {lines.length === 0 && (
                 <tr>
                   <td colSpan={18} className="text-center text-ink-subtle py-6">
-                    {canEdit ? "No clients yet — use “+ Add client” to start your plan." : "The Business Head has not entered a plan yet."}
+                    {canEdit ? "No clients added. Select Add client to begin the plan." : "The Business Head has not entered a plan."}
                   </td>
                 </tr>
               )}
@@ -532,9 +532,9 @@ export default function AopBuilderClient({
       )}
       <p className="text-[11px] text-ink-muted">
         For each client: <b>Apr–Nov</b> books (8/12 of the policy premium until you enter the real figure) + the <b>Dec / Jan / Feb / Mar</b> monthly estimates give the current-year <b>FY estimate</b> — your planning basis.
-        Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brok %</b>, and the <b>IRDAI %</b> consultation-paper adjustment (signed — e.g. −2 trims
+        Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brokerage %</b>, and the <b>IRDAI %</b> consultation-paper adjustment (signed — e.g. −2 trims
         the effective rate); brokerage is computed on the <b>effective</b> rate. Renewal brokerage always counts; new business counts only when
-        conversion ≥ {AOP_CONV_THRESHOLD}%.{canEdit && " Add new clients with “+ Add client” (saved to the master list), then Save."}
+        conversion ≥ {AOP_CONV_THRESHOLD}%.{canEdit && " Add new clients with “Add client” (saved to the master list), then Save."}
       </p>
     </div>
   );

@@ -13,11 +13,11 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
   const actor = await getActor(supabase);
   if (!actor || !["cfo", "finance"].includes(actor.kind)) return NextResponse.json({ error: "Only Finance and the CFO can load a cost sheet." }, { status: 403 });
   const form = await req.formData().catch(() => null), file = form?.get("file");
-  if (!(file instanceof File)) return NextResponse.json({ error: "Choose the Excel file first." }, { status: 400 });
+  if (!(file instanceof File)) return NextResponse.json({ error: "Select the Excel file to upload." }, { status: 400 });
   if (file.size > 4_000_000) return NextResponse.json({ error: "The file is larger than 4 MB." }, { status: 400 });
   const read = await readCostSheet(await file.arrayBuffer(), await loadVerticals(supabase), fyFor(0));
   if ("error" in read) return NextResponse.json({ error: read.error }, { status: 400 });

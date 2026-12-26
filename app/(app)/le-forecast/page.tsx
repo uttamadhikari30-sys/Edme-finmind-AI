@@ -94,8 +94,8 @@ export default async function LEForecastPage() {
     return (
       <>
         <PageHeader
-          title="📈 LE & Forecast"
-          subtitle={`${(bu as any).name} · ${LE_FY} · months that have ended are actual, the rest is your estimate`}
+          title="Latest Estimate & Forecast"
+          subtitle={`${(bu as any).name} · ${LE_FY} · Closed months are actual; remaining months are estimated`}
         />
         <LeBuilderClient
           fiscalYear={LE_FY}
@@ -216,8 +216,8 @@ export default async function LEForecastPage() {
   return (
     <>
       <PageHeader
-        title="📈 Latest Estimate — Month on Month"
-        subtitle="April Actuals → Current Month Actuals → Future Months LE · Full Year View"
+        title="Latest Estimate by Month"
+        subtitle="Actual to date and Latest Estimate for the remaining months"
       />
       <LEForecastClient
         periods={periods ?? []}

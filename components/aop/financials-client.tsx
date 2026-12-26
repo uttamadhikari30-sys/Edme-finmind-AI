@@ -81,7 +81,7 @@ export default function FinancialsClient({
     });
     const data = await res.json();
     setSaving(false);
-    setMsg(res.ok ? "✓ Opening balances saved" : `⚠ ${data.error}`);
+    setMsg(res.ok ? "✓ Opening balances saved" : `${data.error}`);
   }
 
   const numInp = "w-32 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:bg-paper";
@@ -114,7 +114,7 @@ export default function FinancialsClient({
             <span className="text-[12px] text-ink-muted">% custom</span>
           </div>
           <span className="ml-auto text-[11px] text-ink-muted">
-            Revenue scales with achievement; cost held at plan — all three statements re-flow live.
+            Revenue varies with achievement and cost is held at AOP. All three statements update accordingly.
           </span>
         </CardBody>
       </Card>
@@ -149,7 +149,7 @@ export default function FinancialsClient({
           </div>
           {Math.abs(fin.openingImbalance) >= 1 && (
             <p className="text-[11px] text-edred mt-3">
-              ⚠ Opening assets and equity+liabilities differ by {L(fin.openingImbalance)}. Balance the opening sheet so the statements tie out.
+              Opening assets and equity+liabilities differ by {L(fin.openingImbalance)}. The opening balance sheet must balance for the statements to reconcile.
             </p>
           )}
           {msg && (
@@ -162,8 +162,8 @@ export default function FinancialsClient({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Statement title="AOP P&L" rows={[
             ["Revenue (Brokerage)", fin.pl.revenue, "navy", true],
-            ["BH Cost (hiring + direct)", -fin.pl.bhCost, "red"],
-            ["Overhead (mid + back)", -fin.pl.overhead, "red"],
+            ["Own Cost (hiring and direct)", -fin.pl.bhCost, "red"],
+            ["Overhead (Mid Office and Support)", -fin.pl.overhead, "red"],
             ["EBITDA", fin.pl.ebitda, "green", true],
             ["Depreciation", -fin.pl.depreciation, "red"],
             ["EBIT", fin.pl.ebit, "navy", true],
@@ -205,7 +205,7 @@ export default function FinancialsClient({
 
       <p className="text-[11px] text-ink-muted">
         Generated from the frozen AOP (committed brokerage and cost) plus the opening balance sheet above. Receivables and payables
-        use your DSO/DPO assumptions; cash is the balancing figure. The month-on-month view auto-phases the annual plan across the year.
+        use your DSO/DPO assumptions; cash is the balancing figure. The month-on-month view phases the annual plan across the year.
       </p>
     </div>
   );

@@ -63,7 +63,7 @@ export async function readVolumesWorkbook(buf: ArrayBuffer, units: Unit[], fy: s
   if (title && title !== fy) return { error: `This file is for ${title}, but ${fy} is open on screen. Switch the rule book or download a new template.` };
   let header = 0;
   ws.eachRow((row, n) => { if (!header && text(row.getCell(1).value).toLowerCase() === "code") header = n; });
-  if (!header) return { error: "Column headings do not match. Download the template and copy your numbers in." };
+  if (!header) return { error: "Column headings do not match. Download the template and copy your figures in." };
   const byLabel = new Map(ALL_COLUMNS.map((c) => [c.label.toLowerCase(), c.key]));
   const cols: { n: number; key: string; label: string }[] = [];
   for (let n = 3; n <= ws.columnCount; n++) {

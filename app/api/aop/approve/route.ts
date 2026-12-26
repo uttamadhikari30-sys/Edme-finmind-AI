@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members")
@@ -29,11 +29,11 @@ export async function POST(req: NextRequest) {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
   if (!BOARD_ROLES.includes(role)) {
-    return NextResponse.json({ error: "Only the CEO / CFO can approve a plan." }, { status: 403 });
+    return NextResponse.json({ error: "Only the CEO or CFO can approve an AOP." }, { status: 403 });
   }
 
   const body = (await req.json()) as {
@@ -57,18 +57,18 @@ export async function POST(req: NextRequest) {
     .eq("business_unit_id", buId)
     .eq("fiscal_year", fy)
     .maybeSingle();
-  if (!sub) return NextResponse.json({ error: "This vertical hasn't submitted yet." }, { status: 409 });
+  if (!sub) return NextResponse.json({ error: "This vertical has not submitted its AOP yet." }, { status: 409 });
   const status = (sub as any).status as string;
 
-  if (status === "md_review") return NextResponse.json({ error: "The Managing Director has to approve this plan first." }, { status: 409 });
+  if (status === "md_review") return NextResponse.json({ error: "The Managing Director must approve this AOP first." }, { status: 409 });
   if (action === "approve" && status !== "finance_updated") {
     return NextResponse.json(
-      { error: "Finance must post mid & support cost before approval." },
+      { error: "Finance must post Mid Office and Support cost before approval." },
       { status: 409 }
     );
   }
   if (action === "request_changes" && !["submitted", "finance_updated"].includes(status)) {
-    return NextResponse.json({ error: `Plan is ${status} — nothing to send back.` }, { status: 409 });
+    return NextResponse.json({ error: `Plan is ${status}, so it cannot be returned.` }, { status: 409 });
   }
 
   const newStatus = action === "approve" ? "approved" : "changes_requested";
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
     .eq("id", (sub as any).id)
     .eq("status", status)
     .select("id");
-  if (!error && !saved?.length) return NextResponse.json({ error: "This plan has just changed. Refresh the page and try again." }, { status: 409 });
+  if (!error && !saved?.length) return NextResponse.json({ error: "This AOP has been updated. Please refresh the page and try again." }, { status: 409 });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   await logAudit(supabase, {

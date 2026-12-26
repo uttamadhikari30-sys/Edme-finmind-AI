@@ -47,13 +47,12 @@ export default async function VariancePage({
   if (!periods?.length || !budgets?.length || !periodId || !budgetId) {
     return (
       <>
-        <PageHeader title="Variance Analysis" subtitle="Actuals vs. budget by account" />
+        <PageHeader title="Variance Analysis" subtitle="Actual against AOP by account" />
         <Card>
           <CardBody>
             <EmptyState
-              icon="📈"
-              title="Need a budget to compare against"
-              body="Create a budget under Settings → Budgets, or seed one via the seed file. Once a budget exists, this report will show actual vs. budget variance with drivers."
+              title="No AOP is available for comparison"
+              body="This report compares actual figures with the AOP once an AOP has been approved for the year."
             />
           </CardBody>
         </Card>
@@ -86,25 +85,25 @@ export default async function VariancePage({
     <>
       <PageHeader
         title="Variance Analysis"
-        subtitle="Actuals vs. budget · positive variance on revenue is favourable; positive variance on expense is unfavourable."
+        subtitle="Actual against AOP. A positive variance is favourable for revenue and adverse for expense."
         right={<PeriodSelector periods={periods ?? []} active={periodId} basePath="/variance" />}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-5">
-        <KpiTile label="Revenue Actual vs Budget" actual={totals.actualRev} budget={totals.budgetRev} positiveIsGood />
-        <KpiTile label="Expense Actual vs Budget" actual={totals.actualExp} budget={totals.budgetExp} positiveIsGood={false} />
-        <KpiTile label="Net Income Actual vs Budget" actual={netActual} budget={netBudget} positiveIsGood />
+        <KpiTile label="Revenue Actual vs AOP" actual={totals.actualRev} budget={totals.budgetRev} positiveIsGood />
+        <KpiTile label="Expense Actual vs AOP" actual={totals.actualExp} budget={totals.budgetExp} positiveIsGood={false} />
+        <KpiTile label="Net Income Actual vs AOP" actual={netActual} budget={netBudget} positiveIsGood />
       </div>
 
       <Card>
-        <CardHeader title="Revenue · Actual vs Budget" tag={{ label: formatINR(totalsVarRev, { compact: true }), tone: totalsVarRev >= 0 ? "green" : "red" }} />
+        <CardHeader title="Revenue · Actual vs AOP" tag={{ label: formatINR(totalsVarRev, { compact: true }), tone: totalsVarRev >= 0 ? "green" : "red" }} />
         <CardBody className="p-0">
           <VarianceTable rows={revenue} />
         </CardBody>
       </Card>
 
       <Card className="mt-4">
-        <CardHeader title="Expense · Actual vs Budget" tag={{ label: formatINR(totalsVarExp, { compact: true }), tone: totalsVarExp <= 0 ? "green" : "red" }} />
+        <CardHeader title="Expense · Actual vs AOP" tag={{ label: formatINR(totalsVarExp, { compact: true }), tone: totalsVarExp <= 0 ? "green" : "red" }} />
         <CardBody className="p-0">
           <VarianceTable rows={expense} />
         </CardBody>
@@ -143,7 +142,7 @@ function sum(rows: any[], key: "actual" | "budget") {
 }
 
 function VarianceTable({ rows }: { rows: any[] }) {
-  if (!rows.length) return <div className="px-5 py-6 text-sm text-ink-subtle">No accounts.</div>;
+  if (!rows.length) return <div className="px-5 py-6 text-sm text-ink-subtle">No accounts to display.</div>;
   return (
     <div className="overflow-x-auto">
       <table className="fm-table">
@@ -152,7 +151,7 @@ function VarianceTable({ rows }: { rows: any[] }) {
             <th>Account</th>
             <th>Name</th>
             <th className="r">Actual</th>
-            <th className="r">Budget</th>
+            <th className="r">AOP</th>
             <th className="r">Variance</th>
             <th className="r">%</th>
           </tr>
@@ -191,7 +190,7 @@ function KpiTile({ label, actual, budget, positiveIsGood }: { label: string; act
         {formatINR(actual, { compact: true })}
       </div>
       <div className="mt-2 text-[11px] text-ink-subtle">
-        Budget: {formatINR(budget, { compact: true })} ·{" "}
+        AOP: {formatINR(budget, { compact: true })} ·{" "}
         <span className={good ? "text-edgreen font-bold" : "text-edred font-bold"}>
           {variance >= 0 ? "+" : ""}{formatINR(variance, { compact: true })}
         </span>

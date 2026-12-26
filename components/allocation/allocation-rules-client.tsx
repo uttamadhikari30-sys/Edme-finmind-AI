@@ -85,7 +85,7 @@ export default function AllocationRulesClient({
     setErr(null);
 
     if (!form.name) {
-      setErr("Name is required");
+      setErr("Enter a rule name");
       setBusy(false);
       return;
     }
@@ -268,7 +268,7 @@ export default function AllocationRulesClient({
                     onChange={(e) => setForm({ ...form, source_account: e.target.value })}
                     className={inpCls}
                   >
-                    <option value="">— Any account of this type —</option>
+                    <option value="">Any account of this type</option>
                     {accounts
                       .filter((a) => a.account_type === form.source_type)
                       .map((a) => (
@@ -341,9 +341,9 @@ export default function AllocationRulesClient({
               )}
               {(form.method === "headcount" || form.method === "revenue") && (
                 <div className="rounded-lg bg-navy-50/40 border border-navy/15 p-3 text-[11.5px] text-ink-muted">
-                  ℹ {form.method === "headcount"
-                    ? "Weights auto-computed from members assigned to each vertical."
-                    : "Weights auto-computed from each vertical's revenue share in the period."}
+                  {form.method === "headcount"
+                    ? "Weights are calculated from members assigned to each vertical."
+                    : "Weights are calculated from each vertical's revenue share in the period."}
                 </div>
               )}
 
@@ -351,7 +351,7 @@ export default function AllocationRulesClient({
                 <input
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  placeholder="Optional explanation for this rule"
+                  placeholder="Optional description of this rule"
                   className={inpCls}
                 />
               </Field>
@@ -377,12 +377,11 @@ export default function AllocationRulesClient({
         <CardBody className="p-0">
           {filteredRules.length === 0 ? (
             <EmptyState
-              icon="⚙️"
               title={`No ${purpose.toUpperCase()} allocation rules yet`}
               body={
                 purpose === "mis"
-                  ? "Create rules to distribute mid/back-office costs and shared revenue across verticals when computing live MIS."
-                  : "Create rules for the AOP planning cycle. These don't affect actuals — they only apply when consolidating Budget/AOP."
+                  ? "Create rules to distribute Mid Office and Support cost and shared revenue across verticals in the MIS."
+                  : "Create rules for the AOP. They do not affect actual figures."
               }
             />
           ) : (

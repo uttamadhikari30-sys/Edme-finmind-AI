@@ -70,11 +70,11 @@ export default async function VerticalPage() {
   return (
     <>
       <PageHeader
-        title="Vertical Performance Matrix"
+        title="Vertical Performance"
         subtitle={
           scopeBuId
-            ? "Your vertical · Revenue, EBITDA, VPB & Comparisons"
-            : "All Business Heads · Revenue, EBITDA, VPB & Comparisons"
+            ? "Revenue, EBITDA and variable pay of your vertical"
+            : "Revenue, EBITDA and variable pay by Business Head"
         }
       />
       <VerticalMatrixClient

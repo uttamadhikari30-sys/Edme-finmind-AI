@@ -36,8 +36,8 @@ export function findings(dc: DataCuts, heads: number[], filters: Filters = {}, c
     if (gap > 0)
       out.push({
         id: "yield", kind: "opportunity", impact: gap,
-        title: `Lift ${low.length} low-yield LOB${low.length > 1 ? "s" : ""} to the ${mis.yieldPct.toFixed(1)}% average`,
-        detail: `Biggest gap: ${low[0].r.label} at ${low[0].r.mis.yieldPct!.toFixed(1)}%, worth ${cr(low[0].gap)}.`,
+        title: `Improve ${low.length} low-yield LOB${low.length > 1 ? "s" : ""} to the ${mis.yieldPct.toFixed(1)}% average`,
+        detail: `Largest gap: ${low[0].r.label} at ${low[0].r.mis.yieldPct!.toFixed(1)}%, worth ${cr(low[0].gap)}.`,
       });
   }
 
@@ -51,7 +51,7 @@ export function findings(dc: DataCuts, heads: number[], filters: Filters = {}, c
     if (below.length)
       out.push({
         id: "rm", kind: "opportunity", impact: below.reduce((s, x) => s + x.gap, 0),
-        title: `Bring ${below.length} sales heads up to median RM productivity`,
+        title: `Raise ${below.length} sales heads to median RM productivity`,
         detail: `Median is ${cr(med)} per RM. Largest gap: ${below[0].name} at ${cr(below[0].m.revPerRm!)}, worth ${cr(below[0].gap)}.`,
       });
   }
@@ -74,7 +74,7 @@ export function findings(dc: DataCuts, heads: number[], filters: Filters = {}, c
     out.push({
       id: "concentration", kind: "risk", impact: (mis.revenue * mis.top10Pct) / 100,
       title: `Top 10 of ${mis.clients} clients bring ${mis.top10Pct.toFixed(0)}% of revenue`,
-      detail: "The amount is the revenue exposed if those relationships move.",
+      detail: "The amount is the revenue exposed if those relationships are lost.",
     });
 
   // 5. Plan realism — where the AOP departs most from today's run-rate.
@@ -85,9 +85,9 @@ export function findings(dc: DataCuts, heads: number[], filters: Filters = {}, c
   const up = [...moves].sort((a, b) => b.d - a.d)[0];
   const down = [...moves].sort((a, b) => a.d - b.d)[0];
   if (up && up.pct > 25)
-    out.push({ id: "stretch", kind: "plan", impact: up.d, title: `AOP leans hardest on ${up.r.label}: +${up.pct.toFixed(0)}%`, detail: `Plan ${cr(up.r.aop.revenue)} against ${cr(up.r.mis.revenue)} actual. Check the pipeline behind it.` });
+    out.push({ id: "stretch", kind: "plan", impact: up.d, title: `AOP depends most on ${up.r.label}: +${up.pct.toFixed(0)}%`, detail: `Plan ${cr(up.r.aop.revenue)} against ${cr(up.r.mis.revenue)} actual. Please validate the supporting pipeline.` });
   if (down && down.d < 0)
-    out.push({ id: "shrink", kind: "plan", impact: down.d, title: `AOP plans ${down.r.label} below today: ${down.pct.toFixed(0)}%`, detail: `Plan ${cr(down.r.aop.revenue)} against ${cr(down.r.mis.revenue)} actual. Confirm this is intended.` });
+    out.push({ id: "shrink", kind: "plan", impact: down.d, title: `AOP plans ${down.r.label} below current: ${down.pct.toFixed(0)}%`, detail: `Plan ${cr(down.r.aop.revenue)} against ${cr(down.r.mis.revenue)} actual. Confirm this is intended.` });
 
   return out.sort((a, b) => Math.abs(b.impact ?? 0) - Math.abs(a.impact ?? 0));
 }

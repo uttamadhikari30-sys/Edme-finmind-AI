@@ -85,8 +85,8 @@ export default async function AopCostsPage() {
   return (
     <>
       <PageHeader
-        title="Overhead (Finance)"
-        subtitle={`${PLAN_FY} · mid-office & back-office overhead per vertical — freeze to unlock each Business Head's full P&L`}
+        title="Cost Planner"
+        subtitle={`${PLAN_FY} · Mid office and support overhead by vertical. Freezing the overhead releases the full P&L to each Business Head`}
       />
       {verticals.length === 0 ? (
         <div className="text-[13px] text-ink-muted">No active verticals yet.</div>

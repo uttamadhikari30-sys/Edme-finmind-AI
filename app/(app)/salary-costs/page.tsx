@@ -65,13 +65,12 @@ export default async function SalaryCostsPage() {
   return (
     <>
       <PageHeader
-        title="Salary Costs"
-        subtitle="Payroll for Direct Sales · Mid Office · Support Function — allocate to verticals via rules"
+        title="Payroll Cost"
+        subtitle="Payroll of Front Office, Mid Office and Support, allocated to verticals through the Allocation Rules"
       />
       <CostListingClient
-        title="Salary Costs"
-        subtitle="Front office (direct), Mid Office, Support Function payroll"
-        emoji="👥"
+        title="Payroll Cost"
+        subtitle="Front Office (direct), Mid Office and Support payroll"
         orgId={orgId}
         role={membership.role}
         filterCategories={["direct_cost", "salary_mid_office", "salary_support"]}

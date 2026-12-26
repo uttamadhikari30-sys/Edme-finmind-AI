@@ -20,18 +20,18 @@ export default function FYPLLeCard({ lines, fyLabel }: { lines: Line[]; fyLabel:
   return (
     <div className="bg-card rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)]">
-        <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">📋 Full Year P&amp;L — LE vs AOP</h3>
+        <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">Full-Year P&amp;L: Latest Estimate vs AOP</h3>
         <span className="pill pill-green">{fyLabel}</span>
-        <ExportButtons reportName={`Full Year P&L LE vs AOP · ${fyLabel}`} containerRef={tableRef} />
+        <ExportButtons reportName={`Full-Year P&L, Latest Estimate vs AOP · ${fyLabel}`} containerRef={tableRef} />
       </div>
       <div ref={tableRef} className="p-0 overflow-x-auto">
         <table className="fm-table">
           <thead>
             <tr>
               <th>Line Item</th>
-              <th className="r">H1 Act</th>
-              <th className="r" style={{ color: "var(--green)" }}>H2 LE</th>
-              <th className="r">FY LE</th>
+              <th className="r">H1 Actual</th>
+              <th className="r" style={{ color: "var(--green)" }}>H2 Estimate</th>
+              <th className="r">Full-Year Estimate</th>
               <th className="r">AOP</th>
               <th className="r">Gap</th>
               <th className="r">%</th>

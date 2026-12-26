@@ -9,7 +9,7 @@ export type { Item };
 type Digest = Person & { act: (Item & { noLogin: boolean })[]; info: Item[] };
 
 const actor = (x: Item): Who => (x.step === "submit" ? "dept" : x.step);
-const WHAT = { submit: "Submit the cost", head: "Approve or send back", cfo: "Final approval" } as const;
+const WHAT = { submit: "Submit the cost", head: "Approve or return for revision", cfo: "Final approval" } as const;
 
 /** Who must act, and who hears because it is late. With no login for the person
  *  who should act, Finance is asked instead so the step is not silently stuck. */
@@ -39,17 +39,17 @@ export function digestEmail(d: Digest) {
   const one = d.act.length === 1 ? d.act[0] : null;
   const subject = one
     ? `${one.daysLeft < 0 ? "Overdue" : "Reminder"}: ${deptLabel(one.department)} cost, ${one.label}, ${leftLabel(one.daysLeft)}`
-    : d.act.length ? `${late ? "Overdue" : "Reminder"}: ${d.act.length} department costs need you`
+    : d.act.length ? `${late ? "Overdue" : "Reminder"}: ${d.act.length} department costs require your action`
     : `Escalation: ${d.info.length} department cost${d.info.length === 1 ? " is" : "s are"} late`;
   const what = (x: Item & { noLogin?: boolean }) => (x.noLogin ? `No login for the ${holder(x)} yet. Please follow up` : WHAT[x.step]);
   const td = (s: string, red = false) => `<td style="padding:8px 10px;border-bottom:1px solid #eef0f3;${red ? "color:#b3261e;font-weight:700;" : ""}">${esc(s)}</td>`;
   const table = (title: string, rows: string) => `<h2 style="font-size:14px;margin:18px 0 8px;">${title}</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12.5px;border:1px solid #e5e7eb;border-radius:8px;">${rows}</table>`;
   const row = (x: Item, middle: string) => `<tr>${td(`${deptLabel(x.department)} · ${x.label}`)}${td(middle)}${td(`${dayLabel(x.due)}, ${leftLabel(x.daysLeft)}`, x.daysLeft < 0)}</tr>`;
-  const html = shell("Department costs", `<h1 style="font-family:Georgia,serif;font-size:20px;margin:0 0 10px;">Department costs</h1><p style="font-size:14px;color:#4a5365;margin:0;">Hi ${esc(d.name)},</p>`
-    + (d.act.length ? table("Waiting for you", d.act.map((x) => row(x, what(x))).join("")) : "")
-    + (d.info.length ? table("Late, escalated to you", d.info.map((x) => row(x, `With the ${holder(x)}`)).join("")) : "")
+  const html = shell("Department costs", `<h1 style="font-family:Georgia,serif;font-size:20px;margin:0 0 10px;">Department costs</h1><p style="font-size:14px;color:#4a5365;margin:0;">Dear ${esc(d.name)},</p>`
+    + (d.act.length ? table("Pending with you", d.act.map((x) => row(x, what(x))).join("")) : "")
+    + (d.info.length ? table("Overdue, escalated to you", d.info.map((x) => row(x, `With the ${holder(x)}`)).join("")) : "")
     + cta("Open Department Costs", `${APP_URL()}/department-costs`), "Department costs");
   const line = (x: Item, middle: string) => `- ${deptLabel(x.department)}, ${x.label}: ${middle}. Due ${dayLabel(x.due)}, ${leftLabel(x.daysLeft)}`;
-  const text = [`Hi ${d.name},`, ...(d.act.length ? ["", "Waiting for you:", ...d.act.map((x) => line(x, what(x)))] : []), ...(d.info.length ? ["", "Late, escalated to you:", ...d.info.map((x) => line(x, `with the ${holder(x)}`))] : []), "", `Open: ${APP_URL()}/department-costs`].join("\n");
+  const text = [`Dear ${d.name},`, ...(d.act.length ? ["", "Pending with you:", ...d.act.map((x) => line(x, what(x)))] : []), ...(d.info.length ? ["", "Overdue, escalated to you:", ...d.info.map((x) => line(x, `with the ${holder(x)}`))] : []), "", `Open: ${APP_URL()}/department-costs`].join("\n");
   return { subject, html, text };
 }

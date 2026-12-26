@@ -13,7 +13,7 @@ const Body = z.object({ fiscal_year: z.string().min(1).max(20), business_unit_id
 export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Something is missing in this request." }, { status: 400 });
   const { fiscal_year, business_unit_id, approve, note } = parsed.data;

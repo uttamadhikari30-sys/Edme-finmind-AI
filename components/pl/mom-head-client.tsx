@@ -100,7 +100,7 @@ export default function MomHeadClient({
 
       <div className="text-[11px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}. The management P&amp;L across all 12 fiscal months (Apr→Mar) in Edme&apos;s
-        contribution-margin head structure. Pick a vertical to see its slice. See{" "}
+        contribution-margin structure. Select a vertical to view its P&amp;L. Refer to{" "}
         <a href="/aop-management-pl" className="text-navy font-semibold hover:underline not-italic">Management P&amp;L (Yearly)</a>{" "}
         for the annual AOP view.
       </div>

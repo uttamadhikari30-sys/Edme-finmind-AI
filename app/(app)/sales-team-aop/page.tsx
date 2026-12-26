@@ -52,7 +52,7 @@ export default async function SalesTeamAopPage() {
 
   return (
     <>
-      <PageHeader title="Sales Team AOP" subtitle="FY2027-28 operating plan by sales team — plan vs prior-year actual & AOP, with growth" />
+      <PageHeader title="Sales Team AOP" subtitle="FY 2027-28 AOP by sales team, compared with current-year actual and AOP" />
       <SalesTeamAopClient {...withUnassigned((teams as any) ?? [], (bus as any) ?? [])} buShares={buShares} cost={cost} />
     </>
   );

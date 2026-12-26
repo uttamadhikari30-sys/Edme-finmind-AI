@@ -105,11 +105,11 @@ export default async function ClientsPage() {
   return (
     <>
       <PageHeader
-        title="Customer List"
+        title="Client Register"
         subtitle={
           scopeBuId
-            ? "Your clients — renewals, new business, cross-sell and lapsed"
-            : "All clients across verticals, tagged by Business Head"
+            ? "Your clients: renewals, new business, cross-sell and lapsed"
+            : "All clients across verticals, by Business Head"
         }
       />
 
@@ -117,7 +117,7 @@ export default async function ClientsPage() {
         <Stat label="Clients" value={`${rows.length}`} tone="navy" />
         <Stat label="New this FY" value={`${nNew}`} tone="green" />
         <Stat label="Cross-sell" value={`${nUpsell}`} tone="gold" />
-        <Stat label="Lost / lapsed" value={`${nLost}`} tone="red" />
+        <Stat label="Lapsed" value={`${nLost}`} tone="red" />
       </div>
 
       <Card>
@@ -155,7 +155,7 @@ export default async function ClientsPage() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={7} className="text-center text-ink-subtle py-6">
-                    No clients yet.
+                    No clients recorded.
                   </td>
                 </tr>
               )}

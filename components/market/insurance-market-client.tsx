@@ -192,13 +192,13 @@ export default function InsuranceMarketClient({
                 <span className={`absolute inline-flex h-full w-full rounded-full ${live ? "bg-edgreen" : "bg-white/40"} ${live ? "animate-ping" : ""} opacity-75`} />
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${live ? "bg-edgreen" : "bg-white/40"}`} />
               </span>
-              Live market intelligence
+              Market intelligence
             </div>
             <h2 className="font-serif text-[26px] font-bold leading-tight mt-1">
-              Insurance Market — {region === "India" ? "India 🇮🇳" : "Global 🌍"}
+              Insurance Market: {region === "India" ? "India" : "Global"}
             </h2>
             <div className="text-[11.5px] text-white/60 mt-1">
-              {live ? "Live feed" : "Feed offline"} · auto-refreshes hourly{mounted ? ` · updated ${relTime(fetchedAt)}` : ""}
+              {live ? "Feed active" : "Feed unavailable"} · updated hourly{mounted ? ` · updated ${relTime(fetchedAt)}` : ""}
             </div>
           </div>
 
@@ -207,7 +207,7 @@ export default function InsuranceMarketClient({
             {(["India", "Global"] as const).map((r) => (
               <button key={r} onClick={() => setRegion(r)}
                 className={`px-4 py-1.5 rounded-lg text-[12.5px] font-bold transition ${region === r ? "bg-card text-navy shadow-soft" : "text-white/70 hover:text-white"}`}>
-                {r === "India" ? "🇮🇳 India" : "🌍 Global"}
+                {r === "India" ? "India" : "Global"}
               </button>
             ))}
           </div>
@@ -235,7 +235,7 @@ export default function InsuranceMarketClient({
       {/* Industry at a glance — full stat grid with accent stripes */}
       <Card>
         <CardHeader
-          title={region === "India" ? "🇮🇳 Insurance Industry — India" : "🌍 Insurance Industry — Global"}
+          title={region === "India" ? "Insurance Industry — India" : "Insurance Industry — Global"}
           tag={{ label: "At a glance", tone: region === "India" ? "green" : "navy" }}
         />
         <CardBody>
@@ -263,7 +263,7 @@ export default function InsuranceMarketClient({
             ))}
           </div>
           <p className="mt-3 text-[11px] text-ink-subtle italic">
-            Indicative industry figures for orientation (IRDAI / Swiss Re sigma / Sigma-style estimates). Headlines below are live.
+            Indicative industry figures for orientation (IRDAI / Swiss Re sigma / Sigma-style estimates). Headlines are updated hourly.
           </p>
         </CardBody>
       </Card>
@@ -271,7 +271,7 @@ export default function InsuranceMarketClient({
       {/* Auto-published news */}
       <Card>
         <CardHeader
-          title={`📰 ${region} Insurance News`}
+          title={`${region} Insurance News`}
           tag={{ label: live ? "Auto-published" : "Unavailable", tone: live ? "green" : "red" }}
           right={
             <span className="text-[11px] text-ink-subtle inline-flex items-center gap-1.5">
@@ -283,7 +283,7 @@ export default function InsuranceMarketClient({
         <CardBody>
           {news.length === 0 ? (
             <div className="text-[12.5px] text-ink-muted py-6 text-center">
-              Live headlines are temporarily unavailable. The feed auto-recovers on the next hourly refresh.
+              Headlines are temporarily unavailable. The feed will resume at the next hourly update.
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -296,9 +296,6 @@ export default function InsuranceMarketClient({
                   className="block rounded-xl border border-[var(--border)] p-3 hover:border-navy hover:bg-navy/[0.02] transition group"
                 >
                   <div className="flex items-start gap-3">
-                    <span className="text-[16px] leading-none mt-0.5 flex-shrink-0">
-                      {region === "India" ? "🇮🇳" : "🌐"}
-                    </span>
                     <div className="flex-1 min-w-0">
                       <div className="text-[13px] font-semibold text-navy leading-snug group-hover:underline">
                         {n.title}
@@ -321,7 +318,7 @@ export default function InsuranceMarketClient({
       {/* Regulators */}
       <Card>
         <CardHeader
-          title={region === "India" ? "🏛 Indian Regulators & Bodies" : "🏛 Global Regulators & Standard-Setters"}
+          title={region === "India" ? "Indian Regulators & Bodies" : "Global Regulators & Standard-Setters"}
           tag={{ label: `${regulators.length} bodies`, tone: "purple" }}
         />
         <CardBody>

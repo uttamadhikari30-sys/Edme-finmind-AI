@@ -13,13 +13,13 @@ type Msg = { role: "user" | "assistant"; content: string };
 export async function POST(req: NextRequest) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    return NextResponse.json({ error: "ANTHROPIC_API_KEY not configured", fallback: true }, { status: 503 });
+    return NextResponse.json({ error: "The AI service is not configured.", fallback: true }, { status: 503 });
   }
 
   const { messages = [] } = (await req.json()) as { messages: Msg[] };
   const last = messages[messages.length - 1];
   if (!last || !last.content?.trim()) {
-    return NextResponse.json({ error: "Empty message" }, { status: 400 });
+    return NextResponse.json({ error: "Enter a question." }, { status: 400 });
   }
 
   const { text: context, scope } = await buildCopilotContext();
@@ -70,6 +70,6 @@ ${context || "(Live data unavailable right now — answer from finance/MIS first
 
     return NextResponse.json({ text });
   } catch (e: any) {
-    return NextResponse.json({ error: e?.message ?? "Network error", fallback: true }, { status: 500 });
+    return NextResponse.json({ error: e?.message ?? "The AI service could not be reached.", fallback: true }, { status: 500 });
   }
 }

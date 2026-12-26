@@ -33,13 +33,13 @@ export async function sendTempPasswordEmail(params: {
       sent: false,
       provider: "none",
       reason:
-        "RESEND_API_KEY not configured. Add it in Vercel env vars to auto-email new users.",
+        "Email delivery is not configured on the server.",
     };
   }
 
   const displayName = params.fullName?.trim() || params.to.split("@")[0];
 
-  const subject = "Welcome to FINMIND AI — your login credentials";
+  const subject = "Welcome to FINMIND AI: your sign-in details";
 
   const html = renderHtmlEmail({
     displayName,
@@ -128,8 +128,8 @@ function renderHtmlEmail(p: {
                 Welcome, ${escapeHtml(p.displayName)}.
               </h1>
               <p style="font-size:14px;line-height:1.55;color:#4a5365;margin:0 0 18px;">
-                ${p.createdBy ? `${escapeHtml(p.createdBy)} has created` : "An admin has created"} a FINMIND AI account for you.
-                Use the credentials below to sign in. You'll be asked to set your own password on your first login.
+                ${p.createdBy ? `${escapeHtml(p.createdBy)} has created` : "Your administrator has created"} a FINMIND AI account for you.
+                Use the credentials below to sign in. You will be asked to set your own password on your first login.
               </p>
 
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fafbfc;border:1px solid #e5e7eb;border-radius:10px;margin:0 0 18px;">
@@ -143,7 +143,7 @@ function renderHtmlEmail(p: {
                   <td style="padding:14px 18px;">
                     <div style="font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:#7a8395;font-weight:700;margin-bottom:4px;">Temporary password</div>
                     <div style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:15px;font-weight:700;color:#ED1B2F;letter-spacing:1px;">${escapeHtml(p.tempPassword)}</div>
-                    <div style="font-size:11px;color:#7a8395;margin-top:6px;">You will be required to change this on first login.</div>
+                    <div style="font-size:11px;color:#7a8395;margin-top:6px;">You will be required to change this at first sign-in.</div>
                   </td>
                 </tr>
               </table>
@@ -156,7 +156,7 @@ function renderHtmlEmail(p: {
               </div>
 
               <p style="font-size:12px;line-height:1.55;color:#7a8395;margin:0 0 6px;">
-                If the button doesn't work, copy this link into your browser:
+                If the button does not work, copy this link into your browser:
               </p>
               <p style="font-size:11.5px;line-height:1.5;color:#4a5365;word-break:break-all;margin:0 0 18px;">
                 <a href="${escapeHtml(p.loginUrl)}" style="color:#0F1F3D;text-decoration:underline;">${escapeHtml(p.loginUrl)}</a>
@@ -164,7 +164,7 @@ function renderHtmlEmail(p: {
 
               <div style="border-top:1px solid #f0f1f4;padding-top:14px;font-size:11px;line-height:1.55;color:#9aa3b5;">
                 For your security, never share this password. If you did not expect this email,
-                please contact your admin or reply to let us know.
+                please contact your administrator or reply to let us know.
               </div>
             </td>
           </tr>
@@ -191,17 +191,17 @@ function renderTextEmail(p: {
   return [
     `Welcome to FINMIND AI, ${p.displayName}.`,
     ``,
-    `${p.createdBy ? `${p.createdBy} has created` : "An admin has created"} an account for you.`,
-    `You will be required to change this password on first login.`,
+    `${p.createdBy ? `${p.createdBy} has created` : "Your administrator has created"} an account for you.`,
+    `You will be required to change this password at first sign-in.`,
     ``,
-    `  Login URL:          ${p.loginUrl}`,
+    `  Sign-in address: ${p.loginUrl}`,
     `  Email:              ${p.email}`,
     `  Temporary password: ${p.tempPassword}`,
     ``,
     `For your security, never share this password.`,
-    `If you did not expect this email, contact your admin.`,
+    `If you did not expect this email, contact your administrator.`,
     ``,
-    `— FINMIND AI · Edme Insurance Brokers Limited`,
+    `FINMIND AI · Edme Insurance Brokers Limited`,
   ].join("\n");
 }
 

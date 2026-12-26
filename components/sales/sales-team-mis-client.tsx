@@ -42,7 +42,7 @@ export default function SalesTeamMisClient({
       { type: "varPct", key: "var", label: "Var %", a: act, b: aop },
       { type: "value", key: "py", label: "Prior Year", vals: py },
       { type: "varPct", key: "yoy", label: "YoY %", a: act, b: py },
-      { type: "value", key: "le", label: "LE (FY)", vals: le },
+      { type: "value", key: "le", label: "Latest Estimate (FY)", vals: le },
     ];
     return { columns, act, aop, py };
     // eslint-disable-next-line react-hooks/exhaustive-deps

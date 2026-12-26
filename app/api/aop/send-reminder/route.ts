@@ -20,15 +20,15 @@ const CC_ROLES = ["finance", "cfo", "fc"];
 export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members").select("org_id, role").eq("user_id", user.id).limit(1).maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
   if (!ADMIN_ROLES.includes(role)) {
-    return NextResponse.json({ error: "Only Finance / CFO / CEO can send reminders." }, { status: 403 });
+    return NextResponse.json({ error: "Only Finance, the CFO or the CEO can send reminders." }, { status: 403 });
   }
 
   const body = (await req.json()) as { fiscal_year?: string; business_unit_id?: string };
@@ -96,6 +96,6 @@ export async function POST(req: NextRequest) {
     sent: r.sent,
     to,
     provider: r.provider,
-    note: r.sent ? "Reminder sent." : `Logged (not emailed): ${r.reason ?? "email not configured"}`,
+    note: r.sent ? "Reminder sent." : `Recorded, but not emailed: ${r.reason ?? "email not configured"}`,
   });
 }

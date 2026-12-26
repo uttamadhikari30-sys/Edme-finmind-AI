@@ -30,7 +30,7 @@ export default async function BranchPerformancePage() {
 
   return (
     <>
-      <PageHeader title="Branch Performance" subtitle="Revenue (brokerage), GWP, yield & growth by branch — from the policy book, last 12 months" />
+      <PageHeader title="Branch Performance" subtitle="Revenue (brokerage), GWP, yield & growth by branch from policies placed in the last 12 months" />
       <DimensionPerfClient rows={rows} totals={tot} dimLabel="branches" dimHeader="BRANCH" />
     </>
   );

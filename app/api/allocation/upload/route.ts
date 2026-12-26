@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
-  if (!(file instanceof File)) return bad("Choose the volumes Excel file first.");
+  if (!(file instanceof File)) return bad("Select the driver volumes Excel file to upload.");
   if (file.size > 2_000_000) return bad("That file is too large for the volumes template.");
   const fy = fyOf(form!.get("purpose") === "aop" ? "aop" : "mis");
   const { units } = await loadAllocation(m.supabase, m.orgId);

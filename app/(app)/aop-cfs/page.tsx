@@ -15,7 +15,7 @@ export default async function AOPCFSPage() {
     <>
       <PageHeader
         title="AOP Cash Flow"
-        subtitle={`${d.planFy} · auto-generated from the AOP + opening balances, phased month-on-month`}
+        subtitle={`${d.planFy} · Derived from the AOP and opening balances, phased by month`}
       />
       <FinancialsClient
         fiscalYear={d.planFy}

@@ -96,23 +96,23 @@ export default async function ClientMovementPage() {
   return (
     <>
       <PageHeader
-        title="Client Movement"
+        title="Client Acquisition & Attrition"
         subtitle={
           scopeBuId
-            ? "Your new client wins / cross-sell and lapsed clients this year"
-            : "New additions and lost clients across all verticals"
+            ? "Clients acquired, cross-sold and lapsed this year"
+            : "Clients acquired and lapsed across all verticals"
         }
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <Stat label="New clients" value={`${newClients}`} sub={<>{added.length - newClients} more bought a new product · {L(addedBrok)}</>} tone="green" />
-        <Stat label="Not renewed yet this year" value={`${lost.length}`} sub={L(lostBrok)} tone="red" />
+        <Stat label="New clients" value={`${newClients}`} sub={<>{added.length - newClients} existing clients added a product · {L(addedBrok)}</>} tone="green" />
+        <Stat label="Not yet renewed this year" value={`${lost.length}`} sub={L(lostBrok)} tone="red" />
         <Stat label="Net Clients" value={`${newClients >= lost.length ? "+" : ""}${newClients - lost.length}`} tone="navy" />
         <Stat label="Net Brokerage" value={<Money v={net} plus />} tone={net >= 0 ? "green" : "red"} />
       </div>
 
       <Card className="mb-4">
-        <CardHeader title="New Additions & Cross-sell" tag={{ label: <>{added.length} clients · {L(addedBrok)}</>, tone: "green" }} />
+        <CardHeader title="New Clients & Cross-sell" tag={{ label: <>{added.length} clients · {L(addedBrok)}</>, tone: "green" }} />
         <CardBody className="p-0">
           <table className="fm-table">
             <thead>
@@ -134,14 +134,14 @@ export default async function ClientMovementPage() {
                   <td className="r font-semibold text-edgreen">{L(r.cur)}</td>
                 </tr>
               ))}
-              {added.length === 0 && <tr><td colSpan={scopeBuId ? 4 : 5} className="text-center text-ink-subtle py-6">No new additions yet.</td></tr>}
+              {added.length === 0 && <tr><td colSpan={scopeBuId ? 4 : 5} className="text-center text-ink-subtle py-6">No new clients recorded this year.</td></tr>}
             </tbody>
           </table>
         </CardBody>
       </Card>
 
       <Card>
-        <CardHeader title="Clients with business last year and none yet this year" tag={{ label: <>{lost.length} clients · {L(lostBrok)}</>, tone: "red" }} />
+        <CardHeader title="Clients with business last year and none to date this year" tag={{ label: <>{lost.length} clients · {L(lostBrok)}</>, tone: "red" }} />
         <CardBody className="p-0">
           <table className="fm-table">
             <thead>
@@ -161,7 +161,7 @@ export default async function ClientMovementPage() {
                   <td className="r font-semibold text-edred">{L(0)}</td>
                 </tr>
               ))}
-              {lost.length === 0 && <tr><td colSpan={scopeBuId ? 3 : 4} className="text-center text-ink-subtle py-6">Every client from last year has business this year.</td></tr>}
+              {lost.length === 0 && <tr><td colSpan={scopeBuId ? 3 : 4} className="text-center text-ink-subtle py-6">All clients from last year have placed business this year.</td></tr>}
             </tbody>
           </table>
         </CardBody>

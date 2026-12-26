@@ -85,14 +85,14 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
         {(active.length > 0 || scope.id !== "all") && (
           <button onClick={() => { setFilters({}); setScopeId("all"); }} className="px-3 py-2 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-ink-muted hover:text-ink">Clear</button>
         )}
-        <a href={exportHref} download className="ml-auto px-3 py-2 rounded-lg border border-edgreen/40 bg-edgreen/[0.08] text-[12px] font-semibold text-edgreen hover:bg-edgreen/[0.15]">📊 Excel</a>
+        <a href={exportHref} download className="ml-auto px-3 py-2 rounded-lg border border-edgreen/40 bg-edgreen/[0.08] text-[12px] font-semibold text-edgreen hover:bg-edgreen/[0.15]">Excel</a>
       </div>
 
       {(dc.demo.inputs > 0 || dc.demo.businessType) && (
         <div className="rounded-lg border border-gold/35 bg-gold/[0.08] px-3 py-2 text-[12px] text-ink-muted">
-          <b className="text-gold">Demo data:</b>{" "}
+          <b className="text-gold">Sample data:</b>{" "}
           {[dc.demo.inputs > 0 && `RM count, CTC and reward for ${dc.demo.inputs} of ${dc.dims.heads.length} sales heads`, dc.demo.businessType && "the New / Renewal tag on policies"].filter(Boolean).join(", and ")}.
-          {canEdit && dc.demo.inputs > 0 && <button onClick={() => setTab("setup")} className="ml-1 font-semibold text-gold underline underline-offset-2">Replace with real numbers</button>}
+          {canEdit && dc.demo.inputs > 0 && <button onClick={() => setTab("setup")} className="ml-1 font-semibold text-gold underline underline-offset-2">Enter actual figures</button>}
         </div>
       )}
 
@@ -137,7 +137,7 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
       {tab === "setup" && canEdit && <DataCutsSetup dc={dc} />}
 
       <p className="text-[11px] text-ink-subtle leading-relaxed">
-        MIS revenue ties to the posted ledger for each sales head; policies from the last 12 months supply the split. AOP ties to the {BASIS_LABEL.aop} management AOP;
+        MIS revenue reconciles to the posted ledger for each sales head; policies from the last 12 months supply the split. AOP reconciles to the {BASIS_LABEL.aop} management AOP;
         New / Renewal and LOB follow each head&apos;s plan where entered, while geography and branch follow today&apos;s mix because the plan has none. Revenue includes reward.
       </p>
     </div>
@@ -200,7 +200,7 @@ function CutChart({ rows, view }: { rows: { label: string; mis: Measures; aop: M
     return { name: r.label, New: c(m.newRev), Renewal: c(m.renewalRev), MIS: c(r.mis.revenue), AOP: c(r.aop.revenue) };
   });
   const series: [string, string][] = view === "compare" ? [["MIS", "#5B8DEF"], ["AOP", "#1FA463"]] : [["Renewal", "#1FA463"], ["New", "#C9A24A"]];
-  if (!data.length) return <div className="py-8 text-center text-[12.5px] text-ink-muted">No revenue for this selection. Clear a filter to see more.</div>;
+  if (!data.length) return <div className="py-8 text-center text-[12.5px] text-ink-muted">No revenue is recorded for this selection. Clear a filter to view more.</div>;
   return (
     <div style={{ width: "100%", height: Math.max(150, data.length * (view === "compare" ? 40 : 32) + 50) }}>
       <ResponsiveContainer>

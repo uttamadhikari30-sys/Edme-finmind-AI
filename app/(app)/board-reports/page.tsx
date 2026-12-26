@@ -29,8 +29,8 @@ export default async function BoardReportsPage() {
   return (
     <>
       <PageHeader
-        title="Board Reports"
-        subtitle="Auto-generated PPT, PDF and Excel MIS — board-ready, branded, and downloadable."
+        title="Monthly Reports"
+        subtitle="MIS reports in PowerPoint, PDF and Excel, prepared from the current ledger."
       />
       <BoardReportsClient orgId={membership.org_id} reports={(reports as any[]) ?? []} />
 
@@ -39,9 +39,8 @@ export default async function BoardReportsPage() {
         <CardBody className="p-0">
           {!reports?.length ? (
             <EmptyState
-              icon="📑"
-              title="No reports generated yet"
-              body="Click any tile above to generate a real branded board pack with your live numbers."
+              title="No reports have been generated"
+              body="Select a report above to generate it from the current figures."
             />
           ) : (
             <table className="fm-table">

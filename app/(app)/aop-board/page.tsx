@@ -105,7 +105,7 @@ export default async function AopBoardPage() {
 
   return (
     <>
-      <PageHeader title="AOP Board" subtitle={`${PLAN_FY} · company-wide annual operating plan — freeze and board sign-off`} />
+      <PageHeader title="Board Review" subtitle={`${PLAN_FY} · Company-wide Annual Operating Plan, freeze and Board sign-off`} />
 
       <Card className="mb-4">
         <CardBody className="py-4">
@@ -113,7 +113,7 @@ export default async function AopBoardPage() {
             <FreezeControl fiscalYear={PLAN_FY} status={status} />
           ) : (
             <div className="text-[12.5px] text-ink-muted">
-              Status: <span className="font-bold text-navy uppercase">{status}</span> — only the CFO / CEO can freeze or approve.
+              Status: <span className="font-bold text-navy uppercase">{status}</span> Only the CFO or CEO can freeze or approve the plan.
             </div>
           )}
           {status !== "draft" && (

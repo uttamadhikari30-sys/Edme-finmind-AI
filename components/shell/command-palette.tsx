@@ -117,7 +117,7 @@ export default function CommandPalette() {
     const themeActions = (["light", "dark"] as const).map<Item>((mode) => ({
       id: `mode:${mode}`,
       label: mode === "light" ? "Light mode" : "Dark mode",
-      sub: "Change how the screen looks",
+      sub: "Change the display mode",
       group: "Actions",
       icon: mode === "light" ? "☀" : "☾",
       run: () => {
@@ -225,7 +225,7 @@ export default function CommandPalette() {
               setActive(0);
             }}
             onKeyDown={onInputKey}
-            placeholder="Find a page or vertical, or ask a question"
+            placeholder="Search for a page or vertical, or ask a question"
             aria-label="Search"
             className="flex-1 bg-transparent outline-none text-[14px] text-ink placeholder:text-ink-subtle"
           />

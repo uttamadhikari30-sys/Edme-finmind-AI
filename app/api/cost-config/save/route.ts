@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members")
@@ -31,16 +31,16 @@ export async function POST(req: NextRequest) {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string).toLowerCase();
   if (!["owner", "finance"].includes(role)) {
-    return NextResponse.json({ error: "Only Finance or Owner can edit cost heads." }, { status: 403 });
+    return NextResponse.json({ error: "Only Finance or the Owner can edit expense heads." }, { status: 403 });
   }
 
   const body = (await req.json()) as { profile?: string; heads?: { code?: string; amount?: number }[] };
   const profile = body.profile === "plan" ? "plan" : body.profile === "actual" ? "actual" : null;
-  if (!profile) return NextResponse.json({ error: "profile required (actual|plan)" }, { status: 400 });
+  if (!profile) return NextResponse.json({ error: "Select Actual or AOP." }, { status: 400 });
 
   const rows = (body.heads ?? [])
     .filter((h) => h && typeof h.code === "string" && VALID.has(h.code) && Number.isFinite(Number(h.amount)))
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
       updated_at: new Date().toISOString(),
     }));
 
-  if (!rows.length) return NextResponse.json({ error: "No valid heads to save." }, { status: 400 });
+  if (!rows.length) return NextResponse.json({ error: "There are no valid expense heads to save." }, { status: 400 });
 
   const { error } = await supabase.from("cost_config").upsert(rows, { onConflict: "org_id,profile,leaf_code" });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

@@ -67,7 +67,7 @@ export default async function MISDeckPage() {
 
   return (
     <>
-      <PageHeader title="MIS Deck (PPT)" subtitle={`One-click monthly MIS review — ${CY_FY} · as at ${asAt}`} />
+      <PageHeader title="MIS Presentation" subtitle={`Monthly MIS review · ${CY_FY} · as at ${asAt}`} />
       <MisDeckClient deck={deck} />
     </>
   );

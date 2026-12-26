@@ -64,8 +64,8 @@ export default async function ManagementPLMomPage() {
   return (
     <>
       <PageHeader
-        title="Management P&L — Month-on-Month"
-        subtitle={`${fyLabel} actuals · contribution-margin head structure, Apr → Mar`}
+        title="Management P&L (Monthly)"
+        subtitle={`${fyLabel} Actual by contribution-margin structure, April to March`}
       />
       <MomHeadClient fyLabel={fyLabel} fyStart={fyStart} bus={bus ?? []} companies={(companiesList as any[]) ?? []} buShares={buShares} cost={cost} />
     </>

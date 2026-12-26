@@ -22,7 +22,7 @@ export default async function InsuranceMarketPage() {
     <>
       <PageHeader
         title="Insurance Market"
-        subtitle="Live industry intelligence · India & Global · auto-published news · regulators · Edme position"
+        subtitle="Industry intelligence for India and global markets: news, regulators and Edme's position"
       />
 
       {/* Live, region-aware intelligence: industry stats + auto news + regulators */}
@@ -36,7 +36,7 @@ export default async function InsuranceMarketPage() {
       {/* Edme-specific position vs market */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
         <Card className="lg:col-span-2">
-          <CardHeader title="🏛 Edme Market Position" tag={{ label: "Score / 100", tone: "purple" }} />
+          <CardHeader title="Edme Market Position" tag={{ label: "Score / 100", tone: "purple" }} />
           <CardBody>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
               {positions.map((p) => {
@@ -77,23 +77,23 @@ export default async function InsuranceMarketPage() {
         </Card>
 
         <Card>
-          <CardHeader title="🎯 Edme Action Items" tag={{ label: "AI Priorities", tone: "purple" }} />
+          <CardHeader title="Recommended Actions for Edme" tag={{ label: "AI Priorities", tone: "purple" }} />
           <CardBody>
             <div className="space-y-3">
               <ActionCard
                 tone="green"
-                title="Capture Q3 renewals window"
-                body="42% of corporate book renews Nov–Jan — push BH teams for early outreach."
+                title="Secure Q3 renewals"
+                body="42% of corporate book renews Nov–Jan; Business Heads should begin client outreach early."
               />
               <ActionCard
                 tone="gold"
-                title="Build retail/HNW capacity"
-                body="Edme is below market in retail/HNW (45% vs 52%) — consider talent investment."
+                title="Strengthen retail and HNW capability"
+                body="Edme is below market in retail/HNW (45% vs 52%); consider additional hiring."
               />
               <ActionCard
                 tone="red"
-                title="Compliance prep for IRDAI Q1"
-                body="Set up working group with legal + compliance to action upcoming disclosure norms."
+                title="Prepare for IRDAI Q1 compliance"
+                body="Establish a working group with Legal and Compliance to implement the forthcoming disclosure norms."
               />
             </div>
           </CardBody>

@@ -30,7 +30,7 @@ export default function PostButton({ id }: { id: string }) {
         disabled={busy}
         className="px-3 py-1.5 rounded-lg bg-navy text-white text-xs font-semibold hover:bg-navy-800 disabled:opacity-60"
       >
-        {busy ? "Posting…" : "Post →"}
+        {busy ? "Posting…" : "Post"}
       </button>
     </div>
   );

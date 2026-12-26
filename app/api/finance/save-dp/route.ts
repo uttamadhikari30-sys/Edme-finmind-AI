@@ -14,11 +14,11 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members").select("org_id, role").eq("user_id", user.id).limit(1).maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
   if (!["owner", "cfo", "finance"].includes(role)) return NextResponse.json({ error: "Debtors & Payables are managed by Finance." }, { status: 403 });
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   if (op === "delete") {
     if (!it.id) return NextResponse.json({ error: "id required" }, { status: 400 });
     const { data: gone, error } = await supabase.from("debtor_payable").delete().eq("org_id", orgId).eq("id", it.id).select("id");
-    if (error || !gone?.length) return NextResponse.json({ error: error?.message ?? "Nothing was deleted." }, { status: 409 });
+    if (error || !gone?.length) return NextResponse.json({ error: error?.message ?? "No entry was deleted." }, { status: 409 });
     await logAudit(supabase, {
       orgId, user, role,
       action: "dp.delete",
@@ -58,11 +58,11 @@ export async function POST(req: NextRequest) {
     notes: it.notes ?? null,
     updated_at: new Date().toISOString(),
   };
-  if (!row.party) return NextResponse.json({ error: "Party name required" }, { status: 400 });
+  if (!row.party) return NextResponse.json({ error: "Enter the party name." }, { status: 400 });
 
   if (it.id) {
     const { data: saved, error } = await supabase.from("debtor_payable").update(row).eq("org_id", orgId).eq("id", it.id).select("id");
-    if (error || !saved?.length) return NextResponse.json({ error: error?.message ?? "Nothing was saved." }, { status: 409 });
+    if (error || !saved?.length) return NextResponse.json({ error: error?.message ?? "No changes were saved." }, { status: 409 });
     await logAudit(supabase, {
       orgId, user, role,
       action: "dp.update",

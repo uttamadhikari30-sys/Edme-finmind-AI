@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
 
   const { data: member } = await supabase
     .from("org_members")
@@ -39,25 +39,25 @@ export async function POST(req: NextRequest) {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
-  if (!member) return NextResponse.json({ error: "No membership" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string).toLowerCase();
   if (!["owner", "finance"].includes(role)) {
-    return NextResponse.json({ error: "Only Finance or Owner can upload cost heads." }, { status: 403 });
+    return NextResponse.json({ error: "Only Finance or the Owner can upload expense heads." }, { status: 403 });
   }
 
   const form = await req.formData();
   const file = form.get("file");
-  if (!(file instanceof File)) return NextResponse.json({ error: "No file uploaded." }, { status: 400 });
+  if (!(file instanceof File)) return NextResponse.json({ error: "Select the Excel file to upload." }, { status: 400 });
 
   const wb = new ExcelJS.Workbook();
   try {
     await wb.xlsx.load((await file.arrayBuffer()) as any);
   } catch {
-    return NextResponse.json({ error: "Could not read the Excel file." }, { status: 400 });
+    return NextResponse.json({ error: "The Excel file could not be read." }, { status: 400 });
   }
   const ws = wb.getWorksheet("Cost Heads") ?? wb.worksheets[0];
-  if (!ws) return NextResponse.json({ error: "No worksheet found." }, { status: 400 });
+  if (!ws) return NextResponse.json({ error: "The workbook has no worksheet." }, { status: 400 });
 
   // Locate the header row and the columns we need.
   let headerRow = -1;

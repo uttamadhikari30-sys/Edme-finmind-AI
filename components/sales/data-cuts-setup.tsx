@@ -32,12 +32,12 @@ export default function DataCutsSetup({ dc }: { dc: DataCuts }) {
     setMsg(null);
     try {
       const res = await fetch(url, init);
-      const j = await res.json().catch(() => ({ error: "The server did not respond properly. Try again." }));
+      const j = await res.json().catch(() => ({ error: "The server returned an incomplete response. Please try again." }));
       if (!res.ok) setMsg({ ok: false, text: j.error });
-      else setMsg({ ok: true, text: j.teams || j.inputs ? `Saved ${j.teams} team change${j.teams === 1 ? "" : "s"} and ${j.inputs} RM / CTC / reward record${j.inputs === 1 ? "" : "s"}.` : "Nothing had changed." });
+      else setMsg({ ok: true, text: j.teams || j.inputs ? `Saved ${j.teams} team change${j.teams === 1 ? "" : "s"} and ${j.inputs} RM / CTC / reward record${j.inputs === 1 ? "" : "s"}.` : "There were no changes to save." });
       if (res.ok || j.teams || j.inputs) router.refresh();
     } catch {
-      setMsg({ ok: false, text: "Could not reach the server. Check your connection and try again." });
+      setMsg({ ok: false, text: "The server could not be reached. Please check your connection and try again." });
     } finally {
       setBusy(false);
       if (file.current) file.current.value = "";
@@ -62,7 +62,7 @@ export default function DataCutsSetup({ dc }: { dc: DataCuts }) {
     <Card>
       <CardBody className="pb-3">
         <div className="flex items-center gap-2 flex-wrap">
-          <p className="flex-1 min-w-[260px] text-[12.5px] text-ink-muted">Put each sales head in a team and enter RMs, average CTC (₹ lakh a year) and reward (₹ Cr, the part of revenue that is reward). Changing a row marks it as real.</p>
+          <p className="flex-1 min-w-[260px] text-[12.5px] text-ink-muted">Assign each sales head to a team and enter the number of RMs, average CTC (₹ lakh a year) and reward (₹ Cr, included in revenue). Updated rows are marked as confirmed.</p>
           <a href="/api/export/data-cuts-template" download className="px-3 py-2 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-ink">Download template</a>
           <button disabled={busy} onClick={() => file.current?.click()} className="px-3 py-2 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-ink disabled:opacity-50">Upload Excel</button>
           <input ref={file} type="file" accept=".xlsx" hidden onChange={(e) => upload(e.target.files?.[0])} />
@@ -85,7 +85,7 @@ export default function DataCutsSetup({ dc }: { dc: DataCuts }) {
                 </td>
                 {(["mis", "aop"] as Basis[]).flatMap((b) => [field(r, b, "rm", "RMs"), field(r, b, "ctc", "average CTC in lakh"), field(r, b, "reward", "reward in crore")])}
                 <td className="whitespace-nowrap">
-                  {r.demo ? <label className="inline-flex items-center gap-1.5 text-[11.5px] text-gold"><input type="checkbox" checked={r.confirmed} onChange={(e) => patch(r.code, { confirmed: e.target.checked })} />{r.confirmed ? "Will confirm" : "Demo, confirm?"}</label> : <span className="text-[11.5px] text-edgreen">Confirmed</span>}
+                  {r.demo ? <label className="inline-flex items-center gap-1.5 text-[11.5px] text-gold"><input type="checkbox" checked={r.confirmed} onChange={(e) => patch(r.code, { confirmed: e.target.checked })} />{r.confirmed ? "To be confirmed on saving" : "Demo, confirm?"}</label> : <span className="text-[11.5px] text-edgreen">Confirmed</span>}
                 </td>
               </tr>
             ))}

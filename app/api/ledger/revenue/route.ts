@@ -19,7 +19,7 @@ const bad = (error: string, status = 400) => NextResponse.json({ error }, { stat
 async function setting() {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { fail: bad("Your session has ended. Sign in again.", 401) };
+  if (!user) return { fail: bad("Your session has ended. Please sign in again.", 401) };
   const { data: member } = await supabase.from("org_members").select("org_id, role").eq("user_id", user.id).limit(1).maybeSingle();
   const role = String((member as any)?.role ?? "").toLowerCase(), orgId = (member as any)?.org_id as string;
   if (!["owner", "cfo", "finance"].includes(role)) return { fail: bad("Finance, the CFO or the Owner loads actual revenue.", 403) };
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   const s = await setting();
   if (s.fail) return s.fail;
   const form = await req.formData().catch(() => null), file = form?.get("file");
-  if (!(file instanceof File)) return bad("Choose the Excel file first.");
+  if (!(file instanceof File)) return bad("Select the Excel file to upload.");
   if (file.size > 4_000_000) return bad("The file is larger than 4 MB.");
   const read = await readRevenueFile(await file.arrayBuffer(), s.units, s.months);
   if ("error" in read) return bad(read.error);

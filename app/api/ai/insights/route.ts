@@ -18,123 +18,124 @@ Each insight must be:
 - Industry-grounded (compare to Indian insurance broker peers: 25–32% EBITDA margin, 70% expense ratio, 22% salary-to-revenue, 12% admin overhead, 18% PAT margin, ₹25L revenue/HC)
 - Actionable (suggest a next step, not just an observation)
 - Under 25 words each
+- Written in formal, professional finance language: no slang, no exclamation marks, no emoji
 
 Format your response as a JSON array of objects:
 [
-  { "icon": "💡|⚠️|🎯|📊|🛡|💰", "tone": "good|warn|info|opportunity", "title": "short headline", "body": "the insight + suggested action" }
+  { "tone": "good|warn|info|opportunity|protective|cash", "title": "short headline", "body": "the insight + suggested action" }
 ]
 
 Tone guide:
-- 💡 good: positive trend / above benchmark
-- ⚠️ warn: below benchmark / risk
-- 🎯 opportunity: untapped potential
-- 📊 info: neutral observation
-- 🛡 protective: compliance / risk-mitigation
-- 💰 cash: liquidity / working capital
+- good: positive trend / above benchmark
+- warn: below benchmark / risk
+- opportunity: untapped potential
+- info: neutral observation
+- protective: compliance / risk-mitigation
+- cash: liquidity / working capital
 
 Return ONLY valid JSON. No prose, no markdown fences.`;
 
 const FALLBACK_INSIGHTS: Record<string, any[]> = {
   dashboard: [
-    { icon: "📊", tone: "info", title: "EBITDA margin tracking", body: "Indian insurance brokers average 25–32% EBITDA margin. Watch overhead allocation across verticals." },
-    { icon: "🎯", tone: "opportunity", title: "Diversify vertical mix", body: "Keep no single vertical above 35% of revenue to avoid IRDAI concentration risk." },
-    { icon: "💰", tone: "info", title: "Working capital discipline", body: "Receivables > 60 days drains liquidity. Push BHs to follow up on M+1 collections." },
+    { tone: "info", title: "EBITDA margin tracking", body: "Indian insurance brokers average 25–32% EBITDA margin. Review overhead allocation across verticals." },
+    { tone: "opportunity", title: "Diversify vertical mix", body: "Keep no single vertical above 35% of revenue to avoid IRDAI concentration risk." },
+    { tone: "info", title: "Working capital discipline", body: "Receivables > 60 days reduce liquidity. Business Heads should follow up collections in the following month." },
   ],
   pl: [
-    { icon: "📊", tone: "info", title: "Direct vs indirect cost mix", body: "Front-office cost should be ~50% of total cost; mid-office + support together ~30%. Check the bucket split." },
-    { icon: "⚠️", tone: "warn", title: "Salary cost watch", body: "Salary > 25% of revenue is a red flag in broking. Push for revenue-share allocation across verticals." },
+    { tone: "info", title: "Direct vs indirect cost mix", body: "Front-office cost should be ~50% of total cost; mid-office + support together ~30%. Check the bucket split." },
+    { tone: "warn", title: "Payroll cost review", body: "Payroll above 25% of revenue requires review. Consider revenue-share allocation across verticals." },
   ],
   "admin-expenses": [
-    { icon: "📊", tone: "info", title: "Admin overhead benchmark", body: "Industry median is 12% of revenue. Above 15% indicates rent/marketing/travel running hot." },
-    { icon: "🎯", tone: "opportunity", title: "Vendor consolidation", body: "Negotiate annual contracts for printing, IT, travel to recover 8–12% from admin spend." },
+    { tone: "info", title: "Administrative overhead benchmark", body: "Industry median is 12% of revenue. Above 15% indicates rent/marketing/travel above benchmark." },
+    { tone: "opportunity", title: "Vendor consolidation", body: "Negotiate annual contracts for printing, IT, travel to recover 8–12% from admin spend." },
   ],
   "salary-costs": [
-    { icon: "📊", tone: "info", title: "Salary as % of revenue", body: "Healthy bracket: 18–25%. Above 25% suggests headcount expansion outpacing revenue growth." },
-    { icon: "🛡", tone: "protective", title: "Mid-office scaling", body: "Mid-office headcount should grow with policies per employee, not total team size." },
+    { tone: "info", title: "Salary as % of revenue", body: "Healthy bracket: 18–25%. Above 25% suggests headcount expansion outpacing revenue growth." },
+    { tone: "protective", title: "Mid-office scaling", body: "Mid-office headcount should grow with policies per employee, not total team size." },
   ],
   vertical: [
-    { icon: "🎯", tone: "opportunity", title: "Top vertical concentration", body: "If top vertical > 35% of revenue, reduce concentration risk by investing in fastest-growing BHs." },
-    { icon: "💡", tone: "good", title: "Renewal cycle", body: "Corporate Q3 (Oct–Dec) drives 40%+ of renewals. Front-load BH effort." },
+    { tone: "opportunity", title: "Top vertical concentration", body: "If top vertical > 35% of revenue, reduce concentration risk by investing in the fastest-growing verticals." },
+    { tone: "good", title: "Renewal cycle", body: "Corporate Q3 (Oct–Dec) drives 40%+ of renewals. Begin client outreach early in the quarter." },
   ],
   "cash-flow": [
-    { icon: "💰", tone: "info", title: "Operating cash conversion", body: "EBITDA-to-cash should be > 80%. Adjustments for WC + tax explain the gap." },
-    { icon: "🛡", tone: "protective", title: "Cash buffer", body: "Maintain 1.5× monthly opex as cash reserves for broker operations stability." },
+    { tone: "info", title: "Operating cash conversion", body: "EBITDA-to-cash should be > 80%. Adjustments for WC + tax explain the gap." },
+    { tone: "protective", title: "Cash buffer", body: "Maintain 1.5× monthly opex as cash reserves for broker operations stability." },
   ],
   vpb: [
-    { icon: "💡", tone: "good", title: "Pool sizing", body: "VPB pool at 4.2% of revenue is industry-standard. Track payouts against EBITDA so stretch never erodes margin." },
-    { icon: "🎯", tone: "opportunity", title: "Tier ladder design", body: "Stretch >110% should reward 1.25× — drives outsized behaviour from top BHs." },
+    { tone: "good", title: "Pool sizing", body: "VPB pool at 4.2% of revenue is industry-standard. Track payouts against EBITDA to protect margin." },
+    { tone: "opportunity", title: "Tier structure", body: "Stretch >110% can be rewarded at 1.25× to recognise the strongest performance." },
   ],
   "le-forecast": [
-    { icon: "📊", tone: "info", title: "Forecast quality", body: "3-month moving average is solid for run-rate. Strip one-time wins from base for cleaner LE." },
-    { icon: "🎯", tone: "opportunity", title: "H2 push", body: "Q3 (Oct–Dec) corporate renewals + Q4 (Jan–Mar) new business = biggest LE upside window." },
+    { tone: "info", title: "Forecast quality", body: "3-month moving average is a reliable basis for the run rate. Exclude one-time income from the base for a more accurate estimate." },
+    { tone: "opportunity", title: "Second-half opportunity", body: "Q3 (Oct–Dec) corporate renewals + Q4 (Jan–Mar) new business offer the largest scope to exceed the estimate." },
   ],
   mom: [
-    { icon: "📊", tone: "info", title: "Phasing discipline", body: "Flag any month where actual swings >15% from AOP phasing — usually a timing issue or a slipped renewal." },
-    { icon: "🎯", tone: "opportunity", title: "Run-rate check", body: "If YTD run-rate beats AOP, pull forward Q4 pipeline; if behind, re-phase the back half now." },
+    { tone: "info", title: "Phasing discipline", body: "Review any month where actual differs from AOP phasing by more than 15%; the usual causes are timing or a delayed renewal." },
+    { tone: "opportunity", title: "Run-rate check", body: "If the year-to-date run rate exceeds AOP, advance the Q4 pipeline; if below, revise the phasing of the second half." },
   ],
   "budget-aop": [
-    { icon: "🎯", tone: "opportunity", title: "Stretch vs commit", body: "Hold a committed AOP and a +10% stretch. Board approves commit; BHs chase stretch for VPB." },
-    { icon: "⚠️", tone: "warn", title: "Cost creep", body: "Keep total cost growth below revenue growth so EBITDA margin expands year on year." },
+    { tone: "opportunity", title: "Committed and stretch AOP", body: "Hold a committed AOP and a +10% stretch. The Board approves the committed AOP; variable pay is linked to the stretch target." },
+    { tone: "warn", title: "Cost growth", body: "Keep total cost growth below revenue growth so EBITDA margin expands year on year." },
   ],
   variance: [
-    { icon: "⚠️", tone: "warn", title: "Adverse variance focus", body: "Chase the 3 largest adverse revenue variances first — 80% of the gap usually sits in a few accounts." },
-    { icon: "📊", tone: "info", title: "Favourable cost = real?", body: "A favourable cost variance can be a timing lag. Confirm accruals before calling it a saving." },
+    { tone: "warn", title: "Adverse variance focus", body: "Address the three largest adverse revenue variances first; most of the shortfall is usually in a few accounts." },
+    { tone: "info", title: "Validate favourable cost variance", body: "A favourable cost variance can be a timing lag. Confirm accruals before recognising a saving." },
   ],
   clients: [
-    { icon: "🎯", tone: "opportunity", title: "Cross-sell base", body: "Single-product clients are your fastest growth. Target one new line per top-20 account this year." },
-    { icon: "🛡", tone: "protective", title: "Retention risk", body: "Clients with falling brokerage YoY are churn signals — schedule a renewal review before expiry." },
+    { tone: "opportunity", title: "Cross-sell base", body: "Single-product clients offer the fastest growth. Target one new line per top-20 account this year." },
+    { tone: "protective", title: "Retention risk", body: "Clients with falling brokerage YoY are at risk of attrition; schedule a renewal review before expiry." },
   ],
   "client-movement": [
-    { icon: "⚠️", tone: "warn", title: "Win-back lost book", body: "Lost clients carried real brokerage. Assign owners to the top lapsed accounts for a win-back push." },
-    { icon: "💡", tone: "good", title: "New-addition momentum", body: "Document what won the new accounts and replicate the pitch across the vertical." },
+    { tone: "warn", title: "Recover lapsed clients", body: "Assign an owner to each of the largest lapsed accounts and begin recovery discussions." },
+    { tone: "good", title: "New client momentum", body: "Document the factors that secured new accounts and apply them across the vertical." },
   ],
   "market-opportunity": [
-    { icon: "🎯", tone: "opportunity", title: "Specialty first", body: "Specialty/parametric carries the highest brokerage %. Launch 2–3 reinsurer-backed lines to lift blended margin." },
-    { icon: "⚠️", tone: "warn", title: "Hedge the commission caps", body: "IRDAI caps hit motor/health. Move mix toward fee, subscription and embedded where caps don't bite." },
-    { icon: "💡", tone: "good", title: "AI lowers cost-to-serve", body: "Automate onboarding, monitoring and claim intake; keep people on approvals to cut cost per policy 20–30%." },
-    { icon: "🎯", tone: "opportunity", title: "Embedded scale", body: "SME & marketplace embedded covers scale via APIs with low acquisition cost — target one anchor partner per quarter." },
+    { tone: "opportunity", title: "Specialty first", body: "Specialty/parametric carries the highest brokerage %. Launch 2–3 reinsurer-backed lines to lift blended margin." },
+    { tone: "warn", title: "Manage commission cap exposure", body: "IRDAI caps hit motor/health. Move mix toward fee, subscription and embedded where caps do not apply." },
+    { tone: "good", title: "AI lowers cost-to-serve", body: "Automate onboarding, monitoring and claim intake; keep people on approvals to cut cost per policy 20–30%." },
+    { tone: "opportunity", title: "Embedded scale", body: "SME & marketplace embedded covers scale via APIs with low acquisition cost — target one anchor partner per quarter." },
   ],
   "debtors-payables": [
-    { icon: "⚠️", tone: "warn", title: "Chase 90+ first", body: "90+ day receivables are the highest write-off risk. Escalate those to the RI/Corporate lead this week." },
-    { icon: "💰", tone: "cash", title: "DSO discipline", body: "Every 5 days of DSO reduction frees working capital. Target < 45 days across Corporate and RI books." },
-    { icon: "🎯", tone: "opportunity", title: "Prioritise by value", body: "Collect the top 5 outstanding accounts to clear the bulk of exposure fast — focus effort, not volume." },
+    { tone: "warn", title: "Prioritise receivables over 90 days", body: "Receivables over 90 days carry the highest write-off risk. Escalate them to the Corporate and Reinsurance leads." },
+    { tone: "cash", title: "DSO discipline", body: "Every 5 days of DSO reduction frees working capital. Target < 45 days across Corporate and Reinsurance." },
+    { tone: "opportunity", title: "Prioritise by value", body: "Collect the top 5 outstanding accounts to reduce most of the exposure quickly." },
   ],
   "aop-builder": [
-    { icon: "🎯", tone: "opportunity", title: "Pipeline conversion", body: "Lift new-business pipeline above the 60% threshold to convert it into committed brokerage before freeze." },
-    { icon: "💡", tone: "good", title: "Renewal base", body: "Price renewals at last year's premium × 1.1 minimum. Renewal brokerage always counts toward AOP." },
-    { icon: "📊", tone: "info", title: "Growth benchmark", body: "Indian brokers target 15–20% YoY brokerage growth. Check your plan's growth vs last year's actuals." },
-    { icon: "🛡", tone: "protective", title: "Client concentration", body: "No single client should exceed 15% of your vertical's brokerage. Spread the book to de-risk." },
-    { icon: "💰", tone: "info", title: "Cost-to-income", body: "Keep your own cost (hiring + direct) under 45% of committed brokerage so overhead still leaves a healthy margin." },
+    { tone: "opportunity", title: "Pipeline conversion", body: "Lift new-business pipeline above the 60% threshold to convert it into committed brokerage before freeze." },
+    { tone: "good", title: "Renewal base", body: "Price renewals at last year's premium × 1.1 minimum. Renewal brokerage always counts toward AOP." },
+    { tone: "info", title: "Growth benchmark", body: "Indian brokers target 15–20% YoY brokerage growth. Check your plan's growth vs last year's actuals." },
+    { tone: "protective", title: "Client concentration", body: "No single client should exceed 15% of your vertical's brokerage. Diversify to reduce risk." },
+    { tone: "info", title: "Cost-to-income", body: "Keep your own cost (hiring + direct) under 45% of committed brokerage to maintain an adequate margin after overhead." },
   ],
   "behind-target": [
-    { icon: "⚠️", tone: "warn", title: "Close the gap on renewals first", body: "Pull forward every renewal due in the next 60 days — renewal brokerage is the fastest, highest-certainty way to recover the shortfall." },
-    { icon: "🎯", tone: "opportunity", title: "Convert pipeline above 60%", body: "Push near-closure new-business deals past the 60% conversion mark so they count — focus the team on the 3 largest by brokerage." },
-    { icon: "💰", tone: "cash", title: "Cross-sell the top 10 accounts", body: "Add one new line (health, cyber, D&O) to your biggest clients — fastest incremental brokerage with no acquisition cost." },
-    { icon: "🛡", tone: "protective", title: "Protect the base", body: "Don't chase the gap by discounting — a lost renewal costs more than a delayed new deal. Lock the existing book first." },
-    { icon: "📊", tone: "info", title: "Re-phase the back half", body: "Rebuild the monthly plan at the higher run-rate needed, and review it weekly against actuals so the gap can't widen unseen." },
+    { tone: "warn", title: "Recover through renewals first", body: "Advance discussions on renewals due in the next 60 days; renewal brokerage is the most certain way to recover the shortfall." },
+    { tone: "opportunity", title: "Convert pipeline above 60%", body: "Advance new business close to completion beyond the 60% conversion threshold, starting with the three largest by brokerage." },
+    { tone: "cash", title: "Cross-sell the top 10 accounts", body: "Offer one additional line (health, cyber or D&O) to the largest clients for incremental brokerage without acquisition cost." },
+    { tone: "protective", title: "Protect the base", body: "Avoid discounting to recover the shortfall. A lost renewal costs more than delayed new business; secure existing clients first." },
+    { tone: "info", title: "Revise second-half phasing", body: "Rebuild the monthly plan at the required run rate and review it weekly against actual." },
   ],
   "insurance-market": [
-    { icon: "🎯", tone: "opportunity", title: "Ride the health & cyber wave", body: "Non-life is health-led at +13% and cyber is the fastest-growing global line — tilt new business toward both." },
-    { icon: "⚠️", tone: "warn", title: "Low penetration, high headroom", body: "India is at 3.7% of GDP vs ~6.8% global — under-penetration is the structural growth tailwind; chase first-time buyers." },
-    { icon: "🛡", tone: "protective", title: "Track IRDAI conduct norms", body: "Solvency (150%) and fair-value conduct rules are tightening. Keep product and disclosure practices audit-ready." },
-    { icon: "📊", tone: "info", title: "Reinsurance capacity is ample", body: "Record RI capital (US$630bn+) keeps capacity soft — a good window to place specialty and parametric programmes." },
+    { tone: "opportunity", title: "Health and cyber growth", body: "Non-life is health-led at +13% and cyber is the fastest-growing global line; prioritise new business in both." },
+    { tone: "warn", title: "Low penetration, significant potential", body: "India is at 3.7% of GDP vs ~6.8% global; low penetration supports long-term growth, particularly among first-time buyers." },
+    { tone: "protective", title: "Track IRDAI conduct norms", body: "Solvency (150%) and fair-value conduct rules are tightening. Keep product and disclosure practices audit-ready." },
+    { tone: "info", title: "Reinsurance capacity is ample", body: "Record RI capital (US$630bn+) supports available capacity, a favourable period to place specialty and parametric programmes." },
   ],
   "aop-playbook": [
-    { icon: "🎯", tone: "opportunity", title: "Reward the aggressive growers", body: "Owners planning >18% growth carry the upside — make sure their pipeline and hiring back the stance before you bank it." },
-    { icon: "⚠️", tone: "warn", title: "Stress-test the conservative base", body: "Conservative verticals (<5% growth) are safe but dilute the company target — probe for pull-forward or cross-sell upside." },
-    { icon: "💰", tone: "cash", title: "Guard the margin", body: "Keep blended own-cost under ~35% of committed brokerage so a cost or revenue slip doesn't erase company operating profit." },
-    { icon: "📊", tone: "info", title: "Watch concentration", body: "No single owner should drive an outsized share of company profit — a shortfall there puts the whole AOP at risk." },
+    { tone: "opportunity", title: "Validate high-growth plans", body: "Owners planning >18% growth carry the most upside; confirm that pipeline and hiring support the plan." },
+    { tone: "warn", title: "Stress-test the conservative base", body: "Conservative verticals (<5% growth) carry low risk but reduce the company growth rate; review scope for early renewals and cross-sell." },
+    { tone: "cash", title: "Protect the margin", body: "Keep blended own-cost under ~35% of committed brokerage to protect company operating profit from cost or revenue variances." },
+    { tone: "info", title: "Concentration risk", body: "No single owner should drive an outsized share of company profit — a shortfall there puts the whole AOP at risk." },
   ],
   "product-lab": [
-    { icon: "🎯", tone: "opportunity", title: "Lead with a parametric hero", body: "An instant, no-claim-form payout (UPI scam, flight delay, weather) is the viral wedge — launch one hero SKU first." },
-    { icon: "🛡", tone: "protective", title: "Capacity before launch", body: "Every concept needs reinsurer capacity and IRDAI product approval — line those up before you build distribution." },
-    { icon: "💰", tone: "cash", title: "Own the embedded placement", body: "Embed at the point of need (checkout, booking, payout) — it's the lowest-acquisition-cost channel and a defensible moat." },
+    { tone: "opportunity", title: "Lead with a parametric product", body: "An instant, no-claim-form payout (UPI scam, flight delay, weather) offers a clear customer benefit; launch one lead product first." },
+    { tone: "protective", title: "Capacity before launch", body: "Every concept needs reinsurer capacity and IRDAI product approval; secure both before building distribution." },
+    { tone: "cash", title: "Own the embedded placement", body: "Embed at the point of need (checkout, booking, payout); this channel has the lowest acquisition cost and is difficult to replicate." },
   ],
   "distribution-playbook": [
-    { icon: "🎯", tone: "opportunity", title: "Hit the fastest-payback markets first", body: "Rank markets by payback on the cost-to-hit — Distributor-AI, SME embedded and EV/solar recover entry cost quickest." },
-    { icon: "💰", tone: "cash", title: "Embedded is the biggest motion", body: "Point-of-need embedded placement carries the most markets and income — lead with it, then layer aggregator-led and programme lines." },
-    { icon: "⚠️", tone: "warn", title: "Caps favour tech-led distribution", body: "IRDAI commission caps crush high-cost channels — lowest cost-to-serve per policy is the durable edge." },
-    { icon: "🛡", tone: "protective", title: "Programme lines need capacity first", body: "Specialty and white-space lines (space, green hydrogen, drone) each need reinsurer capacity and IRDAI approval before distribution." },
+    { tone: "opportunity", title: "Prioritise markets with the shortest payback", body: "Rank markets by payback on the entry cost — Distributor-AI, SME embedded and EV/solar recover entry cost quickest." },
+    { tone: "cash", title: "Embedded distribution has the largest scale", body: "Point-of-need embedded placement carries the most markets and income; begin here, then add aggregator-led and programme lines." },
+    { tone: "warn", title: "Caps favour tech-led distribution", body: "IRDAI commission caps reduce the viability of high-cost channels; the lowest cost to serve per policy is a lasting advantage." },
+    { tone: "protective", title: "Programme lines need capacity first", body: "Specialty and white-space lines (space, green hydrogen, drone) each need reinsurer capacity and IRDAI approval before distribution." },
   ],
 };
 

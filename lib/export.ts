@@ -38,7 +38,7 @@ function downloadBlob(content: string, filename: string, mime: string) {
 
 export function exportTableToCSV(reportName: string, table: HTMLTableElement | null) {
   if (!table) {
-    alert("No table found to export on this page.");
+    alert("There is no table to export on this page.");
     return;
   }
   const rows = tableToRows(table);
@@ -60,7 +60,7 @@ export function exportTableToCSV(reportName: string, table: HTMLTableElement | n
 
 export function exportTableToExcel(reportName: string, table: HTMLTableElement | null) {
   if (!table) {
-    alert("No table found to export on this page.");
+    alert("There is no table to export on this page.");
     return;
   }
   const rows = tableToRows(table);
@@ -98,7 +98,7 @@ export function exportTableToExcel(reportName: string, table: HTMLTableElement |
 
 export function exportTableToPDF(reportName: string, table: HTMLTableElement | null) {
   if (!table) {
-    alert("No table found to export on this page.");
+    alert("There is no table to export on this page.");
     return;
   }
   const tableHtml = table.outerHTML;
@@ -151,7 +151,7 @@ export function exportTableToPDF(reportName: string, table: HTMLTableElement | n
 </html>`;
   const w = window.open("", "_blank", "width=900,height=700");
   if (!w) {
-    alert("Pop-up blocked — allow pop-ups for this site to export PDF.");
+    alert("The pop-up was blocked. Please allow pop-ups for this site to export PDF.");
     return;
   }
   w.document.open();

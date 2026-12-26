@@ -70,8 +70,8 @@ export default function MarketToTargetClient({
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <Stat label="Revenue (YTD)" value={L(totals.actual)} tone="navy" />
         <Stat label="AOP, full year" value={L(totals.target)} tone="gold" sub={<>gap {L(totals.gap)}</>} />
-        <Stat label="Attainment" value={`${totals.attain.toFixed(0)}%`} tone={totals.attain >= pace * 100 ? "green" : "red"} sub={`pace ${(pace * 100).toFixed(0)}% · ${monthsElapsed}/12 mo`} />
-        <Stat label="On Track" value={`${totals.onTrack}/${totals.count}`} tone="green" sub={`run-rate ${totals.proj.toFixed(0)}% of target`} />
+        <Stat label="Achievement" value={`${totals.attain.toFixed(0)}%`} tone={totals.attain >= pace * 100 ? "green" : "red"} sub={`pace ${(pace * 100).toFixed(0)}% · ${monthsElapsed}/12 mo`} />
+        <Stat label="On Track" value={`${totals.onTrack}/${totals.count}`} tone="green" sub={`run rate ${totals.proj.toFixed(0)}% of target`} />
         <Stat label="Cost to Serve (YTD)" value={L(totals.expense)} tone="red" />
         <Stat label="Profit (YTD)" value={L(totals.profit)} tone="green" sub={`${totals.margin.toFixed(0)}% margin`} />
       </div>
@@ -82,13 +82,13 @@ export default function MarketToTargetClient({
       {/* Data visualization */}
       <Card>
         <CardHeader
-          title="Data visualization — by vertical"
-          tag={{ label: view === "target" ? "Actual vs Target" : view === "pnl" ? "P&L" : "Attainment", tone: "navy" }}
+          title="Performance by vertical"
+          tag={{ label: view === "target" ? "Actual vs Target" : view === "pnl" ? "P&L" : "Achievement", tone: "navy" }}
           right={
             <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] font-semibold">
               <SegBtn active={view === "target"} onClick={() => setView("target")} label="Actual vs Target" tone="navy" />
               <SegBtn active={view === "pnl"} onClick={() => setView("pnl")} label="P&L" tone="green" />
-              <SegBtn active={view === "attain"} onClick={() => setView("attain")} label="Attainment" tone="gold" />
+              <SegBtn active={view === "attain"} onClick={() => setView("attain")} label="Achievement" tone="gold" />
             </div>
           }
         />
@@ -103,7 +103,7 @@ export default function MarketToTargetClient({
             {view === "pnl" && (<>
               <Legend color="var(--green)" label="Profit" />
               <Legend color="var(--red)" label="Cost to serve" />
-              <span className="text-ink-subtle">bar width = revenue</span>
+              <span className="text-ink-subtle">bar width represents revenue</span>
             </>)}
             {view === "attain" && (<>
               <Legend color="var(--green)" label="Ahead / On track" />
@@ -124,14 +124,14 @@ export default function MarketToTargetClient({
                 </div>
               </div>
             ))}
-            {chartRows.length === 0 && <div className="text-center text-ink-subtle py-6 text-[12px]">No vertical data loaded yet.</div>}
+            {chartRows.length === 0 && <div className="text-center text-ink-subtle py-6 text-[12px]">No vertical data is available.</div>}
           </div>
         </CardBody>
       </Card>
 
       {/* Full table — revenue, P&L and pace */}
       <Card>
-        <CardHeader title="Vertical scorecard — revenue, P&L & pace" tag={{ label: `${monthsElapsed}/12 months elapsed`, tone: "navy" }} />
+        <CardHeader title="Vertical scorecard: revenue, P&L and run rate" tag={{ label: `${monthsElapsed}/12 months elapsed`, tone: "navy" }} />
         <CardBody className="p-0">
           <div className="overflow-x-auto">
             <table className="fm-table">
@@ -143,7 +143,7 @@ export default function MarketToTargetClient({
                   <th className="r">Profit</th>
                   <th className="r">Margin</th>
                   <th className="r">AOP Target</th>
-                  <th className="r">Attain</th>
+                  <th className="r">Achievement</th>
                   <th className="r">Gap</th>
                   <th>Pace</th>
                 </tr>
@@ -162,7 +162,7 @@ export default function MarketToTargetClient({
                     <td>{r.target > 0 ? <span className={`pill ${PILL[r.status]}`}>{r.status}</span> : <span className="text-ink-muted text-[11px]">no target</span>}</td>
                   </tr>
                 ))}
-                {tableRows.length === 0 && <tr><td colSpan={9} className="text-center text-ink-subtle py-6">No vertical revenue or AOP target loaded yet.</td></tr>}
+                {tableRows.length === 0 && <tr><td colSpan={9} className="text-center text-ink-subtle py-6">No vertical revenue or AOP is available.</td></tr>}
               </tbody>
               {tableRows.length > 0 && (
                 <tfoot>
@@ -185,7 +185,7 @@ export default function MarketToTargetClient({
       </Card>
 
       <p className="text-[11px] text-ink-muted">
-        Revenue, cost &amp; profit are posted actuals for the months that have ended; margin = profit ÷ revenue. Attainment = YTD revenue ÷ full-year AOP target; the pace line marks the share of the year elapsed ({(pace * 100).toFixed(0)}%). Status flags Ahead / On track / At risk / Behind on the full-year run-rate.
+        Revenue, cost &amp; profit are posted actuals for the months that have ended; margin = profit ÷ revenue. Achievement = YTD revenue ÷ full-year AOP target; the pace line marks the share of the year elapsed ({(pace * 100).toFixed(0)}%). Status flags Ahead / On track / At risk / Behind on the full-year run rate.
       </p>
     </div>
   );
@@ -195,10 +195,10 @@ export default function MarketToTargetClient({
 
 type Play = { key: string; name: string; icon: string; u: number; e: number; blurb: string; color: string };
 const PLAYS: Play[] = [
-  { key: "grow", name: "Accelerate Growth", icon: "🚀", u: 10, e: 3, color: "var(--ink-text)", blurb: "Push the whole book +10% with light automation — land-and-expand on existing verticals." },
-  { key: "margin", name: "Margin & AI Efficiency", icon: "🤖", u: 0, e: 15, color: "var(--green)", blurb: "Hold revenue, cut cost-to-serve 15% with AI onboarding, monitoring & claim intake." },
-  { key: "share", name: "Aggressive Share Grab", icon: "🔥", u: 22, e: 6, color: "var(--red)", blurb: "Buy share fast: +22% revenue, reinvest into distribution ahead of commission caps." },
-  { key: "combo", name: "Balanced Play", icon: "⚖️", u: 14, e: 10, color: "var(--gold)", blurb: "Grow +14% and improve margin 10% together — the recommended base plan." },
+  { key: "grow", name: "Growth Acceleration", icon: "🚀", u: 10, e: 3, color: "var(--ink-text)", blurb: "Grow all verticals by 10% with selective automation and deeper client relationships." },
+  { key: "margin", name: "Margin & AI Efficiency", icon: "🤖", u: 0, e: 15, color: "var(--green)", blurb: "Maintain revenue and reduce cost to serve by 15% through AI-enabled onboarding, monitoring and claims intake." },
+  { key: "share", name: "Market Share Expansion", icon: "🔥", u: 22, e: 6, color: "var(--red)", blurb: "Grow revenue by 22% through investment in distribution ahead of commission caps." },
+  { key: "combo", name: "Balanced Growth", icon: "⚖️", u: 14, e: 10, color: "var(--gold)", blurb: "Grow revenue by 14% and improve cost efficiency by 10%. Recommended base case." },
 ];
 
 function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
@@ -227,9 +227,9 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
   return (
     <Card>
       <CardHeader
-        title="📘 Growth Playbook — play the market & profit"
+        title="Growth Scenarios"
         tag={{ label: active ? active.name : "Custom", tone: "navy" }}
-        right={<span className="text-[11px] text-ink-subtle">pick a play · drag the levers</span>}
+        right={<span className="text-[11px] text-ink-subtle">select a scenario or adjust the levers</span>}
       />
       <CardBody>
         {/* Play tabs */}
@@ -255,17 +255,17 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
           <div>
             <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted mb-1">
-              <span>📈 Revenue uplift</span><span className="font-mono text-navy">+{u}%</span>
+              <span>Revenue uplift</span><span className="font-mono text-navy">+{u}%</span>
             </div>
             <input type="range" min={0} max={30} value={u} onChange={(ev) => { setU(Number(ev.target.value)); setKey("custom"); }} className="w-full accent-navy" />
             <div className="text-[11px] text-ink-subtle">adds {L(addRev)} of revenue</div>
           </div>
           <div>
             <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted mb-1">
-              <span>🤖 Cost-to-serve efficiency</span><span className="font-mono text-edgreen">−{e}%</span>
+              <span>Cost-to-serve efficiency</span><span className="font-mono text-edgreen">−{e}%</span>
             </div>
             <input type="range" min={0} max={25} value={e} onChange={(ev) => { setE(Number(ev.target.value)); setKey("custom"); }} className="w-full accent-edgreen" />
-            <div className="text-[11px] text-ink-subtle">lowers cost via AI & automation</div>
+            <div className="text-[11px] text-ink-subtle">cost reduction through AI and automation</div>
           </div>
         </div>
 
@@ -280,7 +280,7 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
         {/* Baseline -> play profit bar */}
         <div className="mt-3 rounded-xl border border-navy/15 bg-navy/[0.03] p-3.5">
           <div className="flex items-center justify-between text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">
-            <span>Baseline profit</span><span>With this play</span>
+            <span>Baseline profit</span><span>Under this scenario</span>
           </div>
           <div className="flex items-center gap-3">
             <span className="font-mono text-[14px] font-bold text-ink w-[90px]">{L(p0)}</span>
@@ -291,12 +291,12 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
             <span className="font-mono text-[16px] font-bold w-[90px] text-right" style={{ color: accent }}>{L(p1)}</span>
           </div>
           <p className="text-[11px] text-ink-muted mt-2 leading-snug">
-            Playing <b className="text-navy">{active ? active.name : "a custom play"}</b> — +{u}% revenue and −{e}% cost-to-serve — moves company profit from <b>{L(p0)}</b> to <b style={{ color: accent }}>{L(p1)}</b> ({dProfit >= 0 ? "+" : ""}{L(dProfit)}) at a <b>{m1.toFixed(0)}%</b> margin.
+            Scenario: <b className="text-navy">{active ? active.name : "a custom play"}</b> — +{u}% revenue and −{e}% cost-to-serve — moves company profit from <b>{L(p0)}</b> to <b style={{ color: accent }}>{L(p1)}</b> ({dProfit >= 0 ? "+" : ""}{L(dProfit)}) at a <b>{m1.toFixed(0)}%</b> margin.
           </p>
         </div>
 
         <p className="text-[11px] text-ink-subtle mt-3 leading-snug">
-          Planning levers on the current book — new revenue is costed at the blended cost ratio ({(cr * 100).toFixed(0)}%); efficiency trims total cost-to-serve. Illustrative, not a forecast.
+          Planning levers on current business. New revenue is costed at the blended cost ratio ({(cr * 100).toFixed(0)}%); efficiency trims total cost-to-serve. Illustrative, not a forecast.
         </p>
       </CardBody>
     </Card>

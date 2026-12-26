@@ -9,7 +9,7 @@ import type { SegEcon } from "@/lib/sales/geo";
 /* ============================================================================
  * Go-to-Market Playbook — the new businesses Edme is building across the group.
  * One Edme Platform, three legal entities, three go-to-market motions.
- * A single capture scenario (Conservative / Moderate / Aggressive) drives every
+ * A single capture scenario (Conservative / Moderate / Ambitious) drives every
  * tab, so the headline % is the same everywhere. Illustrative, not a forecast.
  * ========================================================================== */
 
@@ -77,7 +77,7 @@ const ownerOf = (name: string): string => OWNER_OF[name] ?? "Edme Desk";
 const CAPTURE: { key: string; label: string; short: string; share: number }[] = [
   { key: "cons", label: "Conservative · 4%", short: "Conservative", share: 0.04 },
   { key: "mod", label: "Moderate · 7%", short: "Moderate", share: 0.07 },
-  { key: "aggr", label: "Aggressive · 10%", short: "Aggressive", share: 0.1 },
+  { key: "aggr", label: "Ambitious · 10%", short: "Ambitious", share: 0.1 },
 ];
 
 type OppRow = {
@@ -88,7 +88,7 @@ type OppRow = {
 // Ambition changes economics, not just scale: a more aggressive capture means
 // spending ahead of revenue (distribution, tech, brand), so cost-to-serve rises
 // and near-term margin compresses. Anchored 4%→0.90, 7%→1.00, 10%→1.25 so the
-// operating margin differs across Conservative / Moderate / Aggressive.
+// operating margin differs across Conservative / Moderate / Ambitious.
 function costMultForShare(share: number): number {
   if (share <= 0.04) return 0.9;
   if (share <= 0.07) return 0.9 + ((share - 0.04) / 0.03) * 0.1; // 0.90 → 1.00
@@ -153,9 +153,9 @@ export default function AiDistributorsClient() {
   return (
     <Card>
       <CardHeader
-        title="🚀 Go-to-Market Playbook"
+        title="Go-to-Market Playbook"
         tag={{ label: "Opportunities · Value · Model · Financials", tone: "navy" }}
-        right={<span className="text-[11px] text-ink-subtle">which markets to hit · what each costs · the P&amp;L</span>}
+        right={<span className="text-[11px] text-ink-subtle">priority markets, entry cost and P&amp;L</span>}
       />
       <CardBody>
         {/* Scope banner — the Edme Platform umbrella + current entity */}
@@ -277,15 +277,15 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
 
   return (
     <div>
-      <div className="text-[15px] font-bold text-navy mb-1">Every market we can hit — the P&amp;L and what it costs to get in.</div>
+      <div className="text-[15px] font-bold text-navy mb-1">Accessible markets: P&amp;L and entry cost</div>
       <p className="text-[11px] text-ink-muted mb-3 leading-snug">
-        Each market&apos;s captured brokerage, cost-to-serve and operating profit at the <b>{scenarioLabel} · {pct(share)}</b> capture of its addressable pool, plus the <b>cost required to hit the market</b> (build + go-to-market) and how fast that pays back. Ranked fastest-payback first. Illustrative planning figures.
+        Each market&apos;s captured brokerage, cost-to-serve and operating profit at the <b>{scenarioLabel} · {pct(share)}</b> capture of its addressable pool, plus the <b>cost required to enter the market</b> (build + go-to-market) and how fast that pays back. Ranked fastest-payback first. Illustrative planning figures.
       </p>
 
       <div className="flex flex-wrap items-center gap-3 mb-3">
         <label className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted cursor-pointer">
           <input type="checkbox" checked={whiteOnly} onChange={(e) => setWhiteOnly(e.target.checked)} className="accent-navy" />
-          White-space only
+          Untapped only
         </label>
       </div>
 
@@ -294,7 +294,7 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
         <BigKpi value={cr(tot.revenue)} label="captured brokerage" sub={`${rows.length} markets @ ${pct(share)} of pool`} tone="navy" />
         <BigKpi value={cr(tot.cost)} label="cost-to-serve" sub="service + desk + AI" tone="red" />
         <BigKpi value={cr(tot.profit)} label="operating profit" sub={`${pct(totMargin)} blended margin`} tone="green" />
-        <BigKpi value={cr(tot.costToHit)} label="cost to hit all markets" sub="build + go-to-market" tone="gold" />
+        <BigKpi value={cr(tot.costToHit)} label="entry cost all markets" sub="build + go-to-market" tone="gold" />
         <BigKpi value={mo(totPayback)} label="blended payback" sub="on the entry cost" tone="navy" />
       </div>
 
@@ -308,9 +308,9 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
                 <th className="text-right py-2 px-3 font-bold">Pool</th>
                 <th className="text-right py-2 px-3 font-bold">Revenue</th>
                 <th className="text-right py-2 px-3 font-bold">Cost-to-serve</th>
-                <th className="text-right py-2 px-3 font-bold">Op profit</th>
+                <th className="text-right py-2 px-3 font-bold">Operating profit</th>
                 <th className="text-right py-2 px-3 font-bold">Margin</th>
-                <th className="text-right py-2 px-3 font-bold">Cost to hit</th>
+                <th className="text-right py-2 px-3 font-bold">Entry cost</th>
                 <th className="text-right py-2 px-3 font-bold">Payback</th>
               </tr>
             </thead>
@@ -321,9 +321,9 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
                     <div className="flex items-center gap-1.5">
                       {(r as any).rank < 3 && <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-edgreen/15 text-edgreen">#{(r as any).rank + 1} to profit</span>}
                       <span className="font-semibold text-ink">{r.seg.name}</span>
-                      {r.seg.white && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
+                      {r.seg.white && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">Untapped</span>}
                     </div>
-                    <div className="text-[11px] text-ink-subtle leading-snug">{companyOf(r.seg.name)} · {ownerOf(r.seg.name)} · brok {r.seg.brokPct}%</div>
+                    <div className="text-[11px] text-ink-subtle leading-snug">{companyOf(r.seg.name)} · {ownerOf(r.seg.name)} · brokerage {r.seg.brokPct}%</div>
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono text-ink-subtle">{cr(r.seg.pool)}</td>
                   <td className="py-2.5 px-3 text-right font-mono text-navy font-semibold">{cr(r.revenue)}</td>
@@ -351,7 +351,7 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
         </div>
       </div>
       <p className="text-[11px] text-ink-subtle mt-2 leading-snug">
-        Pool = addressable premium pool (₹ Cr). Revenue = pool × capture × brokerage %. Cost-to-serve = revenue × the market&apos;s cost ratio. Cost to hit = a fixed build ({`white-space ₹1.5 Cr, else ₹0.8 Cr`}) + 30% of captured revenue for go-to-market; payback = cost to hit ÷ monthly operating profit. Illustrative — each market needs insurer/reinsurer capacity and IRDAI approval.
+        Pool = addressable premium pool (₹ Cr). Revenue = pool × capture × brokerage %. Cost-to-serve = revenue × the market&apos;s cost ratio. Entry cost = a fixed build ({`untapped ₹1.5 Cr, else ₹0.8 Cr`}) + 30% of captured revenue for go-to-market; payback = entry cost ÷ monthly operating profit. Illustrative — each market needs insurer/reinsurer capacity and IRDAI approval.
       </p>
     </div>
   );
@@ -367,9 +367,9 @@ function GeographyTab({ segs, share, scenarioLabel }: TabProps) {
   const sharePct = `${(share * 100).toFixed(0)}%`;
   return (
     <div>
-      <div className="text-[15px] font-bold text-navy mb-1">Where the opportunity sits — untapped market &amp; captured brokerage by state.</div>
+      <div className="text-[15px] font-bold text-navy mb-1">Opportunity by state: untapped market and captured brokerage</div>
       <p className="text-[11px] text-ink-muted mb-3 leading-snug">
-        The {segs.length} markets&apos; opportunity spread across India at the <b>{scenarioLabel} · {sharePct}</b> capture — each market indexed to where it concentrates (EV &amp; solar to the west, agri to the heartland, deep-tech to the south). Click a state to see its opportunity and top target markets. Illustrative.
+        The {segs.length} markets&apos; opportunity spread across India at the <b>{scenarioLabel} · {sharePct}</b> capture — each market indexed to where it concentrates (EV &amp; solar to the west, agri to the heartland, deep-tech to the south). Select a state to view its opportunity and top target markets. Illustrative.
       </p>
       <OpportunityGeo rows={rows} scenarioLabel={scenarioLabel} sharePct={sharePct} />
     </div>
@@ -393,15 +393,15 @@ function ValueTab({ segs, share, scenarioLabel }: TabProps) {
   const whiteProfit = rows.filter((r) => r.seg.white).reduce((a, r) => a + r.profit, 0);
 
   const cards = [
-    { label: "Addressable pool", value: `₹${(pool / 1000).toFixed(1)}k Cr`, sub: `premium across ${segs.length} markets we can enter`, tone: "navy" as const },
+    { label: "Addressable pool", value: `₹${(pool / 1000).toFixed(1)}k Cr`, sub: `premium across ${segs.length} accessible markets`, tone: "navy" as const },
     { label: "Captured brokerage", value: cr(revenue), sub: `at the ${scenarioLabel} ${pct(share)} capture of each pool`, tone: "green" as const },
     { label: "Operating profit", value: cr(profit), sub: `${pct(margin)} blended margin after cost-to-serve`, tone: "gold" as const },
-    { label: "White-space markets", value: String(whiteCount), sub: `~${cr(whiteProfit)} profit no insurer targets yet`, tone: "red" as const },
+    { label: "Untapped markets", value: String(whiteCount), sub: `~${cr(whiteProfit)} profit in segments not yet served`, tone: "red" as const },
   ];
 
   return (
     <div>
-      <div className="text-[15px] font-bold text-navy mb-3">Why these markets — a bigger, newer pool than Edme&apos;s book today.</div>
+      <div className="text-[15px] font-bold text-navy mb-3">Rationale: a larger and newer premium pool than Edme&apos;s current business</div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {cards.map((c) => (
           <div key={c.label} className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-card to-bg-alt/40">
@@ -413,20 +413,20 @@ function ValueTab({ segs, share, scenarioLabel }: TabProps) {
       </div>
 
       <div className="mt-3 text-[11.5px] text-ink-muted bg-navy/[0.04] rounded-lg px-3 py-2.5 leading-relaxed">
-        Across <b>{segs.length} new markets</b> — from the creator economy and gig workers to EV &amp; solar, SME-embedded, cyber, parametric agri and white-space lines like space, green hydrogen and migrant cover — the addressable premium pool is <b className="text-navy">₹{(pool / 1000).toFixed(1)}k Cr</b>. Capturing the <b>{scenarioLabel} {pct(share)}</b> is <b className="text-edgreen">{cr1(revenue)}</b> of brokerage and <b className="text-edgreen">{cr1(profit)}</b> of operating profit at a <b>{pct(margin)}</b> blended margin. The edge is distribution — embed at the point of need, co-design with reinsurers, and keep cost-to-serve low with AI.
+        Across <b>{segs.length} new markets</b> — from the creator economy and gig workers to EV &amp; solar, SME-embedded, cyber, parametric agri and untapped lines like space, green hydrogen and migrant cover — the addressable premium pool is <b className="text-navy">₹{(pool / 1000).toFixed(1)}k Cr</b>. Capturing the <b>{scenarioLabel} {pct(share)}</b> is <b className="text-edgreen">{cr1(revenue)}</b> of brokerage and <b className="text-edgreen">{cr1(profit)}</b> of operating profit at a <b>{pct(margin)}</b> blended margin. The advantage lies in distribution at the point of need, product design with reinsurers and an AI-enabled, low cost to serve.
       </div>
 
       <div className="mt-4 rounded-xl border border-[var(--border)] overflow-hidden">
-        <div className="px-3.5 py-2.5 border-b border-[var(--border)] text-[12.5px] font-bold text-navy bg-bg-alt/40">Where the value concentrates — top markets by operating profit</div>
+        <div className="px-3.5 py-2.5 border-b border-[var(--border)] text-[12.5px] font-bold text-navy bg-bg-alt/40">Leading markets by operating profit</div>
         <table className="w-full text-[12px]">
           <tbody>
             {[...rows].sort((a, b) => b.profit - a.profit).slice(0, 6).map((r) => (
               <tr key={r.seg.name} className="border-b border-[var(--border-2)] last:border-0">
                 <td className="py-2 px-3.5 align-top w-[40%]">
                   <span className="font-semibold text-ink">{r.seg.name}</span>
-                  {r.seg.white && <span className="ml-1.5 text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
+                  {r.seg.white && <span className="ml-1.5 text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">Untapped</span>}
                 </td>
-                <td className="py-2 px-3.5 align-top text-ink-muted">pool {cr(r.seg.pool)} · brok {r.seg.brokPct}% · <b className="text-edgreen font-mono">{cr1(r.profit)}</b> profit · <b className="text-gold font-mono">{pct(r.margin)}</b></td>
+                <td className="py-2 px-3.5 align-top text-ink-muted">pool {cr(r.seg.pool)} · brokerage {r.seg.brokPct}% · <b className="text-edgreen font-mono">{cr1(r.profit)}</b> profit · <b className="text-gold font-mono">{pct(r.margin)}</b></td>
               </tr>
             ))}
           </tbody>
@@ -516,7 +516,7 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
                 <span className="text-[14px] font-extrabold text-navy">{m.name}</span>
                 <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-navy/10 text-navy">{MOTION_COMPANY[m.key]}</span>
                 {m.featured && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-navy text-white">Biggest</span>}
-                <span className="ml-auto text-[11px] font-mono text-ink-subtle">{grp.length} markets · ~{brok.toFixed(1)}% brok</span>
+                <span className="ml-auto text-[11px] font-mono text-ink-subtle">{grp.length} markets · ~{brok.toFixed(1)}% brokerage</span>
               </div>
               <p className="text-[11px] text-ink-muted mt-1 leading-snug">{m.note}</p>
               <div className="mt-2.5 space-y-1">
@@ -678,7 +678,7 @@ function TrajectoryChart({ cats, income, profit }: { cats: string[]; income: num
 
 /* ------------------------------------------------------------ TARGET MKT -- */
 
-const STANCE_ORDER: Stance[] = ["Aggressive", "Moderate", "Conservative"];
+const STANCE_ORDER: Stance[] = ["Ambitious", "Moderate", "Conservative"];
 
 function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
   const cr = (v: number) => `₹${v.toFixed(1)} Cr`;
@@ -746,7 +746,7 @@ function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
               <th className="text-left py-2 px-3.5 font-bold">Target market</th>
               <th className="text-right py-2 px-3.5 font-bold">Income</th>
               <th className="text-right py-2 px-3.5 font-bold">Cost-to-serve</th>
-              <th className="text-right py-2 px-3.5 font-bold">Op profit</th>
+              <th className="text-right py-2 px-3.5 font-bold">Operating profit</th>
               <th className="text-right py-2 px-3.5 font-bold">Margin</th>
             </tr>
           </thead>
@@ -778,7 +778,7 @@ function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
 type TMGroupRow = { market: string; sub: string; white: boolean; income: number; cost: number; profit: number; margin: number };
 function GroupRows({ stance, grp, cr, pct }: { stance: Stance; grp: TMGroupRow[]; cr: (v: number) => string; pct: (v: number) => string }) {
   const gi = grp.reduce((a, r) => ({ income: a.income + r.income, cost: a.cost + r.cost, profit: a.profit + r.profit }), { income: 0, cost: 0, profit: 0 });
-  const tone = stance === "Aggressive" ? "text-edred" : stance === "Moderate" ? "text-gold" : "text-navy";
+  const tone = stance === "Ambitious" ? "text-edred" : stance === "Moderate" ? "text-gold" : "text-navy";
   return (
     <>
       <tr className="bg-bg-alt/30">
@@ -793,7 +793,7 @@ function GroupRows({ stance, grp, cr, pct }: { stance: Stance; grp: TMGroupRow[]
           <td className="py-2.5 px-3.5">
             <div className="flex items-center gap-1.5">
               <span className="font-semibold text-ink">{r.market}</span>
-              {r.white && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">White-space</span>}
+              {r.white && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">Untapped</span>}
             </div>
             <div className="text-[11px] text-ink-subtle leading-snug">{r.sub}</div>
           </td>
