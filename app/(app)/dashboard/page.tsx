@@ -26,12 +26,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     return <NoVertical />;
   }
 
-  const [{ data: verticals }, { data: companies }, year, book, tasks] = await Promise.all([
+  const [{ data: verticals }, { data: companies }, year, book, tasks, seeded] = await Promise.all([
     supabase.from("business_units").select("id, code, name, company_id").eq("org_id", orgId).eq("is_active", true).order("code"),
     supabase.from("companies").select("id, name, short_code").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
     loadYear(supabase, orgId, own?.id),
     loadBook(supabase, orgId, own?.id),
     loadTasks(supabase, { orgId, role, userId: user.id }),
+    supabase.from("policy_register").select("id", { count: "exact", head: true }).eq("org_id", orgId).like("policy_no", "POL-SEED-%"),
   ]);
   const list = ((verticals as any[]) ?? []).filter((v) => !own || v.id === own.id);
   const person = member.full_name || (user.user_metadata?.full_name as string | undefined) || user.email?.split("@")[0] || "there";
@@ -43,7 +44,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   return (
     <>
       {row && <BhTargetPopup row={row} name={own!.name} period={done > 1 ? `${year.months[0].label.split(" ")[0]} to ${year.months[done - 1].label}` : year.months[0].label} />}
-      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book} verticals={list} companies={(companies as any[]) ?? []} locked={!!own} person={person} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} />
+      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book} verticals={list} companies={(companies as any[]) ?? []} locked={!!own} person={person} sampleBook={!!seeded.count} canLoad={["owner", "cfo", "finance"].includes(role)} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} />
     </>
   );
 }

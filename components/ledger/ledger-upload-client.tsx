@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { csvRows, num } from "@/lib/csv";
+import { retireSample } from "@/lib/ledger/post-revenue";
 
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
@@ -215,6 +216,12 @@ export default function LedgerUploadClient({
     }
   }
 
+  /** Real figures for a month take the place of its sample ones, never on top of them. */
+  async function dropSample(types: ("revenue" | "expense")[]) {
+    try { if (types.length) await retireSample(supabase, orgId, periodId, types); }
+    catch { setErr("The file is in, but the sample figures of this month are still counted as well. Ask the Owner or Finance to upload it, or tell your administrator."); }
+  }
+
   async function processBatch() {
     setBusy(true);
     setErr(null);
@@ -252,6 +259,7 @@ export default function LedgerUploadClient({
         setErr(error.message);
         return;
       }
+      await dropSample((["revenue", "expense"] as const).filter((t) => sunRows.some((r) => r.mapped && r.category === t)));
       const d = data as any;
       setSuccess({
         title: "✅ SunSystem GL imported · MIS updated",
@@ -294,6 +302,7 @@ export default function LedgerUploadClient({
         setErr(error.message);
         return;
       }
+      await dropSample(["revenue"]);
       const d = data as any;
       setSuccess({
         title: "✅ Revenue imported · MIS updated",

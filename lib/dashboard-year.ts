@@ -10,7 +10,9 @@ export type YearMonth = { label: string; state: "done" | "running" | "ahead" };
 /** Twelve amounts each, April first. id is null for amounts posted without a vertical. */
 export type UnitYear = { id: string | null; rev: number[]; exp: number[]; planRev: number[]; planExp: number[] };
 export type CostYear = { unit: string | null; name: string; v: number[] };
-export type Year = { fy: string; months: YearMonth[]; units: UnitYear[]; costs: CostYear[] };
+/** Months whose revenue or cost still holds sample entries: posted, but by no one. */
+export type Sample = { rev: boolean[]; exp: boolean[] };
+export type Year = { fy: string; months: YearMonth[]; units: UnitYear[]; costs: CostYear[]; sample: Sample };
 
 export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit?: string): Promise<Year> {
   const fy = fyFor(0);
@@ -28,7 +30,7 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit
       ? fetchAll<any>((a, b) => {
           const q = supabase
             .from("journal_entry_lines")
-            .select("id, debit_amount, credit_amount, business_unit_id, chart_of_accounts!inner(account_name, account_type), journal_entries!inner(status, org_id, period_id)")
+            .select("id, debit_amount, credit_amount, business_unit_id, chart_of_accounts!inner(account_name, account_type), journal_entries!inner(status, org_id, period_id, created_by)")
             .eq("journal_entries.status", "posted").eq("journal_entries.org_id", orgId)
             .in("journal_entries.period_id", year.map((p) => p.id));
           return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
@@ -48,9 +50,11 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit
     if (!units.has(id)) units.set(id, { id, rev: none(), exp: none(), planRev: none(), planExp: none() });
     return units.get(id)!;
   };
+  const sample: Sample = { rev: year.map(() => false), exp: year.map(() => false) };
   for (const r of ledger) {
     const i = at.get(r.journal_entries.period_id), c = r.chart_of_accounts, net = (Number(r.credit_amount) || 0) - (Number(r.debit_amount) || 0);
     if (i === undefined) continue;
+    if (!r.journal_entries.created_by && (c.account_type === "revenue" || c.account_type === "expense")) sample[c.account_type === "revenue" ? "rev" : "exp"][i] = true;
     if (c.account_type === "revenue") unit(r.business_unit_id).rev[i] += net;
     else if (c.account_type === "expense") {
       unit(r.business_unit_id).exp[i] -= net;
@@ -68,7 +72,7 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit
   return {
     fy,
     months: year.map((p) => ({ label: p.period_label, state: endedIds.has(p.id) ? "done" : p.id === current?.id ? "running" : "ahead" })),
-    units: [...units.values()], costs: [...costs.values()],
+    units: [...units.values()], costs: [...costs.values()], sample,
   };
 }
 

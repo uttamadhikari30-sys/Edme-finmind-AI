@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
+import ActualRevenue from "@/components/ledger/actual-revenue";
 import LedgerUploadClient from "@/components/ledger/ledger-upload-client";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +12,10 @@ export default async function LedgerUploadPage() {
 
   const { data: membership } = (await supabase
     .from("org_members")
-    .select("org_id")
+    .select("org_id, role")
     .eq("user_id", user.id)
     .limit(1)
-    .single()) as { data: { org_id: string } | null };
+    .single()) as { data: { org_id: string; role: string } | null };
   if (!membership) return null;
   const orgId = membership.org_id;
 
@@ -48,6 +49,7 @@ export default async function LedgerUploadPage() {
         title="Ledger Upload — Step 1 of MIS"
         subtitle="Upload from Infor SunSystem or Revenue system. Once mapped, P&L · Dashboard · Cash Flow · Vertical Performance · MoM and all reports update with Actuals automatically."
       />
+      {["owner", "cfo", "finance"].includes(membership.role) && <div className="mb-4"><ActualRevenue /></div>}
       <LedgerUploadClient
         orgId={orgId}
         accounts={accounts ?? []}

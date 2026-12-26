@@ -112,6 +112,9 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
     lines.push(`Organization: ${orgName} — Indian insurance broker, ₹ INR, fiscal year April–March. Role: ${role}.`);
     if (perf) {
       const v = isBH && buId ? perf.of(buId) : perf.company;
+      // Entries without an author were set up before launch; see lib/ledger/post-revenue.ts.
+      const { count } = await supabase.from("journal_entries").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "posted").is("created_by", null);
+      if (count) lines.push("CAUTION: the ledger still holds SAMPLE entries set up for demonstration, so the ledger figures below are not, or not fully, the company's real books. Say so whenever you quote an actual figure. Finance loads real revenue under Ledger Upload.");
       lines.push(`LEDGER ACTUALS, posted, ${perf.label} (₹Cr): Revenue ${cr1(v.revenue)} vs AOP ${cr1(v.revAOP)} for the same months; cost ${cr1(v.expense)} vs AOP ${cr1(v.expAOP)}; EBITDA ${cr1(v.revenue - v.expense)}. Full-year AOP revenue ${cr1(v.fyRevAOP)}. Use these for any question about what has actually happened.`);
     }
     lines.push(`The management P&L, prior year and next-year plan lines below are the MODELLED management view, not postings. Say "management estimate" when you quote them.`);

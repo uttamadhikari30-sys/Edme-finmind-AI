@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, X } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
@@ -23,8 +23,9 @@ export type Book = { unit: string; product: string | null; state: string | null;
 
 /** The dashboard. The period list and the dial pick the months, the other lists pick the part of the business,
  *  and every figure on the page follows. Nothing is fetched again. */
-export default function Cockpit({ year, book, verticals, companies, locked, person, org, tasks, open = "" }: {
+export default function Cockpit({ year, book, verticals, companies, locked, person, org, tasks, open = "", sampleBook, canLoad }: {
   year: Year; book: Book; verticals: FilterVertical[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[]; /** A vertical to start on, from a link. */ open?: string;
+  /** The policy list is still the sample one. */ sampleBook?: boolean; /** May load actual revenue. */ canLoad?: boolean;
 }) {
   const cur = useCurrency();
   const money = (v: number) => formatCurrencyLakhs(v, cur);
@@ -36,6 +37,7 @@ export default function Cockpit({ year, book, verticals, companies, locked, pers
   const [span, setSpan] = useState<Span | null>(start);
   // One month; the same month again goes back; with Shift the period runs up to it.
   const pick = (i: number, extend?: boolean) => setSpan(extend && span ? [Math.min(span[0], i), Math.max(span[1], i)] : span && span[0] === i && span[1] === i ? start : [i, i]);
+  const [look, setLook] = useState<Look | null>(null);
   const monthTable = useRef<HTMLDivElement>(null);
 
   const names = useMemo(() => new Map(verticals.map((v) => [v.id, v.name])), [verticals]);
@@ -46,6 +48,8 @@ export default function Cockpit({ year, book, verticals, companies, locked, pers
   const now = addUp(at.map((i) => months[i])), ahead = mode === "plan", running = mode === "running";
   const scope = unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "" : org.split(" ")[0];
   const end = outlook(months, done);
+  const sample = { rev: at.some((i) => year.sample.rev[i]), exp: at.some((i) => year.sample.exp[i]) };
+  const compared = mode === "actual" && now.planRev > 0, open3 = (l: Look) => (compared ? { open: look === l, onOpen: () => setLook(look === l ? null : l) } : {});
 
   if (!year.months.length) return <Card><CardBody className="py-14 text-center text-[14px] text-ink-muted">The months of this year are not set up yet. Add them under Fiscal Periods.</CardBody></Card>;
 
@@ -90,25 +94,36 @@ export default function Cockpit({ year, book, verticals, companies, locked, pers
           </div>
           <div className="lg:order-1 lg:col-span-7">
             <Hello person={person} />
-            <h1 className="mt-2 max-w-[27ch] font-serif text-[30px] font-semibold leading-[1.12] sm:text-[38px]" style={{ textWrap: "balance" } as React.CSSProperties}>
-              {ahead ? <>{scope} plans <span className="whitespace-nowrap">{money(now.planRev)}</span> revenue for {period}</> : <>{scope} posted <span className="whitespace-nowrap">{money(now.rev)}</span> revenue and <span className="whitespace-nowrap" style={{ color: ebitda(now) < 0 ? "#ffab9c" : "var(--earn)" }}>{money(Math.abs(ebitda(now)))} EBITDA{ebitda(now) < 0 && " loss"}</span></>}
+            {!ahead && (sample.rev || sample.exp) && (
+              <div className="mt-4 flex max-w-[620px] flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-white/35 bg-white/10 px-3.5 py-2.5 text-[13.5px] leading-snug">
+                <p className="min-w-[220px] flex-1"><b className="font-semibold">{sample.rev ? "Sample figures." : "Revenue is actual."}</b> {sample.rev ? (sample.exp ? "Revenue and cost here are for demonstration, not from the company's books." : "Some of the revenue here is for demonstration, not from the company's books.") : "Cost is still a sample, so EBITDA is not final."}</p>
+                {canLoad && sample.rev && <Link href="/ledger-upload#actual-revenue" className="whitespace-nowrap rounded-md bg-white px-3 py-1.5 text-[13px] font-semibold text-[color:var(--deep-3)] hover:bg-white/90">Load actual revenue</Link>}
+              </div>
+            )}
+            <h1 className="mt-4 max-w-[46ch] font-serif text-[20px] font-semibold leading-[1.25] sm:text-[24px]" style={{ textWrap: "balance" } as React.CSSProperties}>
+              {ahead ? <>{scope} has an AOP revenue of <span className="whitespace-nowrap">{money(now.planRev)}</span> for {period}</> : <>{scope} delivered revenue of <span className="whitespace-nowrap">{money(now.rev)}</span> and {ebitda(now) < 0 ? "an EBITDA loss" : "EBITDA"} of <span className="whitespace-nowrap" style={{ color: ebitda(now) < 0 ? "#ffab9c" : "var(--earn)" }}>{money(Math.abs(ebitda(now)))}</span></>}
             </h1>
             <p className="mt-2 text-[14.5px] text-white/80">{ahead ? `${at.length > 1 ? "These months have" : "This month has"} not started, so the figures are the AOP.` : running ? `${period} so far. The month is still running, so it is not compared with a full month of AOP.` : `${period}. ${verdict(now, money)}`}{waiting && ` ${waiting} ${/ to /.test(waiting) ? "have" : "has"} not ended and ${/ to /.test(waiting) ? "are" : "is"} left out.`}</p>
             <dl className="mt-6 grid grid-cols-2 border-t border-white/20 sm:grid-cols-3">
-              <Kpi label="Revenue" value={money(ahead ? now.planRev : now.rev)} now={now.rev} plan={now.planRev} quiet={ahead || running} money={money} series={months.map((m) => m.rev)} at={at} all={!span} done={done} />
-              <Kpi label="Cost" value={money(ahead ? now.planExp : now.exp)} now={now.exp} plan={now.planExp} quiet={ahead || running} lowerIsGood money={money} series={months.map((m) => m.exp)} at={at} all={!span} done={done} />
-              <Kpi label="EBITDA" value={money(ahead ? planEbitda(now) : ebitda(now))} now={ebitda(now)} plan={planEbitda(now)} quiet={ahead || running} money={money} series={months.map(ebitda)} at={at} all={!span} done={done} />
+              <Kpi label="Revenue" {...open3("rev")} value={money(ahead ? now.planRev : now.rev)} now={now.rev} plan={now.planRev} quiet={ahead || running} money={money} series={months.map((m) => m.rev)} at={at} all={!span} done={done} />
+              <Kpi label="Cost" {...open3("exp")} value={money(ahead ? now.planExp : now.exp)} now={now.exp} plan={now.planExp} quiet={ahead || running} lowerIsGood money={money} series={months.map((m) => m.exp)} at={at} all={!span} done={done} />
+              <Kpi label="EBITDA" {...open3("ebitda")} value={money(ahead ? planEbitda(now) : ebitda(now))} now={ebitda(now)} plan={planEbitda(now)} quiet={ahead || running} money={money} series={months.map(ebitda)} at={at} all={!span} done={done} />
               <Kpi label="EBITDA margin" value={`${share(ahead ? planEbitda(now) : ebitda(now), ahead ? now.planRev : now.rev).toFixed(1)}%`} now={share(ebitda(now), now.rev)} plan={share(planEbitda(now), now.planRev)} quiet={ahead || running} points money={money} series={months.map((m) => share(ebitda(m), m.rev))} at={at} all={!span} done={done} />
               <Kpi label="AOP achieved" value={ahead || now.planRev <= 0 ? "—" : `${share(now.rev, now.planRev).toFixed(0)}%`} note={now.planRev > 0 ? `of ${money(now.planRev)} AOP revenue` : "No AOP for these months"} money={money} />
               <Kpi label="Year-end outlook" value={end ? money(end.rev) : "—"} note={end ? `${share(end.rev, end.planRev).toFixed(0)}% of the full-year AOP, at the current pace` : "Shown once a month has ended"} money={money} />
             </dl>
           </div>
         </div>
+        {compared && look && (
+          <Behind look={look} money={money} by={unit ? "month" : "vertical"} close={() => setLook(null)}
+            rows={unit ? at.map((i) => ({ id: String(i), name: year.months[i].label, ...months[i] })) : year.units.filter((u) => inScope(u.id)).map((u) => ({ id: u.id ?? "", name: u.id ? names.get(u.id) ?? "Closed vertical" : "Not assigned", ...addUp(at.map((i) => byMonth([u], months.length)[i])) }))}
+            pick={(id) => { if (unit) pick(Number(id)); else if (id) setUnit(id); setLook(null); }} />
+        )}
       </section>
 
       <div className="grid items-stretch gap-5 lg:grid-cols-2">
         <Against t={now} mode={mode} period={period} money={money} />
-        <ProductMix book={book.filter((b) => inScope(b.unit))} money={money} />
+        <ProductMix book={book.filter((b) => inScope(b.unit))} money={money} sample={sampleBook} />
       </div>
 
       {!locked && !unit && mode === "actual" && ranked.length > 1 && (
@@ -136,14 +151,14 @@ export default function Cockpit({ year, book, verticals, companies, locked, pers
 
       <div className={cn("grid items-start gap-5", !locked && "lg:grid-cols-2")}>
         <Road months={months} labels={year.months.map((m) => m.label)} done={done} end={end} money={money} />
-        {!locked && <States book={book.filter((b) => inScope(b.unit))} money={money} />}
+        {!locked && <States book={book.filter((b) => inScope(b.unit))} money={money} sample={sampleBook} />}
       </div>
 
       <div ref={monthTable}><MonthTable months={months} year={year} span={span} pick={pick} /></div>
 
       <AIInsightsCard page="dashboard" density="wide" context={{
         org, period, scope, revenue_inr: now.rev, expense_inr: now.exp, ebitda_inr: ebitda(now), ebitda_margin_pct: share(ebitda(now), now.rev), aop_revenue_inr: now.planRev, aop_expense_inr: now.planExp, currency: "INR",
-        note: "Insurance broker MIS. Actuals and AOP cover the same months.",
+        note: `Insurance broker MIS. Actuals and AOP cover the same months.${sample.rev ? " The revenue is SAMPLE data, not the company's books: say so." : ""}${sample.exp ? " The cost is SAMPLE data: say so." : ""}`,
       }} />
 
       {!locked && ladder.length > 1 && (
@@ -170,18 +185,26 @@ const Key = ({ swatch, children }: { swatch: React.ReactNode; children: React.Re
 function Hello({ person }: { person: string }) {
   const [part, setPart] = useState("");
   useEffect(() => { const h = new Date(Date.now() + 5.5 * 3600e3).getUTCHours(); setPart(h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"); }, []);
-  return <p className="min-h-[21px] text-[14.5px] font-medium text-white/80">{part && `${part}, ${person.split(" ")[0]}`}</p>;
+  const day = part && new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+  return (
+    <div className="min-h-[64px] sm:min-h-[74px]">
+      <p className="text-[13.5px] text-white/80">{day}</p>
+      <p className="font-serif text-[30px] font-semibold leading-[1.15] sm:text-[42px]" style={{ textWrap: "balance" } as React.CSSProperties}>{part && `${part}, ${person}`}</p>
+    </div>
+  );
 }
 
-function Kpi({ label, value, now, plan, quiet, lowerIsGood, points, note, money, series, at, all, done }: {
-  label: string; value: string; now?: number; plan?: number; quiet?: boolean; lowerIsGood?: boolean; points?: boolean; note?: string;
+function Kpi({ label, open, onOpen, value, now, plan, quiet, lowerIsGood, points, note, money, series, at, all, done }: {
+  label: string; /** Shows what is behind the difference. */ open?: boolean; onOpen?: () => void; value: string; now?: number; plan?: number; quiet?: boolean; lowerIsGood?: boolean; points?: boolean; note?: string;
   money: (v: number) => string; series?: number[]; at?: number[]; all?: boolean; done?: number;
 }) {
   const gap = now !== undefined && plan !== undefined ? now - plan : 0, up = gap >= 0, good = up !== !!lowerIsGood;
   const shown = series?.slice(0, Math.max(done ?? 0, (at?.[at.length - 1] ?? -1) + 1)) ?? [], top = Math.max(1e-9, ...shown.map(Math.abs));
   return (
     <div className="border-b border-white/20 py-3.5 pr-4 sm:[&:not(:nth-child(3n+1))]:border-l sm:[&:not(:nth-child(3n+1))]:pl-5 max-sm:[&:nth-child(2n)]:border-l max-sm:[&:nth-child(2n)]:pl-4">
-      <dt className="text-[13px] font-medium text-white/80">{label}</dt>
+      <dt className="text-[13px] font-medium text-white/80">
+        {onOpen ? <button type="button" onClick={onOpen} aria-expanded={open} title={`What is behind the ${label} difference`} className="-mx-1.5 -my-0.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-white/10 hover:text-white">{label}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden /></button> : label}
+      </dt>
       <dd className="mt-0.5 whitespace-nowrap font-mono text-[22px] font-semibold leading-tight sm:text-[25px]">{value}</dd>
       <dd className="mt-1 min-h-[18px] text-[12.5px] leading-snug text-white/80">
         {note ?? (quiet || !plan ? "" : (
@@ -196,6 +219,45 @@ function Kpi({ label, value, now, plan, quiet, lowerIsGood, points, note, money,
           {shown.map((v, i) => <i key={i} className="w-2 rounded-t-[2px]" style={{ height: `${Math.max(6, (Math.abs(v) / top) * 100)}%`, background: v < 0 ? "#ffab9c" : "var(--on-deep)", opacity: all || at?.includes(i) ? 0.95 : 0.35 }} />)}
         </dd>
       )}
+    </div>
+  );
+}
+
+type Look = "rev" | "exp" | "ebitda";
+const LOOK: Record<Look, { name: string; gap: (t: Totals) => number }> = {
+  rev: { name: "revenue", gap: (t) => t.rev - t.planRev }, exp: { name: "cost", gap: (t) => t.exp - t.planExp }, ebitda: { name: "EBITDA", gap: (t) => ebitda(t) - planEbitda(t) },
+};
+
+/** What makes up the difference from the AOP: the verticals, or the months of one vertical, largest first. */
+function Behind({ look, rows, by, money, pick, close }: { look: Look; rows: ({ id: string; name: string } & Totals)[]; by: "vertical" | "month"; money: (v: number) => string; pick: (id: string) => void; close: () => void }) {
+  const { name, gap } = LOOK[look], all = rows.map((r) => ({ id: r.id, name: r.name, v: gap(r) })).filter((r) => Math.abs(r.v) >= 1);
+  const total = all.reduce((t, r) => t + r.v, 0), top = Math.max(1, ...all.map((r) => Math.abs(r.v)));
+  const sides = [{ head: "Above AOP", list: all.filter((r) => r.v > 0).sort((a, b) => b.v - a.v) }, { head: "Below AOP", list: all.filter((r) => r.v < 0).sort((a, b) => a.v - b.v) }];
+  const good = (v: number) => (look === "exp" ? v < 0 : v > 0);
+  return (
+    <div className="border-t border-white/20 p-4 sm:px-7 sm:py-5">
+      <div className="flex items-start gap-3">
+        <h2 className="flex-1 text-[15px] font-semibold text-white">What is behind the {name} difference of {money(Math.abs(total))} {total >= 0 ? "above" : "below"} AOP</h2>
+        <button type="button" onClick={close} aria-label="Close" className="-mt-1 grid h-8 w-8 place-items-center rounded-md hover:bg-white/10"><X className="h-4 w-4" aria-hidden /></button>
+      </div>
+      <div className="mt-3 grid gap-x-10 gap-y-4 md:grid-cols-2">
+        {sides.map(({ head, list }) => {
+          const rest = list.slice(5).reduce((t, r) => t + r.v, 0);
+          return (
+            <div key={head}>
+              <p className="mb-1 text-[13px] text-white/80">{head}{list.length ? `, ${list.length} ${by}${list.length > 1 ? "s" : ""}` : ""}</p>
+              {!list.length && <p className="text-[13.5px]">None</p>}
+              {[...list.slice(0, 5), ...(rest ? [{ id: "", name: "Others together", v: rest }] : [])].map((r) => (
+                <button key={r.name} type="button" disabled={!r.id} onClick={() => pick(r.id)} title={r.id ? `Show ${r.name} only` : undefined} className="grid w-full grid-cols-[minmax(96px,34%)_1fr_auto] items-center gap-3 rounded-md py-1.5 text-left text-[13.5px] enabled:hover:bg-white/10">
+                  <span className="truncate">{r.name}</span>
+                  <span className="h-2.5" aria-hidden><i className="block h-full rounded-r-[3px]" style={{ width: `${Math.max(1.5, Math.min(100, (Math.abs(r.v) / top) * 100))}%`, background: good(r.v) ? "#8fe3bb" : "#ffb3a5" }} /></span>
+                  <span className="font-mono">{r.v > 0 ? "+" : "−"}{money(Math.abs(r.v))}</span>
+                </button>
+              ))}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -372,12 +434,12 @@ function Five({ title, rows, last, of, period, pick, foot }: { title: string; ro
   );
 }
 
-function ProductMix({ book, money }: { book: Book; money: (v: number) => string }) {
+function ProductMix({ book, money, sample }: { book: Book; money: (v: number) => string; sample?: boolean }) {
   const all = added(book, "product"), total = all.reduce((t, [, v]) => t + v, 0), rest = all.slice(6).reduce((t, [, v]) => t + v, 0);
   const rows = rest > 0 ? [...all.slice(0, 6), ["Other lines", rest] as [string, number]] : all;
   return (
     <Card>
-      <CardHeader title="Product mix" right={<span className="text-[12.5px] text-ink-subtle">Last 12 months, by revenue</span>} />
+      <CardHeader title="Product mix" right={<span className="text-[12.5px] text-ink-subtle">{sample && "Sample policies, "}{sample ? "last" : "Last"} 12 months, by revenue</span>} />
       <CardBody className="space-y-2.5">
         {!rows.length && <p className="text-[13.5px] text-ink-muted">No policies are recorded for this choice yet.</p>}
         {rows.map(([name, v]) => (
@@ -392,12 +454,12 @@ function ProductMix({ book, money }: { book: Book; money: (v: number) => string 
   );
 }
 
-function States({ book, money }: { book: Book; money: (v: number) => string }) {
+function States({ book, money, sample }: { book: Book; money: (v: number) => string; sample?: boolean }) {
   const states = added(book, "state");
   if (!states.length) return null;
   return (
     <Card>
-      <CardHeader title="Revenue by state" right={<Link href="/sales-map" className="text-[12.5px] font-semibold text-navy hover:underline">Open the map</Link>} />
+      <CardHeader title={`Revenue by state${sample ? " (sample policies)" : ""}`} right={<Link href="/sales-map" className="text-[12.5px] font-semibold text-navy hover:underline">Open the map</Link>} />
       <CardBody><StatesMap states={states} money={money} /></CardBody>
     </Card>
   );
