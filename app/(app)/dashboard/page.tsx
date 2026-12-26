@@ -44,7 +44,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   return (
     <>
       {row && <BhTargetPopup row={row} name={own!.name} period={done > 1 ? `${year.months[0].label.split(" ")[0]} to ${year.months[done - 1].label}` : year.months[0].label} />}
-      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book} verticals={list} companies={(companies as any[]) ?? []} locked={!!own} person={person} sampleBook={!!seeded.count} canLoad={["owner", "cfo", "finance"].includes(role)} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} />
+      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book} verticals={list} companies={(companies as any[]) ?? []} locked={!!own} person={person} sampleBook={!!seeded.count} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} />
     </>
   );
 }

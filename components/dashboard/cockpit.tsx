@@ -23,9 +23,9 @@ export type Book = { unit: string; product: string | null; state: string | null;
 
 /** The dashboard. The period list and the dial pick the months, the other lists pick the part of the business,
  *  and every figure on the page follows. Nothing is fetched again. */
-export default function Cockpit({ year, book, verticals, companies, locked, person, org, tasks, open = "", sampleBook, canLoad }: {
+export default function Cockpit({ year, book, verticals, companies, locked, person, org, tasks, open = "", sampleBook }: {
   year: Year; book: Book; verticals: FilterVertical[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[]; /** A vertical to start on, from a link. */ open?: string;
-  /** The policy list is still the sample one. */ sampleBook?: boolean; /** May load actual revenue. */ canLoad?: boolean;
+  /** The policy list is still the sample one. */ sampleBook?: boolean;
 }) {
   const cur = useCurrency();
   const money = (v: number) => formatCurrencyLakhs(v, cur);
@@ -93,13 +93,7 @@ export default function Cockpit({ year, book, verticals, companies, locked, pers
             </div>
           </div>
           <div className="lg:order-1 lg:col-span-7">
-            <Hello person={person} />
-            {!ahead && (sample.rev || sample.exp) && (
-              <div className="mt-4 flex max-w-[620px] flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-white/35 bg-white/10 px-3.5 py-2.5 text-[13.5px] leading-snug">
-                <p className="min-w-[220px] flex-1"><b className="font-semibold">{sample.rev ? "Sample figures." : "Revenue is actual."}</b> {sample.rev ? (sample.exp ? "Revenue and cost shown are illustrative and are not from the company's books." : "Part of the revenue shown is illustrative and is not from the company's books.") : "Cost is a sample figure, so EBITDA is provisional."}</p>
-                {canLoad && sample.rev && <Link href="/ledger-upload#actual-revenue" className="whitespace-nowrap rounded-md bg-white px-3 py-1.5 text-[13px] font-semibold text-[color:var(--deep-3)] hover:bg-white/90">Import actual revenue</Link>}
-              </div>
-            )}
+            <Hello person={person} note={ahead ? "" : sample.rev ? "Sample data" : sample.exp ? "Sample cost data" : ""} />
             <h1 className="mt-4 max-w-[46ch] font-serif text-[20px] font-semibold leading-[1.25] sm:text-[24px]" style={{ textWrap: "balance" } as React.CSSProperties}>
               {ahead ? <>{scope} has an AOP revenue of <span className="whitespace-nowrap">{money(now.planRev)}</span> for {period}</> : <>{scope} delivered revenue of <span className="whitespace-nowrap">{money(now.rev)}</span> and {ebitda(now) < 0 ? "an EBITDA loss" : "EBITDA"} of <span className="whitespace-nowrap" style={{ color: ebitda(now) < 0 ? "#ffab9c" : "var(--earn)" }}>{money(Math.abs(ebitda(now)))}</span></>}
             </h1>
@@ -182,13 +176,13 @@ function verdict(t: Totals, money: (v: number) => string) {
 const Key = ({ swatch, children }: { swatch: React.ReactNode; children: React.ReactNode }) => <span className="inline-flex items-center gap-1.5">{swatch}{children}</span>;
 
 /** The greeting depends on the clock, so it is filled in once the page is running. */
-function Hello({ person }: { person: string }) {
+function Hello({ person, note }: { person: string; /** Shown after the date. */ note?: string }) {
   const [part, setPart] = useState("");
   useEffect(() => { const h = new Date(Date.now() + 5.5 * 3600e3).getUTCHours(); setPart(h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"); }, []);
   const day = part && new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   return (
     <div className="min-h-[64px] sm:min-h-[74px]">
-      <p className="text-[13.5px] text-white/80">{day}</p>
+      <p className="text-[13.5px] text-white/80">{day}{day && note ? ` · ${note}` : ""}</p>
       <p className="font-serif text-[30px] font-semibold leading-[1.15] sm:text-[42px]" style={{ textWrap: "balance" } as React.CSSProperties}>{part && `${part}, ${person}`}</p>
     </div>
   );
