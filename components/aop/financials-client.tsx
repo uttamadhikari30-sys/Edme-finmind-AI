@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { computeFinancials, type Opening, type AopInputs } from "@/lib/aop-financials";
 import EngineStatementTable from "@/components/aop/engine-statement-table";
 import Money from "@/components/ui/money";
+import { firstView, NO_PAPER, PlViewSelect } from "@/components/aop/pl-view";
 
 const L = (v: number | string) => <Money v={v} />;
 
@@ -43,17 +44,20 @@ const OPENING_FIELDS: { key: keyof Opening; label: string; group: "asset" | "lia
 export default function FinancialsClient({
   fiscalYear,
   aop,
+  paper = 0,
   initialOpening,
   weights,
   canEdit,
-  view = "all",
+  view,
 }: {
   fiscalYear: string;
   aop: AopInputs;
+  /** Part of revenue that comes from the consultation paper. */
+  paper?: number;
   initialOpening: Opening;
   weights: number[];
   canEdit: boolean;
-  view?: "all" | "pl" | "bs" | "cfs";
+  view: "pl" | "bs" | "cfs";
 }) {
   const [o, setO] = useState<Opening>(initialOpening);
   const [saving, setSaving] = useState(false);
@@ -61,11 +65,11 @@ export default function FinancialsClient({
   const [achievement, setAchievement] = useState(100);
 
   // Target-achievement scaling: revenue flexes with achievement %, cost stays at plan.
-  const scaledAop = useMemo(
-    () => ({ ...aop, revenue: aop.revenue * (achievement / 100) }),
-    [aop, achievement]
-  );
-  const fin = useMemo(() => computeFinancials(scaledAop, o, weights), [scaledAop, o, weights]);
+  const after = useMemo(() => computeFinancials({ ...aop, revenue: aop.revenue * (achievement / 100) }, o, weights), [aop, achievement, o, weights]);
+  // The same plan without the consultation paper. Only the P&L page offers it.
+  const before = useMemo(() => computeFinancials({ ...aop, revenue: (aop.revenue - paper) * (achievement / 100) }, o, weights), [aop, paper, achievement, o, weights]);
+  const [plView, setPlView] = useState(firstView(paper));
+  const showPaper = view === "pl" && plView === "paper", fin = view === "pl" && plView === "normal" ? before : after;
 
   function set(key: keyof Opening, v: number) {
     setO((prev) => ({ ...prev, [key]: v }));
@@ -95,6 +99,7 @@ export default function FinancialsClient({
       {/* Target achievement selector */}
       <Card>
         <CardBody className="py-3 flex items-center gap-3 flex-wrap">
+          {view === "pl" && <PlViewSelect value={plView} onChange={setPlView} />}
           <span className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Target Achievement</span>
           <div className="flex gap-1 p-0.5 rounded-lg bg-navy/5">
             {[70, 80, 90, 100].map((p) => (
@@ -128,6 +133,27 @@ export default function FinancialsClient({
         <Metric label="Balance Check" value={L(fin.bs.check)} sub={Math.abs(fin.bs.check) < 1 ? "balanced" : "opening imbalance"} tone={Math.abs(fin.bs.check) < 1 ? "green" : "red"} />
       </div>
 
+      {showPaper && (
+        <Card>
+          <CardHeader title={`Consultation Paper Impact (${fiscalYear})`} />
+          <CardBody className="p-0">
+            <div className="overflow-x-auto">
+              <table className="fm-table">
+                <thead><tr><th>Particulars</th><th className="r">Normal P&amp;L</th><th className="r">Consultation Paper Impact</th><th className="r">P&amp;L after Impact</th></tr></thead>
+                <tbody>
+                  {([["Revenue", "revenue"], ["EBITDA", "ebitda"], ["Profit before tax", "pbt"], ["Tax", "totalTax"], ["Profit after tax", "pat"]] as const).map(([label, k]) => (
+                    <tr key={k} className={k === "totalTax" ? "" : "font-semibold"}>
+                      <td>{label}</td><td className="r">{L(before.pl[k])}</td><td className="r">{paper ? <Money v={after.pl[k] - before.pl[k]} plus /> : "—"}</td><td className="r">{L(after.pl[k])}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!paper && <p className="px-5 py-3 text-[12.5px] text-ink-subtle">{NO_PAPER}</p>}
+          </CardBody>
+        </Card>
+      )}
+
       {/* Opening balances + assumptions */}
       <Card>
         <CardHeader
@@ -158,50 +184,14 @@ export default function FinancialsClient({
         </CardBody>
       </Card>
 
-      {view === "all" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <Statement title="AOP P&L" rows={[
-            ["Revenue (Brokerage)", fin.pl.revenue, "navy", true],
-            ["Own Cost (hiring and direct)", -fin.pl.bhCost, "red"],
-            ["Overhead (Mid Office and Support)", -fin.pl.overhead, "red"],
-            ["EBITDA", fin.pl.ebitda, "green", true],
-            ["Depreciation", -fin.pl.depreciation, "red"],
-            ["EBIT", fin.pl.ebit, "navy", true],
-            ["Exceptional items", -fin.pl.exceptional, "red"],
-            ["PBT", fin.pl.pbt, "navy", true],
-            [`Tax`, -fin.pl.totalTax, "red"],
-            ["PAT", fin.pl.pat, "purple", true],
-          ]} />
-          <Statement title="Balance Sheet (Closing)" rows={[
-            ["Cash & bank", fin.bs.cash, "navy"],
-            ["Receivables", fin.bs.receivables, "navy"],
-            ["Other current assets", fin.bs.otherCA, "navy"],
-            ["Fixed assets (net)", fin.bs.fixedAssets, "navy"],
-            ["Total Assets", fin.bs.totalAssets, "green", true],
-            ["Payables", fin.bs.payables, "navy"],
-            ["Other current liab.", fin.bs.otherCL, "navy"],
-            ["Share capital", fin.bs.shareCapital, "navy"],
-            ["Reserves & surplus", fin.bs.reserves, "navy"],
-            ["Total Equity + Liab.", fin.bs.totalEquityLiab, "green", true],
-          ]} />
-          <Statement title="Cash Flow" rows={[
-            ["Profit before tax", fin.cf.pbt, "navy"],
-            ["+ Depreciation", fin.cf.depreciation, "green"],
-            ["Operating Cash Flow", fin.cf.operatingCF, "navy", true],
-            ["− Capex (Investing)", fin.cf.investingCF, "red"],
-            ["Net Cash Flow", fin.cf.netCash, "navy", true],
-            ["Closing Cash", fin.cf.closingCash, "purple", true],
-          ]} />
-        </div>
-      ) : (
-        <EngineStatementTable
-          title={view === "pl" ? "AOP Profit & Loss" : view === "bs" ? "AOP Balance Sheet" : "AOP Cash Flow"}
-          fyLabel={fiscalYear}
-          view={view}
-          fin={fin}
-          opening={o}
-        />
-      )}
+      <EngineStatementTable
+        title={view === "pl" ? "AOP Profit & Loss" : view === "bs" ? "AOP Balance Sheet" : "AOP Cash Flow"}
+        fyLabel={fiscalYear}
+        view={view}
+        fin={fin}
+        before={showPaper && paper ? before : undefined}
+        opening={o}
+      />
 
       <p className="text-[11px] text-ink-muted">
         Generated from the frozen AOP (committed brokerage and cost) plus the opening balance sheet above. Receivables and payables
@@ -234,25 +224,6 @@ function OpeningGroup({ title, fields, o, set, canEdit, numInp }: {
 }
 
 type Tone = "navy" | "green" | "red" | "gold" | "purple";
-function Statement({ title, rows }: { title: string; rows: (readonly [string, number, Tone, boolean?])[] }) {
-  const color: Record<Tone, string> = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold", purple: "text-edpurple" };
-  return (
-    <Card>
-      <CardHeader title={title} />
-      <CardBody className="py-2">
-        {rows.map(([label, value, tone, total], i) => (
-          <div key={i} className={`flex items-center justify-between py-1.5 ${total ? "border-t border-[var(--border)] mt-0.5" : ""}`}>
-            <span className={`text-[12px] ${total ? "font-bold text-navy" : "text-ink-muted"}`}>{label}</span>
-            <span className={`font-mono text-[12.5px] ${total ? "font-bold" : ""} ${(color as any)[tone]}`}>
-              {value < 0 ? "−" : ""}₹{(Math.abs(value) / 1e5).toFixed(2)} L
-            </span>
-          </div>
-        ))}
-      </CardBody>
-    </Card>
-  );
-}
-
 function Metric({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone: Tone }) {
   const color: Record<Tone, string> = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold", purple: "text-edpurple" };
   return (

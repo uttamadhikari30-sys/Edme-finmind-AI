@@ -3,7 +3,9 @@
  * Shared by the AOP Board and AOP Approvals pages. Server-side only.
  * ========================================================================== */
 
-import { isCommitted, lineBrokerage } from "@/lib/aop/economics";
+import { isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
+import { deptStatus, loadPlanCosts } from "@/lib/aop/plan-costs";
+import { deptLabel } from "@/lib/dept-costs/model";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 
@@ -15,6 +17,7 @@ export type AopCustomer = {
   brokPct: number;
   conversionPct: number;
   brokerage: number;
+  paper: number; // part of brokerage that comes from the consultation paper
   counts: boolean; // renewal, or conversion >= threshold — counts toward committed brokerage
 };
 
@@ -23,13 +26,17 @@ export type AopCost = {
   label: string;
   headcount: number;
   amount: number;
+  from?: string; // the department that charged it, and where its approval stands
 };
 
 export type AopDetail = {
   customers: AopCustomer[];
   costs: AopCost[];
   brokerage: number; // committed brokerage (counting lines only)
-  ownCost: number; // BH cost — hiring + direct
+  paper: number; // part of it that comes from the consultation paper
+  ownCost: number; // hiring + direct, with what departments charged to the vertical
+  hiring: number;
+  dept: number; // part of ownCost charged by departments
   midOffice: number; // mid-office cost (CM1 → CM2)
   support: number; // back-office / support expenses (CM2 → Operating Profit)
   overhead: number; // midOffice + support (kept for back-compat)
@@ -41,6 +48,8 @@ export type AopDetail = {
   clientCount: number;
 };
 
+export const EMPTY_DETAIL: AopDetail = { customers: [], costs: [], brokerage: 0, paper: 0, ownCost: 0, hiring: 0, dept: 0, midOffice: 0, support: 0, overhead: 0, cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
+
 const MID_OFFICE_CATS = new Set(["mid_office"]);
 const SUPPORT_CATS = new Set(["back_office"]);
 
@@ -50,13 +59,9 @@ export async function fetchAopDetails(
   orgId: string,
   fiscalYear: string
 ): Promise<Record<string, AopDetail>> {
-  const [plan, { data: costs }, clients, { data: pls }] = await Promise.all([
+  const [plan, costs, clients, { data: pls }] = await Promise.all([
     loadPlanLines(supabase, orgId, fiscalYear),
-    supabase
-      .from("aop_cost_lines")
-      .select("business_unit_id, category, label, headcount, amount")
-      .eq("org_id", orgId)
-      .eq("fiscal_year", fiscalYear),
+    loadPlanCosts(supabase, orgId, fiscalYear),
     fetchAll<any>((a, b) => supabase.from("clients").select("id, name").eq("org_id", orgId).order("id").range(a, b)),
     supabase.from("product_lines").select("id, name"),
   ]);
@@ -66,10 +71,7 @@ export async function fetchAopDetails(
 
   const map: Record<string, AopDetail> = {};
   const ensure = (bu: string) =>
-    (map[bu] ??= {
-      customers: [], costs: [], brokerage: 0, ownCost: 0, midOffice: 0, support: 0, overhead: 0,
-      cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0,
-    });
+    (map[bu] ??= { ...EMPTY_DETAIL, customers: [], costs: [] });
 
   (plan ?? []).forEach((p: any) => {
     if (p.included === false) return;
@@ -78,21 +80,24 @@ export async function fetchAopDetails(
     const brokPct = (Number(p.brokerage_pct) || 0) * (1 + (Number(p.irdai_pct) || 0) / 100); // after IRDAI
     const conversionPct = Number(p.conversion_pct) || 0;
     const brokerage = lineBrokerage(p);
+    const paper = paperImpact(p);
     const counts = isCommitted(p);
     d.customers.push({
       client: (p.client_id && clientName.get(p.client_id)) || "Unnamed line",
       product: (p.product_line_id && plName.get(p.product_line_id)) || "—",
       basis: p.basis ?? "—",
-      premium, brokPct, conversionPct, brokerage, counts,
+      premium, brokPct, conversionPct, brokerage, paper, counts,
     });
     d.premiumTotal += premium;
-    if (counts) d.brokerage += brokerage;
+    if (counts) { d.brokerage += brokerage; d.paper += paper; }
   });
 
-  (costs ?? []).forEach((c: any) => {
+  costs.forEach((c) => {
     const d = ensure(c.business_unit_id);
-    const amount = Number(c.amount) || 0;
-    d.costs.push({ category: c.category, label: c.label || c.category, headcount: Number(c.headcount) || 0, amount });
+    const amount = c.amount;
+    d.costs.push({ category: c.category, label: c.label || c.category, headcount: c.headcount, amount, ...(c.dept && { from: `${deptLabel(c.dept.id)} · ${deptStatus(c.dept.id, c.dept.status)}` }) });
+    if (c.category === "hiring") d.hiring += amount;
+    if (c.dept) d.dept += amount;
     if (MID_OFFICE_CATS.has(c.category)) d.midOffice += amount;
     else if (SUPPORT_CATS.has(c.category)) d.support += amount;
     else d.ownCost += amount;

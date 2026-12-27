@@ -138,7 +138,7 @@ export default function CostSheet({ actor, department, fy, sheet, lines, previou
           <Stat label="Total cost" value={rs(t.total)} strong />
           {previousLabel && <Stat label={previousLabel} value={prevTotal > 0 ? rs(prevTotal) : "No costs recorded"} note={change === null || change <= -100 ? undefined : `${change >= 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}% change`} />}
           <Stat label="Common cost" value={rs(t.common)} />
-          <Stat label="Direct to verticals" value={rs(t.vertical)} />
+          <Stat label="Direct to verticals" value={rs(t.vertical)} note={previousLabel && t.vertical > 0 ? "Shown in each vertical's AOP once saved" : undefined} />
           </>}
         </div>
         {status === "submitted" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {actor.kind === "hod" ? "On approval it is forwarded to Finance and the CFO." : `It is locked during review by the ${head}, after which it is forwarded to Finance and the CFO.`}</p>}

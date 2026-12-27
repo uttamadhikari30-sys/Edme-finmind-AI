@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import AopHeadPLClient from "@/components/pl/aop-head-pl-client";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { impactByUnit } from "@/lib/pl/paper";
+import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { PLAN_GROWTH, planIsEstimate } from "@/lib/pl/head-data";
 import { fyFor } from "@/lib/dept-costs/model";
 
@@ -29,7 +31,7 @@ export default async function AopManagementPLPage() {
   const role = (member.role || "").toLowerCase();
   if (role === "bh") redirect("/dashboard"); // company-level plan
   const orgId = member.org_id;
-  const cost = await loadCostConfig(supabase, orgId);
+  const [cost, planLines] = await Promise.all([loadCostConfig(supabase, orgId), loadPlanLines(supabase, orgId, PLAN_FY)]);
 
   const [{ data: bus }, { data: companiesList }] = await Promise.all([
     supabase.from("business_units").select("id, code, name, company_id").eq("org_id", orgId).order("code"),
@@ -53,6 +55,7 @@ export default async function AopManagementPLPage() {
         bus={bus ?? []}
         companies={(companiesList as any[]) ?? []}
         cost={cost}
+        impact={impactByUnit(planLines)}
       />
     </>
   );

@@ -39,7 +39,8 @@ export type Opening = {
   mgmt_exception_annual: number; // annual exceptional items (expense)
 };
 
-export type AopInputs = { revenue: number; bhCost: number; overhead: number };
+/** `dept`: cost that departments charged directly to verticals. */
+export type AopInputs = { revenue: number; bhCost: number; overhead: number; dept?: number };
 
 export const DEFAULT_OPENING: Opening = {
   cash: 0, receivables: 0, other_current_assets: 0, fixed_assets_net: 0,
@@ -102,7 +103,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
   const commission = (revenue * o.commission_pct) / 100;
   const vpb = (revenue * o.vpb_pct) / 100;
   const employee = aop.bhCost + vpb; // hiring/direct + variable pay
-  const other = aop.overhead;
+  const other = aop.overhead + (aop.dept ?? 0);
   const totalExpenses = commission + employee + other;
   const ebitda = revenue - totalExpenses;
   const depreciation = o.depreciation_annual;

@@ -7,6 +7,9 @@ import { parseCSV, pick, num, downloadText } from "@/lib/csv";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import Money from "@/components/ui/money";
 import { formatCurrencyLakhs } from "@/lib/currency";
+import AopPl, { firstView, type PlView } from "@/components/aop/pl-view";
+import { deptStatus, sumCost, type PlanCost } from "@/lib/aop/plan-costs";
+import { deptLabel } from "@/lib/dept-costs/model";
 
 export type CostLine = {
   category: "hiring" | "direct";
@@ -32,7 +35,10 @@ export default function CostPlannerClient({
   businessUnitId,
   verticalName,
   committedBrokerage,
-  overheadCost,
+  paperImpact,
+  deptCosts,
+  midOffice,
+  support,
   overheadFrozen,
   initialLines,
   canEdit = true,
@@ -41,7 +47,12 @@ export default function CostPlannerClient({
   businessUnitId?: string;
   verticalName: string;
   committedBrokerage: number;
-  overheadCost: number;
+  /** Part of committed brokerage that comes from the consultation paper. */
+  paperImpact: number;
+  /** Entered by departments and marked direct to this vertical. */
+  deptCosts: PlanCost[];
+  midOffice: number;
+  support: number;
   overheadFrozen: boolean;
   initialLines: CostLine[];
   canEdit?: boolean;
@@ -78,17 +89,9 @@ export default function CostPlannerClient({
       if (l.category === "hiring") { hiring += l.amount; heads += l.headcount || 0; }
       else direct += l.amount;
     });
-    return { hiring, direct, heads, myCost: hiring + direct };
+    return { hiring, direct, heads };
   }, [lines]);
-
-  // Two-tier profit:
-  //  • Operating Profit  = committed brokerage − the BH's own cost (hiring + direct)
-  //  • Estimated Profit  = Operating Profit − mid & support (Finance overhead)
-  // Estimated Profit only firms up once Finance has frozen the overhead number.
-  const operatingProfit = committedBrokerage - totals.myCost;
-  const opMargin = committedBrokerage > 0 ? (operatingProfit / committedBrokerage) * 100 : 0;
-  const estimatedProfit = operatingProfit - (overheadFrozen ? overheadCost : 0);
-  const estMargin = committedBrokerage > 0 ? (estimatedProfit / committedBrokerage) * 100 : 0;
+  const deptTotal = sumCost(deptCosts), [view, setView] = useState<PlView | null>(null);
 
   // ---- CSV upload (Cost plan) --------------------------------------------
   const fileRef = useRef<HTMLInputElement>(null);
@@ -160,7 +163,7 @@ export default function CostPlannerClient({
     const data = await res.json().catch(() => ({ error: "The server did not respond. Please try again." }));
     setSaving(false);
     if (res.ok) { setSaved(sent); router.refresh(); }
-    setMsg(res.ok ? `✓ Saved. Own cost ${formatCurrencyLakhs(Number(data.total_cost))}` : `${data.error}`);
+    setMsg(res.ok ? `✓ Saved. Hiring and direct cost entered: ${formatCurrencyLakhs(Number(data.total_cost))}` : `${data.error}`);
   }
 
   const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none";
@@ -171,29 +174,13 @@ export default function CostPlannerClient({
 
   return (
     <div className="space-y-4">
-      {/* Two-tier AOP P&L: operating (BH-owned) then estimated (after Finance overhead) */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <Metric label="Committed Brokerage" value={L(committedBrokerage)} tone="green" />
-        <Metric label={canEdit ? "Own Cost (hiring and direct)" : "Own Cost (hiring and direct)"} value={L(totals.myCost)} tone="red" />
-        <Metric
-          label="Operating Profit"
-          value={L(operatingProfit)}
-          tone={operatingProfit >= 0 ? "navy" : "red"}
-          sub={`${opMargin.toFixed(1)}% · before Mid Office and Support`}
-        />
-        <Metric
-          label="Mid Office & Support overhead"
-          value={overheadFrozen ? L(overheadCost) : "Pending"}
-          tone="gold"
-          sub={overheadFrozen ? "frozen by Finance" : "awaiting Finance update"}
-        />
-        <Metric
-          label={overheadFrozen ? "Estimated Profit" : "Estimated Profit (provisional)"}
-          value={L(estimatedProfit)}
-          tone={estimatedProfit >= 0 ? "navy" : "red"}
-          sub={overheadFrozen ? `${estMargin.toFixed(1)}% · after Mid Office and Support` : "updated when Finance posts overhead"}
-        />
-      </div>
+      {/* Mid Office and Support show once Finance has frozen them. */}
+      <AopPl
+        title={`${verticalName} — AOP P&L (${fiscalYear})`}
+        view={view ?? firstView(paperImpact)} onView={setView}
+        figures={{ before: committedBrokerage - paperImpact, impact: paperImpact, hiring: totals.hiring, direct: totals.direct, dept: deptTotal, midOffice: overheadFrozen ? midOffice : null, support: overheadFrozen ? support : null }}
+        note={overheadFrozen ? undefined : "Operating profit is before mid office cost and support expenses until Finance freezes them."}
+      />
 
       <Card>
         <CardHeader
@@ -275,6 +262,24 @@ export default function CostPlannerClient({
               </tbody>
             </table>
           </Section>
+
+          <Section title="Direct Costs from Departments" subtitle="Added as soon as a department marks a cost direct to this vertical. Only the department can change it" total={L(deptTotal)} onAdd={() => {}} canAdd={false}>
+            <table className="fm-table">
+              <thead><tr><th>Department</th><th>Vendor</th><th>Expense Head</th><th>Approval</th><th className="r">Annual Amount</th></tr></thead>
+              <tbody>
+                {deptCosts.map((c, i) => (
+                  <tr key={i}>
+                    <td className="font-semibold">{deptLabel(c.dept!.id)}</td>
+                    <td>{c.dept!.vendor ?? "—"}</td>
+                    <td className="text-ink-muted">{c.dept!.head ?? "Detail opens after the department's head approves"}</td>
+                    <td><span className={`pill ${c.dept!.status === "approved" ? "pill-green" : "pill-gold"}`}>{deptStatus(c.dept!.id, c.dept!.status)}</span></td>
+                    <td className="r font-semibold font-mono">{L(c.amount)}</td>
+                  </tr>
+                ))}
+                {deptCosts.length === 0 && <EmptyRow cols={5} text="No department has marked a cost direct to this vertical." />}
+              </tbody>
+            </table>
+          </Section>
         </CardBody>
       </Card>
 
@@ -285,9 +290,8 @@ export default function CostPlannerClient({
       )}
       <p className="text-[11px] text-ink-muted">
         {canEdit ? <>
-        Enter your vertical's own costs: new hiring (head count × CTC) and direct costs such as rent and travel. These determine your
-        <b> Operating Profit</b> (committed brokerage − own cost). <b>Mid-office &amp; support</b> overhead is set and frozen by Finance;
-        your <b>Estimated Profit</b> (after Mid Office and Support) is confirmed once Finance posts it.
+        Enter your vertical's own costs: new hiring (head count × CTC) and direct costs such as rent and travel. Leave out anything a
+        department has already charged to you above. <b>Mid office and support</b> cost is set and frozen by Finance.
         </> : <>The Business Head enters these costs. Finance adds mid-office and support cost after the plan is submitted.</>}
       </p>
     </div>
@@ -321,17 +325,4 @@ function RemoveBtn({ onClick }: { onClick: () => void }) {
 }
 function EmptyRow({ cols, text }: { cols: number; text: string }) {
   return <tr><td colSpan={cols} className="text-center text-ink-subtle py-4 text-[12px]">{text}</td></tr>;
-}
-
-function Metric({ label, value, tone, sub }: { label: string; value: React.ReactNode; tone: "navy" | "green" | "gold" | "red"; sub?: React.ReactNode }) {
-  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[18px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[11px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
-  );
 }

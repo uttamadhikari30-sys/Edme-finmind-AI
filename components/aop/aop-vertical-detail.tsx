@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { AopDetail } from "@/lib/aop-details";
 import Money from "@/components/ui/money";
 import { formatCurrencyLakhs } from "@/lib/currency";
+import AopPl, { firstView, type PlView } from "@/components/aop/pl-view";
 
 const L = (v: number | string) => <Money v={v} />;
 const CAT_LABEL: Record<string, string> = {
@@ -33,6 +34,7 @@ export default function AopVerticalDetail({
     return () => window.removeEventListener("keydown", onKey);
   }, [detail, onClose]);
 
+  const [view, setView] = useState<PlView | null>(null);
   if (!detail) return null;
 
   const topClients = detail.customers.slice(0, 8);
@@ -63,35 +65,12 @@ export default function AopVerticalDetail({
         </div>
 
         <div className="p-5 space-y-5">
-          {/* P&L statement + chart */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* P&L format */}
-            <div className="rounded-xl border border-[var(--border)] overflow-hidden">
-              <div className="px-4 py-2.5 bg-bg-alt/50 border-b border-[var(--border)] text-[12.5px] font-bold text-navy">
-                Profit &amp; Loss — {title.split("·").pop()?.trim() ?? title}
-              </div>
-              <table className="w-full text-[12.5px]">
-                <tbody>
-                  <PLRow label="Committed Brokerage" value={L(detail.brokerage)} tone="green" bold />
-                  <PLRow label="less: Own cost" value={<>({L(detail.ownCost)})</>} indent />
-                  <PLRow label="CM1 (Contribution Margin)" value={L(detail.cm1)} subtotal />
-                  <PLRow label="less: Mid Office Cost" value={<>({L(detail.midOffice)})</>} indent />
-                  <PLRow label="CM2 (Contribution Margin)" value={L(detail.cm2)} subtotal />
-                  <PLRow label="less: Support Expenses" value={<>({L(detail.support)})</>} indent />
-                  <PLRow label="Operating Profit" value={L(detail.profit)} tone={detail.profit >= 0 ? "navy" : "red"} bold total />
-                  <tr className="border-t border-[var(--border-2)]">
-                    <td className="px-4 py-2 text-ink-muted">Operating margin</td>
-                    <td className={`px-4 py-2 text-right font-mono font-bold ${detail.margin >= 0 ? "text-gold" : "text-edred"}`}>
-                      {detail.margin.toFixed(1)}%
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-              <div className="px-4 py-2 border-t border-[var(--border)] text-[11px] text-ink-subtle">
-                {detail.clientCount} client lines · planned premium {L(detail.premiumTotal)}
-              </div>
-            </div>
-
+          <AopPl
+            title="Profit & Loss" view={view ?? firstView(detail.paper)} onView={setView}
+            figures={{ before: detail.brokerage - detail.paper, impact: detail.paper, hiring: detail.hiring, direct: detail.ownCost - detail.hiring - detail.dept, dept: detail.dept, midOffice: detail.midOffice, support: detail.support }}
+            note={<>{detail.clientCount} client lines, planned premium {L(detail.premiumTotal)}.</>}
+          />
+          <div>
             {/* Chart */}
             <div className="rounded-xl border border-[var(--border)] p-4">
               <div className="text-[12.5px] font-bold text-navy mb-2">Cost composition</div>
@@ -116,6 +95,7 @@ export default function AopVerticalDetail({
                     <th className="text-right py-2 px-3 font-bold">Premium</th>
                     <th className="text-right py-2 px-3 font-bold">Brokerage %</th>
                     <th className="text-right py-2 px-3 font-bold">Conversion %</th>
+                    <th className="text-right py-2 px-3 font-bold">Paper Impact</th>
                     <th className="text-right py-2 px-4 font-bold">Brokerage</th>
                   </tr>
                 </thead>
@@ -128,15 +108,16 @@ export default function AopVerticalDetail({
                         <span className={`pill ${c.basis === "renewal" ? "pill-green" : "pill-navy"}`}>{c.basis}</span>
                       </td>
                       <td className="py-2 px-3 text-right font-mono text-ink-subtle">{L(c.premium)}</td>
-                      <td className="py-2 px-3 text-right font-mono">{c.brokPct}%</td>
+                      <td className="py-2 px-3 text-right font-mono">{+c.brokPct.toFixed(2)}%</td>
                       <td className="py-2 px-3 text-right font-mono">
                         {c.conversionPct}%{!c.counts && <span className="ml-1 text-[11px] text-edred font-bold" title="Below 60% — excluded from committed brokerage">✕</span>}
                       </td>
+                      <td className="py-2 px-3 text-right font-mono text-ink-subtle">{c.paper ? <Money v={c.paper} plus /> : "—"}</td>
                       <td className="py-2 px-4 text-right font-mono font-semibold text-edgreen">{L(c.brokerage)}</td>
                     </tr>
                   ))}
                   {detail.customers.length === 0 && (
-                    <tr><td colSpan={7} className="text-center text-ink-subtle py-6">No client lines have been planned for this vertical.</td></tr>
+                    <tr><td colSpan={8} className="text-center text-ink-subtle py-6">No client lines have been planned for this vertical.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -164,6 +145,7 @@ export default function AopVerticalDetail({
                       <td className="py-2 px-4 font-semibold text-ink">{c.label}</td>
                       <td className="py-2 px-3">
                         <span className={`pill ${OVERHEAD(c.category) ? "pill-gold" : "pill-navy"}`}>{CAT_LABEL[c.category] ?? c.category}</span>
+                        {c.from && <span className="ml-2 text-ink-muted">{c.from}</span>}
                       </td>
                       <td className="py-2 px-3 text-right font-mono text-ink-subtle">{c.headcount || "—"}</td>
                       <td className="py-2 px-4 text-right font-mono font-semibold text-edred">{L(c.amount)}</td>
@@ -196,18 +178,6 @@ export default function AopVerticalDetail({
 
 function OVERHEAD(cat: string) {
   return cat === "mid_office" || cat === "back_office";
-}
-
-function PLRow({ label, value, tone, bold, indent, subtotal, total }: {
-  label: string; value: React.ReactNode; tone?: "green" | "navy" | "red"; bold?: boolean; indent?: boolean; subtotal?: boolean; total?: boolean;
-}) {
-  const color = tone === "green" ? "text-edgreen" : tone === "red" ? "text-edred" : tone === "navy" ? "text-navy" : "text-ink";
-  return (
-    <tr className={`${subtotal || total ? "border-t border-[var(--border-2)] bg-bg-alt/30" : ""}`}>
-      <td className={`px-4 py-2 ${indent ? "pl-8 text-ink-muted" : ""} ${bold || subtotal ? "font-bold text-navy" : ""}`}>{label}</td>
-      <td className={`px-4 py-2 text-right font-mono ${bold ? "font-extrabold" : "font-semibold"} ${color}`}>{value}</td>
-    </tr>
-  );
 }
 
 /* Horizontal 100%-of-brokerage composition bar: BH cost + mid office + support + profit. */

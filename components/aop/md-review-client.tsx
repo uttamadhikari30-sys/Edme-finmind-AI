@@ -9,6 +9,7 @@ import Money from "@/components/ui/money";
 import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
 import { EMPTY, STATUS_PILL, type ApprovalStatus } from "@/components/aop/aop-approvals-client";
 import { combine, type PL } from "@/lib/aop/combine";
+import { firstView, NO_PAPER, PlViewSelect, type PlView } from "@/components/aop/pl-view";
 import { CLEARED } from "@/lib/aop/status";
 import type { AopDetail } from "@/lib/aop-details";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,8 @@ const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join
 
 const ROWS: { label: string; of: (p: PL) => number; strong?: boolean; less?: boolean }[] = [
   { label: "Committed brokerage", of: (p) => p.brokerage, strong: true },
-  { label: "Hiring and direct cost", of: (p) => p.ownCost, less: true },
+  { label: "Hiring and direct cost", of: (p) => p.ownCost - p.dept, less: true },
+  { label: "Direct cost from departments", of: (p) => p.dept, less: true },
   { label: "Contribution margin 1", of: (p) => p.brokerage - p.ownCost, strong: true },
   { label: "Mid office cost", of: (p) => p.midOffice, less: true },
   { label: "Contribution margin 2", of: (p) => p.brokerage - p.ownCost - p.midOffice, strong: true },
@@ -29,6 +31,12 @@ const ROWS: { label: string; of: (p: PL) => number; strong?: boolean; less?: boo
   { label: "Operating profit", of: (p) => p.brokerage - p.ownCost - p.midOffice - p.support, strong: true },
 ];
 const profit = ROWS[ROWS.length - 1].of;
+/** Shown above committed brokerage in the consultation paper view. */
+const PAPER_ROWS: typeof ROWS = [
+  { label: "Normal brokerage", of: (p) => p.brokerage - p.paper },
+  { label: "Consultation paper impact", of: (p) => p.paper },
+];
+const without = (p: PL): PL => ({ ...p, brokerage: p.brokerage - p.paper, paper: 0 });
 
 /** A Managing Director approves their directors' plans here. Only approved plans
  *  are added into the combined P&L; the rest stand beside it until then. */
@@ -37,6 +45,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
   const [pick, setPick] = useState(teams.length === 1 ? teams[0].id : "");
   const [open, setOpen] = useState<TeamUnit | null>(null);
   const [back, setBack] = useState<{ id: string; note: string } | null>(null);
+  const [picked, setView] = useState<PlView | null>(null);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const table = useRef<HTMLDivElement>(null);
@@ -63,10 +72,13 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
     router.refresh();
   }
 
+  const impact = teams.reduce((t, x) => t + x.units.reduce((s, u) => s + (u.detail?.paper ?? 0), 0), 0), view = picked ?? firstView(impact);
+  const pl = (list: Parameters<typeof combine>[0]) => (view === "normal" ? without(combine(list)) : combine(list));
+
   // Columns: one team's directors, or every Managing Director's combined P&L.
   const cols = team
-    ? team.units.map((u) => ({ id: u.id, name: u.name, sub: u.branches.join(", "), pl: combine([u.detail]), counted: cleared(u), unit: u as TeamUnit | null }))
-    : teams.map((t) => ({ id: t.id, name: t.name, sub: `${t.units.filter(cleared).length} of ${t.units.length} approved`, pl: combine(t.units.filter(cleared).map((u) => u.detail)), counted: true, unit: null }));
+    ? team.units.map((u) => ({ id: u.id, name: u.name, sub: u.branches.join(", "), pl: pl([u.detail]), counted: cleared(u), unit: u as TeamUnit | null }))
+    : teams.map((t) => ({ id: t.id, name: t.name, sub: `${t.units.filter(cleared).length} of ${t.units.length} approved`, pl: pl(t.units.filter(cleared).map((u) => u.detail)), counted: true, unit: null }));
   const all = combine(cols.filter((c) => c.counted).map((c) => c.pl));
   const units = team ? team.units : teams.flatMap((t) => t.units), done = units.filter(cleared).length;
   const waiting = (team ? [team] : teams).flatMap((t) => t.units.filter((u) => u.status === "md_review").map((u) => ({ t, u })));
@@ -82,6 +94,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
             </select>
           </label>
         )}
+        <PlViewSelect value={view} onChange={setView} />
         <div className="flex-1" />
         <ExportButtons reportName={`${team?.name ?? "All Managing Directors"} combined P&L ${fiscalYear}`} containerRef={table} />
       </div>
@@ -159,7 +172,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
                   {team.units.map((u) => <td key={u.id} className="r"><span className={`pill ${STATUS_PILL[u.status].cls}`}>{STATUS_PILL[u.status].label}</span></td>)}
                 </tr>
               )}
-              {ROWS.map((r) => (
+              {[...(view === "paper" ? PAPER_ROWS : []), ...ROWS].map((r) => (
                 <tr key={r.label} className={r.strong ? "font-semibold" : ""}>
                   <td className={cn("sticky left-0 z-[1] whitespace-nowrap bg-card text-[13px] text-ink", r.less && "pl-7 text-ink-muted")}>{r.less ? `Less ${r.label.toLowerCase()}` : r.label}</td>
                   <td className="r bg-navy/[0.07]"><Money v={r.of(all)} /></td>
@@ -173,7 +186,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
             </tbody>
           </table>
         </div>
-        <p className="px-5 py-3 text-[12.5px] text-ink-subtle">{team ? "Shaded columns are pending approval and are excluded from Combined. " : ""}Finance adds mid office and support cost after the Managing Director approves.</p>
+        <p className="px-5 py-3 text-[12.5px] text-ink-subtle">{team ? "Shaded columns are pending approval and are excluded from Combined. " : ""}{view === "paper" && !impact ? `${NO_PAPER} ` : ""}Finance adds mid office and support cost after the Managing Director approves.</p>
       </Card>
 
       {loose.length > 0 && <p className="text-[13px] text-ink-muted">{list(loose)} {loose.length > 1 ? "have" : "has"} no Managing Director, so {loose.length > 1 ? "their plans go" : "that plan goes"} routed directly to Finance. {canMap && <Link href="/reporting-structure" className="font-semibold text-navy hover:underline">Change this in Reporting Structure</Link>}</p>}

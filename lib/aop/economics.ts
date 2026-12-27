@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isOwn, loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
 
 /**
  * Shared, server-authoritative AOP economics for one vertical.
@@ -16,8 +17,12 @@ export const OVERHEAD_LINE = "Mid & support cost";
 type Line = { planned_premium: any; brokerage_pct: any; irdai_pct?: any; conversion_pct: any; basis: any };
 /** Renewals always count; new business only from the threshold up. */
 export const isCommitted = (l: Pick<Line, "basis" | "conversion_pct">) => l.basis === "renewal" || Number(l.conversion_pct) >= AOP_CONV_THRESHOLD;
-/** Brokerage on a plan line, after the IRDAI adjustment to its rate. */
-export const lineBrokerage = (l: Line) => (Number(l.planned_premium) * Number(l.brokerage_pct) * (1 + (Number(l.irdai_pct) || 0) / 100)) / 100;
+/** Brokerage on a plan line before the IRDAI consultation paper. */
+export const brokerageBefore = (l: Line) => (Number(l.planned_premium) * Number(l.brokerage_pct)) / 100;
+/** What the consultation paper adds to a line, or takes off it. */
+export const paperImpact = (l: Line) => (brokerageBefore(l) * (Number(l.irdai_pct) || 0)) / 100;
+/** Brokerage on a plan line, after the consultation paper. */
+export const lineBrokerage = (l: Line) => brokerageBefore(l) + paperImpact(l);
 /** What a plan line adds to committed brokerage. Every AOP page uses this. */
 export const committedBrokerage = (l: Line) => (isCommitted(l) ? lineBrokerage(l) : 0);
 
@@ -48,7 +53,7 @@ export type VerticalEconomics = {
 
 /**
  * Committed brokerage (effective rate after IRDAI), BH own cost (hiring +
- * direct), operating profit and growth vs the basis year, for a single BU.
+ * direct, with what departments charged to it), operating profit and growth vs the basis year, for a single BU.
  */
 export async function computeVerticalEconomics(
   supabase: SupabaseClient,
@@ -66,16 +71,7 @@ export async function computeVerticalEconomics(
 
   const committed = (plan ?? []).reduce((t: number, p: any) => t + committedBrokerage(p), 0);
 
-  const { data: costs } = await supabase
-    .from("aop_cost_lines")
-    .select("category, amount")
-    .eq("org_id", orgId)
-    .eq("business_unit_id", buId)
-    .eq("fiscal_year", planFy);
-
-  const ownCost = (costs ?? [])
-    .filter((c: any) => c.category === "hiring" || c.category === "direct")
-    .reduce((s: number, c: any) => s + (Number(c.amount) || 0), 0);
+  const ownCost = sumCost(await loadPlanCosts(supabase, orgId, planFy, buId), isOwn);
 
   const { data: basisPol } = await supabase
     .from("policies")

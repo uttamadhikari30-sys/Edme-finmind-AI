@@ -6,6 +6,7 @@ import BoardPackClient, { type DeckData } from "@/components/aop/board-pack-clie
 import { computeFinancials, DEFAULT_OPENING, OPENING_KEYS, type Opening } from "@/lib/aop-financials";
 import { fyFor } from "@/lib/dept-costs/model";
 import { committedBrokerage } from "@/lib/aop/economics";
+import { loadPlanCosts } from "@/lib/aop/plan-costs";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 
 export const dynamic = "force-dynamic";
@@ -47,11 +48,11 @@ export default async function BoardPackPage({
   if (role === "bh") redirect("/dashboard");
   const orgId = member.org_id;
 
-  const [{ data: bus }, plan, { data: costs }, { data: basisPol }, { data: ver }, { data: ob }] =
+  const [{ data: bus }, plan, costs, { data: basisPol }, { data: ver }, { data: ob }] =
     await Promise.all([
       supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("is_active", true).order("code"),
       loadPlanLines(supabase, orgId, PLAN_FY),
-      supabase.from("aop_cost_lines").select("business_unit_id, category, amount").eq("org_id", orgId).eq("fiscal_year", PLAN_FY),
+      loadPlanCosts(supabase, orgId, PLAN_FY),
       supabase.from("policies").select("business_unit_id, brokerage_amt").eq("org_id", orgId).eq("fiscal_year", BASIS_FY),
       supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", PLAN_FY).maybeSingle(),
       supabase.from("aop_opening_balances").select("*").eq("org_id", orgId).eq("fiscal_year", PLAN_FY).maybeSingle(),

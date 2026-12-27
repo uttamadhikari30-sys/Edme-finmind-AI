@@ -29,6 +29,24 @@ export function monthColumns(of: (idx: number[]) => Vals, cost?: CostOverride): 
   ];
 }
 
+/** Next year's plan against this year. With `paper`, the plan before the consultation
+ *  paper, its impact, and the plan after it. */
+export function aopColumns(v: { before: Vals; after: Vals; basis: Vals; basisAop: Vals }, paper: boolean, planFy: string, basisFy: string): HeadCol[] {
+  const plan = paper ? v.after : v.before;
+  return [
+    { type: "value", key: "plan", label: paper ? `${planFy} Normal P&L` : `${planFy} Plan`, vals: v.before },
+    ...(paper
+      ? ([
+          { type: "varAmt", key: "impact", label: "Consultation Paper Impact", a: v.after, b: v.before, neutral: true },
+          { type: "value", key: "after", label: `${planFy} P&L after Impact`, vals: v.after },
+        ] as HeadCol[])
+      : []),
+    { type: "value", key: "pyact", label: `${basisFy} Latest Estimate`, vals: v.basis },
+    { type: "value", key: "pyaop", label: `${basisFy} AOP`, vals: v.basisAop },
+    { type: "varPct", key: "growth", label: "Growth %", a: plan, b: v.basis, neutral: true },
+  ];
+}
+
 /** Nothing was posted or planned, such as a month still to come or a year without a ledger. */
 const empty = (v: Vals) => !Object.values(v).some(Boolean);
 
@@ -49,7 +67,7 @@ export function headCell(col: HeadCol, row: HeadRow): HeadCell {
 
   if (col.type === "varAmt") {
     // For percentage rows a difference in ₹ is meaningless → show percentage points.
-    return { num: diff, kind: isPct ? "pp" : "currency", favorable, neutral: col.neutral };
+    return { num: col.neutral ? diff || null : diff, kind: isPct ? "pp" : "currency", favorable, neutral: col.neutral };
   }
 
   // varPct

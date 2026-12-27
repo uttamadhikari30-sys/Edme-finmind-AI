@@ -5,10 +5,12 @@ import { createClient } from "@/lib/supabase/server";
 import { computeHead, HEAD_ROWS, type Vals } from "@/lib/pl/head-structure";
 import { scopedValues, ALL_MONTHS, closedMonths, latestMonth, monthsLabel, type Dataset } from "@/lib/pl/head-data";
 import { fyFor } from "@/lib/dept-costs/model";
-import { headCell, monthColumns, type HeadCol } from "@/lib/pl/head-render";
+import { aopColumns, headCell, monthColumns, type HeadCol } from "@/lib/pl/head-render";
 import { buildHeadWorkbook, type WbScope, type BlockKinds, type WbBlock } from "@/lib/pl/head-workbook";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { istDate } from "@/lib/dept-costs/timeline";
+import { loadPlanLines } from "@/lib/aop/plan-lines";
+import { beforeAndAfter, impactByUnit } from "@/lib/pl/paper";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,14 +24,6 @@ function misCols(m: Record<string, Vals>): HeadCol[] {
     { type: "varPct", key: "varpct", label: "Var %", a: m.actual, b: m.aop },
     { type: "value", key: "py", label: "Prior Year", vals: m.py },
     { type: "varPct", key: "yoy", label: "YoY %", a: m.actual, b: m.py },
-  ];
-}
-function aopCols(m: Record<string, Vals>, planFy: string, basisFy: string): HeadCol[] {
-  return [
-    { type: "value", key: "plan", label: `${planFy} Plan`, vals: m.plan },
-    { type: "value", key: "pyact", label: `${basisFy} Latest Estimate`, vals: m.basis },
-    { type: "value", key: "pyaop", label: `${basisFy} AOP`, vals: m.basisAop },
-    { type: "varPct", key: "growth", label: "Growth %", a: m.plan, b: m.basis, neutral: true },
   ];
 }
 
@@ -95,9 +89,11 @@ export async function GET(req: NextRequest) {
   let scopes: WbScope[];
 
   if (kind === "aop") {
-    blocks = [{ key: "main", label: `${nextFy} Annual Operating Plan`, columns: aopCols({} as any, nextFy, thisFy).map((c) => ({ key: c.key, label: c.label })) }];
+    const paper = req.nextUrl.searchParams.get("view") === "paper", impact = impactByUnit(await loadPlanLines(supabase, orgId, nextFy));
+    blocks = [{ key: "main", label: `${nextFy} Annual Operating Plan`, columns: aopColumns({} as any, paper, nextFy, thisFy).map((c) => ({ key: c.key, label: c.label })) }];
     scopes = scopeList.map((s) => {
-      const cols = aopCols({ plan: scaled("aop_plan", ALL_MONTHS, s), basis: scaled("mis_le", ALL_MONTHS, s), basisAop: scaled("mis_aop", ALL_MONTHS, s) }, nextFy, thisFy);
+      const scope = s.id ? [s.id] : undefined, sides = beforeAndAfter(scopedValues("aop_plan", ALL_MONTHS, cost, scope), impact, cost.books, scope);
+      const cols = aopColumns({ before: computeHead(sides.before), after: computeHead(sides.after), basis: scaled("mis_le", ALL_MONTHS, s), basisAop: scaled("mis_aop", ALL_MONTHS, s) }, paper, nextFy, thisFy);
       const { values, kinds: kk } = colValues(cols);
       kinds.main = kk;
       return { name: s.name, data: { main: values } };

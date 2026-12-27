@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 import { parseCSV, pick, num, downloadText } from "@/lib/csv";
-import { AOP_CONV_THRESHOLD, isCommitted } from "@/lib/aop/economics";
+import { AOP_CONV_THRESHOLD, brokerageBefore, isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import Money from "@/components/ui/money";
 import { formatCurrencyLakhs } from "@/lib/currency";
@@ -102,19 +102,40 @@ export default function AopBuilderClient({
 
   const totals = useMemo(() => {
     const lyBrok = priorBrokerage;
-    let plPrem = 0, committedBrok = 0, pipelineBrok = 0, fyEstimate = 0;
+    let plPrem = 0, committedBrok = 0, pipelineBrok = 0, fyEstimate = 0, paper = 0;
     lines.forEach((l) => {
       fyEstimate += (l.ytd_actual || 0) + (l.estimate_4mo || 0);
       if (!l.included) return;
       plPrem += l.planned_premium;
-      const brok = (l.planned_premium * effBrok(l)) / 100;
+      const brok = lineBrokerage(l);
       const counts = isCommitted(l);
-      if (counts) committedBrok += brok;
+      if (counts) { committedBrok += brok; paper += paperImpact(l); }
       else pipelineBrok += brok;
     });
     const growth = lyBrok > 0 ? ((committedBrok - lyBrok) / lyBrok) * 100 : 0;
-    return { lyBrok, plPrem, committedBrok, pipelineBrok, growth, fyEstimate };
+    return { lyBrok, plPrem, committedBrok, pipelineBrok, growth, fyEstimate, paper };
   }, [lines, priorBrokerage]);
+
+  // The consultation paper sets a rate for a product, so it can be entered once per
+  // product and applies to all of its lines, those carried forward from last year too.
+  const byProduct = useMemo(() => {
+    const m = new Map<string, { code: string; lines: number; before: number; impact: number; pct: number | null }>();
+    lines.forEach((l) => {
+      const r = m.get(l.product_line_id);
+      const n = r ?? { code: l.product, lines: 0, before: 0, impact: 0, pct: l.irdai_pct || 0 };
+      if (r && r.pct !== (l.irdai_pct || 0)) n.pct = null; // its lines differ
+      n.lines++;
+      if (l.included && isCommitted(l)) { n.before += brokerageBefore(l); n.impact += paperImpact(l); }
+      m.set(l.product_line_id, n);
+    });
+    return m;
+  }, [lines]);
+  function setProductPct(id: string, pct: number) {
+    setLines((ls) => ls.map((l) => (l.product_line_id === id ? { ...l, irdai_pct: pct } : l)));
+    setMsg(null);
+  }
+  /** A client carried forward takes the percentage already set for its product. */
+  const carry = (o: PlanLine) => { setLines((ls) => [...ls, { ...o, irdai_pct: byProduct.get(o.product_line_id)?.pct ?? o.irdai_pct }]); setMsg(null); };
 
   async function addClient() {
     if (!nc.name.trim()) { setAddMsg("Enter the client name"); return; }
@@ -255,10 +276,11 @@ export default function AopBuilderClient({
   return (
     <div className="space-y-4">
       {/* Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
         <Metric label={`${basisYear} FY Estimate`} value={L(totals.fyEstimate)} tone="navy" sub="Year-to-date actual and four-month estimate" />
         <Metric label="Planned Premium" value={L(totals.plPrem)} tone="navy" />
         <Metric label={`Committed Brokerage (${fiscalYear})`} value={L(totals.committedBrok)} tone="green" />
+        <Metric label="Consultation Paper Impact" value={<Money v={totals.paper} plus />} tone={totals.paper < 0 ? "red" : "navy"} sub="Included in committed brokerage" />
         <Metric label="Pipeline (< 60%, excluded)" value={L(totals.pipelineBrok)} tone="gold" />
         <Metric
           label={`Growth vs ${basisYear}`}
@@ -369,7 +391,7 @@ export default function AopBuilderClient({
                 <input type="number" step="0.5" className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
                   value={nc.brokerage_pct} onChange={(e) => setNc((v) => ({ ...v, brokerage_pct: Number(e.target.value) }))} />
               </Field>
-              <Field label="IRDAI %">
+              <Field label="Consultation Paper %">
                 <input type="number" step="0.5" title="IRDAI consultation-paper adjustment to brokerage rate (signed)"
                   className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
                   value={nc.irdai_pct} onChange={(e) => setNc((v) => ({ ...v, irdai_pct: Number(e.target.value) }))} />
@@ -395,10 +417,36 @@ export default function AopBuilderClient({
             <summary className="cursor-pointer font-semibold text-navy">{missing.length} of last year&apos;s {missing.length === 1 ? "clients is" : "clients are"} not in this plan</summary>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {missing.map((o) => (
-                <button key={`${o.client_id}|${o.product_line_id}`} type="button" onClick={() => { setLines((ls) => [...ls, o]); setMsg(null); }} className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[12px] text-ink-muted hover:border-navy hover:text-navy">
+                <button key={`${o.client_id}|${o.product_line_id}`} type="button" onClick={() => carry(o)} className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[12px] text-ink-muted hover:border-navy hover:text-navy">
                   + {o.client} · {o.product} · {L(o.last_year_premium)}
                 </button>
               ))}
+            </div>
+          </details>
+        )}
+
+        {lines.length > 0 && (
+          <details className="border-b border-[var(--border)] px-4 py-2.5 text-[12.5px]">
+            <summary className="cursor-pointer font-semibold text-navy">Consultation Paper Impact by product</summary>
+            <p className="mt-2 text-ink-muted">{canEdit ? "Enter the change in brokerage rate once for a product. It applies to all of that product's lines, including clients carried forward from last year. For example, −20 reduces a 15% rate to 12%." : "The change in brokerage rate entered for each product, and what it does to committed brokerage."}</p>
+            <div className="mt-2 overflow-x-auto">
+              <table className="fm-table">
+                <thead><tr><th>Product</th><th className="r">Lines</th><th className="r">Normal Brokerage</th><th className="r">Consultation Paper %</th><th className="r">Impact</th><th className="r">Brokerage after Impact</th></tr></thead>
+                <tbody>
+                  {[...byProduct].sort((a, b) => b[1].before - a[1].before).map(([id, p]) => (
+                    <tr key={id}>
+                      <td className="font-semibold">{p.code}</td>
+                      <td className="r text-ink-muted">{p.lines}</td>
+                      <td className="r">{L(p.before)}</td>
+                      <td className="r">
+                        <PctInput label={`Consultation Paper % for ${p.code}`} value={p.pct} disabled={!canEdit} onCommit={(v) => setProductPct(id, v)} />
+                      </td>
+                      <td className={`r ${p.impact < 0 ? "text-edred" : ""}`}>{p.impact ? <Money v={p.impact} plus /> : "—"}</td>
+                      <td className="r font-semibold">{L(p.before + p.impact)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </details>
         )}
@@ -419,8 +467,9 @@ export default function AopBuilderClient({
                 <th className="r" title="Full-year current estimate = YTD + Dec–Mar">FY Estimate</th>
                 <th className="r">Planned Premium</th>
                 <th className="r">Brokerage %</th>
-                <th className="r" title="IRDAI consultation-paper adjustment (signed)">IRDAI %</th>
-                <th className="r" title="Effective brokerage rate after IRDAI">Effective %</th>
+                <th className="r" title="Change in brokerage rate under the IRDAI consultation paper, for example −20">Consultation Paper %</th>
+                <th className="r" title="Brokerage rate after the consultation paper">Effective %</th>
+                <th className="r" title="Change in this line's brokerage because of the consultation paper">Paper Impact</th>
                 <th className="r">Conversion %</th>
                 <th className="r">Brokerage</th>
                 <th>Included</th>
@@ -430,7 +479,7 @@ export default function AopBuilderClient({
             <tbody>
               {lines.map((l, i) => {
                 const eff = effBrok(l);
-                const brok = (l.planned_premium * eff) / 100;
+                const brok = lineBrokerage(l), impact = paperImpact(l);
                 const fyEst = (l.ytd_actual || 0) + fourMo(l);
                 const counts = isCommitted(l);
                 const sm = `num-plain w-[74px] rounded-md border border-[var(--border)] bg-card px-1.5 py-1 text-[12px] text-right font-mono focus:border-navy outline-none${canEdit ? "" : " opacity-60"}`;
@@ -486,6 +535,7 @@ export default function AopBuilderClient({
                     <td className={`r font-mono text-[11.5px] ${l.irdai_pct ? "text-edpurple font-semibold" : "text-ink-subtle"}`}>
                       {eff.toFixed(2)}%
                     </td>
+                    <td className={`r ${!impact || !counts ? "text-ink-subtle" : impact < 0 ? "text-edred" : ""}`}>{impact ? <Money v={impact} plus /> : "—"}</td>
                     <td className="r">
                       <input type="number"
                         className={`num-plain w-14 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
@@ -513,7 +563,7 @@ export default function AopBuilderClient({
               })}
               {lines.length === 0 && (
                 <tr>
-                  <td colSpan={18} className="text-center text-ink-subtle py-6">
+                  <td colSpan={19} className="text-center text-ink-subtle py-6">
                     {canEdit ? "No clients added. Select Add client to begin the plan." : "The Business Head has not entered a plan."}
                   </td>
                 </tr>
@@ -532,11 +582,25 @@ export default function AopBuilderClient({
       )}
       <p className="text-[11px] text-ink-muted">
         For each client: <b>Apr–Nov</b> books (8/12 of the policy premium until you enter the real figure) + the <b>Dec / Jan / Feb / Mar</b> monthly estimates give the current-year <b>FY estimate</b> — your planning basis.
-        Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brokerage %</b>, and the <b>IRDAI %</b> consultation-paper adjustment (signed — e.g. −2 trims
-        the effective rate); brokerage is computed on the <b>effective</b> rate. Renewal brokerage always counts; new business counts only when
+        Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brokerage %</b>, and the <b>Consultation Paper %</b>, which changes that rate (−20 turns 15% into 12%); brokerage is computed on the <b>effective</b> rate. Renewal brokerage always counts; new business counts only when
         conversion ≥ {AOP_CONV_THRESHOLD}%.{canEdit && " Add new clients with “Add client” (saved to the master list), then Save."}
       </p>
     </div>
+  );
+}
+
+/** Shows "Varies" while a product's lines differ, and applies a number once it is complete. */
+function PctInput({ label, value, disabled, onCommit }: { label: string; value: number | null; disabled: boolean; onCommit: (v: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const commit = () => {
+    const v = Number(text);
+    if (text !== null && text.trim() !== "" && Number.isFinite(v) && v >= -100 && v <= 100 && v !== value) onCommit(v);
+    setText(null);
+  };
+  return (
+    <input aria-label={label} inputMode="decimal" disabled={disabled} placeholder="Varies" value={text ?? (value === null ? "" : String(value))}
+      onChange={(e) => setText(e.target.value.replace("−", "-"))} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()}
+      className="w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:opacity-60" />
   );
 }
 

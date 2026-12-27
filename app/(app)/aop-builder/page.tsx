@@ -9,7 +9,8 @@ import VerticalSwitcher from "@/components/aop/vertical-switcher";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
-import { AOP_CONV_THRESHOLD, committedBrokerage, isCommitted, lineBrokerage } from "@/lib/aop/economics";
+import { AOP_CONV_THRESHOLD, committedBrokerage, isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
+import { loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
 import { IN_REVIEW } from "@/lib/aop/status";
 import { fyFor } from "@/lib/dept-costs/model";
 
@@ -173,16 +174,15 @@ export default async function AopBuilderPage({
 
   const committed = lines.reduce((sum, l) => sum + committedBrokerage(l), 0);
 
-  const { data: costs } = await supabase
-    .from("aop_cost_lines")
-    .select("category, label, headcount, ctc_fixed, ctc_variable, ctc_annual, amount")
-    .eq("org_id", orgId)
-    .eq("business_unit_id", bu.id)
-    .eq("fiscal_year", PLAN_FY);
+  const paper = lines.reduce((sum, l) => sum + (isCommitted(l) ? paperImpact(l) : 0), 0);
+
+  const costs = await loadPlanCosts(supabase, orgId, PLAN_FY, bu.id);
+  // Entered by a department and marked direct to this vertical: shown, not editable here.
+  const deptCosts = costs.filter((c) => c.dept);
 
   // The BH owns hiring + direct; mid/back-office are Finance overhead (not editable here).
-  const costLines: CostLine[] = (costs ?? [])
-    .filter((c: any) => c.category === "hiring" || c.category === "direct")
+  const costLines: CostLine[] = costs
+    .filter((c: any) => !c.dept && (c.category === "hiring" || c.category === "direct"))
     .map((c: any) => {
       const fixedRaw = Number(c.ctc_fixed) || 0;
       const variable = Number(c.ctc_variable) || 0;
@@ -198,9 +198,7 @@ export default async function AopBuilderPage({
         amount: Number(c.amount) || 0,
       };
     });
-  const overheadCost = (costs ?? [])
-    .filter((c: any) => c.category === "mid_office" || c.category === "back_office")
-    .reduce((s: number, c: any) => s + (Number(c.amount) || 0), 0);
+  const midOffice = sumCost(costs, (c) => c.category === "mid_office"), support = sumCost(costs, (c) => c.category === "back_office");
 
   const { data: oh } = await supabase
     .from("aop_overhead_status")
@@ -229,7 +227,7 @@ export default async function AopBuilderPage({
   const pipelineBrok = lines.reduce((s, l) => s + (isCommitted(l) ? 0 : lineBrokerage(l)), 0);
   const lyBrok = (pols ?? []).reduce((s: number, p: any) => s + (Number(p.brokerage_amt) || 0), 0);
   const growthPct = lyBrok > 0 ? ((committed - lyBrok) / lyBrok) * 100 : 0;
-  const myCost = costLines.reduce((s, c) => s + c.amount, 0);
+  const myCost = costLines.reduce((s, c) => s + c.amount, 0) + sumCost(deptCosts);
   const Lk = (v: number) => +(v / 1e5).toFixed(1);
   const aiContext = {
     org: "Edme Insurance Brokers Limited",
@@ -239,11 +237,13 @@ export default async function AopBuilderPage({
     committed_brokerage_lakh: Lk(committed),
     planned_premium_lakh: Lk(plannedPremium),
     pipeline_brokerage_lakh: Lk(pipelineBrok),
+    consultation_paper_impact_lakh: Lk(paper),
     growth_vs_last_year_pct: +growthPct.toFixed(1),
     client_lines: lines.length,
     new_business_lines: lines.filter((l) => l.basis === "new").length,
     renewal_lines: lines.filter((l) => l.basis === "renewal").length,
     my_cost_lakh: Lk(myCost),
+    direct_cost_from_departments_lakh: Lk(sumCost(deptCosts)),
     overhead_frozen: overheadFrozen,
     conversion_threshold_pct: AOP_CONV_THRESHOLD,
   };
@@ -297,8 +297,8 @@ export default async function AopBuilderPage({
         <div className="text-[15px] font-bold text-navy mb-1">Cost Plan &amp; AOP P&amp;L</div>
         <p className="text-[11.5px] text-ink-muted mb-3">
           {canEdit
-            ? "Enter your vertical's people costs. Save the client plan above before proceeding; AOP profit is based on the last saved committed brokerage."
-            : "Hiring and direct costs entered by the Business Head."}
+            ? "Enter your vertical's hiring and direct costs. Costs that departments mark direct to your vertical are added for you. Save the client plan above before proceeding; AOP profit is based on the last saved committed brokerage."
+            : "Hiring and direct costs entered by the Business Head, with the costs that departments mark direct to this vertical."}
         </p>
         <CostPlannerClient
           key={`cost-${bu.id}-${canType}`}
@@ -306,7 +306,10 @@ export default async function AopBuilderPage({
           businessUnitId={bu.id}
           verticalName={bu.name}
           committedBrokerage={committed}
-          overheadCost={overheadCost}
+          paperImpact={paper}
+          deptCosts={deptCosts}
+          midOffice={midOffice}
+          support={support}
           overheadFrozen={overheadFrozen}
           initialLines={costLines}
           canEdit={canType}

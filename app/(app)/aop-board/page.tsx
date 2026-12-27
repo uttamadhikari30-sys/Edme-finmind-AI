@@ -12,6 +12,7 @@ import Stat from "@/components/ui/stat";
 import { fyFor } from "@/lib/dept-costs/model";
 import { committedBrokerage } from "@/lib/aop/economics";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
+import { loadPlanCosts } from "@/lib/aop/plan-costs";
 
 export const dynamic = "force-dynamic";
 
@@ -48,11 +49,7 @@ export default async function AopBoardPage() {
 
   const plan = await loadPlanLines(supabase, orgId, PLAN_FY);
 
-  const { data: costs } = await supabase
-    .from("aop_cost_lines")
-    .select("business_unit_id, category, amount")
-    .eq("org_id", orgId)
-    .eq("fiscal_year", PLAN_FY);
+  const costs = await loadPlanCosts(supabase, orgId, PLAN_FY);
 
   const { data: basisPol } = await supabase
     .from("policies")

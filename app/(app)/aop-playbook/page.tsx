@@ -5,6 +5,7 @@ import PageHeader from "@/components/ui/page-header";
 import AopPlaybookClient, { type PlaybookRow } from "@/components/aop/aop-playbook-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { AOP_CONV_THRESHOLD } from "@/lib/aop/economics";
+import { loadPlanCosts } from "@/lib/aop/plan-costs";
 import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
@@ -33,18 +34,14 @@ export default async function AopPlaybookPage() {
   if (!PLAYBOOK_ROLES.includes(role)) redirect("/dashboard");
   const orgId = member.org_id;
 
-  const [{ data: bus }, { data: plan }, { data: costs }, { data: subs }, { data: basisPol }] = await Promise.all([
+  const [{ data: bus }, { data: plan }, costs, { data: subs }, { data: basisPol }] = await Promise.all([
     supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("is_active", true).order("code"),
     supabase
       .from("aop_plan_lines")
       .select("business_unit_id, planned_premium, brokerage_pct, irdai_pct, conversion_pct, basis")
       .eq("org_id", orgId)
       .eq("fiscal_year", PLAN_FY),
-    supabase
-      .from("aop_cost_lines")
-      .select("business_unit_id, category, amount")
-      .eq("org_id", orgId)
-      .eq("fiscal_year", PLAN_FY),
+    loadPlanCosts(supabase, orgId, PLAN_FY),
     supabase
       .from("aop_submissions")
       .select("business_unit_id, overhead_cost")

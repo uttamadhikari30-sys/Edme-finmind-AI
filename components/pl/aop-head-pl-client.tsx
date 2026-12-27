@@ -8,7 +8,9 @@ import PLHeadStatement from "@/components/pl/pl-head-statement";
 import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead } from "@/lib/pl/head-structure";
 import { scopedValues, planIsEstimate, PLAN_GROWTH, ALL_MONTHS, type CostOverride } from "@/lib/pl/head-data";
-import type { HeadCol } from "@/lib/pl/head-render";
+import { aopColumns } from "@/lib/pl/head-render";
+import { beforeAndAfter, type PaperImpact } from "@/lib/pl/paper";
+import { firstView, NO_PAPER, PlViewSelect } from "@/components/aop/pl-view";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 
@@ -24,12 +26,15 @@ export default function AopHeadPLClient({
   bus,
   companies = [],
   cost,
+  impact = {},
 }: {
   planFy: string;
   basisFy: string;
   bus: BU[];
   companies?: FilterCompany[];
   cost?: CostOverride;
+  /** What the consultation paper does to each vertical, from AOP Builder. */
+  impact?: PaperImpact;
 }) {
   const currency = useCurrency();
   const tableRef = useRef<HTMLDivElement>(null);
@@ -39,22 +44,21 @@ export default function AopHeadPLClient({
   const verticalName = vertical ? bus.find((b) => b.id === vertical)?.name ?? "" : "";
   const scopeLabel = verticalName || "Edme Platform";
 
-  const scaled = (ds: "aop_plan" | "mis_le" | "mis_aop") =>
+  const scaled = (ds: "mis_le" | "mis_aop") =>
     computeHead(scopedValues(ds, ALL_MONTHS, cost, vertical ? [vertical] : undefined));
 
-  const { plan, basis, basisAop, columns } = useMemo(() => {
-    const plan = scaled("aop_plan");
+  const total = Object.entries(impact).reduce((t, [id, d]) => t + (!vertical || id === vertical ? d.fresh + d.renewal : 0), 0);
+  const [view, setView] = useState(firstView(total));
+
+  const { plan, basis, columns } = useMemo(() => {
+    const sides = beforeAndAfter(scopedValues("aop_plan", ALL_MONTHS, cost, vertical ? [vertical] : undefined), impact, cost?.books, vertical ? [vertical] : undefined);
+    const before = computeHead(sides.before), after = computeHead(sides.after), plan = view === "paper" ? after : before;
     const basis = scaled("mis_le");
     const basisAop = scaled("mis_aop");
-    const columns: HeadCol[] = [
-      { type: "value", key: "plan", label: `${planFy} Plan`, vals: plan },
-      { type: "value", key: "pyact", label: `${basisFy} Latest Estimate`, vals: basis },
-      { type: "value", key: "pyaop", label: `${basisFy} AOP`, vals: basisAop },
-      { type: "varPct", key: "growth", label: "Growth %", a: plan, b: basis, neutral: true },
-    ];
-    return { plan, basis, basisAop, columns };
+    const columns = aopColumns({ before, after, basis, basisAop }, view === "paper", planFy, basisFy);
+    return { plan, basis, columns };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vertical, planFy, basisFy, cost]);
+  }, [vertical, planFy, basisFy, cost, impact, view]);
 
   const kpis = [
     { label: "Plan Revenue", value: plan.REV_TOTAL, delta: growth(plan.REV_TOTAL, basis.REV_TOTAL) },
@@ -77,10 +81,12 @@ export default function AopHeadPLClient({
           consolidatedLabel="Edme Platform"
           compact
         />
+        <PlViewSelect value={view} onChange={setView} />
         <div className="flex-1" />
         <HeadExportBar
           title={`AOP P&L (Management) — ${planFy}`}
           exportKind="aop"
+          exportView={view}
           containerRef={tableRef}
         />
       </div>
@@ -123,6 +129,7 @@ export default function AopHeadPLClient({
 
       <div className="text-[11px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}.{" "}
+        {view === "paper" && (total ? "The Consultation Paper Impact is the change in committed brokerage entered by the verticals in AOP Builder. " : `${NO_PAPER} `)}
         {planIsEstimate(cost) && `Until the ${planFy} AOP is approved, the plan is the ${basisFy} Latest Estimate plus ${Math.round((PLAN_GROWTH - 1) * 100)}%, with any cost heads set in Cost Control. `}
         The Latest Estimate is actual to date, with the remaining months at the achievement so far. Select a vertical to view its AOP. The statutory{" "}
         <a href="/aop-pl" className="text-navy font-semibold hover:underline not-italic">AOP Financials</a>{" "}

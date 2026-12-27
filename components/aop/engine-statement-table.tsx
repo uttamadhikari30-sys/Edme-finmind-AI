@@ -20,13 +20,18 @@ const lerp = (open: number, close: number) => Z.map((_, i) => open + (close - op
 // Build the sectioned monthly line items in the Ind-AS format of the Edme Excel
 // workbook, mapped from the engine output (incl. commission, VPB, lease, deferred
 // tax and dividend schedules). Unmodeled lines remain nil.
-function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening): Section[] {
+function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening, before?: Financials): Section[] {
   const m = fin.monthly;
 
   if (view === "pl") {
     return [
       { label: "Revenue", lines: [
-        { name: "Revenue from operations", monthly: m.map((x) => x.revenue), indent: true },
+        ...(before
+          ? [
+              { name: "Revenue before consultation paper", monthly: before.monthly.map((x) => x.revenue), indent: true },
+              { name: "Consultation paper impact", monthly: m.map((x, i) => x.revenue - before.monthly[i].revenue), indent: true },
+            ]
+          : [{ name: "Revenue from operations", monthly: m.map((x) => x.revenue), indent: true }]),
         { name: "Total Revenue", monthly: m.map((x) => x.revenue), isTotal: true },
       ] },
       { label: "Expenses", lines: [
@@ -172,11 +177,13 @@ function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening): 
 }
 
 export default function EngineStatementTable({
-  title, fyLabel, view, fin, opening,
+  title, fyLabel, view, fin, opening, before,
 }: {
   title: string; fyLabel: string; view: "pl" | "bs" | "cfs"; fin: Financials; opening: Opening;
+  /** The plan without the consultation paper, to show its impact in the P&L. */
+  before?: Financials;
 }) {
-  const sections = buildSections(view, fin, opening);
+  const sections = buildSections(view, fin, opening, before);
   return (
     <Card>
       <CardHeader title={title} tag={{ label: fyLabel, tone: "green" }} />

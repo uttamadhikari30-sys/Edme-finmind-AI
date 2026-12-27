@@ -13,15 +13,18 @@ export default function HeadExportBar({
   title,
   exportKind,
   exportScope = "fy",
+  exportView = "normal",
   containerRef,
 }: {
   title: string;
   exportKind: "mis" | "aop" | "mom";
   exportScope?: string;
+  /** "paper" adds the consultation paper columns to the AOP workbook. */
+  exportView?: "normal" | "paper";
   containerRef?: React.RefObject<HTMLElement>;
 }) {
   const table = () => containerRef?.current?.querySelector("table") ?? document.querySelector("table");
-  const href = `/api/export/head-xlsx?kind=${exportKind}&scope=${encodeURIComponent(exportScope)}`;
+  const href = `/api/export/head-xlsx?kind=${exportKind}&scope=${encodeURIComponent(exportScope)}${exportView === "paper" ? "&view=paper" : ""}`;
 
   return (
     <div className="flex items-center gap-1.5">
