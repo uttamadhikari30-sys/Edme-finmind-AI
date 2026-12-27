@@ -6,26 +6,25 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { costControlMatrix, COST_CATS, headsForCat, BUCKET_LABEL, type CostCat, type Bucket } from "@/lib/pl/cost-control";
-import { scopedValues, getHeadValues, deptYear, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, DEPT_MID_LEAF, type Dataset, type CostOverride } from "@/lib/pl/head-data";
-import { headRupees, rupeesToPct, defaultCostConfig, type CostConfig, type CostProfile } from "@/lib/pl/cost-config";
+import { scopedValues, getHeadValues, deptTotal, planIsEstimate, profileBasis, monthsLabel, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, DEPT_MID_LEAF, type Dataset, type CostOverride } from "@/lib/pl/head-data";
+import { fyFor } from "@/lib/dept-costs/model";
+import { headAmounts, rupeesToPct, defaultCostConfig, type CostConfig, type CostProfile } from "@/lib/pl/cost-config";
 
 type BU = { id: string; code: string; name: string };
 const CR = 1e7;
 
 /**
- * Cost Control — the master cost sheet. Company cost for Payroll / Travel /
- * Admin flows to every vertical as Direct / Mid / Support by revenue share.
- * Finance can edit any head (or upload the Excel template); a save flows to the
- * MIS P&L, AOP management P&L, MoM & the assistant — edit once, changes everywhere.
+ * Cost Control — payroll, travel and admin cost of the ledger as Direct / Mid / Support.
+ * For this year the ledger sets each total and Finance sets how it is split between the
+ * heads; for next year, until its AOP is approved, the heads set the total. A save flows
+ * to every P&L and the assistant — edit once, changes everywhere.
  */
 export default function CostControlClient({
   bus,
-  buShares = {},
   cost,
   canEdit = false,
 }: {
   bus: BU[];
-  buShares?: Record<string, number>;
   cost?: CostConfig;
   canEdit?: boolean;
 }) {
@@ -48,11 +47,13 @@ export default function CostControlClient({
 
   const profile: CostProfile = dataset === "aop_plan" ? "plan" : "actual";
   const override = liveCost as CostOverride;
+  const { months } = useMemo(() => profileBasis(profile, override), [profile, override]);
+  // The total of these heads is given (ledger or approved AOP), or Finance sets it.
+  const fixed = profile === "actual" || !planIsEstimate(override);
 
-  // CFO-approved department costs sit inside two admin heads; what is left of
-  // each head is still an estimate that Finance can remove once all are in.
-  const dept = liveCost.dept?.[profile === "plan" ? "next" : "actual"] ? deptYear(dataset, override) : undefined;
-  const inPL = getHeadValues(dataset, Array.from({ length: 12 }, (_, i) => i), override);
+  // CFO-approved department costs sit inside the admin heads.
+  const dept = liveCost.dept?.[profile === "plan" ? "next" : "actual"] ? deptTotal(dataset, months, override) : undefined;
+  const inPL = getHeadValues(dataset, months, override);
   const deptRows = dept
     ? [
         { code: DEPT_DIRECT_LEAF, label: "Charged to the chosen vertical", approved: dept.direct },
@@ -72,25 +73,24 @@ export default function CostControlClient({
 
   const scopes = useMemo(
     () => [
-      { name: "Edme Platform", share: 1, isTotal: true },
-      ...bus.map((b) => ({ id: b.id, name: b.name, share: buShares[b.id] ?? 0 })),
+      { name: "Edme Platform", isTotal: true },
+      ...bus.map((b) => ({ id: b.id, name: b.name })),
     ],
-    [bus, buShares]
+    [bus]
   );
 
-  const rows = useMemo(() => costControlMatrix(dataset, cat, scopes, override), [dataset, cat, scopes, override]);
+  const rows = useMemo(() => costControlMatrix(dataset, cat, scopes, months, override), [dataset, cat, scopes, months, override]);
   const company = rows.find((r) => r.isTotal)!;
   const verticals = rows.filter((r) => !r.isTotal).sort((a, b) => b.total - a.total);
-  const fy = dataset === "aop_plan" ? "FY 2027-28 Plan" : "FY 2026-27 Actual";
+  const fy = dataset === "aop_plan" ? `${fyFor(1)} Plan` : `${monthsLabel(override, months)} Actual`;
   const catMeta = COST_CATS.find((c) => c.key === cat)!;
   const heads = useMemo(() => headsForCat(cat), [cat]);
 
-  // Per-head → per-vertical mapping (company head ₹ × each vertical's share).
+  // Each head by vertical.
   const headView = useMemo(() => {
     const vlist = scopes.filter((s) => !("isTotal" in s && s.isTotal));
-    const months = Array.from({ length: 12 }, (_, i) => i);
-    const whole = scopedValues(dataset, months, override, 1);
-    const parts = vlist.map((s) => ({ name: s.name, v: scopedValues(dataset, months, override, s.share, "id" in s ? [s.id as string] : undefined) }));
+    const whole = scopedValues(dataset, months, override);
+    const parts = vlist.map((s) => ({ name: s.name, v: scopedValues(dataset, months, override, "id" in s ? [s.id as string] : undefined) }));
     return heads.map((h) => {
       const comp = whole[h.code] ?? 0;
       const vs = parts
@@ -99,14 +99,14 @@ export default function CostControlClient({
         .sort((a, b) => b.amt - a.amt);
       return { ...h, company: comp, verticals: vs };
     });
-  }, [heads, override, dataset, scopes]);
+  }, [heads, override, dataset, months, scopes]);
 
   // Seed the edit inputs (in ₹ Cr) whenever the editable context changes.
-  const headRupeesCr = (code: string) => headRupees(profile, liveCost[profile][code] ?? 0) / CR;
   useEffect(() => {
     if (!editing) return;
     const seed: Record<string, string> = {};
-    for (const h of heads) seed[h.code] = headRupeesCr(h.code).toFixed(2);
+    const now = headAmounts(profile, override);
+    for (const h of heads) seed[h.code] = (now[h.code] / CR).toFixed(2);
     setEdits(seed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, cat, profile]);
@@ -136,13 +136,12 @@ export default function CostControlClient({
   }
 
   async function approvedOnly() {
-    const actual = profile === "actual";
-    if (!confirm(`Remove the remaining estimate, so these heads show only CFO-approved department costs? Profit will change by the amount removed.${actual ? " Months that are not approved yet will show no cost on these heads. The MIS AOP column follows once its department AOP is approved." : ""}`)) return;
+    if (!confirm(`Remove the remaining estimate, so these heads show only CFO-approved department costs? Profit will change by the amount removed.`)) return;
     try {
       await post("/api/cost-config/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile, heads: deptRows.map((r) => ({ code: r.code, amount: actual ? 0 : r.approved })) }),
+        body: JSON.stringify({ profile, heads: deptRows.map((r) => ({ code: r.code, amount: r.approved })) }),
       });
       setMsg({ kind: "ok", text: "Estimate removed. These heads now equal the approved department costs." });
       router.refresh();
@@ -162,7 +161,7 @@ export default function CostControlClient({
       // Optimistically reflect the edit in the live config → instant KPI update.
       setLiveCost((prev) => {
         const next: CostConfig = { ...prev, actual: { ...prev.actual }, plan: { ...prev.plan } };
-        for (const h of heads) next[profile][h.code] = rupeesToPct(profile, (Number(edits[h.code]) || 0) * CR);
+        for (const h of heads) next[profile][h.code] = rupeesToPct(profile, (Number(edits[h.code]) || 0) * CR, prev);
         return next;
       });
       setEditing(false);
@@ -193,7 +192,7 @@ export default function CostControlClient({
     if (!confirm("Reset all MIS and AOP expense heads to the default values? This cannot be undone.")) return;
     try {
       await post("/api/cost-config/reset", { method: "POST" });
-      setLiveCost((prev) => ({ ...defaultCostConfig(), dept: prev.dept }));
+      setLiveCost((prev) => ({ ...prev, ...defaultCostConfig() }));
       setEditing(false);
       setMsg({ kind: "ok", text: "All expense heads have been reset to the default values." });
       router.refresh();
@@ -307,7 +306,7 @@ export default function CostControlClient({
           <CardBody className="py-4 px-5">
             <div className="flex items-center gap-3 flex-wrap">
               <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">Approved department costs in these figures</h3>
-              {canEdit && deptRows.some((r) => r.estimate > 1) && (
+              {canEdit && !fixed && deptRows.some((r) => r.estimate > 1) && (
                 <button onClick={approvedOnly} disabled={busy} className="px-3 py-1.5 rounded-lg border border-navy/30 text-[12px] font-semibold text-navy hover:bg-navy/[0.06] disabled:opacity-50">
                   Use approved costs only
                 </button>
@@ -319,7 +318,7 @@ export default function CostControlClient({
                 <div key={r.code} className="rounded-xl border border-[var(--border)] px-4 py-3">
                   <div className="text-[12px] text-ink-muted font-semibold">{r.label}</div>
                   <div className="mt-1 font-mono text-[18px] font-bold text-edgreen">{C(r.approved)}</div>
-                  <div className="mt-0.5 text-[11.5px] text-ink-subtle">plus {C(r.estimate)} estimated</div>
+                  <div className="mt-0.5 text-[11.5px] text-ink-subtle">{fixed ? `of ${C(r.approved + r.estimate)} on this head` : `plus ${C(r.estimate)} estimated`}</div>
                 </div>
               ))}
             </div>
@@ -335,7 +334,7 @@ export default function CostControlClient({
               <h3 className="font-serif text-[16px] font-bold text-navy">
                 Edit {catMeta.label} heads · <span className="text-edgreen">{dataset === "aop_plan" ? "AOP Plan" : "MIS Actual"}</span>
               </h3>
-              <span className="text-[11px] text-ink-subtle">Company ₹ Cr, applied to every vertical and every P&L</span>
+              <span className="text-[12px] text-ink-muted">{fixed ? `The total stays at the ${C(company.total)} ${profile === "actual" ? "booked in the ledger" : "in the approved AOP"}. Your amounts set how it is split between the heads.` : "Company ₹ Cr, applied to every vertical and every P&L"}</span>
               <div className="flex-1" />
               <button onClick={() => reset()} disabled={busy} className="px-3 py-1.5 rounded-lg border border-edred/30 text-[11.5px] font-semibold text-edred hover:bg-edred/[0.08] disabled:opacity-50">
                 Reset to default

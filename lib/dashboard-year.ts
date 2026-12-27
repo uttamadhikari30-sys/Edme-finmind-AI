@@ -14,35 +14,49 @@ export type CostYear = { unit: string | null; name: string; v: number[] };
 export type Sample = { rev: boolean[]; exp: boolean[] };
 export type Year = { fy: string; months: YearMonth[]; units: UnitYear[]; costs: CostYear[]; sample: Sample };
 
-export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit?: string): Promise<Year> {
-  const fy = fyFor(0);
+/** The posted ledger lines and the AOP lines of this year. The dashboard and the P&L
+ *  statements both start here, so they cannot disagree. `around` adds last year's ledger
+ *  and next year's AOP, where there are any. */
+export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUnit?: string, around = false) {
+  const fy = fyFor(0), nextFy = fyFor(1);
   const [periodsQ, budgetQ] = await Promise.all([
     supabase.from("fiscal_periods").select("id, period_label, start_date, end_date").eq("org_id", orgId),
-    supabase.from("budgets").select("id").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
+    supabase.from("budgets").select("id, fiscal_year").eq("org_id", orgId).in("fiscal_year", around ? [fy, nextFy] : [fy]).order("created_at", { ascending: false }),
   ]);
   if (periodsQ.error) throw periodsQ.error;
   if (budgetQ.error) throw budgetQ.error;
-  const { year, endedIds, current } = yearToDate((periodsQ.data as any[]) ?? []);
-  const at = new Map(year.map((p, i) => [p.id, i])), budgetId = budgetQ.data?.[0]?.id as string | undefined;
-
-  const [ledger, plan] = await Promise.all([
-    year.length
+  const periods = (periodsQ.data as any[]) ?? [], { year, endedIds, current } = yearToDate(periods);
+  const inYear = (label: string) => {
+    const y = Number(label.slice(3, 7));
+    return periods.filter((p) => p.start_date >= `${y}-04-01` && p.start_date <= `${y + 1}-03-31`).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  };
+  const priorYear = around ? inYear(fyFor(-1)) : [], nextYear = around ? inYear(nextFy) : [];
+  const budgetOf = (label: string) => ((budgetQ.data as any[]) ?? []).find((b) => b.fiscal_year === label)?.id as string | undefined;
+  const posted = (ids: string[]) =>
+    ids.length
       ? fetchAll<any>((a, b) => {
           const q = supabase
             .from("journal_entry_lines")
             .select("id, debit_amount, credit_amount, business_unit_id, chart_of_accounts!inner(account_name, account_type), journal_entries!inner(status, org_id, period_id, created_by)")
             .eq("journal_entries.status", "posted").eq("journal_entries.org_id", orgId)
-            .in("journal_entries.period_id", year.map((p) => p.id));
+            .in("journal_entries.period_id", ids);
           return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
         })
-      : [],
+      : Promise.resolve([] as any[]);
+  const planned = (budgetId?: string) =>
     budgetId
       ? fetchAll<any>((a, b) => {
-          const q = supabase.from("budget_lines").select("id, amount, business_unit_id, period_id, chart_of_accounts!inner(account_type)").eq("budget_id", budgetId);
+          const q = supabase.from("budget_lines").select("id, amount, business_unit_id, period_id, chart_of_accounts!inner(account_name, account_type)").eq("budget_id", budgetId);
           return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
         })
-      : [],
-  ]);
+      : Promise.resolve([] as any[]);
+  const [ledger, plan, priorLedger, nextPlan] = await Promise.all([posted(year.map((p) => p.id)), planned(budgetOf(fy)), posted(priorYear.map((p) => p.id)), planned(around ? budgetOf(nextFy) : undefined)]);
+  return { fy, year, endedIds, current, ledger, plan, priorYear, priorLedger, nextYear, nextPlan };
+}
+
+export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit?: string): Promise<Year> {
+  const { fy, year, endedIds, current, ledger, plan } = await loadLines(supabase, orgId, onlyUnit);
+  const at = new Map(year.map((p, i) => [p.id, i]));
 
   const none = () => year.map(() => 0);
   const units = new Map<string | null, UnitYear>(), costs = new Map<string, CostYear>();

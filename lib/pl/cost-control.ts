@@ -50,8 +50,6 @@ export const COST_CATS: { key: CostCat; label: string; icon: string; note: strin
   { key: "admin", label: "Administrative Cost", icon: "🏢", note: "Non-payroll, non-travel overheads (rent, tech, services)." },
 ];
 
-const ALL = Array.from({ length: 12 }, (_, i) => i);
-
 function bucketsFor(v: Vals, cat: CostCat): { direct: number; mid: number; support: number } {
   if (cat === "payroll") return { direct: v.FO_PAY || 0, mid: v.MO_PAY || 0, support: (v.CC_MGMT || 0) + (v.CC_SUP || 0) };
   if (cat === "travel") return { direct: v.FO_NP_TRAVEL || 0, mid: v.MO_NP_TRAVEL || 0, support: v.CC_NP_TRAVEL || 0 };
@@ -62,11 +60,12 @@ function bucketsFor(v: Vals, cat: CostCat): { direct: number; mid: number; suppo
 export function costControlMatrix(
   dataset: Dataset,
   cat: CostCat,
-  scopes: { name: string; share: number; isTotal?: boolean; id?: string }[],
+  scopes: { name: string; isTotal?: boolean; id?: string }[],
+  months: number[],
   cost?: CostOverride
 ): CostRow[] {
   return scopes.map((s) => {
-    const v = computeHead(scopedValues(dataset, ALL, cost, s.share, s.id ? [s.id] : undefined));
+    const v = computeHead(scopedValues(dataset, months, cost, s.id ? [s.id] : undefined));
     const b = bucketsFor(v, cat);
     return { name: s.name, isTotal: s.isTotal, direct: b.direct, mid: b.mid, support: b.support, total: b.direct + b.mid + b.support };
   });

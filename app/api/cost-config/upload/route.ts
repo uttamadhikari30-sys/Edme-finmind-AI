@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import ExcelJS from "exceljs";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
-import { rupeesToPct } from "@/lib/pl/cost-config";
+import { headAmounts, loadCostConfig, rupeesToPct, type CostProfile } from "@/lib/pl/cost-config";
+import { COST_HEADS } from "@/lib/pl/cost-control";
 import { COST_LEAVES } from "@/lib/pl/head-structure";
 
 export const runtime = "nodejs";
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Template header not found (need CODE, MIS ACTUAL, AOP PLAN columns)." }, { status: 400 });
   }
 
-  const rows: any[] = [];
+  const read: Record<CostProfile, Record<string, number>> = { actual: {}, plan: {} };
   let skipped = 0;
   ws.eachRow((row, rn) => {
     if (rn <= headerRow) return;
@@ -92,9 +93,15 @@ export async function POST(req: NextRequest) {
     }
     const mis = num(cell(cMis));
     const aop = num(cell(cAop));
-    const stamp = new Date().toISOString();
-    if (mis != null) rows.push({ org_id: orgId, profile: "actual", leaf_code: code, pct_of_rev: Math.max(0, rupeesToPct("actual", mis * CR)), updated_by: user.id, updated_at: stamp });
-    if (aop != null) rows.push({ org_id: orgId, profile: "plan", leaf_code: code, pct_of_rev: Math.max(0, rupeesToPct("plan", aop * CR)), updated_by: user.id, updated_at: stamp });
+    if (mis != null) read.actual[code] = Math.max(0, mis * CR);
+    if (aop != null) read.plan[code] = Math.max(0, aop * CR);
+  });
+
+  // Heads of a category are stored together, as they share one total: a head left blank keeps its amount.
+  const cost = await loadCostConfig(supabase, orgId), stamp = new Date().toISOString();
+  const rows = (["actual", "plan"] as const).flatMap((profile) => {
+    const now = headAmounts(profile, cost), cats = new Set(COST_HEADS.filter((h) => read[profile][h.code] != null).map((h) => h.cat));
+    return COST_HEADS.filter((h) => cats.has(h.cat)).map((h) => ({ org_id: orgId, profile, leaf_code: h.code, pct_of_rev: rupeesToPct(profile, read[profile][h.code] ?? now[h.code], cost), updated_by: user.id, updated_at: stamp }));
   });
 
   if (!rows.length) return NextResponse.json({ error: "No valid rows found in the template." }, { status: 400 });
@@ -102,7 +109,7 @@ export async function POST(req: NextRequest) {
   const { error } = await supabase.from("cost_config").upsert(rows, { onConflict: "org_id,profile,leaf_code" });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const heads = new Set(rows.map((r) => r.leaf_code));
+  const heads = new Set([...Object.keys(read.actual), ...Object.keys(read.plan)]);
   await logAudit(supabase, {
     orgId,
     user,

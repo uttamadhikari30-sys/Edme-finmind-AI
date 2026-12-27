@@ -7,11 +7,9 @@ import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/compa
 import PLHeadStatement from "@/components/pl/pl-head-statement";
 import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead } from "@/lib/pl/head-structure";
-import { scopedValues, fyMonthIndex, type Dataset, type CostOverride } from "@/lib/pl/head-data";
+import { scopedValues, ALL_MONTHS, closedMonths, latestMonth, monthsLabel, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import type { HeadCol } from "@/lib/pl/head-render";
-import { istDate } from "@/lib/dept-costs/timeline";
 
-type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 type Scope = "ftm" | "ytd" | "fy";
 
@@ -20,31 +18,21 @@ type Scope = "ftm" | "ytd" | "fy";
  * Premium & yield, New / Renewal / Consultancy / Business Sourced revenue,
  * Front- & Mid-office direct cost (payroll + non-payroll), CM1 / CM2, allocated
  * Common Cost, Normalised & Revised EBITDA — Actual vs AOP with variance.
- * A vertical can be selected to see its slice (share of the company figures).
+ * The figures are those of the ledger and the AOP; a vertical shows what was booked to it.
  */
 export default function PLStatementClient({
-  periods,
   bus,
   companies = [],
-  buShares = {},
   lockedBuId = null,
   cost,
 }: {
-  periods: Period[];
-  accounts?: unknown;
   bus: BU[];
   companies?: FilterCompany[];
-  actualByAccount?: unknown;
-  budgetByAccount?: unknown;
-  canSeeHead?: boolean;
-  buShares?: Record<string, number>;
   lockedBuId?: string | null;
   cost?: CostOverride;
 }) {
   const currency = useCurrency();
-  const today = istDate();
-  const currentPeriod = periods.find((p) => p.start_date <= today && p.end_date >= today);
-  const ytdPeriods = periods.filter((p) => p.end_date <= today);
+  const ftm = latestMonth(cost), ytd = closedMonths(cost), fy = cost?.books?.fy ?? "";
 
   const [scope, setScope] = useState<Scope>("ftm");
   const [vertical, setVertical] = useState<string>(lockedBuId ?? "");
@@ -52,49 +40,30 @@ export default function PLStatementClient({
   const tableRef = useRef<HTMLDivElement>(null);
 
   const effectiveVertical = lockedBuId ?? vertical;
-  const share = effectiveVertical ? buShares[effectiveVertical] ?? 0 : 1;
   const verticalName = effectiveVertical ? bus.find((b) => b.id === effectiveVertical)?.name ?? "" : "";
 
-  const allMonths = useMemo(() => Array.from({ length: 12 }, (_, i) => i), []);
-  const headMonthIdxs = useMemo(() => {
-    const cur = fyMonthIndex(new Date());
-    if (scope === "ftm") return [cur];
-    if (scope === "ytd") return cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];
-    return allMonths;
-  }, [scope, allMonths]);
-
-  const scaled = (ds: Dataset, idxs: number[]) => computeHead(scopedValues(ds, idxs, cost, share, effectiveVertical ? [effectiveVertical] : undefined));
-
-  const columns = useMemo<HeadCol[]>(() => {
-    const headActual = scaled("mis_actual", headMonthIdxs);
-    const headAop = scaled("mis_aop", headMonthIdxs);
-    const headPY = scaled("mis_py", headMonthIdxs);
-    const headLE = scaled("mis_le", allMonths); // LE is always the full-year estimate
-    const headAopFY = scaled("mis_aop", allMonths); // full-year AOP for LE vs AOP
-    return [
-      { type: "value", key: "actual", label: "Actual", vals: headActual },
-      { type: "value", key: "aop", label: "AOP", vals: headAop },
-      { type: "varAmt", key: "var", label: "Var ₹", a: headActual, b: headAop },
-      { type: "varPct", key: "varpct", label: "Var %", a: headActual, b: headAop },
-      { type: "value", key: "py", label: "Prior Year", vals: headPY },
-      { type: "varPct", key: "yoy", label: "YoY %", a: headActual, b: headPY },
-      { type: "value", key: "le", label: "Latest Estimate (FY)", vals: headLE },
-      { type: "varPct", key: "leaop", label: "Estimate vs AOP %", a: headLE, b: headAopFY },
+  const { columns, main, aop } = useMemo(() => {
+    const of = (ds: Dataset, idx: number[]) => computeHead(scopedValues(ds, idx, cost, effectiveVertical ? [effectiveVertical] : undefined));
+    const idx = scope === "ftm" ? ftm : scope === "ytd" ? ytd : ALL_MONTHS;
+    const aop = of("mis_aop", idx), py = of("mis_py", idx), le = of("mis_le", ALL_MONTHS), aopFY = of("mis_aop", ALL_MONTHS);
+    // A part-year actual is never set against a full year: the full year compares the Latest Estimate.
+    const main = scope === "fy" ? le : of("mis_actual", idx);
+    const compare: HeadCol[] = [
+      { type: "value", key: "aop", label: "AOP", vals: aop },
+      { type: "varAmt", key: "var", label: "Var ₹", a: main, b: aop },
+      { type: "varPct", key: "varpct", label: "Var %", a: main, b: aop },
+      { type: "value", key: "py", label: "Prior Year", vals: py },
+      { type: "varPct", key: "yoy", label: "YoY %", a: main, b: py },
     ];
+    const columns: HeadCol[] = scope === "fy"
+      ? [{ type: "value", key: "actual", label: `Actual ${monthsLabel(cost, ytd)}`, vals: of("mis_actual", ytd) }, { type: "value", key: "le", label: "Latest Estimate", vals: le }, ...compare]
+      : [{ type: "value", key: "actual", label: "Actual", vals: main }, ...compare, { type: "value", key: "le", label: "Latest Estimate (FY)", vals: le }, { type: "varPct", key: "leaop", label: "Estimate vs AOP %", a: le, b: aopFY }];
+    return { columns, main, aop };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headMonthIdxs, allMonths, share]);
+  }, [scope, effectiveVertical, cost]);
 
-  const headActual = columns[0].type === "value" ? columns[0].vals : {};
-  const headAop = columns[1].type === "value" ? columns[1].vals : {};
-
-  const scopeLabel =
-    scope === "ftm"
-      ? `${currentPeriod?.period_label ?? "—"} · For the Month (FTM)`
-      : scope === "ytd"
-      ? `YTD · ${ytdPeriods[0]?.period_label} → ${ytdPeriods.at(-1)?.period_label}`
-      : `Full Year · ${periods[0]?.period_label} → ${periods.at(-1)?.period_label}`;
-
-  const aboveAOP = headActual.REV_TOTAL >= headAop.REV_TOTAL;
+  const scopeLabel = scope === "ftm" ? `${monthsLabel(cost, ftm)} · For the Month (FTM)` : scope === "ytd" ? `YTD · ${monthsLabel(cost, ytd)}` : `Full Year · ${fy}`;
+  const aboveAOP = main.REV_TOTAL >= aop.REV_TOTAL;
 
   return (
     <div className="space-y-4">
@@ -103,23 +72,9 @@ export default function PLStatementClient({
         <div className="flex gap-2">
           {(
             [
-              { id: "ftm", label: "FTM", sub: currentPeriod?.period_label ?? "—" },
-              {
-                id: "ytd",
-                label: "YTD",
-                sub: `${ytdPeriods[0]?.period_label.split(" ")[0] ?? "Apr"}–${
-                  ytdPeriods.at(-1)?.period_label.split(" ")[0] ?? "Nov"
-                } ${ytdPeriods.at(-1)?.period_label.split(" ")[1] ?? ""}`,
-              },
-              {
-                id: "fy",
-                label: "Full Year",
-                sub: `FY ${periods[0]?.period_label.split(" ")[1]?.slice(2) ?? ""}-${(
-                  parseInt(periods.at(-1)?.period_label.split(" ")[1] ?? "27") % 100
-                )
-                  .toString()
-                  .padStart(2, "0")}`,
-              },
+              { id: "ftm", label: "FTM", sub: monthsLabel(cost, ftm) },
+              { id: "ytd", label: "YTD", sub: monthsLabel(cost, ytd) },
+              { id: "fy", label: "Full Year", sub: fy },
             ] as { id: Scope; label: string; sub: string }[]
           ).map((s) => (
             <button
@@ -165,8 +120,7 @@ export default function PLStatementClient({
           <div className="flex-1" />
           <span className={`pill ${aboveAOP ? "pill-green" : "pill-red"}`}>{aboveAOP ? "✓ Above AOP" : "Below AOP"}</span>
           <span className="text-[11px] text-ink-subtle">
-            {verticalName ? `${verticalName} · ` : "Company · "}
-            {currentPeriod?.period_label ?? ""}
+            {verticalName || "Company"}
           </span>
         </CardBody>
       </Card>
@@ -181,9 +135,9 @@ export default function PLStatementClient({
       </div>
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        Numbers are in {currency.code}. The P&amp;L follows Edme&apos;s contribution-margin structure: Premium &amp;
-        yield, New / Renewal / Consultancy revenue, Front- &amp; Mid-office direct cost split into payroll and non-payroll,
-        CM1 / CM2, allocated Common Cost and Normalised &amp; Revised EBITDA.
+        Numbers are in {currency.code}. Revenue, cost and AOP are from the ledger and the approved AOP, the same as the
+        dashboard. New and Renewal follow the policy register; payroll, travel and other cost are split between the heads
+        by the percentages in Cost Control. A dash means nothing is recorded.
         {!lockedBuId && " Select a vertical to view its P&L."}
       </div>
     </div>

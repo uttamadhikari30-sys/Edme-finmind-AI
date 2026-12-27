@@ -2,7 +2,6 @@ import { ASSISTANT } from "@/lib/ui/assistant";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
-import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import CostControlClient from "@/components/cost/cost-control-client";
 import { loadCostConfig } from "@/lib/pl/cost-config";
@@ -32,25 +31,6 @@ export default async function CostControlPage() {
     .eq("org_id", orgId)
     .order("code");
 
-  const lines = await fetchAll((from, to) =>
-    supabase
-      .from("journal_entry_lines")
-      .select(`id, business_unit_id, debit_amount, credit_amount, chart_of_accounts!inner(account_type), journal_entries!inner(status, org_id)`)
-      .eq("journal_entries.status", "posted")
-      .eq("journal_entries.org_id", orgId)
-      .order("id", { ascending: true })
-      .range(from, to)
-  );
-  const revByBu: Record<string, number> = {};
-  let totalRev = 0;
-  (lines ?? []).forEach((r: any) => {
-    if (r.chart_of_accounts.account_type !== "revenue") return;
-    const net = Number(r.credit_amount) - Number(r.debit_amount);
-    totalRev += net;
-    if (r.business_unit_id) revByBu[r.business_unit_id] = (revByBu[r.business_unit_id] ?? 0) + net;
-  });
-  const buShares: Record<string, number> = {};
-  if (totalRev > 0) for (const [bu, v] of Object.entries(revByBu)) buShares[bu] = v / totalRev;
 
   const cost = await loadCostConfig(supabase, orgId);
   const canEdit = ["owner", "finance"].includes((member.role || "").toLowerCase());
@@ -59,9 +39,9 @@ export default async function CostControlPage() {
     <>
       <PageHeader
         title="Cost Control"
-        subtitle={`The master cost sheet. A change to any expense head updates MIS, AOP, month-on-month and ${ASSISTANT}. Payroll, travel and administrative cost by Direct, Mid Office and Support.`}
+        subtitle={`Payroll, travel and administrative cost by Direct, Mid Office and Support. Totals come from the ledger; a change to the split updates MIS, AOP, month-on-month and ${ASSISTANT}.`}
       />
-      <CostControlClient bus={bus ?? []} buShares={buShares} cost={cost} canEdit={canEdit} />
+      <CostControlClient bus={bus ?? []} cost={cost} canEdit={canEdit} />
     </>
   );
 }

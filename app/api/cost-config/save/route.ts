@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
-import { rupeesToPct, type CostProfile } from "@/lib/pl/cost-config";
+import { loadCostConfig, rupeesToPct, type CostProfile } from "@/lib/pl/cost-config";
 import { COST_LEAVES } from "@/lib/pl/head-structure";
 
 export const runtime = "nodejs";
@@ -14,9 +14,9 @@ const VALID = new Set<string>(COST_LEAVES);
 /**
  * POST /api/cost-config/save
  * Body: { profile: 'actual'|'plan', heads: [{ code, amount }] }  (amount in ₹)
- * Upserts the editable cost heads. Converts each company ₹ amount to a % of the
- * profile's annual revenue (the stored basis), so monthly phasing & vertical
- * allocation keep working. A single save flows to MIS, AOP, MoM & the assistant.
+ * Upserts the editable cost heads as a % of the profile's revenue. For this year they
+ * split the cost booked in the ledger; for next year they set it. A single save flows
+ * to MIS, AOP, MoM & the assistant.
  */
 export async function POST(req: NextRequest) {
   const supabase = createClient();
@@ -42,13 +42,14 @@ export async function POST(req: NextRequest) {
   const profile = body.profile === "plan" ? "plan" : body.profile === "actual" ? "actual" : null;
   if (!profile) return NextResponse.json({ error: "Select Actual or AOP." }, { status: 400 });
 
+  const cost = await loadCostConfig(supabase, orgId);
   const rows = (body.heads ?? [])
     .filter((h) => h && typeof h.code === "string" && VALID.has(h.code) && Number.isFinite(Number(h.amount)))
     .map((h) => ({
       org_id: orgId,
       profile,
       leaf_code: h.code as string,
-      pct_of_rev: Math.max(0, rupeesToPct(profile as CostProfile, Number(h.amount))),
+      pct_of_rev: Math.max(0, rupeesToPct(profile as CostProfile, Number(h.amount), cost)),
       updated_by: user.id,
       updated_at: new Date().toISOString(),
     }));

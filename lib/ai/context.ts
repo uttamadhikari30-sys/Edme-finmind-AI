@@ -7,8 +7,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { computeHead, type Vals } from "@/lib/pl/head-structure";
-import { scopedValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
-import { loadVerticalShares } from "@/lib/pl/shares";
+import { scopedValues, ALL_MONTHS, closedMonths, monthsLabel, planIsEstimate, PLAN_GROWTH, type Dataset } from "@/lib/pl/head-data";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { DATA_CUT_VIEWERS } from "@/lib/sales/data-cuts-access";
 import { loadDataCuts } from "@/lib/sales/data-cuts-loader";
@@ -86,20 +85,17 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
       /* ignore ledger errors */
     }
 
-    // A Business Head can only read their own ledger lines, so the share is asked for.
-    const share = isBH ? (buId ? (await loadVerticalShares(supabase))[buId] ?? 0 : 0) : 1;
-
-    // Management P&L head summaries (deterministic layer, scaled to scope).
-    const all = Array.from({ length: 12 }, (_, i) => i);
-    const cur = fyMonthIndex(new Date());
-    const ytdIdx = cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];
-    const cost = await loadCostConfig(supabase, orgId);
+    // Contribution-margin P&L from the ledger and the AOP; a Business Head's own vertical only.
+    const cost = await loadCostConfig(supabase, orgId, isBH && buId ? buId : undefined);
+    const all = ALL_MONTHS, ytdIdx = closedMonths(cost), ytd = monthsLabel(cost, ytdIdx);
+    const share = isBH ? cost.books?.units.find((u) => u.id === buId)?.share ?? 0 : 1;
     const scaled = (ds: Dataset, idx: number[]): Vals => {
-      return computeHead(scopedValues(ds, idx, cost, share, isBH && buId ? [buId] : undefined));
+      return computeHead(scopedValues(ds, idx, cost, isBH && buId ? [buId] : undefined));
     };
-    const actFY = scaled("mis_actual", all);
+    const leFY = scaled("mis_le", all);
     const aopFY = scaled("mis_aop", all);
-    const pyFY = scaled("mis_py", all);
+    const pyYTD = scaled("mis_py", ytdIdx);
+    const aopYTD = scaled("mis_aop", ytdIdx);
     const planFY = scaled("aop_plan", all);
     const actYTD = scaled("mis_actual", ytdIdx);
 
@@ -117,18 +113,21 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
       if (count) lines.push("CAUTION: the ledger still holds SAMPLE entries set up for demonstration, so the ledger figures below are not, or not fully, the company's real books. Say so whenever you quote an actual figure. Finance loads real revenue under Ledger Upload.");
       lines.push(`LEDGER ACTUALS, posted, ${perf.label} (₹Cr): Revenue ${cr1(v.revenue)} vs AOP ${cr1(v.revAOP)} for the same months; cost ${cr1(v.expense)} vs AOP ${cr1(v.expAOP)}; EBITDA ${cr1(v.revenue - v.expense)}. Full-year AOP revenue ${cr1(v.fyRevAOP)}. Use these for any question about what has actually happened.`);
     }
-    lines.push(`The management P&L, prior year and next-year plan lines below are the MODELLED management view, not postings. Say "management estimate" when you quote them.`);
-    lines.push(headSummary("MIS P&L — FY2026-27 full year", actFY));
-    lines.push(headSummary("MIS P&L — YTD (Apr→current)", actYTD));
+    lines.push(`The P&L lines below use the same ledger and AOP totals. New and Renewal follow the policy register, and payroll, travel and other cost are split between Front Office, Mid Office and Common by the percentages in Cost Control; say so if you quote those splits.`);
+    lines.push(headSummary(`MIS P&L ACTUAL, ${ytd}`, actYTD));
+    lines.push(headSummary(`MIS P&L AOP for the same months, ${ytd}`, aopYTD));
+    lines.push(headSummary("LATEST ESTIMATE, full year (closed months as posted, the rest at the AOP times the achievement so far)", leFY));
     lines.push(
-      `Variance vs AOP (FY, ₹Cr): Revenue ${cr(actFY.REV_TOTAL)} vs AOP ${cr(aopFY.REV_TOTAL)} (${pctv(actFY.REV_TOTAL, aopFY.REV_TOTAL)}); ` +
-        `Normalised EBITDA ${cr(actFY.EBITDA)} vs AOP ${cr(aopFY.EBITDA)} (${pctv(actFY.EBITDA, aopFY.EBITDA)}).`
+      `Full year (₹Cr): Latest Estimate revenue ${cr(leFY.REV_TOTAL)} vs AOP ${cr(aopFY.REV_TOTAL)} (${pctv(leFY.REV_TOTAL, aopFY.REV_TOTAL)}); ` +
+        `Normalised EBITDA ${cr(leFY.EBITDA)} vs AOP ${cr(aopFY.EBITDA)} (${pctv(leFY.EBITDA, aopFY.EBITDA)}).`
     );
     lines.push(
-      `Prior year FY2025-26 (₹Cr): Revenue ${cr(pyFY.REV_TOTAL)} (YoY ${pctv(actFY.REV_TOTAL, pyFY.REV_TOTAL)}), EBITDA ${cr(pyFY.EBITDA)} (${pyFY.EBITDA_PCT.toFixed(1)}%).`
+      pyYTD.REV_TOTAL
+        ? `Prior year, same months (₹Cr): Revenue ${cr(pyYTD.REV_TOTAL)} (YoY ${pctv(actYTD.REV_TOTAL, pyYTD.REV_TOTAL)}), EBITDA ${cr(pyYTD.EBITDA)} (${pyYTD.EBITDA_PCT.toFixed(1)}%).`
+        : `Prior year: last year's ledger has not been loaded, so there is no year-on-year figure. Say so if asked.`
     );
     lines.push(
-      `AOP plan FY2027-28 (₹Cr): Plan Revenue ${cr(planFY.REV_TOTAL)} (${pctv(planFY.REV_TOTAL, actFY.REV_TOTAL)} vs this year), Normalised EBITDA ${cr(planFY.EBITDA)} (${planFY.EBITDA_PCT.toFixed(1)}%).`
+      `NEXT YEAR ${planIsEstimate(cost) ? `management estimate (Latest Estimate plus ${Math.round((PLAN_GROWTH - 1) * 100)}%, not an approved AOP)` : "approved AOP"} (₹Cr): Revenue ${cr(planFY.REV_TOTAL)} (${pctv(planFY.REV_TOTAL, leFY.REV_TOTAL)} vs this year's estimate), Normalised EBITDA ${cr(planFY.EBITDA)} (${planFY.EBITDA_PCT.toFixed(1)}%).`
     );
 
     // Vertical league table (company view only).

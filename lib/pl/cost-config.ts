@@ -1,56 +1,48 @@
 /**
- * Cost Config — the editable, DB-backed "single source of truth" for every
- * cost head, expressed as a % of total revenue, per profile (actual / plan).
+ * What every contribution-margin P&L is worked out from, loaded in one place: the ledger
+ * and the AOP by month and vertical, the percentages Finance keeps in Cost Control,
+ * approved department costs and the cost drivers. Every P&L screen, its Excel file and
+ * the assistant read this, so a change in any of them shows everywhere.
  *
- * It overrides the hardcoded cost side of head-data's PCT map. Because every
- * P&L / cost view computes through getHeadValues(dataset, months, cost), a
- * single edit here flows to the MIS P&L, AOP management P&L, MoM, Cost Control,
- * the Excel exports and the assistant — edit once, changes everywhere.
- *
- * Revenue & memo leaves (New / Renewal / Consultancy / Premium / GST) are never
- * part of this config, so the calibrated revenue / PBT demo is preserved until
- * a cost is deliberately changed.
+ * The percentages split a booked total between the P&L heads. They do not change the
+ * total, except for next year, which has no ledger.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { COST_LEAVES } from "./head-structure";
-import { defaultCostPct, datasetForProfile, annualRevenue, type CostProfile, type CostOverride, type DeptCost, type DeptCosts } from "./head-data";
+import { defaultCostPct, getHeadValues, profileBasis, profileRevenue, type CostProfile, type CostOverride, type DeptCost, type DeptCosts } from "./head-data";
+import { loadBooks, type Books } from "./books";
 import { fyFor, parseSheet } from "@/lib/dept-costs/model";
 import { splitsFrom, type ShareRow, type Splits } from "@/lib/allocation/model";
 
 export type { CostProfile, CostOverride } from "./head-data";
 export { COST_LEAVES } from "./head-structure";
 
-/** A complete config: both profiles, every cost leaf → % of revenue. */
-export type CostConfig = { actual: Record<string, number>; plan: Record<string, number>; dept?: DeptCosts; splits?: Splits };
+/** actual: every cost head as a % of revenue. plan: only the heads set for next year. */
+export type CostConfig = { actual: Record<string, number>; plan: Record<string, number>; dept?: DeptCosts; splits?: Splits; books?: Books };
 
-/** The calibrated baseline (used as the fallback for any missing head). */
 export function defaultCostConfig(): CostConfig {
-  const base = defaultCostPct();
-  return { actual: { ...base }, plan: { ...base } };
+  return { actual: defaultCostPct(), plan: {} };
 }
 
-/**
- * Load the org's Cost Config from the DB, falling back to the calibrated
- * default for any head not yet stored. Always returns a complete config.
- */
-export async function loadCostConfig(supabase: SupabaseClient, orgId: string): Promise<CostConfig> {
-  const cfg = defaultCostConfig();
-  try {
-    const { data } = await supabase
-      .from("cost_config")
-      .select("profile, leaf_code, pct_of_rev")
-      .eq("org_id", orgId);
-    for (const row of (data ?? []) as { profile: CostProfile; leaf_code: string; pct_of_rev: number }[]) {
-      if ((row.profile === "actual" || row.profile === "plan") && cfg[row.profile][row.leaf_code] != null) {
-        cfg[row.profile][row.leaf_code] = Number(row.pct_of_rev) || 0;
-      }
-    }
-  } catch {
-    /* table missing or unreadable → calibrated default */
+/** Pass `onlyUnit` for a Business Head: only their own vertical is loaded. */
+export async function loadCostConfig(supabase: SupabaseClient, orgId: string, onlyUnit?: string): Promise<CostConfig> {
+  const cfg = defaultCostConfig(), base = defaultCostPct();
+  const [saved, dept, shares, books] = await Promise.all([
+    supabase.from("cost_config").select("profile, leaf_code, pct_of_rev").eq("org_id", orgId),
+    loadDeptCost(supabase, orgId),
+    supabase.rpc("fn_allocation_shares"),
+    loadBooks(supabase, orgId, onlyUnit),
+  ]);
+  for (const row of (saved.data ?? []) as { profile: CostProfile; leaf_code: string; pct_of_rev: number }[]) {
+    const v = Number(row.pct_of_rev) || 0;
+    if (base[row.leaf_code] == null) continue;
+    if (row.profile === "actual") cfg.actual[row.leaf_code] = v;
+    // A default is not a decision: next year then follows this year's split.
+    else if (row.profile === "plan" && Math.abs(v - base[row.leaf_code]) > 1e-9) cfg.plan[row.leaf_code] = v;
   }
-  const [dept, shares] = await Promise.all([loadDeptCost(supabase, orgId), supabase.rpc("fn_allocation_shares")]);
   cfg.dept = dept;
+  cfg.books = books;
   if (!shares.error) cfg.splits = splitsFrom((shares.data ?? []) as ShareRow[]);
   return cfg;
 }
@@ -97,18 +89,14 @@ async function loadDeptCost(supabase: SupabaseClient, orgId: string): Promise<Co
   return { aop: sum(of(fyFor(0), 0), mis), next: sum(of(fyFor(1), 0), aop), ...(actual.some(Boolean) ? { actual } : {}) };
 }
 
-/** The config, as the CostOverride shape getHeadValues expects. */
-export function asOverride(cfg: CostConfig): CostOverride {
-  return cfg;
+/** Company amount of every cost head as the P&L shows it, in rupees. */
+export function headAmounts(profile: CostProfile, cost: CostOverride): Record<string, number> {
+  const { dataset, months } = profileBasis(profile, cost);
+  return getHeadValues(dataset, months, cost);
 }
 
-/** Company ₹ amount for a head = pct% of the profile's annual revenue. */
-export function headRupees(profile: CostProfile, pct: number): number {
-  return (annualRevenue(datasetForProfile(profile)) * pct) / 100;
-}
-
-/** Convert an edited company ₹ amount back to % of revenue for storage. */
-export function rupeesToPct(profile: CostProfile, rupees: number): number {
-  const base = annualRevenue(datasetForProfile(profile));
+/** An amount in rupees as a percentage of the profile's revenue, for storage. */
+export function rupeesToPct(profile: CostProfile, rupees: number, cost: CostOverride): number {
+  const base = profileRevenue(profile, cost);
   return base > 0 ? (rupees / base) * 100 : 0;
 }

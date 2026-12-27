@@ -7,8 +7,6 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { annualRevenue, getHeadValues } from "@/lib/pl/head-data";
-import { computeHead } from "@/lib/pl/head-structure";
 
 export type PolicyRow = {
   premium: number;
@@ -53,12 +51,6 @@ export type Rollup = {
 };
 
 const DAY = 86400000;
-const ALL_MONTHS = Array.from({ length: 12 }, (_, i) => i);
-
-/** Prior-year revenue as a ratio of this year's, from the MIS P&L model. */
-export function priorYearRatio(): number {
-  return computeHead(getHeadValues("mis_py", ALL_MONTHS)).REV_TOTAL / annualRevenue("mis_actual");
-}
 
 /** Posted ledger revenue per business unit (₹). */
 export async function loadRevenueByBu(supabase: SupabaseClient, orgId: string): Promise<Record<string, number>> {
@@ -120,7 +112,8 @@ export async function loadSalesData(supabase: SupabaseClient, orgId: string): Pr
     branch_id: r.clients?.branch_id ?? null,
   }));
 
-  // Scale each head's book to its ledger revenue (prior window → prior-year P&L).
+  // Scale each head's book to its ledger revenue. Last year's policies take the same
+  // factor, so growth is the growth in the policy register.
   const book: Record<string, { current: number; prior: number }> = {};
   let bookCurrent = 0;
   for (const r of rows) {
@@ -128,13 +121,12 @@ export async function loadSalesData(supabase: SupabaseClient, orgId: string): Pr
     (book[r.business_unit_id] ??= { current: 0, prior: 0 })[r.window] += r.brokerage;
     if (r.window === "current") bookCurrent += r.brokerage;
   }
-  const py = priorYearRatio();
   for (const r of rows) {
     if (!r.window || !r.business_unit_id) continue;
     const control = ledgerByBu[r.business_unit_id];
-    const base = book[r.business_unit_id][r.window];
+    const base = book[r.business_unit_id].current;
     if (!control || control <= 0 || base <= 0) continue; // no ledger yet → leave the book as is
-    const f = (r.window === "current" ? control : control * py) / base;
+    const f = control / base;
     r.brokerage *= f;
     r.premium *= f;
   }

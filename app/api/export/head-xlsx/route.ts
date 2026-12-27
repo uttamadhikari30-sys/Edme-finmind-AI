@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
-import { loadVerticalShares } from "@/lib/pl/shares";
 import { computeHead, HEAD_ROWS, type Vals } from "@/lib/pl/head-structure";
-import { scopedValues, fyMonthIndex, type Dataset } from "@/lib/pl/head-data";
-import { headCell, type HeadCol } from "@/lib/pl/head-render";
+import { scopedValues, ALL_MONTHS, closedMonths, latestMonth, monthsLabel, type Dataset } from "@/lib/pl/head-data";
+import { fyFor } from "@/lib/dept-costs/model";
+import { headCell, monthColumns, type HeadCol } from "@/lib/pl/head-render";
 import { buildHeadWorkbook, type WbScope, type BlockKinds, type WbBlock } from "@/lib/pl/head-workbook";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { istDate } from "@/lib/dept-costs/timeline";
@@ -14,8 +14,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CR = 1e7;
-const ALL = Array.from({ length: 12 }, (_, i) => i);
-const MON = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 
 function misCols(m: Record<string, Vals>): HeadCol[] {
   return [
@@ -29,7 +27,7 @@ function misCols(m: Record<string, Vals>): HeadCol[] {
 function aopCols(m: Record<string, Vals>, planFy: string, basisFy: string): HeadCol[] {
   return [
     { type: "value", key: "plan", label: `${planFy} Plan`, vals: m.plan },
-    { type: "value", key: "pyact", label: `${basisFy} Actual`, vals: m.basis },
+    { type: "value", key: "pyact", label: `${basisFy} Latest Estimate`, vals: m.basis },
     { type: "value", key: "pyaop", label: `${basisFy} AOP`, vals: m.basisAop },
     { type: "varPct", key: "growth", label: "Growth %", a: m.plan, b: m.basis, neutral: true },
   ];
@@ -70,71 +68,58 @@ export async function GET(req: NextRequest) {
   const orgId = member.org_id;
   const role = (member.role || "").toLowerCase();
 
-  const [{ data: bus }, { data: comps }, shares] = await Promise.all([
+  const [{ data: bus }, { data: comps }] = await Promise.all([
     supabase.from("business_units").select("id, code, name, manager_user_id").eq("org_id", orgId).order("code"),
     supabase.from("companies").select("name, short_code, sort_order").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
-    loadVerticalShares(supabase),
   ]);
-  const shareOf = (id: string) => shares[id] ?? 0;
 
-  let scopeList: { name: string; share: number; id?: string }[] = [{ name: "Edme Platform", share: 1 }];
+  let scopeList: { name: string; id?: string }[] = [{ name: "Edme Platform" }];
   if (role === "bh") {
     const mine = (bus ?? []).find((b: any) => b.manager_user_id === user.id);
     if (!mine) return new NextResponse("No vertical is assigned to you yet.", { status: 403 });
-    scopeList = [{ name: (mine as any).name, share: shareOf((mine as any).id), id: (mine as any).id }];
+    scopeList = [{ name: (mine as any).name, id: (mine as any).id }];
   } else {
-    for (const b of bus ?? []) scopeList.push({ name: (b as any).name, share: shareOf((b as any).id), id: (b as any).id });
+    for (const b of bus ?? []) scopeList.push({ name: (b as any).name, id: (b as any).id });
   }
 
   const companyNames = ["Edme Platform", ...((comps ?? []).map((c: any) => c.name as string))];
   const companyName = (comps ?? []).find((c: any) => /insurance brokers/i.test(c.name))?.name ?? "Edme Insurance Brokers Limited";
 
-  const cost = await loadCostConfig(supabase, orgId);
-  const scaled = (ds: Dataset, idx: number[], s: { share: number; id?: string }): Vals => computeHead(scopedValues(ds, idx, cost, s.share, s.id ? [s.id] : undefined));
+  const cost = await loadCostConfig(supabase, orgId, role === "bh" ? scopeList[0].id : undefined);
+  const scaled = (ds: Dataset, idx: number[], s: { id?: string }): Vals => computeHead(scopedValues(ds, idx, cost, s.id ? [s.id] : undefined));
 
-  const cur = fyMonthIndex(new Date());
-  const ytdIdx = cur > 0 ? Array.from({ length: cur }, (_, i) => i) : [0];
+  const ftmIdx = latestMonth(cost), ytdIdx = closedMonths(cost), thisFy = fyFor(0), nextFy = fyFor(1);
 
   let blocks: WbBlock[];
   let kinds: BlockKinds = {};
   let scopes: WbScope[];
 
   if (kind === "aop") {
-    blocks = [{ key: "main", label: "FY 2027-28 Annual Operating Plan", columns: aopCols({} as any, "FY 2027-28", "FY 2026-27").map((c) => ({ key: c.key, label: c.label })) }];
+    blocks = [{ key: "main", label: `${nextFy} Annual Operating Plan`, columns: aopCols({} as any, nextFy, thisFy).map((c) => ({ key: c.key, label: c.label })) }];
     scopes = scopeList.map((s) => {
-      const cols = aopCols({ plan: scaled("aop_plan", ALL, s), basis: scaled("mis_actual", ALL, s), basisAop: scaled("mis_aop", ALL, s) }, "FY 2027-28", "FY 2026-27");
+      const cols = aopCols({ plan: scaled("aop_plan", ALL_MONTHS, s), basis: scaled("mis_le", ALL_MONTHS, s), basisAop: scaled("mis_aop", ALL_MONTHS, s) }, nextFy, thisFy);
       const { values, kinds: kk } = colValues(cols);
       kinds.main = kk;
       return { name: s.name, data: { main: values } };
     });
   } else if (kind === "mom") {
-    const now = new Date();
-    const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-    const yrOf = (idx: number) => (idx <= 8 ? fyStart : fyStart + 1);
-    const momMeta = [...ALL.map((m) => ({ key: `m${m}`, label: `${MON[m]} ${String(yrOf(m)).slice(2)}` })), { key: "fy", label: "FY Total" }];
-    blocks = [{ key: "mom", label: `FY ${fyStart}-${String(fyStart + 1).slice(2)} · Month-on-Month`, columns: momMeta }];
+    const momMeta = monthColumns(() => ({}), cost).map((c) => ({ key: c.key, label: c.label }));
+    blocks = [{ key: "mom", label: `${thisFy} · Month-on-Month`, columns: momMeta }];
     scopes = scopeList.map((s) => {
-      const cols = [
-        ...ALL.map((m) => ({ type: "value" as const, key: `m${m}`, label: MON[m], vals: scaled("mis_actual", [m], s) })),
-        { type: "value" as const, key: "fy", label: "FY Total", vals: scaled("mis_actual", ALL, s) },
-      ];
-      const { values, kinds: kk } = colValues(cols);
+      const { values, kinds: kk } = colValues(monthColumns((idx) => scaled("mis_actual", idx, s), cost));
       kinds.mom = kk;
       return { name: s.name, data: { mom: values } };
     });
   } else {
-    const now = new Date();
-    const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-    const yrOf = (idx: number) => (idx <= 8 ? fyStart : fyStart + 1); // Apr(0)…Dec(8)=fyStart; Jan–Mar=+1
-    const ftmLabel = `FTM — ${MON[cur]} ${yrOf(cur)}`;
-    const ytdLabel = cur > 0 ? `YTD — Apr ${fyStart}–${MON[cur - 1]} ${yrOf(cur - 1)}` : `YTD — Apr ${fyStart}`;
+    const ftmLabel = `FTM — ${monthsLabel(cost, ftmIdx)}`;
+    const ytdLabel = `YTD — ${monthsLabel(cost, ytdIdx)}`;
     const colMeta = misCols({} as any).map((c) => ({ key: c.key, label: c.label }));
     blocks = [
       { key: "ftm", label: ftmLabel, columns: colMeta },
       { key: "ytd", label: ytdLabel, columns: colMeta },
     ];
     scopes = scopeList.map((s) => {
-      const ftm = misCols({ actual: scaled("mis_actual", [cur], s), aop: scaled("mis_aop", [cur], s), py: scaled("mis_py", [cur], s) });
+      const ftm = misCols({ actual: scaled("mis_actual", ftmIdx, s), aop: scaled("mis_aop", ftmIdx, s), py: scaled("mis_py", ftmIdx, s) });
       const ytd = misCols({ actual: scaled("mis_actual", ytdIdx, s), aop: scaled("mis_aop", ytdIdx, s), py: scaled("mis_py", ytdIdx, s) });
       const fv = colValues(ftm);
       const yv = colValues(ytd);

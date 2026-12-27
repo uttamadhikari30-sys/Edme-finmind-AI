@@ -6,57 +6,53 @@ import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { KpiStrip, type Kpi } from "@/components/ui/kpi-card";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
 import { computeHead } from "@/lib/pl/head-structure";
-import { scopedValues, type Dataset, type CostOverride } from "@/lib/pl/head-data";
-import { teamShare, teamMembers, type TeamLite, type BuLite } from "@/lib/pl/teams";
+import { scopedValues, ALL_MONTHS, type Dataset, type CostOverride } from "@/lib/pl/head-data";
+import { teamMembers, type TeamLite, type BuLite } from "@/lib/pl/teams";
 import type { HeadCol } from "@/lib/pl/head-render";
 import { fyFor } from "@/lib/dept-costs/model";
 
-const ALL = Array.from({ length: 12 }, (_, i) => i);
 const PLAN_FY = fyFor(1);
 const BASIS_FY = fyFor(0);
 
 export default function SalesTeamAopClient({
   bus,
   teams,
-  buShares,
   cost,
 }: {
   bus: BuLite[];
   teams: TeamLite[];
-  buShares: Record<string, number>;
   cost?: CostOverride;
 }) {
   const currency = useCurrency();
   const C = (v: number) => formatCurrencyLakhs(v, currency);
   const [teamId, setTeamId] = useState<string>("");
 
-  const share = teamId ? teamShare(teamId, bus, buShares) : 1;
   const buIds = teamId ? teamMembers(teamId, bus).map((b) => b.id) : undefined;
-  const scaled = (ds: Dataset) => computeHead(scopedValues(ds, ALL, cost, share, buIds));
+  const scaled = (ds: Dataset) => computeHead(scopedValues(ds, ALL_MONTHS, cost, buIds));
 
   const { columns, plan, basis } = useMemo(() => {
     const plan = scaled("aop_plan");
-    const basis = scaled("mis_actual");
+    const basis = scaled("mis_le");
     const basisAop = scaled("mis_aop");
     const columns: HeadCol[] = [
       { type: "value", key: "plan", label: `${PLAN_FY} Plan`, vals: plan },
-      { type: "value", key: "pyact", label: `${BASIS_FY} Actual`, vals: basis },
+      { type: "value", key: "pyact", label: `${BASIS_FY} Latest Estimate`, vals: basis },
       { type: "value", key: "pyaop", label: `${BASIS_FY} AOP`, vals: basisAop },
       { type: "varPct", key: "growth", label: "Growth %", a: plan, b: basis, neutral: true },
     ];
     return { columns, plan, basis };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamId, share, cost]);
+  }, [teamId, bus, cost]);
 
   const selName = teamId ? teams.find((t) => t.id === teamId)?.name ?? "" : "All Teams · Edme Platform";
   const members = teamId ? teamMembers(teamId, bus) : bus;
 
   const kpis: Kpi[] = [
-    { label: `${PLAN_FY} Revenue (Plan)`, value: C(plan.REV_TOTAL), delta: basis.REV_TOTAL ? ((plan.REV_TOTAL - basis.REV_TOTAL) / basis.REV_TOTAL) * 100 : undefined, sub: "vs FY27 actual", tone: "green" },
+    { label: `${PLAN_FY} Revenue (Plan)`, value: C(plan.REV_TOTAL), delta: basis.REV_TOTAL ? ((plan.REV_TOTAL - basis.REV_TOTAL) / basis.REV_TOTAL) * 100 : undefined, sub: `vs ${BASIS_FY} estimate`, tone: "green" },
     { label: "Plan EBITDA", value: C(plan.EBITDA), tone: "navy" },
     { label: "Plan EBITDA margin", value: `${plan.EBITDA_PCT.toFixed(1)}%`, tone: "gold" },
     { label: "Plan CM1 %", value: `${plan.CM1_PCT.toFixed(1)}%`, tone: "navy" },
-    { label: "Growth over FY27", value: `${basis.REV_TOTAL ? (((plan.REV_TOTAL - basis.REV_TOTAL) / basis.REV_TOTAL) * 100).toFixed(1) : "0"}%`, tone: "green" },
+    { label: `Growth over ${BASIS_FY}`, value: `${basis.REV_TOTAL ? (((plan.REV_TOTAL - basis.REV_TOTAL) / basis.REV_TOTAL) * 100).toFixed(1) : "0"}%`, tone: "green" },
     { label: "Sales heads", value: String(members.length), tone: "navy" },
   ];
 
@@ -64,10 +60,9 @@ export default function SalesTeamAopClient({
     () =>
       teams
         .map((t) => {
-          const s = teamShare(t.id, bus, buShares);
           const ids = teamMembers(t.id, bus).map((b) => b.id);
-          const pl = computeHead(scopedValues("aop_plan", ALL, cost, s, ids));
-          const ac = computeHead(scopedValues("mis_actual", ALL, cost, s, ids));
+          const pl = computeHead(scopedValues("aop_plan", ALL_MONTHS, cost, ids));
+          const ac = computeHead(scopedValues("mis_le", ALL_MONTHS, cost, ids));
           return {
             id: t.id,
             name: t.name,
@@ -79,7 +74,7 @@ export default function SalesTeamAopClient({
           };
         })
         .sort((x, y) => y.plan - x.plan),
-    [teams, bus, buShares, cost]
+    [teams, bus, cost]
   );
 
   return (
@@ -105,7 +100,7 @@ export default function SalesTeamAopClient({
                     <th className="r">{PLAN_FY} PLAN</th>
                     <th className="r">PLAN EBITDA</th>
                     <th className="r">MARGIN %</th>
-                    <th className="r">GROWTH vs FY27</th>
+                    <th className="r">GROWTH vs {BASIS_FY}</th>
                   </tr>
                 </thead>
                 <tbody>

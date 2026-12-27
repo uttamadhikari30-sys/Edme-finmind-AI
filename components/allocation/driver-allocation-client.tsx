@@ -7,14 +7,13 @@ import { cn } from "@/lib/utils";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import type { CostConfig } from "@/lib/pl/cost-config";
 import { computeHead } from "@/lib/pl/head-structure";
-import { getHeadValues, scopedValues, type Dataset } from "@/lib/pl/head-data";
+import { ALL_MONTHS, closedMonths, getHeadValues, monthsLabel, scopedValues, type Dataset } from "@/lib/pl/head-data";
 import {
   CATEGORY_LABEL, CLAIM_BANDS, DEFAULT_BAND_WEIGHTS, DRIVERS, columnsFor, driverLabel, poolProblem, splitsFrom,
   type Basis, type Category, type Pool, type Purpose, type ShareRow, type StoredPool, type VolumeRow,
 } from "@/lib/allocation/model";
 
 type Unit = { id: string; code: string; name: string };
-const ALL = Array.from({ length: 12 }, (_, i) => i);
 const CATS: Category[] = ["mid", "support"];
 const GROUPS = ["Volume", "People", "Workplace", "Value", "Neutral"] as const;
 const field = "w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-2 text-[13px] text-ink focus:border-navy outline-none disabled:opacity-70";
@@ -38,18 +37,17 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
   const dataset: Dataset = purpose === "aop" ? "aop_plan" : "mis_actual";
   const C = (v: number) => formatCurrencyLakhs(v, currency);
 
-  const company = useMemo(() => computeHead(getHeadValues(dataset, ALL, cost)), [dataset, cost]);
+  const months = useMemo(() => (dataset === "aop_plan" ? ALL_MONTHS : closedMonths(cost)), [dataset, cost]);
+  const company = useMemo(() => computeHead(getHeadValues(dataset, months, cost)), [dataset, months, cost]);
   const mine = pools.filter((p) => p.purpose === purpose);
   const result = useMemo(() => {
-    const withDrivers = { ...cost, splits: splitsFrom(shares, false) }, byRevenue = { ...cost, splits: undefined };
-    const rev = new Map(shares.filter((s) => s.purpose === purpose).map((s) => [s.business_unit_id, s.revenue_share]));
+    const withDrivers = { ...cost, splits: splitsFrom(shares, false) }, asBooked = { ...cost, splits: undefined };
     return units.map((u) => {
-      const share = rev.get(u.id) ?? 0;
-      const a = computeHead(scopedValues(dataset, ALL, withDrivers, share, [u.id])), b = computeHead(scopedValues(dataset, ALL, byRevenue, share, [u.id]));
+      const a = computeHead(scopedValues(dataset, months, withDrivers, [u.id])), b = computeHead(scopedValues(dataset, months, asBooked, [u.id]));
       const now = a.MO_TOTAL + a.CC_TOTAL, was = b.MO_TOTAL + b.CC_TOTAL;
       return { ...u, mid: a.MO_TOTAL, support: a.CC_TOTAL, now, was, change: now - was };
     }).sort((x, y) => y.now - x.now);
-  }, [shares, units, cost, dataset, purpose]);
+  }, [shares, units, cost, dataset, months]);
   const sum = (k: "mid" | "support" | "now" | "was") => result.reduce((t, r) => t + r[k], 0);
 
   function choose(p: Purpose) {
@@ -72,21 +70,21 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
           <p className="text-[13px] text-ink-muted">Each rule book has its own pools and volumes.</p>
         </div>
         <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Type type="Direct" name="Front Office" amount={C(company.FO_TOTAL)} note="Booked to its own vertical, or estimated from revenue until it is" />
+          <Type type="Direct" name="Front Office" amount={C(company.FO_TOTAL)} note="Booked to its own vertical" />
           <Type type="Allocated" name="Mid Office" amount={C(company.MO_TOTAL)} note={inUse(mine, "mid")} />
           <Type type="Allocated" name="Support" amount={C(company.CC_TOTAL)} note={inUse(mine, "support")} />
         </div>
       </CardBody></Card>
 
       {CATS.map((c) => (
-        <PoolCard key={`${purpose}-${c}`} purpose={purpose} category={c} stored={mine.filter((p) => p.cost_category === c)} shares={shares} amount={c === "mid" ? company.MO_TOTAL : company.CC_TOTAL} fmt={C} canEdit={canEdit} onDirty={mark(c)} />
+        <PoolCard key={`${purpose}-${c}`} purpose={purpose} category={c} stored={mine.filter((p) => p.cost_category === c)} shares={shares} period={purpose === "aop" ? years.aop : monthsLabel(cost, months)} amount={c === "mid" ? company.MO_TOTAL : company.CC_TOTAL} fmt={C} canEdit={canEdit} onDirty={mark(c)} />
       ))}
       <Volumes key={`v-${purpose}`} purpose={purpose} fy={years[purpose]} pools={mine} units={units} volumes={volumes} canEdit={canEdit} onDirty={mark("volumes")} />
 
       <Card><CardBody className="p-0">
-        <Head title="Result by vertical" note={unsaved ? "Save your changes to update this table." : "Mid Office and Support cost allocated to each vertical, compared with allocation by revenue."} />
+        <Head title="Result by vertical" note={unsaved ? "Save your changes to update this table." : "Mid Office and Support cost allocated to each vertical, compared with the cost booked to it."} />
         <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 760 }}>
-          <thead><tr><th>Vertical</th><th className="r">Mid Office</th><th className="r">Support</th><th className="r">By drivers</th><th className="r">By revenue</th><th className="r">Difference</th></tr></thead>
+          <thead><tr><th>Vertical</th><th className="r">Mid Office</th><th className="r">Support</th><th className="r">By drivers</th><th className="r">As booked</th><th className="r">Difference</th></tr></thead>
           <tbody>
             {result.map((r) => (
               <tr key={r.id}>
@@ -105,11 +103,11 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
 
 function inUse(pools: StoredPool[], c: Category) {
   const p = pools.filter((x) => x.cost_category === c);
-  return p.length && p.every((x) => x.is_active) ? "Shared by cost drivers" : "Shared by revenue until the drivers are switched on";
+  return p.length && p.every((x) => x.is_active) ? "Shared by cost drivers" : "As booked to each vertical until the drivers are switched on";
 }
 
-function PoolCard({ purpose, category, stored, shares, amount, fmt, canEdit, onDirty }: {
-  purpose: Purpose; category: Category; stored: StoredPool[]; shares: ShareRow[]; amount: number; fmt: (v: number) => string; canEdit: boolean; onDirty: (d: boolean) => void;
+function PoolCard({ purpose, category, stored, shares, period, amount, fmt, canEdit, onDirty }: {
+  purpose: Purpose; category: Category; stored: StoredPool[]; shares: ShareRow[]; period: string; amount: number; fmt: (v: number) => string; canEdit: boolean; onDirty: (d: boolean) => void;
 }) {
   const active = stored.length > 0 && stored.every((p) => p.is_active);
   const [rows, setRows] = useState<Pool[]>(() => stored.map(bare));
@@ -126,16 +124,16 @@ function PoolCard({ purpose, category, stored, shares, amount, fmt, canEdit, onD
   const edit = (i: number, patch: Partial<Pool>) => { setRows((r) => r.map((p, n) => (n === i ? { ...p, ...patch } : p))); setDirty(true); clear(); };
 
   async function save(on: boolean) {
-    if (await post("/api/allocation", { action: "pools", purpose, category, active: on, pools: rows }, on === active ? "Saved." : on ? "Saved. The P&L now uses these drivers." : "Drivers deactivated. The P&L has reverted to revenue share.")) setDirty(false);
+    if (await post("/api/allocation", { action: "pools", purpose, category, active: on, pools: rows }, on === active ? "Saved." : on ? "Saved. The P&L now uses these drivers." : "Drivers deactivated. The P&L shows the cost as booked to each vertical.")) setDirty(false);
   }
 
   return (
     <Card><CardBody className="p-0">
-      <Head title={`${CATEGORY_LABEL[category]} cost pools`} note={`${fmt(amount)} for the year, split into pools and shared by driver.`}>
+      <Head title={`${CATEGORY_LABEL[category]} cost pools`} note={`${fmt(amount)} for ${period}, split into pools and shared by driver.`}>
         <span className={cn("pill", active ? "pill-green" : "pill-navy")}>{active ? "In use" : "Not in use"}</span>
         {canEdit && <>
           <Btn disabled={busy || !dirty || !!problem} main={dirty} onClick={() => save(active)}>{busy ? "Saving…" : "Save"}</Btn>
-          <Btn disabled={busy || !!problem} onClick={() => { if (confirm(active ? `Deactivate these drivers? ${CATEGORY_LABEL[category]} cost will revert to revenue share.` : `Apply these drivers to the ${purpose === "mis" ? "MIS" : "AOP"} P&L? Each vertical's ${CATEGORY_LABEL[category]} cost will change. The company total stays the same.`)) save(!active); }}>{active ? "Deactivate" : "Apply to P&L"}</Btn>
+          <Btn disabled={busy || !!problem} onClick={() => { if (confirm(active ? `Deactivate these drivers? ${CATEGORY_LABEL[category]} cost will show as booked to each vertical.` : `Apply these drivers to the ${purpose === "mis" ? "MIS" : "AOP"} P&L? Each vertical's ${CATEGORY_LABEL[category]} cost will change. The company total stays the same.`)) save(!active); }}>{active ? "Deactivate" : "Apply to P&L"}</Btn>
         </>}
       </Head>
       <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 980 }}>

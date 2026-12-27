@@ -7,14 +7,14 @@ import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/compa
 import PLHeadStatement from "@/components/pl/pl-head-statement";
 import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead } from "@/lib/pl/head-structure";
-import { scopedValues, type CostOverride } from "@/lib/pl/head-data";
+import { scopedValues, planIsEstimate, PLAN_GROWTH, ALL_MONTHS, type CostOverride } from "@/lib/pl/head-data";
 import type { HeadCol } from "@/lib/pl/head-render";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 
 /**
  * The AOP management ("created") P&L — FY2027-28 operating plan in Edme's
- * contribution-margin head structure, against prior-year actual & AOP. A
+ * contribution-margin head structure, against this year's Latest Estimate & AOP. A
  * platform (company) and a vertical can be selected to see that slice; the
  * export follows the selection.
  */
@@ -23,14 +23,12 @@ export default function AopHeadPLClient({
   basisFy,
   bus,
   companies = [],
-  buShares = {},
   cost,
 }: {
   planFy: string;
   basisFy: string;
   bus: BU[];
   companies?: FilterCompany[];
-  buShares?: Record<string, number>;
   cost?: CostOverride;
 }) {
   const currency = useCurrency();
@@ -38,27 +36,25 @@ export default function AopHeadPLClient({
   const [vertical, setVertical] = useState<string>("");
   const [company, setCompany] = useState<string>("");
 
-  const share = vertical ? buShares[vertical] ?? 0 : 1;
   const verticalName = vertical ? bus.find((b) => b.id === vertical)?.name ?? "" : "";
   const scopeLabel = verticalName || "Edme Platform";
 
-  const allMonths = useMemo(() => Array.from({ length: 12 }, (_, i) => i), []);
-  const scaled = (ds: "aop_plan" | "mis_actual" | "mis_aop") =>
-    computeHead(scopedValues(ds, allMonths, cost, share, vertical ? [vertical] : undefined));
+  const scaled = (ds: "aop_plan" | "mis_le" | "mis_aop") =>
+    computeHead(scopedValues(ds, ALL_MONTHS, cost, vertical ? [vertical] : undefined));
 
   const { plan, basis, basisAop, columns } = useMemo(() => {
     const plan = scaled("aop_plan");
-    const basis = scaled("mis_actual");
+    const basis = scaled("mis_le");
     const basisAop = scaled("mis_aop");
     const columns: HeadCol[] = [
       { type: "value", key: "plan", label: `${planFy} Plan`, vals: plan },
-      { type: "value", key: "pyact", label: `${basisFy} Actual`, vals: basis },
+      { type: "value", key: "pyact", label: `${basisFy} Latest Estimate`, vals: basis },
       { type: "value", key: "pyaop", label: `${basisFy} AOP`, vals: basisAop },
       { type: "varPct", key: "growth", label: "Growth %", a: plan, b: basis, neutral: true },
     ];
     return { plan, basis, basisAop, columns };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [share, vertical, planFy, basisFy, allMonths, cost]);
+  }, [vertical, planFy, basisFy, cost]);
 
   const kpis = [
     { label: "Plan Revenue", value: plan.REV_TOTAL, delta: growth(plan.REV_TOTAL, basis.REV_TOTAL) },
@@ -126,8 +122,9 @@ export default function AopHeadPLClient({
       </div>
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        Numbers are in {currency.code}. The AOP management P&amp;L phases the {planFy} plan into Edme&apos;s
-        contribution-margin structure, against {basisFy} actual and AOP. Select a vertical to view its AOP. The statutory{" "}
+        Numbers are in {currency.code}.{" "}
+        {planIsEstimate(cost) && `Until the ${planFy} AOP is approved, the plan is the ${basisFy} Latest Estimate plus ${Math.round((PLAN_GROWTH - 1) * 100)}%, with any cost heads set in Cost Control. `}
+        The Latest Estimate is actual to date, with the remaining months at the achievement so far. Select a vertical to view its AOP. The statutory{" "}
         <a href="/aop-pl" className="text-navy font-semibold hover:underline not-italic">AOP Financials</a>{" "}
         (Companies-Act P&amp;L, Balance Sheet &amp; Cash Flow) are generated separately and are unchanged.
       </div>

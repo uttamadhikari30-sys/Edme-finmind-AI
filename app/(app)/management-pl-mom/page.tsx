@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
-import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import MomHeadClient from "@/components/pl/mom-head-client";
 import { loadCostConfig } from "@/lib/pl/cost-config";
@@ -37,25 +36,6 @@ export default async function ManagementPLMomPage() {
       .order("sort_order"),
   ]);
 
-  const lines = await fetchAll((from, to) =>
-    supabase
-      .from("journal_entry_lines")
-      .select(`id, business_unit_id, debit_amount, credit_amount, chart_of_accounts!inner(account_type), journal_entries!inner(status, org_id)`)
-      .eq("journal_entries.status", "posted")
-      .eq("journal_entries.org_id", orgId)
-      .order("id", { ascending: true })
-      .range(from, to)
-  );
-  const revByBu: Record<string, number> = {};
-  let totalRev = 0;
-  (lines ?? []).forEach((r: any) => {
-    if (r.chart_of_accounts.account_type !== "revenue") return;
-    const net = Number(r.credit_amount) - Number(r.debit_amount);
-    totalRev += net;
-    if (r.business_unit_id) revByBu[r.business_unit_id] = (revByBu[r.business_unit_id] ?? 0) + net;
-  });
-  const buShares: Record<string, number> = {};
-  if (totalRev > 0) for (const [bu, v] of Object.entries(revByBu)) buShares[bu] = v / totalRev;
 
   const now = new Date();
   const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
@@ -67,7 +47,7 @@ export default async function ManagementPLMomPage() {
         title="Management P&L (Monthly)"
         subtitle={`${fyLabel} Actual by contribution-margin structure, April to March`}
       />
-      <MomHeadClient fyLabel={fyLabel} fyStart={fyStart} bus={bus ?? []} companies={(companiesList as any[]) ?? []} buShares={buShares} cost={cost} />
+      <MomHeadClient fyLabel={fyLabel} bus={bus ?? []} companies={(companiesList as any[]) ?? []} cost={cost} />
     </>
   );
 }

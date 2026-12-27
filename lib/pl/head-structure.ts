@@ -6,10 +6,8 @@
  * cost broken into payroll (Fixed / Variable / JB / LTIP / Car) and non-payroll,
  * CM1 / CM2, allocated Common Cost, and Normalised + Revised EBITDA.
  *
- * This is a reporting layer: the raw ledger is intentionally coarse, so the
- * figures here come from a calibrated management dataset (see head-data.ts),
- * not from re-tagging the general ledger (which would destabilise the
- * ledger-based MIS, dashboard, drill-through and controls).
+ * This is a reporting layer over the ledger and the AOP: head-data.ts takes their
+ * totals and splits them between these heads, so it always agrees with the dashboard.
  */
 
 export type HeadKind =
@@ -127,14 +125,6 @@ export function costBucket(code: string): "direct" | "mid" | "support" | null {
 }
 
 export type Vals = Record<string, number>;
-
-/** Scale every leaf value by a factor (e.g. a vertical's share of revenue). */
-export function scaleLeaves(v: Vals, factor: number): Vals {
-  if (factor === 1) return v;
-  const o: Vals = {};
-  for (const code of LEAF_CODES) o[code] = (v[code] || 0) * factor;
-  return o;
-}
 
 /** Roll leaf values up into every subtotal, margin and percentage. */
 export function computeHead(v: Vals): Vals {

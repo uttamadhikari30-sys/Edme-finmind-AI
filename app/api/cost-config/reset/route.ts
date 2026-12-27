@@ -55,7 +55,7 @@ export async function POST(_req: NextRequest) {
     role,
     action: "cost_config.reset",
     entity: "cost_config",
-    summary: "Reset all cost heads to the calibrated default",
+    summary: "Reset all cost heads to the default split",
     metadata: { heads: rows.length },
   });
 

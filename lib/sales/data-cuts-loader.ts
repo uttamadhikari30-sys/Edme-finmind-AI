@@ -1,13 +1,13 @@
 /** Server-side loader for the MIS / AOP data cuts. */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { annualRevenue } from "@/lib/pl/head-data";
+import { PLAN_GROWTH } from "@/lib/pl/head-data";
 import { loadSalesData } from "@/lib/sales/policy-rollups";
 import type { Basis, DataCuts, Fact, Head, HeadInput, Unit } from "@/lib/sales/data-cuts";
 import { fyFor } from "@/lib/dept-costs/model";
 
 export const PLAN_FY = fyFor(1);
-/** AOP control = ledger actual × the management AOP's growth, so cuts tie to the AOP P&L. */
-export const aopUplift = () => annualRevenue("aop_plan") / annualRevenue("mis_actual");
+/** AOP control = ledger actual × the growth the management P&L assumes for next year. */
+export const aopUplift = () => PLAN_GROWTH;
 const CONVERSION_THRESHOLD = 60; // same rule as lib/aop-details.ts
 
 export async function loadDataCuts(supabase: SupabaseClient, orgId: string): Promise<DataCuts> {

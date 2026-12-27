@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
-import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import SalesTeamAopClient from "@/components/sales/sales-team-aop-client";
 import { withUnassigned } from "@/lib/pl/teams";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { planIsEstimate } from "@/lib/pl/head-data";
+import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
 
@@ -29,31 +30,12 @@ export default async function SalesTeamAopPage() {
     supabase.from("business_units").select("id, name, team_id:reporting_unit_id").eq("org_id", orgId).order("code"),
     supabase.from("reporting_units").select("id, name, code").eq("org_id", orgId).order("sort_order"),
   ]);
-  const lines = await fetchAll((from, to) =>
-    supabase
-      .from("journal_entry_lines")
-      .select(`id, business_unit_id, debit_amount, credit_amount, chart_of_accounts!inner(account_type), journal_entries!inner(status, org_id)`)
-      .eq("journal_entries.status", "posted")
-      .eq("journal_entries.org_id", orgId)
-      .order("id", { ascending: true })
-      .range(from, to)
-  );
-  const revByBu: Record<string, number> = {};
-  let totalRev = 0;
-  (lines ?? []).forEach((r: any) => {
-    if (r.chart_of_accounts.account_type !== "revenue") return;
-    const net = Number(r.credit_amount) - Number(r.debit_amount);
-    totalRev += net;
-    if (r.business_unit_id) revByBu[r.business_unit_id] = (revByBu[r.business_unit_id] ?? 0) + net;
-  });
-  const buShares: Record<string, number> = {};
-  if (totalRev > 0) for (const [bu, v] of Object.entries(revByBu)) buShares[bu] = v / totalRev;
   const cost = await loadCostConfig(supabase, orgId);
 
   return (
     <>
-      <PageHeader title="Sales Team AOP" subtitle="FY 2027-28 AOP by sales team, compared with current-year actual and AOP" />
-      <SalesTeamAopClient {...withUnassigned((teams as any) ?? [], (bus as any) ?? [])} buShares={buShares} cost={cost} />
+      <PageHeader title="Sales Team AOP" subtitle={`${fyFor(1)} ${planIsEstimate(cost) ? "management estimate" : "approved AOP"} by sales team, compared with the ${fyFor(0)} Latest Estimate and AOP`} />
+      <SalesTeamAopClient {...withUnassigned((teams as any) ?? [], (bus as any) ?? [])} cost={cost} />
     </>
   );
 }

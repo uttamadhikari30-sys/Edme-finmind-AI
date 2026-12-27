@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
-import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import AopHeadPLClient from "@/components/pl/aop-head-pl-client";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { PLAN_GROWTH, planIsEstimate } from "@/lib/pl/head-data";
 import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
@@ -41,40 +41,17 @@ export default async function AopManagementPLPage() {
       .order("sort_order"),
   ]);
 
-  // Per-vertical share of company revenue (from the ledger) — lets a selected
-  // vertical show its slice of the plan, consistent with the MIS P&L.
-  const lines = await fetchAll((from, to) =>
-    supabase
-      .from("journal_entry_lines")
-      .select(`id, business_unit_id, debit_amount, credit_amount, chart_of_accounts!inner(account_type), journal_entries!inner(status, org_id)`)
-      .eq("journal_entries.status", "posted")
-      .eq("journal_entries.org_id", orgId)
-      .order("id", { ascending: true })
-      .range(from, to)
-  );
-  const revByBu: Record<string, number> = {};
-  let totalRev = 0;
-  (lines ?? []).forEach((r: any) => {
-    if (r.chart_of_accounts.account_type !== "revenue") return;
-    const net = Number(r.credit_amount) - Number(r.debit_amount);
-    totalRev += net;
-    if (r.business_unit_id) revByBu[r.business_unit_id] = (revByBu[r.business_unit_id] ?? 0) + net;
-  });
-  const buShares: Record<string, number> = {};
-  if (totalRev > 0) for (const [bu, v] of Object.entries(revByBu)) buShares[bu] = v / totalRev;
-
   return (
     <>
       <PageHeader
         title="Management P&L (Yearly)"
-        subtitle={`${PLAN_FY} Management estimate based on ${BASIS_FY}. For plans submitted by the verticals, refer to Board Review`}
+        subtitle={planIsEstimate(cost) ? `${PLAN_FY} management estimate: ${BASIS_FY} Latest Estimate plus ${Math.round((PLAN_GROWTH - 1) * 100)}%. For plans submitted by the verticals, refer to Board Review` : `${PLAN_FY} approved AOP, compared with ${BASIS_FY}`}
       />
       <AopHeadPLClient
         planFy={PLAN_FY}
         basisFy={BASIS_FY}
         bus={bus ?? []}
         companies={(companiesList as any[]) ?? []}
-        buShares={buShares}
         cost={cost}
       />
     </>

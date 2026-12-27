@@ -4,7 +4,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
 import { COST_CATS, COST_HEADS, BUCKET_LABEL } from "@/lib/pl/cost-control";
-import { loadCostConfig, headRupees } from "@/lib/pl/cost-config";
+import { loadCostConfig, headAmounts } from "@/lib/pl/cost-config";
 import { istDate } from "@/lib/dept-costs/timeline";
 
 export const runtime = "nodejs";
@@ -72,6 +72,7 @@ export async function GET(_req: NextRequest) {
   });
   header.height = 20;
 
+  const actual = headAmounts("actual", cfg), plan = headAmounts("plan", cfg);
   const catLabel: Record<string, string> = Object.fromEntries(COST_CATS.map((c) => [c.key, c.label]));
   let r = 3;
   for (const cat of COST_CATS) {
@@ -81,8 +82,8 @@ export async function GET(_req: NextRequest) {
       row.getCell(2).value = h.label;
       row.getCell(3).value = h.code;
       row.getCell(4).value = BUCKET_LABEL[h.bucket];
-      row.getCell(5).value = +(headRupees("actual", cfg.actual[h.code] ?? 0) / CR).toFixed(2);
-      row.getCell(6).value = +(headRupees("plan", cfg.plan[h.code] ?? 0) / CR).toFixed(2);
+      row.getCell(5).value = +(actual[h.code] / CR).toFixed(2);
+      row.getCell(6).value = +(plan[h.code] / CR).toFixed(2);
       row.getCell(5).numFmt = '#,##0.00';
       row.getCell(6).numFmt = '#,##0.00';
       // Amount columns are the editable ones — tint them

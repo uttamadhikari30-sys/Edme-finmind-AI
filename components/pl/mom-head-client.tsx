@@ -8,30 +8,24 @@ import PLHeadStatement from "@/components/pl/pl-head-statement";
 import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead } from "@/lib/pl/head-structure";
 import { scopedValues, type CostOverride } from "@/lib/pl/head-data";
-import type { HeadCol } from "@/lib/pl/head-render";
+import { monthColumns, type HeadCol } from "@/lib/pl/head-render";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 
-const MON = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
-
 /**
  * Management P&L — month-on-month: the contribution-margin head structure shown
- * across all 12 fiscal months (Apr→Mar) plus a full-year total, from actuals.
- * A platform/vertical can be selected; the figures rescale to that slice.
+ * across the 12 fiscal months as posted to the ledger, with the year to date.
+ * A platform or vertical can be selected.
  */
 export default function MomHeadClient({
   fyLabel,
-  fyStart,
   bus,
   companies = [],
-  buShares = {},
   cost,
 }: {
   fyLabel: string;
-  fyStart: number;
   bus: BU[];
   companies?: FilterCompany[];
-  buShares?: Record<string, number>;
   cost?: CostOverride;
 }) {
   const currency = useCurrency();
@@ -39,30 +33,10 @@ export default function MomHeadClient({
   const [vertical, setVertical] = useState<string>("");
   const [company, setCompany] = useState<string>("");
 
-  const share = vertical ? buShares[vertical] ?? 0 : 1;
   const verticalName = vertical ? bus.find((b) => b.id === vertical)?.name ?? "" : "";
   const scopeLabel = verticalName || "Edme Platform";
-  const allMonths = useMemo(() => Array.from({ length: 12 }, (_, i) => i), []);
 
-  const columns = useMemo<HeadCol[]>(() => {
-    const monthCols: HeadCol[] = allMonths.map((m) => {
-      const yr = m <= 8 ? fyStart : fyStart + 1;
-      return {
-        type: "value",
-        key: `m${m}`,
-        label: `${MON[m]} ${String(yr).slice(2)}`,
-        vals: computeHead(scopedValues("mis_actual", [m], cost, share, vertical ? [vertical] : undefined)),
-      };
-    });
-    const fy: HeadCol = {
-      type: "value",
-      key: "fy",
-      label: "FY Total",
-      vals: computeHead(scopedValues("mis_actual", allMonths, cost, share, vertical ? [vertical] : undefined)),
-    };
-    return [...monthCols, fy];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [share, vertical, fyStart, allMonths, cost]);
+  const columns = useMemo<HeadCol[]>(() => monthColumns((idx) => computeHead(scopedValues("mis_actual", idx, cost, vertical ? [vertical] : undefined)), cost), [vertical, cost]);
 
   return (
     <div className="space-y-4">
@@ -99,8 +73,8 @@ export default function MomHeadClient({
       </div>
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        Numbers are in {currency.code}. The management P&amp;L across all 12 fiscal months (Apr→Mar) in Edme&apos;s
-        contribution-margin structure. Select a vertical to view its P&amp;L. Refer to{" "}
+        Numbers are in {currency.code}, as posted to the ledger. The year to date counts the months that have ended; a dash
+        means nothing is posted yet. Select a vertical to view its P&amp;L. Refer to{" "}
         <a href="/aop-management-pl" className="text-navy font-semibold hover:underline not-italic">Management P&amp;L (Yearly)</a>{" "}
         for the annual AOP view.
       </div>

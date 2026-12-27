@@ -4,6 +4,7 @@
  */
 
 import type { HeadRow, Vals } from "./head-structure";
+import { ALL_MONTHS, closedMonths, monthsLabel, type CostOverride } from "./head-data";
 
 export type HeadCol =
   | { type: "value"; key: string; label: string; vals: Vals }
@@ -19,13 +20,26 @@ export type HeadCell = {
   neutral?: boolean; // variance cell rendered grey (no good/bad)
 };
 
-/** Compute one cell (a column × a row). */
+/** One column per month and the year to date, which holds the months that have ended. */
+export function monthColumns(of: (idx: number[]) => Vals, cost?: CostOverride): HeadCol[] {
+  const ytd = closedMonths(cost), running = cost?.books?.running;
+  return [
+    ...ALL_MONTHS.map((m): HeadCol => ({ type: "value", key: `m${m}`, label: `${monthsLabel(cost, [m])}${m === running ? " (in progress)" : ""}`, vals: of([m]) })),
+    { type: "value", key: "fy", label: `YTD ${monthsLabel(cost, ytd)}`, vals: of(ytd) },
+  ];
+}
+
+/** Nothing was posted or planned, such as a month still to come or a year without a ledger. */
+const empty = (v: Vals) => !Object.values(v).some(Boolean);
+
+/** Compute one cell (a column × a row). Where there is nothing to show, num is null. */
 export function headCell(col: HeadCol, row: HeadRow): HeadCell {
   const isPct = row.kind === "pct";
+  if (col.type !== "value" && (empty(col.a) || empty(col.b))) return { num: null, kind: "blank" };
 
   if (col.type === "value") {
     const v = col.vals[row.code] ?? 0;
-    return { num: v, kind: isPct ? "pct" : "currency" };
+    return { num: v || null, kind: isPct ? "pct" : "currency" };
   }
 
   const a = col.a[row.code] ?? 0;
