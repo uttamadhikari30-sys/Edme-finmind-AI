@@ -174,9 +174,9 @@ export default function AopPlaybookClient({
                     <tr key={r.code}>
                       <td className="font-semibold whitespace-nowrap"><span className="pill pill-navy">{r.code}</span> {r.name}</td>
                       <td className="r font-mono text-ink-subtle">{L(b.committed)}</td>
-                      <td className="r font-mono font-semibold text-navy" style={{ background: "rgba(255,243,205,0.4)" }}>{L(s.committed)}</td>
+                      <td className="r font-mono font-semibold text-navy" style={{ background: "rgb(var(--navy-rgb, 90 120 220) / 0.10)" }}>{L(s.committed)}</td>
                       <td className="r font-mono text-ink-subtle">{L(b.estimated)}</td>
-                      <td className={`r font-mono font-semibold ${s.estimated >= 0 ? "text-navy" : "text-edred"}`} style={{ background: "rgba(255,243,205,0.4)" }}>{L(s.estimated)}</td>
+                      <td className={`r font-mono font-semibold ${s.estimated >= 0 ? "text-navy" : "text-edred"}`} style={{ background: "rgb(var(--navy-rgb, 90 120 220) / 0.10)" }}>{L(s.estimated)}</td>
                       <td className={`r font-mono font-bold ${delta >= 0 ? "text-edgreen" : "text-edred"}`}>{delta >= 0 ? "+" : ""}{L(delta)}</td>
                     </tr>
                   );

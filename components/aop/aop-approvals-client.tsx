@@ -246,7 +246,7 @@ export default function AopApprovalsClient({
                         ) : canFinance ? (
                           <input
                             type="number"
-                            className="w-24 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
+                            className="num-plain w-24 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
                             value={ohDraft[r.bu_id] ?? r.planned_overhead}
                             onChange={(e) => setOhDraft((d) => ({ ...d, [r.bu_id]: Number(e.target.value) }))}
                           />

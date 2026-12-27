@@ -244,3 +244,7 @@ button, a, .fm-sb-item, .pill {
 
 /* An amount and its unit stay on one line. */
 .fm-table td.r.font-mono { white-space: nowrap; }
+
+/* Amount fields show every digit: no arrows inside the box. */
+.num-plain::-webkit-inner-spin-button, .num-plain::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.num-plain { appearance: textfield; }

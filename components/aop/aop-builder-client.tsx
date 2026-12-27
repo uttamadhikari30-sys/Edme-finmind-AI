@@ -250,7 +250,7 @@ export default function AopBuilderClient({
     setMsg(res.ok ? `✓ Saved ${data.lines} lines — committed brokerage ${formatCurrencyLakhs(Number(data.planned_brokerage))}` : `${data.error}`);
   }
 
-  const inp = "w-24 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
+  const inp = "num-plain w-[88px] rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
 
   return (
     <div className="space-y-4">
@@ -433,10 +433,10 @@ export default function AopBuilderClient({
                 const brok = (l.planned_premium * eff) / 100;
                 const fyEst = (l.ytd_actual || 0) + fourMo(l);
                 const counts = isCommitted(l);
-                const sm = `w-16 rounded-md border border-[var(--border)] bg-card px-1.5 py-1 text-[12px] text-right font-mono focus:border-navy outline-none${canEdit ? "" : " opacity-60"}`;
+                const sm = `num-plain w-[74px] rounded-md border border-[var(--border)] bg-card px-1.5 py-1 text-[12px] text-right font-mono focus:border-navy outline-none${canEdit ? "" : " opacity-60"}`;
                 return (
                   <tr key={`${l.client_id}|${l.product_line_id}`} className={l.included ? "" : "opacity-40"}>
-                    <td className="font-semibold">{l.client}</td>
+                    <td className="whitespace-nowrap font-semibold">{l.client}</td>
                     <td className="text-[11.5px] text-ink-muted">{l.product}</td>
                     <td>
                       <span className={`pill ${l.basis === "new" ? "pill-gold" : "pill-navy"}`}>
@@ -471,13 +471,13 @@ export default function AopBuilderClient({
                     </td>
                     <td className="r">
                       <input type="number" step="0.5" disabled={!canEdit}
-                        className="w-16 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
+                        className="num-plain w-14 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
                         value={l.brokerage_pct}
                         onChange={(e) => update(i, { brokerage_pct: Number(e.target.value) })} />
                     </td>
                     <td className="r">
                       <input type="number" step="0.5" disabled={!canEdit}
-                        className={`w-16 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
+                        className={`num-plain w-14 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
                           l.irdai_pct ? "border-edpurple/50 bg-edpurple-50/40" : "border-[var(--border)] bg-card"
                         }`}
                         value={l.irdai_pct}
@@ -488,7 +488,7 @@ export default function AopBuilderClient({
                     </td>
                     <td className="r">
                       <input type="number"
-                        className={`w-16 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
+                        className={`num-plain w-14 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
                           l.basis === "new" && !counts ? "border-edred bg-edred-50" : "border-[var(--border)] bg-card"
                         }`}
                         value={l.conversion_pct}

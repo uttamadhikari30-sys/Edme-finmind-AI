@@ -86,7 +86,7 @@ export default function DirectCostClient({
   }
 
   const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none disabled:bg-paper disabled:text-ink-subtle";
-  const numInp = "w-28 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:bg-paper disabled:text-ink-subtle";
+  const numInp = "num-plain w-28 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:bg-paper disabled:text-ink-subtle";
 
   const mid = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === "mid_office");
   const back = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === "back_office");

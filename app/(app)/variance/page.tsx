@@ -66,7 +66,7 @@ export default async function VariancePage({
     p_budget_id: budgetId,
   });
 
-  const rows = (variance ?? []) as any[];
+  const rows = byAccount((variance ?? []) as any[]);
   const revenue = rows.filter((r) => r.account_type === "revenue");
   const expense = rows.filter((r) => r.account_type === "expense");
 
@@ -135,6 +135,18 @@ export default async function VariancePage({
       </div>
     </>
   );
+}
+
+/** One row for each account. The database returns a row per vertical: its actual is that
+    vertical's, but its budget is the company's AOP every time, so the AOP is taken once. */
+function byAccount(rows: any[]) {
+  const out = new Map<string, any>();
+  for (const r of rows) {
+    const seen = out.get(r.account_id);
+    if (seen) seen.actual += Number(r.actual);
+    else out.set(r.account_id, { ...r, actual: Number(r.actual), budget: Number(r.budget) });
+  }
+  return [...out.values()].map((r) => ({ ...r, variance: r.actual - r.budget, variance_pct: r.budget ? ((r.actual - r.budget) / r.budget) * 100 : null }));
 }
 
 function sum(rows: any[], key: "actual" | "budget") {

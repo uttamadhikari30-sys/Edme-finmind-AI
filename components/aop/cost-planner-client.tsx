@@ -164,7 +164,7 @@ export default function CostPlannerClient({
   }
 
   const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none";
-  const numInp = "w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
+  const numInp = "num-plain w-24 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
 
   const hiring = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === "hiring");
   const direct = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === "direct");
