@@ -147,7 +147,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "renewal-radar",
         label: "Clients & Renewals",
         pages: [
-          { href: "/renewal-radar", label: "Renewal Radar", kw: "expiry retention" },
+          { href: "/renewal-radar", label: "Renewal Radar", kw: "expiry retention import upload policy list register excel" },
           { href: "/clients", label: "Clients", kw: "customers book status" },
           { href: "/client-movement", label: "Client Acquisition & Attrition", kw: "movement added lapsed" },
         ],

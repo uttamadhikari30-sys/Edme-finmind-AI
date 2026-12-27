@@ -18,12 +18,12 @@ export function monthsLeft(ended: number, today = istDate()): { from: string; to
 
 export async function loadRenewals(supabase: SupabaseClient, orgId: string, { from, to }: { from: string; to: string }, onlyUnit?: string | null): Promise<{ renewals: Renewal[]; sample: boolean }> {
   const rows = await fetchAll<any>((a, b) => {
-    const q = supabase.from("policy_register").select("id, policy_no, client_id, expiry_date, brokerage_amt, renewal_status, renewal_probability, business_unit_id, clients(name)")
+    const q = supabase.from("policy_register").select("id, is_sample, client_id, expiry_date, brokerage_amt, renewal_status, renewal_probability, business_unit_id, clients(name)")
       .eq("org_id", orgId).gte("expiry_date", from).lte("expiry_date", to);
     return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
   });
   return {
-    sample: rows.some((r) => String(r.policy_no).startsWith("POL-SEED-")),
+    sample: rows.some((r) => r.is_sample),
     renewals: rows.filter((r) => r.business_unit_id && Number(r.brokerage_amt) > 0).map((r) => ({
       id: r.id, unit: r.business_unit_id, clientId: r.client_id ?? r.id, client: r.clients?.name ?? "Client not named", expiry: r.expiry_date, amount: Number(r.brokerage_amt),
       chance: Math.max(0, Math.min(1, (Number(r.renewal_probability) || 0) / 100)), status: r.renewal_status === "renewed" || r.renewal_status === "lost" ? r.renewal_status : "open",

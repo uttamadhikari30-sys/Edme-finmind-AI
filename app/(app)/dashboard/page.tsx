@@ -33,7 +33,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     loadYear(supabase, orgId, own?.id),
     loadBook(supabase, orgId, own?.id),
     loadTasks(supabase, { orgId, role, userId: user.id }),
-    supabase.from("policy_register").select("id", { count: "exact", head: true }).eq("org_id", orgId).like("policy_no", "POL-SEED-%"),
+    supabase.from("policy_register").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("is_sample", true),
   ]);
   const list = ((verticals as any[]) ?? []).filter((v) => !own || v.id === own.id);
   const person = member.full_name || (user.user_metadata?.full_name as string | undefined) || user.email?.split("@")[0] || "there";

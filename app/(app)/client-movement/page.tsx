@@ -40,13 +40,11 @@ export default async function ClientMovementPage() {
     scopeBuId = mine.id;
   }
 
-  let clientsQ = supabase
-    .from("clients")
-    .select("id, name, business_unit_id, business_units(code, name)")
-    .eq("org_id", orgId)
-    .order("name");
-  if (scopeBuId) clientsQ = clientsQ.eq("business_unit_id", scopeBuId);
-  const { data: clients } = await clientsQ;
+  const clients = await fetchAll<any>((a, b) => {
+    let q = supabase.from("clients").select("id, name, business_unit_id, business_units(code, name)").eq("org_id", orgId);
+    if (scopeBuId) q = q.eq("business_unit_id", scopeBuId);
+    return q.order("name").order("id").range(a, b);
+  });
 
   const policies = await fetchAll<any>((a, b) => {
     let q = supabase.from("policies").select("id, client_id, fiscal_year, basis, brokerage_amt, premium, product_lines(code)").eq("org_id", orgId);

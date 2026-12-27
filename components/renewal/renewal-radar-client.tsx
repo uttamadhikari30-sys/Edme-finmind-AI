@@ -35,7 +35,7 @@ function riskTier(prob: number): { label: string; cls: string } {
   return { label: "Low", cls: "bg-edgreen/15 text-edgreen border-edgreen/30" };
 }
 
-export default function RenewalRadarClient({ policies, isBH }: { policies: PolicyRow[]; isBH: boolean }) {
+export default function RenewalRadarClient({ policies, isBH, sample }: { policies: PolicyRow[]; isBH: boolean; sample: boolean }) {
   const currency = useCurrency();
   const [horizon, setHorizon] = useState<number>(90);
 
@@ -222,7 +222,7 @@ export default function RenewalRadarClient({ policies, isBH }: { policies: Polic
 
       <div className="text-[11px] text-ink-subtle italic px-2">
         Revenue at risk = brokerage × (1 − renewal probability). Renewal probability is a per-policy score; High &lt; 55%, Medium 55–74%, Low ≥ 75%.
-        Figures are in {currency.code}. Sample policies are shown until the policy register is imported.
+        Figures are in {currency.code}.{sample && " Sample policies are shown until the policy list is imported."}
       </div>
     </div>
   );

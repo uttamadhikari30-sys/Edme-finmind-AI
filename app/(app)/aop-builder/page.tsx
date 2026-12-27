@@ -1,3 +1,4 @@
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
@@ -103,11 +104,7 @@ export default async function AopBuilderPage({
   const productCode = new Map<string, string>();
   products.forEach((p) => productCode.set(p.id, p.code));
 
-  const { data: clientRows } = await supabase
-    .from("clients")
-    .select("id, name")
-    .eq("org_id", orgId)
-    .eq("business_unit_id", bu.id);
+  const clientRows = await fetchAll<any>((a, b) => supabase.from("clients").select("id, name").eq("org_id", orgId).eq("business_unit_id", bu.id).order("id").range(a, b));
   const clientName = new Map<string, string>();
   (clientRows ?? []).forEach((c: any) => clientName.set(c.id, c.name));
 

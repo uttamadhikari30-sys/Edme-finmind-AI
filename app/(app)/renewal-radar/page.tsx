@@ -4,6 +4,8 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import RenewalRadarClient, { type PolicyRow } from "@/components/renewal/renewal-radar-client";
 import { ownVertical } from "@/lib/own-vertical";
+import ImportPolicies from "@/components/renewal/import-policies";
+import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
 import NoVertical from "@/components/ui/no-vertical";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +41,7 @@ export default async function RenewalRadarPage() {
       .from("policy_register")
       .select(
         `id, policy_no, insurer, inception_date, expiry_date, premium, brokerage_pct,
-         brokerage_amt, status, renewal_status, renewal_probability, business_unit_id,
+         brokerage_amt, status, renewal_status, renewal_probability, business_unit_id, is_sample,
          clients(name), business_units(code, name), product_lines(name)`
       )
       .eq("org_id", orgId);
@@ -63,13 +65,17 @@ export default async function RenewalRadarPage() {
     renewal_probability: Number(r.renewal_probability) || 0,
   }));
 
+  const sample = (rows ?? []).filter((r: any) => r.is_sample).length, imports = ["owner", "cfo", "finance"].includes(role);
+  const { data: last } = imports ? await supabase.from("ledger_uploads").select("uploaded_at").eq("org_id", orgId).eq("data_type", "policy_list").order("uploaded_at", { ascending: false }).limit(1).maybeSingle() : { data: null };
+
   return (
     <>
       <PageHeader
         title="Renewal Radar"
         subtitle="Revenue at risk in the renewal portfolio, by probability of renewal, vertical and insurer."
       />
-      <RenewalRadarClient policies={policies} isBH={role === "bh"} />
+      {imports && <ImportPolicies sample={sample} last={last ? dayLabel(istDate((last as any).uploaded_at)) : null} />}
+      <RenewalRadarClient policies={policies} isBH={role === "bh"} sample={sample > 0} />
     </>
   );
 }
