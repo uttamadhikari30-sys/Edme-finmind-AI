@@ -21,7 +21,7 @@ export function PlViewSelect({ value, onChange }: { value: PlView; onChange: (v:
   );
 }
 
-export const NO_PAPER = "No Consultation Paper % has been entered in AOP Builder, so there is no impact.";
+export const NO_PAPER = "The saved plans have no Consultation Paper %, so there is no impact. It is filled from the paper when a plan is saved in AOP Builder.";
 
 /** `before` is brokerage without the consultation paper and `impact` what the paper adds
  *  or takes away. null cost = Finance has not posted it yet. */

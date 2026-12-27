@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 import { parseCSV, pick, num, downloadText } from "@/lib/csv";
 import { AOP_CONV_THRESHOLD, brokerageBefore, isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
+import { followsPaper, PAPER_CAPS, paperPct } from "@/lib/aop/paper-caps";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import Money from "@/components/ui/money";
 import { formatCurrencyLakhs } from "@/lib/currency";
@@ -79,7 +80,7 @@ export default function AopBuilderClient({
     productId: products[0]?.id ?? "",
     premium: 500000,
     brokerage_pct: products[0]?.brokerage_pct ?? 11,
-    irdai_pct: 0,
+    irdai_pct: null as number | null, // null: taken from the consultation paper
     conversion_pct: 70,
     basis: "new" as "new" | "renewal",
   });
@@ -90,6 +91,8 @@ export default function AopBuilderClient({
         if (idx !== i) return l;
         const next = { ...l, ...patch };
         next.estimate_4mo = fourMo(next);
+        // A line that follows the paper keeps following it when its rate or premium changes.
+        if (patch.irdai_pct === undefined && followsPaper(l)) next.irdai_pct = paperPct(next);
         return next;
       })
     );
@@ -116,13 +119,14 @@ export default function AopBuilderClient({
     return { lyBrok, plPrem, committedBrok, pipelineBrok, growth, fyEstimate, paper };
   }, [lines, priorBrokerage]);
 
-  // The consultation paper sets a rate for a product, so it can be entered once per
-  // product and applies to all of its lines, those carried forward from last year too.
+  // The consultation paper caps the rate of a product. Each line takes the cap by itself;
+  // a different percentage can be entered for one line, or here for all lines of a product.
   const byProduct = useMemo(() => {
-    const m = new Map<string, { code: string; lines: number; before: number; impact: number; pct: number | null }>();
+    const m = new Map<string, { code: string; lines: number; before: number; impact: number; pct: number | null; auto: boolean }>();
     lines.forEach((l) => {
       const r = m.get(l.product_line_id);
-      const n = r ?? { code: l.product, lines: 0, before: 0, impact: 0, pct: l.irdai_pct || 0 };
+      const n = r ?? { code: l.product, lines: 0, before: 0, impact: 0, pct: l.irdai_pct || 0, auto: true };
+      if (!followsPaper(l)) n.auto = false;
       if (r && r.pct !== (l.irdai_pct || 0)) n.pct = null; // its lines differ
       n.lines++;
       if (l.included && isCommitted(l)) { n.before += brokerageBefore(l); n.impact += paperImpact(l); }
@@ -134,8 +138,18 @@ export default function AopBuilderClient({
     setLines((ls) => ls.map((l) => (l.product_line_id === id ? { ...l, irdai_pct: pct } : l)));
     setMsg(null);
   }
-  /** A client carried forward takes the percentage already set for its product. */
-  const carry = (o: PlanLine) => { setLines((ls) => [...ls, { ...o, irdai_pct: byProduct.get(o.product_line_id)?.pct ?? o.irdai_pct }]); setMsg(null); };
+  /** Back to the paper for one product, or for the whole plan. */
+  function followPaper(id?: string) {
+    setLines((ls) => ls.map((l) => (!id || l.product_line_id === id ? { ...l, irdai_pct: paperPct(l) } : l)));
+    setMsg(null);
+  }
+  /** A client carried forward follows the paper, or the percentage entered for its product. */
+  const carry = (o: PlanLine) => {
+    const p = byProduct.get(o.product_line_id);
+    setLines((ls) => [...ls, { ...o, irdai_pct: p && !p.auto && p.pct !== null ? p.pct : o.irdai_pct }]);
+    setMsg(null);
+  };
+  const ncPaper = nc.irdai_pct ?? paperPct({ product: products.find((p) => p.id === nc.productId)?.code ?? "", basis: nc.basis, planned_premium: nc.premium, brokerage_pct: nc.brokerage_pct });
 
   async function addClient() {
     if (!nc.name.trim()) { setAddMsg("Enter the client name"); return; }
@@ -168,14 +182,14 @@ export default function AopBuilderClient({
         estimate_4mo: 0,
         planned_premium: Number(nc.premium) || 0,
         brokerage_pct: Number(nc.brokerage_pct) || 0,
-        irdai_pct: Number(nc.irdai_pct) || 0,
+        irdai_pct: ncPaper,
         conversion_pct: Number(nc.conversion_pct) || 0,
         included: true,
       },
       ...ls,
     ]);
     setAddMsg(`✓ Added ${data.name}${data.created ? " (new client)" : " (existing)"}. Select Save AOP plan to retain it`);
-    setNc((v) => ({ ...v, name: "" }));
+    setNc((v) => ({ ...v, name: "", irdai_pct: null }));
     setMsg(null);
   }
 
@@ -186,12 +200,12 @@ export default function AopBuilderClient({
   function downloadTemplate() {
     const header = "Client,Product,Basis,Premium,Brokerage%,IRDAI%,Conversion%";
     const sample = [
-      "Reliance Industries,FIRE,renewal,4500000,11.5,0,100",
-      "Tata Motors,MOTOR,renewal,3800000,15,-2,100",
-      "New Prospect Pvt Ltd,GMC,new,1200000,10,0,65",
+      "Client One Ltd,FIRE,renewal,4500000,11.5,,100",
+      "Client Two Ltd,MOTOR,renewal,3800000,15,-20,100",
+      "New Prospect Pvt Ltd,GMC,new,1200000,10,,65",
     ].join("\n");
     const codes = products.map((p) => p.code).join(" | ");
-    downloadText("aop-revenue-template.csv", `${header}\n${sample}\n\n# Product codes: ${codes}\n# Basis: new | renewal`);
+    downloadText("aop-revenue-template.csv", `${header}\n${sample}\n\n# Product codes: ${codes}\n# Basis: new | renewal\n# IRDAI%: leave empty to take it from the consultation paper`);
   }
 
   async function handleUpload(file: File) {
@@ -240,9 +254,10 @@ export default function AopBuilderClient({
           basis,
           planned_premium: cell("premium") ?? was?.planned_premium ?? 0,
           brokerage_pct: cell("brokerage%", "brokerage", "brok%") ?? was?.brokerage_pct ?? prod.brokerage_pct,
-          irdai_pct: cell("irdai%", "irdai", "irdai_pct") ?? was?.irdai_pct ?? 0,
+          irdai_pct: cell("irdai%", "irdai", "irdai_pct") ?? (was && !followsPaper(was) ? was.irdai_pct : NaN),
           conversion_pct: cell("conversion%", "conversion", "conv%") ?? was?.conversion_pct ?? (basis === "new" ? 70 : 100),
         };
+        if (Number.isNaN(line.irdai_pct)) line.irdai_pct = paperPct(line);
         if (was) { next[ix0] = line; updated++; }
         else { next.unshift(line); added++; }
       });
@@ -392,9 +407,9 @@ export default function AopBuilderClient({
                   value={nc.brokerage_pct} onChange={(e) => setNc((v) => ({ ...v, brokerage_pct: Number(e.target.value) }))} />
               </Field>
               <Field label="Consultation Paper %">
-                <input type="number" step="0.5" title="IRDAI consultation-paper adjustment to brokerage rate (signed)"
+                <input type="number" step="0.5" title="Taken from the consultation paper. Enter a number to change it"
                   className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
-                  value={nc.irdai_pct} onChange={(e) => setNc((v) => ({ ...v, irdai_pct: Number(e.target.value) }))} />
+                  value={ncPaper} onChange={(e) => setNc((v) => ({ ...v, irdai_pct: e.target.value === "" ? null : Number(e.target.value) }))} />
               </Field>
             </div>
             <div className="flex items-center gap-3 mt-2.5">
@@ -428,18 +443,22 @@ export default function AopBuilderClient({
         {lines.length > 0 && (
           <details className="border-b border-[var(--border)] px-4 py-2.5 text-[12.5px]">
             <summary className="cursor-pointer font-semibold text-navy">Consultation Paper Impact by product</summary>
-            <p className="mt-2 text-ink-muted">{canEdit ? "Enter the change in brokerage rate once for a product. It applies to all of that product's lines, including clients carried forward from last year. For example, −20 reduces a 15% rate to 12%." : "The change in brokerage rate entered for each product, and what it does to committed brokerage."}</p>
+            <p className="mt-2 max-w-[110ch] text-ink-muted">Taken from the IRDAI consultation paper of 23 September 2026 (Box 4A, distribution entities). It is a proposal and not yet in force. Where the brokerage rate is above the cap, the percentage brings it down to the cap.{canEdit && " Enter another percentage to change it for all lines of a product."}</p>
+            {canEdit && lines.some((l) => !followsPaper(l)) && <button type="button" onClick={() => followPaper()} className="mt-2 rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy">Use the paper for all products</button>}
+            <ul className="mt-2 space-y-0.5 text-ink-subtle">{[...byProduct.values()].filter((p) => PAPER_CAPS[p.code]?.note).map((p) => <li key={p.code}><b>{p.code}:</b> {PAPER_CAPS[p.code].note}.</li>)}</ul>
             <div className="mt-2 overflow-x-auto">
               <table className="fm-table">
-                <thead><tr><th>Product</th><th className="r">Lines</th><th className="r">Normal Brokerage</th><th className="r">Consultation Paper %</th><th className="r">Impact</th><th className="r">Brokerage after Impact</th></tr></thead>
+                <thead><tr><th>Product</th><th className="r">Broker cap in the paper</th><th className="r">Lines</th><th className="r">Normal Brokerage</th><th className="r">Consultation Paper %</th><th className="r">Impact</th><th className="r">Brokerage after Impact</th></tr></thead>
                 <tbody>
                   {[...byProduct].sort((a, b) => b[1].before - a[1].before).map(([id, p]) => (
                     <tr key={id}>
                       <td className="font-semibold">{p.code}</td>
+                      <td className="r" title={PAPER_CAPS[p.code]?.note}>{capText(p.code)}</td>
                       <td className="r text-ink-muted">{p.lines}</td>
                       <td className="r">{L(p.before)}</td>
                       <td className="r">
                         <PctInput label={`Consultation Paper % for ${p.code}`} value={p.pct} disabled={!canEdit} onCommit={(v) => setProductPct(id, v)} />
+                        <div className="mt-0.5 text-[11.5px] text-ink-subtle">{p.auto ? "From the paper" : canEdit ? <button type="button" onClick={() => followPaper(id)} className="font-semibold text-navy hover:underline">Use the paper</button> : "Entered"}</div>
                       </td>
                       <td className={`r ${p.impact < 0 ? "text-edred" : ""}`}>{p.impact ? <Money v={p.impact} plus /> : "—"}</td>
                       <td className="r font-semibold">{L(p.before + p.impact)}</td>
@@ -582,12 +601,18 @@ export default function AopBuilderClient({
       )}
       <p className="text-[11px] text-ink-muted">
         For each client: <b>Apr–Nov</b> books (8/12 of the policy premium until you enter the real figure) + the <b>Dec / Jan / Feb / Mar</b> monthly estimates give the current-year <b>FY estimate</b> — your planning basis.
-        Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brokerage %</b>, and the <b>Consultation Paper %</b>, which changes that rate (−20 turns 15% into 12%); brokerage is computed on the <b>effective</b> rate. Renewal brokerage always counts; new business counts only when
+        Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brokerage %</b>, and the <b>Consultation Paper %</b>, which changes that rate (−20 turns 15% into 12%) and is taken from the paper's broker cap; brokerage is computed on the <b>effective</b> rate. Renewal brokerage always counts; new business counts only when
         conversion ≥ {AOP_CONV_THRESHOLD}%.{canEdit && " Add new clients with “Add client” (saved to the master list), then Save."}
       </p>
     </div>
   );
 }
+
+/** The cap as the paper gives it, with new business where it differs. */
+const capText = (code: string) => {
+  const c = PAPER_CAPS[code?.toUpperCase()];
+  return !c ? "Not in the paper" : c.fresh === c.renewal ? `${c.renewal}%` : `${c.renewal}%, new ${c.fresh}%`;
+};
 
 /** Shows "Varies" while a product's lines differ, and applies a number once it is complete. */
 function PctInput({ label, value, disabled, onCommit }: { label: string; value: number | null; disabled: boolean; onCommit: (v: number) => void }) {

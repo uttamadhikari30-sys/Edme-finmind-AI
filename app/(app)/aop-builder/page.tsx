@@ -11,6 +11,7 @@ import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import { AOP_CONV_THRESHOLD, committedBrokerage, isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
 import { loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
+import { paperPct } from "@/lib/aop/paper-caps";
 import { IN_REVIEW } from "@/lib/aop/status";
 import { fyFor } from "@/lib/dept-costs/model";
 
@@ -140,10 +141,12 @@ export default async function AopBuilderPage({
       estimate_4mo: months.est_dec + months.est_jan + months.est_feb + months.est_mar,
       planned_premium: s ? Number(s.planned_premium) : Math.round((curBooks * 1.1) / 10000) * 10000,
       brokerage_pct: s ? Number(s.brokerage_pct) : Number(p.brokerage_pct),
-      irdai_pct: s ? Number(s.irdai_pct) : 0,
+      irdai_pct: s ? Number(s.irdai_pct) || 0 : 0,
       conversion_pct: s ? Number(s.conversion_pct) : p.basis === "new" ? 70 : 100,
       included: true,
     };
+    // Until it is saved, a line carried forward takes the consultation paper's cap.
+    if (!s) line.irdai_pct = paperPct(line);
     if (s || savedMap.size === 0) lineMap.set(key, line);
     else leftOut.push(line);
   });
