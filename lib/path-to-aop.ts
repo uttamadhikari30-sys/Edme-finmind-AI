@@ -49,13 +49,13 @@ export function pathOf(units: PathUnit[], renewals: Renewal[]): Path {
   return { actual, aop, required: Math.max(0, aop - actual), renewed, likely, atRisk: sum("open", (r) => r.amount * (1 - r.chance)), lost: sum("lost", (r) => r.amount), outlook, missing: Math.max(0, aop - outlook) };
 }
 
-export type ClientRow = { key: string; client: string; unit: string; policies: number; expiry: string; amount: number; chance: number; /** Revenue added, over what is already counted, if all of it renews. */ adds: number };
+export type ClientRow = { key: string; clientId: string; client: string; unit: string; policies: number; expiry: string; amount: number; chance: number; /** Revenue added, over what is already counted, if all of it renews. */ adds: number };
 /** Open renewals by client, the ones that close the most of the gap first. */
 export function clientsOf(units: PathUnit[], renewals: Renewal[]): ClientRow[] {
   const ids = new Set(units.map((u) => u.id)), by = new Map<string, ClientRow>();
   for (const r of renewals) {
     if (r.status !== "open" || !ids.has(r.unit)) continue;
-    const key = `${r.unit}|${r.clientId}`, c = by.get(key) ?? { key, client: r.client, unit: r.unit, policies: 0, expiry: r.expiry, amount: 0, chance: 0, adds: 0 };
+    const key = `${r.unit}|${r.clientId}`, c = by.get(key) ?? { key, clientId: r.clientId, client: r.client, unit: r.unit, policies: 0, expiry: r.expiry, amount: 0, chance: 0, adds: 0 };
     c.policies++; c.amount += r.amount; c.adds += r.amount * (1 - r.chance); c.expiry = r.expiry < c.expiry ? r.expiry : c.expiry;
     c.chance = 1 - c.adds / c.amount; // weighted by brokerage
     by.set(key, c);

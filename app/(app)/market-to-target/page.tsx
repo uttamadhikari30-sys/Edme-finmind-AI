@@ -10,7 +10,7 @@ import PathToAop from "@/components/market/path-to-aop";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { loadRenewals, monthsLeft } from "@/lib/path-to-aop";
 import { loadPerformance } from "@/lib/performance";
-import { loadVariance } from "@/lib/variance";
+import { loadVariance, pendingFor } from "@/lib/variance";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +52,12 @@ export default async function MarketToTargetPage() {
   const left = monthsLeft(perf.months);
   // The rest of the page does not depend on the policy register.
   const due = await loadRenewals(supabase, orgId, left, scopeBuId).catch((e) => { console.error("path to AOP", e); return null; });
+  // Whoever has to explain a shortfall can name the clients it will be recovered from.
+  const toExplain = variance?.month ? pendingFor(variance).explain : [], lastMonth = variance?.months.at(-1)?.end;
+  const open = toExplain.length && lastMonth
+    ? (await Promise.all(toExplain.map((u) => loadRenewals(supabase, orgId, { from: variance!.month!.end, to: lastMonth }, u.id)))
+        .catch((e) => { console.error("recovery clients", e); return []; })).flatMap((x) => x.renewals).filter((r) => r.status === "open" && r.expiry > variance!.month!.end && r.clientId !== r.id)
+    : [];
   const pace = monthsElapsed / 12;
 
   let rows: MTTRow[] = (bus ?? [])
@@ -90,7 +96,7 @@ export default async function MarketToTargetPage() {
         subtitle={scopeBuId ? "Revenue, P&L and run rate of your vertical against the AOP" : "Revenue, P&L, shortfall and full-year run rate of each vertical against the AOP"}
       />
 
-      {variance && <VarianceAccountability board={variance} />}
+      {variance && <VarianceAccountability board={variance} renewals={open} />}
 
       {due && monthsElapsed > 0 && (
         <PathToAop units={rows.map((r) => ({ id: r.id, name: r.name, actual: r.actual, aop: r.target }))} renewals={due.renewals} period={perf.label} end={`Mar ${left.to.slice(0, 4)}`} today={istDate()} scoped={!!scopeBuId}

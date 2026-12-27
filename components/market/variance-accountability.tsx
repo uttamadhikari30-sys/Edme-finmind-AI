@@ -6,8 +6,10 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
 import { dayLabel } from "@/lib/dept-costs/timeline";
 import { useUnsaved } from "@/lib/ui/unsaved";
+import { clientsOf, type Renewal } from "@/lib/path-to-aop";
 import { cn } from "@/lib/utils";
-import { CAUSES, gapOf, MEASURE, RESULTS, resultOf, STATES, variancePct, type VarianceBoard, type VarianceResponse, type VarianceUnit } from "@/lib/variance";
+import { NamedClients, PickClients } from "@/components/market/recovery-clients";
+import { CAUSES, clientResult, gapOf, MEASURE, RESULTS, resultOf, STATES, variancePct, type VarianceBoard, type VarianceResponse, type VarianceUnit } from "@/lib/variance";
 
 const ORDER = ["returned", "explain", "md_review", "cfo_review", "running", "accepted", "awaiting", "ok"];
 const field = "mt-1 block w-full rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-[13.5px] font-normal text-ink outline-none focus:border-navy";
@@ -20,11 +22,12 @@ const when = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "nume
 type Send = (body: Record<string, unknown>, done: string) => Promise<boolean>;
 
 /** Who is short of AOP, why, what they will recover and by when, and whether they did. */
-export default function VarianceAccountability({ board }: { board: VarianceBoard }) {
+export default function VarianceAccountability({ board, renewals = [] }: { board: VarianceBoard; /** Open renewals of the verticals this person must explain. */ renewals?: Renewal[] }) {
   const router = useRouter();
   const { units, responses, month, limit, days } = board;
   const first = units.find((u) => u.own && (u.state === "explain" || u.state === "returned"));
   const [open, setOpen] = useState(first?.id ?? "");
+  const [clientsOpen, setClientsOpen] = useState("");
   const [settings, setSettings] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -81,7 +84,7 @@ export default function VarianceAccountability({ board }: { board: VarianceBoard
                       {on && (writes || r) && <tr><td colSpan={6} className="!whitespace-normal bg-navy/[0.03] !p-0">
                         {/* As wide as the card, not the table, so the form fits a phone. */}
                         <div className="sticky left-0 w-[100cqw]">
-                        {writes ? <Explain key={u.state} u={u} last={r} board={board} busy={busy} send={send} /> : <Detail r={r!} reviews={reviews} forMd={r!.status === "md_review" && !u.led} busy={busy} send={send} />}
+                        {writes ? <Explain key={u.state} renewals={renewals} u={u} last={r} board={board} busy={busy} send={send} /> : <Detail r={r!} reviews={reviews} forMd={r!.status === "md_review" && !u.led} today={board.today} busy={busy} send={send} />}
                         </div>
                       </td></tr>}
                     </Fragment>
@@ -96,20 +99,24 @@ export default function VarianceAccountability({ board }: { board: VarianceBoard
       {promises.length > 0 && (
         <Card>
           <CardHeader title="Recovery commitments" right={<span className="text-[12.5px] text-ink-subtle">{due.length ? `${met.length} of ${due.length} due ${due.length === 1 ? "commitment" : "commitments"} recovered in full` : "None due yet"}</span>} />
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto [container-type:inline-size]">
             <table className="fm-table">
-              <thead><tr><th>Vertical</th><th>Explained for</th><th>Main cause</th><th className="r">Committed</th><th>By</th><th className="r">Change in shortfall</th><th>Result</th></tr></thead>
+              <thead><tr><th>Vertical</th><th>Explained for</th><th>Main cause</th><th className="r">Committed</th><th>By</th><th>Clients named</th><th className="r">Change in shortfall</th><th>Result</th></tr></thead>
               <tbody>
                 {promises.map((r) => {
-                  const res = RESULTS[resultOf(r)];
+                  const res = RESULTS[resultOf(r)], named = r.clients ?? [], on = clientsOpen === r.id;
                   return (
-                    <tr key={r.id}>
+                    <Fragment key={r.id}><tr>
                       <td className="font-semibold text-ink">{r.name}</td><td>{r.month}</td><td>{CAUSES[r.cause] ?? r.cause}</td>
                       <td className="r"><Money v={r.amount} /><span className="block text-[12px] text-ink-subtle">{MEASURE[r.measure]}</span></td>
                       <td>{monthOf(r.by!)}</td>
+                      <td>{named.length === 0 ? "None" : <button onClick={() => setClientsOpen(on ? "" : r.id)} aria-expanded={on} className="whitespace-nowrap text-[13px] font-semibold text-navy hover:underline">{named.filter((c) => clientResult(c) === "renewed").length} of {named.length} renewed</button>}
+                        {named.some((c) => c.lost > 0) && <span className="block text-[12px] font-semibold text-edred">{named.filter((c) => c.lost > 0).length} with lost renewals</span>}</td>
                       <td className="r">{r.recovered === null ? "—" : Math.abs(r.recovered) < 1 ? "No change" : <span className={r.recovered > 0 ? "text-edgreen" : "text-edred"}><Money v={Math.abs(r.recovered)} /><span className="block text-[12px]">{r.recovered > 0 ? "recovered" : "wider"}</span></span>}</td>
                       <td><span className={`pill ${res.pill}`}>{res.label}</span></td>
                     </tr>
+                    {on && <tr><td colSpan={8} className="!whitespace-normal bg-navy/[0.03] !p-0"><div className="sticky left-0 w-[100cqw] p-5"><NamedClients clients={named} today={board.today} /></div></td></tr>}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -128,18 +135,23 @@ function Pct({ v, limit, off }: { v: number | null; limit: number; off: boolean 
 }
 
 /** The Business Head's form. */
-function Explain({ u, last, board, busy, send }: { u: VarianceUnit; last?: VarianceResponse; board: VarianceBoard; busy: boolean; send: Send }) {
+function Explain({ u, last, board, renewals, busy, send }: { renewals: Renewal[]; u: VarianceUnit; last?: VarianceResponse; board: VarianceBoard; busy: boolean; send: Send }) {
   const gap = gapOf(u), months = board.months, full = Math.floor(gap / 1000) / 100; // in lakhs
   const from = { cause: last?.cause ?? "", reason: last?.reason ?? "", action: last?.action ?? "", lakhs: last ? String(last.amount / 1e5) : "", by: last?.by ?? "" };
   const [v, setV] = useState(from);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
-  useUnsaved(JSON.stringify(v) !== JSON.stringify(from) && !busy);
+  const before = (last?.clients ?? []).map((c) => c.id);
+  const [picked, setPicked] = useState<string[]>(before);
+  useUnsaved((JSON.stringify(v) !== JSON.stringify(from) || picked.join() !== before.join()) && !busy);
   const amount = Math.round(Number(v.lakhs) * 1e5), given = v.lakhs.trim() !== "" && Number.isFinite(amount) && amount >= 0;
   const tooMuch = given && amount > Math.ceil(gap);
+  // Only what falls due by the promised month can help to meet it.
+  const due = v.by ? clientsOf([{ id: u.id, name: u.name, actual: 0, aop: 0 }], renewals.filter((r) => r.expiry <= v.by)) : [];
+  const clients = picked.filter((k) => due.some((c) => c.clientId === k));
   const ready = v.cause && v.reason.trim().length >= 10 && v.action.trim().length >= 10 && given && !tooMuch && (amount === 0 || v.by);
 
   return (
-    <form className="grid gap-4 p-5 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ready) send({ do: "submit", unit: u.id, cause: v.cause, reason: v.reason.trim(), action: v.action.trim(), amount, by: amount > 0 ? v.by : null }, `Your explanation has been submitted to ${u.md && !u.led ? u.md : "the CFO"}.`); }}>
+    <form className="grid gap-4 p-5 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ready) send({ do: "submit", unit: u.id, cause: v.cause, reason: v.reason.trim(), action: v.action.trim(), amount, by: amount > 0 ? v.by : null, clients: amount > 0 ? clients : [] }, `Your explanation has been submitted to ${u.md && !u.led ? u.md : "the CFO"}.`); }}>
       {last?.note && <p className="rounded-lg border border-edred/20 bg-edred-50 px-3 py-2 text-[13px] text-edred md:col-span-2"><b className="font-semibold">Returned{last.note_name ? ` by ${last.note_name}` : ""}:</b> {last.note}</p>}
       <p className="text-[14px] text-ink md:col-span-2">{MEASURE[u.measure!]} is <b className="font-semibold"><Money v={gap} /></b> below AOP for the year to {board.month!.label}.</p>
       <label className={label}>Main cause
@@ -156,6 +168,7 @@ function Explain({ u, last, board, busy, send }: { u: VarianceUnit; last?: Varia
           {given && amount === 0 && <span className="mt-1 block font-normal">No recovery this year</span>}
         </label>
       </div>
+      {given && amount > 0 && v.by && <PickClients clients={due} picked={clients} onChange={setPicked} by={monthOf(v.by)} />}
       <label className={label}>Reason for the shortfall<textarea required rows={3} maxLength={2000} value={v.reason} onChange={set("reason")} className={field} /></label>
       <label className={label}>Action to recover it<textarea required rows={3} maxLength={2000} value={v.action} onChange={set("action")} className={field} /></label>
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
@@ -167,7 +180,7 @@ function Explain({ u, last, board, busy, send }: { u: VarianceUnit; last?: Varia
 }
 
 /** What was submitted, and the reviewer's decision. */
-function Detail({ r, reviews, forMd, busy, send }: { r: VarianceResponse; reviews: boolean; forMd: boolean; busy: boolean; send: Send }) {
+function Detail({ r, reviews, forMd, today, busy, send }: { today: string; r: VarianceResponse; reviews: boolean; forMd: boolean; busy: boolean; send: Send }) {
   const [note, setNote] = useState<string | null>(null);
   const toCfo = r.status === "md_review";
   return (
@@ -179,6 +192,7 @@ function Detail({ r, reviews, forMd, busy, send }: { r: VarianceResponse; review
         <Item t="Reason">{r.reason}</Item>
         <Item t="Action">{r.action}</Item>
       </dl>
+      {!!r.clients?.length && <div><h4 className="mb-1 text-[12.5px] font-semibold text-ink-muted">Clients this recovery will come from</h4><NamedClients clients={r.clients} today={today} /></div>}
       <p className="text-[12.5px] text-ink-subtle">Submitted by {r.submitted_name || "the Business Head"} on {when(r.submitted_at)}{r.md_at && <>. Reviewed by {r.md_name || "the Managing Director"} on {when(r.md_at)}</>}{r.cfo_at && <>. Accepted by {r.cfo_name || "the CFO"} on {when(r.cfo_at)}</>}.</p>
       {reviews && (
         <div className="flex flex-wrap items-end gap-2">

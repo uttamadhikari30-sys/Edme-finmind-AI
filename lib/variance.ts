@@ -9,10 +9,13 @@ export type VarianceUnit = {
   revenue: number; revenue_aop: number; ebitda: number; ebitda_aop: number; on_sample: boolean;
   measure: "revenue" | "ebitda" | null; response_id: string | null; state: State;
 };
+/** Brokerage as recorded on submission; renewed, lost and gone follow the policy register. */
+export type NamedClient = { id: string; name: string; policies: number; expiry: string; amount: number; renewed: number; lost: number; /** No longer in the register. */ gone: number };
 export type VarianceResponse = {
   id: string; unit: string; name: string; month: string; month_end: string; measure: "revenue" | "ebitda"; gap: number; on_sample: boolean;
   cause: string; reason: string; action: string; amount: number; by: string | null; recovered: number | null; reached: boolean; status: State;
   submitted_name: string | null; submitted_at: string; md_name: string | null; md_at: string | null; cfo_name: string | null; cfo_at: string | null; note: string | null; note_name: string | null;
+  /** The clients the recovery will come from (migration 024). */ clients?: NamedClient[];
 };
 export type VarianceBoard = {
   limit: number; days: number; all: boolean; can_set: boolean; can_cfo: boolean; is_owner: boolean; today: string;
@@ -43,6 +46,16 @@ export function resultOf(r: VarianceResponse): Result {
 }
 export const RESULTS: Record<Result, { label: string; pill: string }> = {
   met: { label: "Recovered", pill: "pill-green" }, part: { label: "Partly recovered", pill: "pill-gold" }, missed: { label: "Not recovered", pill: "pill-red" }, open: { label: "In progress", pill: "pill-navy" },
+};
+
+export type ClientResult = "renewed" | "lost" | "gone" | "part" | "part_lost" | "open";
+export function clientResult(c: NamedClient): ClientResult {
+  const whole = c.amount - 1; // within one rupee
+  return c.renewed >= whole ? "renewed" : c.lost >= whole ? "lost" : c.gone >= whole ? "gone" : c.renewed > 0 ? "part" : c.lost > 0 ? "part_lost" : "open";
+}
+export const CLIENT_RESULTS: Record<ClientResult, { label: string; pill: string }> = {
+  renewed: { label: "Renewed", pill: "pill-green" }, part: { label: "Partly renewed", pill: "pill-gold" }, part_lost: { label: "Partly lost", pill: "pill-red" },
+  lost: { label: "Lost", pill: "pill-red" }, open: { label: "Renewal open", pill: "pill-navy" }, gone: { label: "Not in the policy register", pill: "pill-navy" },
 };
 
 /** Null until migration 023 is applied, or when the person has no company access. */
