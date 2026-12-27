@@ -139,7 +139,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "targets",
         label: "Targets & Variable Pay",
         pages: [
-          { href: "/market-to-target", label: "Performance to Target", kw: "attainment gap shortfall variance explanation recovery commitment" },
+          { href: "/market-to-target", label: "Performance to Target", kw: "attainment gap shortfall variance explanation recovery commitment path to aop renewals new business required" },
           { href: "/vpb", label: "Variable Pay (VPB)", kw: "incentive bonus payout" },
         ],
       },

@@ -193,12 +193,12 @@ export default function MarketToTargetClient({
 
 /* ---------- growth playbook (play the market & profit) ---------- */
 
-type Play = { key: string; name: string; icon: string; u: number; e: number; blurb: string; color: string };
+type Play = { key: string; name: string; u: number; e: number; blurb: string; color: string };
 const PLAYS: Play[] = [
-  { key: "grow", name: "Growth Acceleration", icon: "🚀", u: 10, e: 3, color: "var(--ink-text)", blurb: "Grow all verticals by 10% with selective automation and deeper client relationships." },
-  { key: "margin", name: "Margin & AI Efficiency", icon: "🤖", u: 0, e: 15, color: "var(--green)", blurb: "Maintain revenue and reduce cost to serve by 15% through AI-enabled onboarding, monitoring and claims intake." },
-  { key: "share", name: "Market Share Expansion", icon: "🔥", u: 22, e: 6, color: "var(--red)", blurb: "Grow revenue by 22% through investment in distribution ahead of commission caps." },
-  { key: "combo", name: "Balanced Growth", icon: "⚖️", u: 14, e: 10, color: "var(--gold)", blurb: "Grow revenue by 14% and improve cost efficiency by 10%. Recommended base case." },
+  { key: "grow", name: "Growth Acceleration", u: 10, e: 3, color: "var(--ink-text)", blurb: "Grow all verticals by 10% with selective automation and deeper client relationships." },
+  { key: "margin", name: "Margin & AI Efficiency", u: 0, e: 15, color: "var(--green)", blurb: "Maintain revenue and reduce cost to serve by 15% through AI-enabled onboarding, monitoring and claims intake." },
+  { key: "share", name: "Market Share Expansion", u: 22, e: 6, color: "var(--red)", blurb: "Grow revenue by 22% through investment in distribution ahead of commission caps." },
+  { key: "combo", name: "Balanced Growth", u: 14, e: 10, color: "var(--gold)", blurb: "Grow revenue by 14% and improve cost efficiency by 10%. Recommended base case." },
 ];
 
 function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
@@ -241,7 +241,6 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
                 className={`text-left rounded-xl border p-3 transition ${on ? "text-white border-transparent shadow-sm" : "bg-card border-[var(--border)] hover:border-navy"}`}
                 style={on ? { background: p.color } : undefined}>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[15px]">{p.icon}</span>
                   <span className={`text-[12px] font-bold ${on ? "text-white" : "text-navy"}`}>{p.name}</span>
                 </div>
                 <div className={`text-[11px] mt-1 font-mono font-bold ${on ? "text-white/90" : "text-ink-subtle"}`}>+{p.u}% rev · −{p.e}% cost</div>

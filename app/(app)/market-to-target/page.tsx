@@ -6,6 +6,9 @@ import MarketToTargetClient, { type MTTRow } from "@/components/market/market-to
 import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import VarianceAccountability from "@/components/market/variance-accountability";
+import PathToAop from "@/components/market/path-to-aop";
+import { istDate } from "@/lib/dept-costs/timeline";
+import { loadRenewals, monthsLeft } from "@/lib/path-to-aop";
 import { loadPerformance } from "@/lib/performance";
 import { loadVariance } from "@/lib/variance";
 
@@ -46,6 +49,9 @@ export default async function MarketToTargetPage() {
   ]);
 
   const monthsElapsed = perf.months;
+  const left = monthsLeft(perf.months);
+  // The rest of the page does not depend on the policy register.
+  const due = await loadRenewals(supabase, orgId, left, scopeBuId).catch((e) => { console.error("path to AOP", e); return null; });
   const pace = monthsElapsed / 12;
 
   let rows: MTTRow[] = (bus ?? [])
@@ -85,6 +91,11 @@ export default async function MarketToTargetPage() {
       />
 
       {variance && <VarianceAccountability board={variance} />}
+
+      {due && monthsElapsed > 0 && (
+        <PathToAop units={rows.map((r) => ({ id: r.id, name: r.name, actual: r.actual, aop: r.target }))} renewals={due.renewals} period={perf.label} end={`Mar ${left.to.slice(0, 4)}`} today={istDate()} scoped={!!scopeBuId}
+          sample={due.sample || !!variance?.units.some((u) => u.on_sample)} />
+      )}
 
       <MarketToTargetClient
         rows={rows}
