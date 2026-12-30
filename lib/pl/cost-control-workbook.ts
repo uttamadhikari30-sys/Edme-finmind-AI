@@ -41,7 +41,7 @@ export function buildCostControlWorkbook(opts: {
 
     ws.mergeCells(1, 3, 1, 6);
     const t = ws.getCell(1, 3);
-    t.value = `FINMIND AI   ·   Cost Control — ${cat.label} — ${companyName}`;
+    t.value = `Cost Control   ·   ${cat.label}   ·   ${companyName}`;
     t.font = { bold: true, size: 14, color: { argb: NAVY } };
     t.alignment = { horizontal: "left", vertical: "middle" };
     ws.getRow(1).height = 26;
@@ -59,11 +59,9 @@ export function buildCostControlWorkbook(opts: {
     });
     ws.getRow(5).height = 18;
 
-    const company = cat.rows.find((r) => r.isTotal);
-    const coTotal = company?.total ?? 0;
-    const ordered = [company, ...cat.rows.filter((r) => !r.isTotal).sort((a, b) => b.total - a.total)].filter(Boolean) as CostRow[];
+    const coTotal = cat.rows.find((r) => r.isTotal)?.total ?? 0;
 
-    ordered.forEach((r, ri) => {
+    cat.rows.forEach((r, ri) => {
       const rowNum = 6 + ri;
       const isCo = !!r.isTotal;
       const put = (col: number, val: number | string, isNum = true) => {

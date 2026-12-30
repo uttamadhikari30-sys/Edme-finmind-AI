@@ -7,8 +7,10 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { istDate } from "@/lib/dept-costs/timeline";
-import { csvRows, num } from "@/lib/csv";
+import { num } from "@/lib/csv";
+import { fileRows, fromHeading } from "@/lib/ledger/rows";
 import { retireSample } from "@/lib/ledger/post-revenue";
+import { dbMessage } from "@/lib/supabase/message";
 
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
@@ -21,6 +23,8 @@ type Upload = {
   uploaded_at: string;
 };
 type BU = { id: string; code: string; name: string };
+/** What an uploaded file held, in the history. */
+const SOURCE: Record<string, string> = { sunsystem_gl: "SunSystem GL", revenue_system: "Revenue System", actual_revenue: "Actual revenue", aop_file: "AOP by month", policy_list: "Policy list" };
 
 type Mode = "sunsystem" | "revenue";
 
@@ -118,11 +122,13 @@ export default function LedgerUploadClient({
     setErr(null);
     setSuccess(null);
     const file = e.target.files?.[0];
+    e.target.value = ""; // so that the same file can be chosen again once it is corrected
     if (!file) return;
     setFilename(file.name);
-    const text = await file.text();
+    setSunRows([]); setRevRows([]);
+    if (/\.xls$/i.test(file.name)) return setErr("This is an older Excel file. Save it as .xlsx or CSV, then upload it again.");
     try {
-      const rows = csvRows(text);
+      const rows = fromHeading(await fileRows(file), mode === "sunsystem" ? [/account.?code/i, /debit|credit/i] : [/vertical|cost.?cent|bu/i, /brokerage/i]);
       if (rows.length < 2) {
         setErr("The file is empty.");
         return;
@@ -211,8 +217,9 @@ export default function LedgerUploadClient({
         setRevRows(parsed);
         setSunRows([]);
       }
-    } catch (e: any) {
-      setErr(`The file could not be read: ${e?.message ?? "unexpected error"}`);
+    } catch (e) {
+      console.error("ledger file", e);
+      setErr("The file could not be read. Save it as .xlsx or CSV, then upload it again.");
     }
   }
 
@@ -256,7 +263,7 @@ export default function LedgerUploadClient({
       });
       setBusy(false);
       if (error) {
-        setErr(error.message);
+        setErr(dbMessage(error, "The ledger was not imported, and the figures are as they were. Check that debits equal credits, then try again."));
         return;
       }
       await dropSample((["revenue", "expense"] as const).filter((t) => sunRows.some((r) => r.mapped && r.category === t)));
@@ -299,7 +306,7 @@ export default function LedgerUploadClient({
       });
       setBusy(false);
       if (error) {
-        setErr(error.message);
+        setErr(dbMessage(error, "The revenue was not imported, and the figures are as they were. Please try again."));
         return;
       }
       await dropSample(["revenue"]);
@@ -349,13 +356,10 @@ export default function LedgerUploadClient({
         <CardBody className="py-3 flex items-center gap-3 flex-wrap text-[12px]">
           <span className="pill pill-navy">Step 1</span>
           <span className="text-ink">Upload Ledger / Revenue file</span>
-          <span className="text-ink-subtle">→</span>
           <span className="pill pill-gold">Step 2</span>
           <span className="text-ink-muted">Review the rows and account mapping</span>
-          <span className="text-ink-subtle">→</span>
           <span className="pill pill-green">Step 3</span>
           <span className="text-ink-muted">Select <b>Post to ledger</b></span>
-          <span className="text-ink-subtle">→</span>
           <span className="pill pill-purple">Step 4</span>
           <span className="text-edpurple font-semibold">All reports update with actual figures</span>
         </CardBody>
@@ -395,7 +399,7 @@ export default function LedgerUploadClient({
         <Card>
           <CardHeader
             title={`Upload ${MODE_INFO[mode].title}`}
-            tag={{ label: "CSV / TSV", tone: MODE_INFO[mode].tone === "navy" ? "navy" : "gold" }}
+            tag={{ label: "Excel or CSV", tone: MODE_INFO[mode].tone === "navy" ? "navy" : "gold" }}
           />
           <CardBody>
             <div className="space-y-3">
@@ -417,7 +421,7 @@ export default function LedgerUploadClient({
                 {filename ? filename : "Browse files"}
                 <input
                   type="file"
-                  accept=".csv,.tsv,.txt"
+                  accept=".xlsx,.xls,.csv,.tsv,.txt"
                   onChange={onFile}
                   className="hidden"
                 />
@@ -514,7 +518,7 @@ export default function LedgerUploadClient({
                 Vertical Performance
               </Link>
               <Link href="/mom" className="px-4 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink hover:border-navy hover:text-navy">
-                Month-on-Month P&L
+                Month on Month
               </Link>
             </div>
           </CardBody>
@@ -692,11 +696,7 @@ export default function LedgerUploadClient({
                   <tr key={u.id}>
                     <td className="font-semibold">{u.filename}</td>
                     <td className="text-ink-muted">
-                      {u.data_type === "sunsystem_gl"
-                        ? "SunSystem GL"
-                        : u.data_type === "revenue_system"
-                        ? "Revenue System"
-                        : u.data_type.replace("_", " ")}
+                      {SOURCE[u.data_type] ?? u.data_type.replaceAll("_", " ")}
                     </td>
                     <td className="r font-mono">{u.row_count}</td>
                     <td>
@@ -705,10 +705,10 @@ export default function LedgerUploadClient({
                           : u.status === "failed" ? "pill-red"
                           : "pill-gold"
                       }`}>
-                        {u.status}
+                        {u.status.charAt(0).toUpperCase() + u.status.slice(1)}
                       </span>
                     </td>
-                    <td className="text-ink-muted">{new Date(u.uploaded_at).toLocaleString()}</td>
+                    <td className="text-ink-muted">{new Date(u.uploaded_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })}</td>
                   </tr>
                 ))}
               </tbody>

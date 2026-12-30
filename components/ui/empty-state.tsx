@@ -18,7 +18,7 @@ export default function EmptyState({
           href={cta.href}
           className="inline-block mt-4 px-4 py-2 rounded-lg bg-navy text-white text-sm font-semibold hover:bg-navy-800 transition"
         >
-          {cta.label} →
+          {cta.label}
         </Link>
       )}
     </div>

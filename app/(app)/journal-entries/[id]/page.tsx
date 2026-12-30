@@ -5,13 +5,17 @@ import { requireUser } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import PageHeader from "@/components/ui/page-header";
 import PostButton from "@/components/journal/post-button";
-import { formatINR } from "@/lib/utils";
+import { formatNumber } from "@/lib/utils";
+import { dayLabel } from "@/lib/dept-costs/timeline";
+
+// An entry is shown to the paisa, whatever unit is chosen in the header.
+const rupees = (n: number) => `₹${formatNumber(n, 2)}`;
 
 export default async function JEDetail({ params }: { params: { id: string } }) {
   await requireUser();
   const supabase = createClient();
 
-  const { data: je } = await supabase
+  const { data: je, error } = await supabase
     .from("journal_entries")
     .select(`
       id, entry_number, entry_date, description, status, posted_at,
@@ -26,6 +30,7 @@ export default async function JEDetail({ params }: { params: { id: string } }) {
     .eq("id", params.id)
     .maybeSingle();
 
+  if (error && error.code !== "22P02") throw error; // 22P02: the address is not an entry
   if (!je) return notFound();
 
   const lines = (je.journal_entry_lines as any[]).slice().sort((a, b) => a.line_number - b.line_number);
@@ -36,10 +41,10 @@ export default async function JEDetail({ params }: { params: { id: string } }) {
     <>
       <PageHeader
         title={`Entry ${je.entry_number}`}
-        subtitle={`${je.entry_date} · ${(je.fiscal_periods as any)?.period_label ?? "—"}`}
+        subtitle={`Dated ${dayLabel(je.entry_date)}, in the books of ${(je.fiscal_periods as any)?.period_label ?? "no period"}.`}
         right={
           <Link href="/journal-entries" className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-bg-alt text-ink-muted text-xs font-semibold hover:text-navy hover:border-navy">
-            ← Back
+            Back
           </Link>
         }
       />
@@ -48,7 +53,7 @@ export default async function JEDetail({ params }: { params: { id: string } }) {
         <CardHeader
           title="Detail"
           tag={{
-            label: je.status,
+            label: <span className="capitalize">{je.status}</span>,
             tone: je.status === "posted" ? "green" : je.status === "draft" ? "gold" : "red",
           }}
           right={je.status === "draft" ? <PostButton id={je.id} /> : null}
@@ -62,7 +67,7 @@ export default async function JEDetail({ params }: { params: { id: string } }) {
                   <th>Line</th>
                   <th>Account</th>
                   <th>Description</th>
-                  <th>BU</th>
+                  <th>Vertical</th>
                   <th className="r">Debit</th>
                   <th className="r">Credit</th>
                 </tr>
@@ -79,14 +84,14 @@ export default async function JEDetail({ params }: { params: { id: string } }) {
                     </td>
                     <td className="text-ink-muted">{l.description ?? "—"}</td>
                     <td><span className="pill pill-navy">{(l.business_units as any)?.code ?? "—"}</span></td>
-                    <td className="r">{Number(l.debit_amount) ? formatINR(Number(l.debit_amount), { compact: true }) : ""}</td>
-                    <td className="r">{Number(l.credit_amount) ? formatINR(Number(l.credit_amount), { compact: true }) : ""}</td>
+                    <td className="r">{Number(l.debit_amount) ? rupees(Number(l.debit_amount)) : ""}</td>
+                    <td className="r">{Number(l.credit_amount) ? rupees(Number(l.credit_amount)) : ""}</td>
                   </tr>
                 ))}
                 <tr className="bg-navy-50/40 font-bold">
                   <td colSpan={4} className="text-right text-[11px] uppercase tracking-wider text-navy">Totals</td>
-                  <td className="r font-mono text-navy">{formatINR(totalDr, { compact: true })}</td>
-                  <td className="r font-mono text-navy">{formatINR(totalCr, { compact: true })}</td>
+                  <td className="r font-mono text-navy">{rupees(totalDr)}</td>
+                  <td className="r font-mono text-navy">{rupees(totalCr)}</td>
                 </tr>
               </tbody>
             </table>

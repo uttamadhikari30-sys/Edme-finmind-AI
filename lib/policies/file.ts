@@ -83,14 +83,14 @@ export function buildPolicyFile(lists: PolicyLists, have: PolicyOut[], logo?: Bu
   return wb;
 }
 
-const text = (v: any): string => {
+export const text = (v: any): string => {
   if (v === null || v === undefined) return "";
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "object") return "result" in v ? text(v.result) : "richText" in v ? v.richText.map((t: any) => t.text).join("").trim() : "text" in v ? text(v.text) : v.error ? String(v.error) : "";
   return String(v).replace(/\s+/g, " ").trim();
 };
-const raw = (v: any): any => (v && typeof v === "object" && !(v instanceof Date) && "result" in v ? v.result : v);
-const norm = (s: string) => s.toLowerCase().replace(/\(.*?\)|[*.:₹%]/g, " ").replace(/\s+/g, " ").trim();
+export const raw = (v: any): any => (v && typeof v === "object" && !(v instanceof Date) && "result" in v ? v.result : v);
+export const norm = (s: string) => s.toLowerCase().replace(/\(.*?\)|[*.:₹%]/g, " ").replace(/\s+/g, " ").trim();
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 /** 31-03-2027, 31/3/27, 31 Mar 2027, 2027-03-31, or an Excel date. Day comes before month. */

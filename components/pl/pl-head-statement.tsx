@@ -18,16 +18,20 @@ export default function PLHeadStatement({
   currency: ReturnType<typeof useCurrency>;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="max-h-[76vh] overflow-auto">
       <table className="fm-table">
         <thead>
           <tr>
-            <th style={{ width: "34%" }}>P&amp;L HEAD</th>
-            {columns.map((c) => (
-              <th key={c.key} className="r">
-                {c.label.toUpperCase()}
-              </th>
-            ))}
+            <th className="left-0 min-w-[150px] sm:min-w-[236px]" style={{ width: "34%", zIndex: 5 }}>P&amp;L HEAD</th>
+            {columns.map((c) => {
+              const [name, note] = c.label.split(" ("); // "Dec 2026 (not complete)" takes two lines, and a narrow column
+              return (
+                <th key={c.key} className="r">
+                  {name.toUpperCase()}
+                  {note && <span className="block text-[10.5px] font-normal text-ink-subtle">{note.replace(/\)$/, "")}</span>}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
@@ -56,7 +60,7 @@ function HeadLine({
           colSpan={columns.length + 1}
           className="bg-navy-50 text-[11px] font-bold uppercase tracking-[1.5px] text-navy py-2"
         >
-          {row.label}
+          <span className="sticky left-3 inline-block">{row.label}</span>
         </td>
       </tr>
     );
@@ -69,16 +73,18 @@ function HeadLine({
   const isPct = row.kind === "pct";
   const isMemo = row.kind === "memo";
 
-  let rowCls = "";
+  let rowCls = "", tint = ""; // the label stays in view over the figures, so it needs the row's colour without the transparency
   let labelCls = "text-ink-muted";
   let valCls = "text-navy";
 
   if (isMargin) {
     rowCls = isEbitda ? "bg-edgreen-50/60 border-y-2 border-edgreen/30" : "bg-navy-50/50 border-y border-navy/20";
+    tint = isEbitda ? "var(--edgreen-50-rgb)) 60%" : "var(--navy-50-rgb)) 50%";
     labelCls = `${isEbitda ? "text-edgreen" : "text-navy"} font-bold uppercase tracking-[0.5px] text-[11.5px]`;
     valCls = `${isEbitda ? "text-edgreen" : "text-navy"} font-bold`;
   } else if (isSubtotalStrong) {
     rowCls = "bg-navy-50/30 border-y border-navy/15";
+    tint = "var(--navy-50-rgb)) 30%";
     labelCls = "text-navy font-bold";
     valCls = "text-navy font-bold";
   } else if (row.kind === "subtotal") {
@@ -112,7 +118,7 @@ function HeadLine({
 
   return (
     <tr className={rowCls}>
-      <td className={`${indent} ${labelCls}`}>{row.label}</td>
+      <td className={`sticky left-0 z-[2] border-r border-[var(--border-2)] bg-card ${indent} ${labelCls}`} style={tint ? { background: `color-mix(in srgb, rgb(${tint}, rgb(var(--surface-rgb)))` } : undefined}>{row.label}</td>
       {columns.map((c) => {
         const cell = headCell(c, row);
         const isVar = cell.favorable !== undefined;

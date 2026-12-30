@@ -2,295 +2,181 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import EmptyState from "@/components/ui/empty-state";
 import Money from "@/components/ui/money";
+import Range from "@/components/ui/range";
+import PageHeader from "@/components/ui/page-header";
+import { SCENARIOS, assumes, scenarioOf, scenarioText, underScenario, withLevers, type Figures, type ScenarioKey } from "@/lib/aop/scenarios";
+import { beforeCost } from "@/lib/aop/status";
+import type { PlanRow } from "@/lib/aop/summary";
+import { cn } from "@/lib/utils";
 
-/* ============================================================================
- * AOP Presentation — a live board cockpit. Move any lever (scenario, brokerage
- * uplift, cost efficiency) and every number, delta and chart updates instantly
- * on screen, so the CEO and management see the impact as it happens.
- * ========================================================================== */
+const pct = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}%`;
+const STATUS = { draft: { label: "Open for entry", pill: "pill-gold" }, frozen: { label: "Frozen", pill: "pill-navy" }, approved: { label: "Approved by the Board", pill: "pill-green" } };
 
-export type PresRow = {
-  code: string;
-  name: string;
-  brokerage: number; // committed brokerage from the plan
-  ownCost: number;
-  midOffice: number;
-  support: number;
-  overhead: number;
-  lyBrokerage: number;
-  clientCount: number;
-};
+/** The AOP for the Board, live: a scenario and two levers move every figure and chart. The
+ *  scenarios and their EBITDA are those of Scenario Analysis and the Board Presentation. */
+export default function AopPresentationClient({ planFy, basisFy, status, rows }: { planFy: string; basisFy: string; status: "draft" | "frozen" | "approved"; rows: PlanRow[] }) {
+  const [key, setKey] = useState<ScenarioKey>("base"), [brokerage, setBrokerage] = useState(0), [cost, setCost] = useState(0);
+  const chosen = scenarioOf(key), text = scenarioText(chosen, brokerage, cost);
 
-const Cr = (v: number) => `₹${(v / 1e7).toFixed(2)} Cr`;
-const L = (v: number | string) => <Money v={v} />;
-const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+  const { total: plan, uncosted } = useMemo(() => underScenario(rows), [rows]);
+  const live = useMemo(() => underScenario(rows, withLevers(scenarioOf(key).d, brokerage, cost)), [rows, key, brokerage, cost]), now = live.total;
+  const range = useMemo(() => SCENARIOS.map((s) => ({ ...s, t: underScenario(rows, s.d).total })), [rows]);
+  const top = useMemo(() => live.rows.filter((r) => r.revenue > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 10), [live]), widest = top[0]?.revenue || 1;
+  const reset = () => { setKey("base"); setBrokerage(0); setCost(0); };
 
-const SCENARIOS: { key: "cons" | "base" | "aggr"; label: string; mult: number; tone: string }[] = [
-  { key: "cons", label: "Conservative", mult: 0.92, tone: "var(--ink-text)" },
-  { key: "base", label: "Base", mult: 1.0, tone: "var(--green)" },
-  { key: "aggr", label: "Ambitious", mult: 1.12, tone: "var(--red)" },
-];
-
-function compute(rows: PresRow[], mult: number, brokUplift: number, costAdj: number) {
-  const bf = mult * (1 + brokUplift / 100);
-  const cf = 1 + costAdj / 100;
-  let brokerage = 0, cost = 0, ly = 0;
-  const verticals = rows.map((r) => {
-    const b = r.brokerage * bf;
-    const c = (r.ownCost + r.overhead) * cf;
-    brokerage += b; cost += c; ly += r.lyBrokerage;
-    return { code: r.code, name: r.name, brokerage: b, cost: c, profit: b - c, clientCount: r.clientCount };
-  });
-  const profit = brokerage - cost;
-  return {
-    brokerage, cost, profit,
-    margin: brokerage > 0 ? (profit / brokerage) * 100 : 0,
-    growth: ly > 0 ? ((brokerage - ly) / ly) * 100 : 0,
-    verticals,
-  };
-}
-
-export default function AopPresentationClient({
-  org, planFy, basisFy, status, rows,
-}: {
-  org: string; planFy: string; basisFy: string; status: string; rows: PresRow[];
-}) {
-  const [scenario, setScenario] = useState<"cons" | "base" | "aggr">("base");
-  const [brokUplift, setBrokUplift] = useState(0);
-  const [costAdj, setCostAdj] = useState(0);
-
-  const mult = SCENARIOS.find((s) => s.key === scenario)!.mult;
-
-  // The committed plan baseline (Base, no lever moves) — everything is measured against it.
-  const plan = useMemo(() => compute(rows, 1, 0, 0), [rows]);
-  // The live scenario the board is looking at right now.
-  const live = useMemo(() => compute(rows, mult, brokUplift, costAdj), [rows, mult, brokUplift, costAdj]);
-  // The three pure scenarios for the range strip.
-  const range = useMemo(() => SCENARIOS.map((s) => ({ ...s, ...compute(rows, s.mult, 0, 0) })), [rows]);
-
-  const dirty = scenario !== "base" || brokUplift !== 0 || costAdj !== 0;
-  const topVerts = useMemo(() => [...live.verticals].sort((a, b) => b.brokerage - a.brokerage).slice(0, 10), [live]);
-  const maxBrok = Math.max(...topVerts.map((v) => v.brokerage), 1);
-
-  function reset() { setScenario("base"); setBrokUplift(0); setCostAdj(0); }
+  const head = (
+    <PageHeader title="Scenario Presentation" subtitle={`${planFy} Annual Operating Plan. Choose a scenario or move a lever, and every figure follows.`} right={
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <span className={cn("pill", STATUS[status].pill)}>{STATUS[status].label}</span>
+        <button type="button" onClick={reset} disabled={!text} className="rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[12.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy disabled:opacity-50">Reset to the plan</button>
+        <Link href={`/aop-board-pack?scenario=${key}&brokUplift=${brokerage}&costAdj=${cost}`} className="rounded-lg bg-edred px-3 py-1.5 text-[12.5px] font-semibold text-white">Open as Board Presentation</Link>
+      </div>
+    } />
+  );
+  if (!rows.length) return <>{head}<Card><EmptyState title="No AOP to present yet" body={`The ${planFy} plans appear here as soon as a vertical saves its plan.`} cta={{ label: "Open Board Review", href: "/aop-board" }} /></Card></>;
 
   return (
-    <div className="space-y-5">
-      {/* ── Masthead ── */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <div>
-          <div className="text-[11px] uppercase tracking-[2px] font-bold text-ink-subtle">{org} · Board Presentation</div>
-          <h1 className="text-[24px] font-serif font-extrabold text-navy leading-tight">Annual Operating Plan · {planFy}</h1>
-        </div>
-        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${status === "approved" ? "bg-edgreen/15 text-edgreen" : status === "frozen" ? "bg-navy/10 text-navy" : "bg-gold/15 text-gold"}`}>
-          {status}
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          {dirty && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-edred">
-              <span className="w-2 h-2 rounded-full bg-edred animate-blink" /> Scenario view, differs from the AOP
-            </span>
-          )}
-          <button onClick={reset} disabled={!dirty}
-            className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy disabled:opacity-40 transition">
-            Reset to plan
-          </button>
-          <Link
-            href={`/aop-board-pack?scenario=${scenario}&brokUplift=${brokUplift}&costAdj=${costAdj}`}
-            className="px-3 py-1.5 rounded-lg bg-edred text-white text-[11.5px] font-semibold hover:bg-edred-600 transition inline-flex items-center gap-1.5">
-            Export Board presentation
-          </Link>
-        </div>
-      </div>
+    <>
+      {head}
+      <div className="space-y-4">
+        <section aria-label="Headline figures" className="rounded-2xl p-5 text-white sm:p-6" style={{ background: "var(--hero-grad)" }}>
+          <p role="status" className="mb-3 text-[13px] font-semibold text-white/75">{text ? `${text}. Not the saved AOP.` : `The ${planFy} AOP as saved`}</p>
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Hero label="Committed brokerage" value={<Money v={now.revenue} />} by={now.revenue - plan.revenue} />
+            <Hero label="EBITDA" value={<Money v={now.ebitda} />} by={now.ebitda - plan.ebitda} loss={now.ebitda < 0} />
+            <Hero label="EBITDA margin" value={`${now.margin.toFixed(1)}%`} points={now.margin - plan.margin} />
+            <Hero label={`Growth on the ${basisFy} Latest Estimate`} value={now.growth === null ? "—" : pct(now.growth)} points={now.growth === null || plan.growth === null ? 0 : now.growth - plan.growth} />
+          </dl>
+          {text && <p className="mt-4 text-[12.5px] text-white/65">The plan: brokerage <Money v={plan.revenue} />, EBITDA <Money v={plan.ebitda} />, EBITDA margin {plan.margin.toFixed(1)}%.</p>}
+          {uncosted > 0 && <p className="mt-3 text-[12.5px] text-white/65">EBITDA is {beforeCost(uncosted).toLowerCase()}, which Finance has not added yet.</p>}
+        </section>
 
-      {/* ── Hero KPI band ── */}
-      <div className="rounded-2xl p-5 sm:p-6 relative overflow-hidden" style={{ background: "var(--hero-grad)" }}>
-        <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, #fff 1px, transparent 1px)", backgroundSize: "22px 22px" }} />
-        <div className="relative grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <HeroKpi label="Committed Brokerage" value={Cr(live.brokerage)} delta={live.brokerage - plan.brokerage} accent="#34d399" />
-          <HeroKpi label="Operating Profit" value={Cr(live.profit)} delta={live.profit - plan.profit} accent="#60a5fa" />
-          <HeroKpi label="Operating Margin" value={`${live.margin.toFixed(1)}%`} deltaPts={live.margin - plan.margin} accent="#fbbf24" />
-          <HeroKpi label={`Growth vs ${basisFy}`} value={pct(live.growth)} deltaPts={live.growth - plan.growth} accent="#f472b6" />
-        </div>
-        <div className="relative mt-4 text-[11px] text-white/55">
-          Baseline (committed plan): brokerage {Cr(plan.brokerage)} · profit {Cr(plan.profit)} · margin {plan.margin.toFixed(1)}%. Adjust the levers below to update every figure.
-        </div>
-      </div>
-
-      {/* ── Lever deck + Scenario range ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <div className="lg:col-span-2 rounded-2xl border border-[var(--border)] p-4 bg-gradient-to-br from-card to-bg-alt/40">
-          <div className="text-[12.5px] font-bold text-navy mb-3">Scenario levers</div>
-          <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11.5px] font-semibold mb-4">
-            {SCENARIOS.map((s) => (
-              <button key={s.key} onClick={() => setScenario(s.key)}
-                className={`px-3 py-1.5 transition ${scenario === s.key ? "text-white" : "bg-card text-ink-muted hover:text-navy"}`}
-                style={scenario === s.key ? { background: s.tone } : undefined}>
-                {s.label}
-              </button>
-            ))}
-          </div>
-          <Slider label="Brokerage uplift" value={brokUplift} min={-20} max={30} onChange={setBrokUplift} suffix="%" tone="var(--green)" />
-          <Slider label="Cost efficiency" value={costAdj} min={-20} max={20} onChange={setCostAdj} suffix="%" tone="var(--red)" invertGood />
-          <p className="text-[11px] text-ink-subtle mt-3 leading-snug">
-            Uplift scales committed brokerage; cost efficiency scales total cost (negative = savings). Changes apply to every vertical and chart instantly.
-          </p>
-        </div>
-
-        {/* Scenario range strip */}
-        <div className="lg:col-span-3 rounded-2xl border border-[var(--border)] p-4">
-          <div className="text-[12.5px] font-bold text-navy mb-3">Scenario range for the Board</div>
-          <div className="grid grid-cols-3 gap-3">
-            {range.map((s) => {
-              const on = s.key === scenario;
-              return (
-                <div key={s.key} className={`rounded-xl border p-3 transition ${on ? "border-2 shadow-soft" : "border-[var(--border)]"}`}
-                  style={on ? { borderColor: s.tone, background: `color-mix(in srgb, ${s.tone} 4%, transparent)` } : undefined}>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.tone }} />
-                    <span className="text-[11px] font-bold text-ink">{s.label}</span>
-                    {on && <span className="ml-auto text-[11px] font-bold uppercase tracking-wider text-ink-subtle">viewing</span>}
-                  </div>
-                  <div className="mt-2 font-mono text-[18px] font-extrabold text-navy tabular-nums">{Cr(s.brokerage)}</div>
-                  <div className="text-[11px] text-ink-subtle">committed brokerage</div>
-                  <div className="mt-1.5 flex items-baseline justify-between text-[11px]">
-                    <span className="text-ink-muted">profit</span>
-                    <span className="font-mono font-bold text-edgreen tabular-nums">{Cr(s.profit)}</span>
-                  </div>
-                  <div className="flex items-baseline justify-between text-[11px]">
-                    <span className="text-ink-muted">margin</span>
-                    <span className="font-mono font-bold text-gold tabular-nums">{s.margin.toFixed(1)}%</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Company P&L waterfall ── */}
-      <div className="rounded-2xl border border-[var(--border)] p-5">
-        <div className="text-[13px] font-bold text-navy mb-4">Company P&amp;L — committed brokerage · CM1 · CM2 · operating profit</div>
-        <Waterfall
-          brokerage={live.brokerage}
-          ownCost={rows.reduce((s, r) => s + r.ownCost, 0) * (1 + costAdj / 100)}
-          midOffice={rows.reduce((s, r) => s + r.midOffice, 0) * (1 + costAdj / 100)}
-          support={rows.reduce((s, r) => s + r.support, 0) * (1 + costAdj / 100)}
-          profit={live.profit}
-        />
-      </div>
-
-      {/* ── Per-vertical live bars ── */}
-      <div className="rounded-2xl border border-[var(--border)] p-5">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="text-[13px] font-bold text-navy">Contribution by vertical</div>
-          <span className="ml-auto text-[11px] text-ink-subtle">top {topVerts.length} by committed brokerage · updates with the levers</span>
-        </div>
-        <div className="space-y-2.5">
-          {topVerts.map((v) => {
-            const w = (v.brokerage / maxBrok) * 100;
-            const costPct = v.brokerage > 0 ? (v.cost / v.brokerage) * 100 : 0;
-            return (
-              <div key={v.code}>
-                <div className="flex items-baseline justify-between text-[11.5px] mb-1">
-                  <span className="font-semibold text-ink">{v.code} · {v.name}</span>
-                  <span className="text-ink-subtle">brokerage <b className="font-mono text-navy tabular-nums">{L(v.brokerage)}</b> · profit <b className="font-mono text-edgreen tabular-nums">{L(v.profit)}</b></span>
-                </div>
-                <div className="h-6 rounded-md bg-bg-alt/60 overflow-hidden transition-all duration-500 ease-out" style={{ width: `${Math.max(w, 6)}%`, minWidth: "30%" }}>
-                  <div className="h-full flex">
-                    <div className="h-full bg-edred/75 flex items-center transition-all duration-500" style={{ width: `${Math.min(costPct, 100)}%` }}>
-                      <span className="text-[11px] text-white font-mono font-bold pl-1.5 truncate">{L(v.cost)}</span>
-                    </div>
-                    <div className="h-full bg-edgreen flex items-center justify-end transition-all duration-500" style={{ width: `${Math.max(100 - costPct, 0)}%` }}>
-                      <span className="text-[11px] text-white font-mono font-bold pr-1.5 truncate">{L(v.profit)}</span>
-                    </div>
-                  </div>
-                </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+          <Card className="lg:col-span-2">
+            <CardHeader title="Levers" />
+            <CardBody>
+              <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Scenario">
+                {SCENARIOS.map((s) => (
+                  <button key={s.key} type="button" aria-pressed={key === s.key} onClick={() => setKey(s.key)}
+                    className={cn("rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold transition", key === s.key ? "text-white" : "border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy")}
+                    style={key === s.key ? { background: s.tone, borderColor: s.tone } : undefined}>
+                    {s.label}
+                  </button>
+                ))}
               </div>
-            );
-          })}
-        </div>
-        <div className="flex items-center gap-4 mt-3 text-[11px] text-ink-muted">
-          <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edred/75" />Cost</span>
-          <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edgreen" />Operating profit</span>
-        </div>
-      </div>
+              <Slider label="Further change in brokerage" value={brokerage} min={-20} max={30} onChange={setBrokerage} />
+              <Slider label="Further change in cost" value={cost} min={-20} max={20} cost onChange={setCost} />
+              <p className="mt-3 text-[12.5px] text-ink-subtle">The levers apply on top of the scenario, to every vertical.</p>
+            </CardBody>
+          </Card>
 
-      <p className="text-[11px] text-ink-subtle">
-        Scenario modelling on the committed {planFy} AOP. Brokerage counts renewals and new business above the conversion threshold. Illustrative only; the approved AOP is not changed.
-      </p>
-    </div>
+          <Card className="lg:col-span-3">
+            <CardHeader title="Range for the Board" />
+            <CardBody className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {range.map((s) => (
+                <button key={s.key} type="button" aria-pressed={key === s.key} onClick={() => setKey(s.key)} className="flex flex-col rounded-xl border p-3 text-left transition hover:border-navy" style={key === s.key ? { borderColor: s.tone, boxShadow: `inset 0 0 0 1px ${s.tone}` } : { borderColor: "var(--border)" }}>
+                  <span className="flex items-center gap-2 text-[13px] font-semibold text-ink"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: s.tone }} />{s.label}{key === s.key && <span className="ml-auto text-[11.5px] font-normal text-ink-subtle">On view</span>}</span>
+                  <Row label="Committed brokerage"><Money v={s.t.revenue} /></Row>
+                  <Row label="EBITDA" strong><Money v={s.t.ebitda} /></Row>
+                  <Row label="EBITDA margin">{s.t.margin.toFixed(1)}%</Row>
+                  <span className="mt-1.5 block text-[11.5px] text-ink-subtle">{assumes(s.d)}</span>
+                </button>
+              ))}
+            </CardBody>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader title="From committed brokerage to EBITDA" tag={text ? { label: text, tone: "gold" } : undefined} />
+          <CardBody><Waterfall t={now} /></CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title="Brokerage and EBITDA by vertical" tag={text ? { label: text, tone: "gold" } : undefined} />
+          <CardBody>
+            <div className="space-y-3">
+              {top.map((v) => (
+                <div key={v.id}>
+                  <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 text-[12.5px]">
+                    <span className="font-semibold text-ink">{v.name}</span>
+                    <span className="text-ink-muted">Brokerage <b className="font-mono text-ink"><Money v={v.revenue} /></b>, EBITDA <b className="font-mono text-navy"><Money v={v.ebitda} /></b></span>
+                  </div>
+                  <div className="flex h-4 overflow-hidden rounded-sm transition-[width] duration-500" style={{ width: `${Math.max((v.revenue / widest) * 100, 0.5)}%` }}>
+                    <i className="h-full" style={{ width: `${Math.min((v.cost / v.revenue) * 100, 100)}%`, background: "var(--cost-b)" }} />
+                    <i className="h-full flex-1" style={{ background: "var(--profit)" }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-4 text-[12.5px] text-ink-muted">
+              <span className="inline-flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm" style={{ background: "var(--cost-b)" }} />Cost</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm" style={{ background: "var(--profit)" }} />EBITDA</span>
+              {live.rows.filter((r) => r.revenue > 0).length > top.length && <span>The {top.length} largest verticals by committed brokerage</span>}
+            </div>
+          </CardBody>
+        </Card>
+
+        <p className="text-[12.5px] text-ink-subtle">
+          Committed brokerage counts renewals, and new business from the conversion threshold up. Scenarios are for discussion; the {planFy} AOP is not changed.
+        </p>
+      </div>
+    </>
   );
 }
 
-/* ----------------------------------------------------------------- bits --- */
-
-function HeroKpi({ label, value, delta, deltaPts, accent }: { label: string; value: string; delta?: number; deltaPts?: number; accent: string }) {
-  const showDelta = (delta !== undefined && Math.abs(delta) >= 1) || (deltaPts !== undefined && Math.abs(deltaPts) >= 0.05);
-  const up = (delta ?? deltaPts ?? 0) >= 0;
+function Hero({ label, value, by, points, loss }: { label: string; value: React.ReactNode; by?: number; points?: number; loss?: boolean }) {
+  const v = by ?? points ?? 0, moved = Math.abs(v) >= (by === undefined ? 0.05 : 1);
   return (
     <div>
-      <div className="text-[11px] uppercase tracking-wider font-bold text-white/55">{label}</div>
-      <div className="font-mono text-[28px] sm:text-[34px] font-extrabold leading-none mt-1 tabular-nums whitespace-nowrap transition-colors" style={{ color: accent }}>
-        {value}
-      </div>
-      <div className="h-5 mt-1.5">
-        {showDelta && (
-          <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-1.5 py-0.5 rounded ${up ? "bg-edgreen/20 text-emerald-300" : "bg-edred/20 text-red-300"}`}>
-            {up ? "▲" : "▼"} {delta !== undefined ? Cr(Math.abs(delta)) : `${Math.abs(deltaPts ?? 0).toFixed(1)} pts`} vs plan
-          </span>
-        )}
-      </div>
+      <dt className="text-[12.5px] font-semibold text-white/65">{label}</dt>
+      <dd className="mt-1 whitespace-nowrap font-mono text-[26px] font-bold leading-none" style={{ color: loss ? "var(--loss-deep)" : "var(--earn)" }}>{value}</dd>
+      <dd className="mt-1.5 h-5 text-[12.5px]" style={{ color: v < 0 ? "var(--loss-deep)" : "var(--on-deep)" }}>{moved && <>{by === undefined ? `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} points` : <Money v={by} plus />} against the plan</>}</dd>
     </div>
   );
 }
 
-function Slider({ label, value, min, max, onChange, suffix, tone, invertGood }: {
-  label: string; value: number; min: number; max: number; onChange: (v: number) => void; suffix: string; tone: string; invertGood?: boolean;
-}) {
-  const good = invertGood ? value <= 0 : value >= 0;
+function Row({ label, strong, children }: { label: string; strong?: boolean; children: React.ReactNode }) {
+  return <span className="mt-1 flex items-baseline justify-between text-[12.5px] text-ink-muted">{label}<b className={cn("font-mono", strong ? "text-[14.5px] text-navy" : "font-semibold text-ink")}>{children}</b></span>;
+}
+
+function Slider({ label, value, min, max, cost, onChange }: { label: string; value: number; min: number; max: number; cost?: boolean; onChange: (v: number) => void }) {
   return (
-    <div className="mb-3">
-      <div className="flex items-baseline justify-between mb-1">
-        <span className="text-[11px] font-semibold text-ink-muted">{label}</span>
-        <span className="font-mono text-[13px] font-extrabold tabular-nums" style={{ color: value === 0 ? "var(--text-3)" : good ? "var(--green)" : "var(--red)" }}>
-          {value > 0 ? "+" : ""}{value}{suffix}
-        </span>
-      </div>
-      <input type="range" min={min} max={max} step={1} value={value} onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-navy cursor-pointer" style={{ accentColor: tone }} />
-      <div className="flex justify-between text-[11px] text-ink-subtle mt-0.5">
-        <span>{min}{suffix}</span><span>0</span><span>+{max}{suffix}</span>
-      </div>
-    </div>
+    <label className="mb-3 block">
+      <span className="mb-1 flex items-baseline justify-between">
+        <span className="text-[13px] font-semibold text-ink">{label}</span>
+        <span className={cn("font-mono text-[14px] font-bold", value === 0 ? "text-ink-subtle" : (cost ? value < 0 : value > 0) ? "text-edgreen" : "text-gold")}>{value > 0 ? "+" : value < 0 ? "−" : ""}{Math.abs(value)}%</span>
+      </span>
+      <Range label={label} min={min} max={max} value={value} onChange={onChange} />
+      <span className="mt-0.5 flex justify-between text-[11.5px] text-ink-subtle"><span>−{-min}%</span><span>+{max}%</span></span>
+    </label>
   );
 }
 
-function Waterfall({ brokerage, ownCost, midOffice, support, profit }: { brokerage: number; ownCost: number; midOffice: number; support: number; profit: number }) {
-  const max = brokerage > 0 ? brokerage : 1;
-  const cm1 = brokerage - ownCost;
-  const cm2 = cm1 - midOffice;
+function Waterfall({ t }: { t: Figures }) {
   const bars = [
-    { label: "Committed Brokerage", value: brokerage, color: "var(--ink-text)", from: 0, to: brokerage },
-    { label: "less: Own cost", value: -ownCost, color: "var(--red)", from: cm1, to: brokerage },
-    { label: "CM1 (Contribution Margin)", value: cm1, color: "#0E7490", from: 0, to: cm1, subtotal: true },
-    { label: "less: Mid Office Cost", value: -midOffice, color: "var(--gold)", from: cm2, to: cm1 },
-    { label: "CM2 (Contribution Margin)", value: cm2, color: "#0E7490", from: 0, to: cm2, subtotal: true },
-    { label: "less: Support Expenses", value: -support, color: "var(--purple)", from: cm2 - support, to: cm2 },
-    { label: "Operating Profit", value: profit, color: "var(--green)", from: 0, to: profit, subtotal: true },
+    { label: "Committed brokerage", from: 0, to: t.revenue, v: t.revenue, color: "var(--navy)", sub: true },
+    { label: "Own cost", from: t.cm1, to: t.revenue, v: -t.ownCost, color: "var(--cost-b)" },
+    { label: "Contribution Margin 1", from: 0, to: t.cm1, v: t.cm1, color: "rgb(var(--teal-rgb))", sub: true },
+    { label: "Mid office cost", from: t.cm2, to: t.cm1, v: -t.midOffice, color: "var(--cost-b)" },
+    { label: "Contribution Margin 2", from: 0, to: t.cm2, v: t.cm2, color: "rgb(var(--teal-rgb))", sub: true },
+    { label: "Support expenses", from: t.ebitda, to: t.cm2, v: -t.support, color: "var(--cost-b)" },
+    { label: "EBITDA", from: 0, to: t.ebitda, v: t.ebitda, color: "var(--profit)", sub: true },
   ];
+  // The scale starts below zero when a margin does.
+  const lo = Math.min(0, t.cm1, t.cm2, t.ebitda), size = Math.max(t.revenue, 0) - lo || 1;
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       {bars.map((b) => (
-        <div key={b.label} className={`flex items-center gap-3 ${(b as any).subtotal ? "border-t border-[var(--border-2)] pt-2" : ""}`}>
-          <div className={`w-[34%] sm:w-[24%] text-[11.5px] text-right ${(b as any).subtotal ? "font-bold text-navy" : "font-semibold text-ink"}`}>{b.label}</div>
-          <div className="flex-1 h-8 relative">
-            <div className="absolute inset-y-0 rounded-md transition-all duration-500 ease-out flex items-center"
-              style={{ left: `${(Math.max(0, Math.min(b.from, b.to)) / max) * 100}%`, width: `${(Math.abs(b.to - b.from) / max) * 100}%`, background: b.color }}>
-            </div>
+        <div key={b.label} className="flex items-center gap-3">
+          <div className={cn("w-[38%] text-right text-[13px] sm:w-[22%]", b.sub ? "font-semibold text-ink" : "text-ink-muted")}>{b.label}</div>
+          <div className="relative h-7 flex-1">
+            <i className="absolute inset-y-0 rounded-sm transition-all duration-500" style={{ left: `${((Math.min(b.from, b.to) - lo) / size) * 100}%`, width: `${(Math.abs(b.to - b.from) / size) * 100}%`, background: b.color }} />
+            {lo < 0 && <i className="absolute inset-y-0 w-px bg-[var(--text-3)]" style={{ left: `${(-lo / size) * 100}%` }} />}
           </div>
-          <div className="w-[76px] text-right font-mono text-[12.5px] font-bold tabular-nums" style={{ color: b.color }}>{L(Math.abs(b.value))}</div>
+          <div className={cn("w-[116px] text-right font-mono text-[13px]", b.sub ? "font-bold text-navy" : "text-ink-muted")}><Money v={b.v} /></div>
         </div>
       ))}
     </div>

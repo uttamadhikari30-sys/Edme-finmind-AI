@@ -6,6 +6,10 @@ import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import Stat from "@/components/ui/stat";
+import { attainment, ATTAINMENT_NOTE, ATTAINMENT_PILL } from "@/lib/attainment";
+import type { Perf } from "@/lib/performance";
+import { UNASSIGNED } from "@/lib/unassigned";
+import { variablePay, type Tier } from "@/lib/vpb/tiers";
 
 type Vertical = {
   id: string;
@@ -19,27 +23,18 @@ type Vertical = {
   expAOP: number;
 };
 
-function tierFromPct(pct: number) {
-  if (pct >= 110) return { label: "Stretch 125%", tone: "purple" as const };
-  if (pct >= 100) return { label: "Above Target", tone: "green" as const };
-  if (pct >= 90)  return { label: "On Target 75%", tone: "gold" as const };
-  if (pct >= 80)  return { label: "Threshold", tone: "gold" as const };
-  return { label: "Below Threshold", tone: "red" as const };
-}
-
-function statusFromPct(pct: number) {
-  if (pct >= 100) return { label: "On Track", dot: "bg-edgreen", color: "text-edgreen" };
-  if (pct >= 90) return { label: "At Risk", dot: "bg-gold", color: "text-gold" };
-  return { label: "Behind", dot: "bg-edred", color: "text-edred" };
-}
-
 export default function VerticalMatrixClient({
   verticals: allVerticals,
+  rest,
   companies = [],
+  tiers,
   currentPeriodLabel,
 }: {
   verticals: Vertical[];
+  /** Posted or planned without a vertical: part of the company, of no vertical. */
+  rest: Perf | null;
   companies?: FilterCompany[];
+  tiers: Tier[];
   currentPeriodLabel: string;
 }) {
   const currency = useCurrency();
@@ -48,9 +43,15 @@ export default function VerticalMatrixClient({
 
   const verticals = company ? allVerticals.filter((v) => v.company_id === company) : allVerticals;
 
-  const totalRev = verticals.reduce((s, v) => s + v.revenue, 0);
-  const totalRevAOP = verticals.reduce((s, v) => s + v.revAOP, 0);
-  const totalExpense = verticals.reduce((s, v) => s + v.expense, 0);
+  const rows: Vertical[] = [...verticals].sort((a, b) => b.revenue - a.revenue);
+  if (rest && !company) rows.push({ id: "", code: "", name: "Company figures only", headName: UNASSIGNED, ...rest });
+
+  // The bars compare the gaps with each other: the widest one fills its bar, from 10% up.
+  const widest = Math.max(10, ...rows.map((v) => (v.revAOP > 0 ? Math.abs((v.revenue / v.revAOP - 1) * 100) : 0)));
+
+  const totalRev = rows.reduce((s, v) => s + v.revenue, 0);
+  const totalRevAOP = rows.reduce((s, v) => s + v.revAOP, 0);
+  const totalExpense = rows.reduce((s, v) => s + v.expense, 0);
   const totalEbitda = totalRev - totalExpense;
   const aboveAOP = verticals.filter((v) => v.revAOP > 0 && v.revenue >= v.revAOP).length;
   const overallVarPct = totalRevAOP > 0 ? ((totalRev - totalRevAOP) / totalRevAOP) * 100 : 0;
@@ -92,7 +93,7 @@ export default function VerticalMatrixClient({
           label="Total EBITDA"
           value={formatCurrencyLakhs(totalEbitda, currency)}
           sub={totalRev > 0 ? `${ebitdaMargin.toFixed(1)}% margin` : "—"}
-          tone={totalEbitda >= 0 ? "green" : "red"}
+          tone="green"
         />
       </div>
 
@@ -114,17 +115,14 @@ export default function VerticalMatrixClient({
                   <th className="r">Revenue %</th>
                   <th className="r">EBITDA</th>
                   <th className="r">EBITDA AOP</th>
-                  <th className="r">EBITDA%</th>
+                  <th className="r">EBITDA %</th>
                   <th className="r">Margin</th>
-                  <th>VPB Tier</th>
+                  <th>Variable pay tier</th>
                   <th>Status</th>
                 </tr>
               </thead>
               <tbody>
-                {verticals
-                  .slice()
-                  .sort((a, b) => b.revenue - a.revenue)
-                  .map((v) => {
+                {rows.map((v) => {
                     const initials = v.headName
                       .split(" ")
                       .map((p) => p[0])
@@ -136,15 +134,15 @@ export default function VerticalMatrixClient({
                     const margin = v.revenue > 0 ? (ebitda / v.revenue) * 100 : 0;
                     const revPct = v.revAOP > 0 ? ((v.revenue - v.revAOP) / v.revAOP) * 100 : 0;
                     const ebitdaPct = ebitdaAOP > 0 ? ((ebitda - ebitdaAOP) / ebitdaAOP) * 100 : 0;
-                    const tier = tierFromPct(v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : 0);
-                    const status = statusFromPct(v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : 100);
+                    const tier = v.id ? variablePay(v, tiers).tier : null;
+                    const status = v.id && v.revAOP > 0 ? attainment((v.revenue / v.revAOP) * 100) : null;
 
                     return (
                       <tr key={v.id}>
                         <td>
                           <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-full bg-navy text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0">
-                              {initials}
+                              {v.id ? initials : "—"}
                             </div>
                             <div>
                               <div className="font-semibold text-navy">{v.headName}</div>
@@ -160,12 +158,12 @@ export default function VerticalMatrixClient({
                         </td>
                         <td>
                           <div className="flex items-center justify-end gap-2">
-                            <div className="w-12 h-1 bg-bg-alt rounded relative overflow-hidden flex-shrink-0">
+                            <div className="w-12 h-1.5 bg-[var(--border)] rounded relative overflow-hidden flex-shrink-0" aria-hidden>
                               <div
                                 className={`absolute inset-y-0 left-0 rounded ${
                                   revPct >= 0 ? "bg-edgreen" : "bg-edred"
                                 }`}
-                                style={{ width: `${Math.min(Math.abs(revPct), 100)}%` }}
+                                style={{ width: `${Math.min(Math.abs(revPct) / widest, 1) * 100}%` }}
                               />
                             </div>
                             <span className={`font-mono font-bold text-[12px] ${revPct >= 0 ? "text-edgreen" : "text-edred"}`}>
@@ -173,7 +171,7 @@ export default function VerticalMatrixClient({
                             </span>
                           </div>
                         </td>
-                        <td className={`r font-mono font-bold ${ebitda >= 0 ? "text-edgreen" : "text-edred"}`}>
+                        <td className="r font-mono font-bold text-ink">
                           {formatCurrencyLakhs(ebitda, currency)}
                         </td>
                         <td className="r font-mono text-ink-subtle">
@@ -184,14 +182,10 @@ export default function VerticalMatrixClient({
                         </td>
                         <td className="r font-mono">{v.revenue > 0 ? `${margin.toFixed(1)}%` : "—"}</td>
                         <td>
-                          <span className={`pill ${tier.tone === "purple" ? "pill-navy" : `pill-${tier.tone}`}`}>
-                            {tier.label}
-                          </span>
+                          {tier ? <span className={`pill pill-${tier.tone}`}>{tier.label}</span> : "—"}
                         </td>
                         <td>
-                          <span className={`flex items-center gap-1.5 ${status.color} font-semibold text-[11px]`}>
-                            <span className={`w-2 h-2 rounded-full ${status.dot}`} /> {status.label}
-                          </span>
+                          {status ? <span className={`pill ${ATTAINMENT_PILL[status]}`}>{status}</span> : <span className="text-[11px] text-ink-muted">{v.id ? "No AOP" : "—"}</span>}
                         </td>
                       </tr>
                     );
@@ -199,6 +193,7 @@ export default function VerticalMatrixClient({
               </tbody>
             </table>
           </div>
+          <p className="px-5 py-3 text-[11px] text-ink-subtle">The status compares revenue to date with the AOP of the same months: {ATTAINMENT_NOTE}.</p>
         </CardBody>
       </Card>
     </div>

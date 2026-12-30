@@ -1,14 +1,14 @@
 /** Department costs: shared names, years and arithmetic. No I/O here. */
 
 export const DEPARTMENTS = [
-  { id: "admin", label: "Admin", icon: "🏢" },
-  { id: "marketing", label: "Marketing", icon: "📣" },
-  { id: "hr", label: "HR", icon: "🧑‍🤝‍🧑" },
-  { id: "legal", label: "Legal & Compliance", icon: "⚖️" },
-  { id: "it", label: "IT", icon: "💻" },
-  { id: "strategy", label: "Research & Strategy", icon: "🔭" },
-  { id: "sales", label: "Sales Team", icon: "🤝" },
-  { id: "finance", label: "Finance", icon: "💼" },
+  { id: "admin", label: "Admin" },
+  { id: "marketing", label: "Marketing" },
+  { id: "hr", label: "HR" },
+  { id: "legal", label: "Legal & Compliance" },
+  { id: "it", label: "IT" },
+  { id: "strategy", label: "Research & Strategy" },
+  { id: "sales", label: "Sales Team" },
+  { id: "finance", label: "Finance" },
 ] as const;
 export type DeptId = (typeof DEPARTMENTS)[number]["id"];
 export const isDept = (v: unknown): v is DeptId => DEPARTMENTS.some((d) => d.id === v);

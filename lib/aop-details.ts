@@ -8,6 +8,8 @@ import { deptStatus, loadPlanCosts } from "@/lib/aop/plan-costs";
 import { deptLabel } from "@/lib/dept-costs/model";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { rowsOf } from "@/lib/supabase/rows";
+import { OTHERS } from "@/lib/aop/book";
 
 export type AopCustomer = {
   client: string;
@@ -38,11 +40,11 @@ export type AopDetail = {
   hiring: number;
   dept: number; // part of ownCost charged by departments
   midOffice: number; // mid-office cost (CM1 → CM2)
-  support: number; // back-office / support expenses (CM2 → Operating Profit)
+  support: number; // back-office / support expenses (CM2 → EBITDA)
   overhead: number; // midOffice + support (kept for back-compat)
   cm1: number; // Contribution Margin 1 = brokerage − BH/own cost
   cm2: number; // Contribution Margin 2 = CM1 − mid-office cost
-  profit: number; // Operating Profit = CM2 − support expenses
+  profit: number; // EBITDA = CM2 − support expenses
   margin: number;
   premiumTotal: number;
   clientCount: number;
@@ -59,7 +61,7 @@ export async function fetchAopDetails(
   orgId: string,
   fiscalYear: string
 ): Promise<Record<string, AopDetail>> {
-  const [plan, costs, clients, { data: pls }] = await Promise.all([
+  const [plan, costs, clients, products] = await Promise.all([
     loadPlanLines(supabase, orgId, fiscalYear),
     loadPlanCosts(supabase, orgId, fiscalYear),
     fetchAll<any>((a, b) => supabase.from("clients").select("id, name").eq("org_id", orgId).order("id").range(a, b)),
@@ -67,7 +69,7 @@ export async function fetchAopDetails(
   ]);
 
   const clientName = new Map<string, string>((clients ?? []).map((c: any) => [c.id, c.name]));
-  const plName = new Map<string, string>((pls ?? []).map((p: any) => [p.id, p.name]));
+  const plName = new Map<string, string>(rowsOf(products).map((p) => [p.id, p.name]));
 
   const map: Record<string, AopDetail> = {};
   const ensure = (bu: string) =>
@@ -83,7 +85,7 @@ export async function fetchAopDetails(
     const paper = paperImpact(p);
     const counts = isCommitted(p);
     d.customers.push({
-      client: (p.client_id && clientName.get(p.client_id)) || "Unnamed line",
+      client: (p.client_id && clientName.get(p.client_id)) || OTHERS,
       product: (p.product_line_id && plName.get(p.product_line_id)) || "—",
       basis: p.basis ?? "—",
       premium, brokPct, conversionPct, brokerage, paper, counts,

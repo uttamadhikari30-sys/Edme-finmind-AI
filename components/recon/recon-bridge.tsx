@@ -5,7 +5,7 @@ export type BridgeRow = { label: string; aop: number; actual: number; sub?: stri
 
 const L = (v: number | string) => <Money v={v} />;
 
-// A plan→actual reconciliation bridge: opening (AOP) walks through each line's
+// A plan to actual reconciliation bridge: opening (AOP) walks through each line's
 // variance to the closing (Actual). `goodWhenUp` flips favourable colouring
 // (true for revenue, false for cost).
 export default function ReconBridge({
@@ -75,7 +75,7 @@ export default function ReconBridge({
                     <td className="r text-ink-subtle">{L(r.aop)}</td>
                     <td className="r">{L(r.actual)}</td>
                     <td className={`r font-semibold ${r.variance === 0 ? "text-ink-muted" : good ? "text-edgreen" : "text-edred"}`}>
-                      {r.variance >= 0 ? "+" : ""}{L(r.variance)}
+                      <Money v={r.variance} plus />
                     </td>
                     <td className="r text-ink-subtle">{L(r.running)}</td>
                     <td>
@@ -103,7 +103,7 @@ export default function ReconBridge({
                 <td>Closing — {closingLabel}</td>
                 <td className="r text-ink-subtle">{L(opening)}</td>
                 <td className="r">{L(closing)}</td>
-                <td className={`r ${favorable ? "text-edgreen" : "text-edred"}`}>{net >= 0 ? "+" : ""}{L(net)}</td>
+                <td className={`r ${favorable ? "text-edgreen" : "text-edred"}`}><Money v={net} plus /></td>
                 <td className="r">{L(closing)}</td>
                 <td></td>
               </tr>

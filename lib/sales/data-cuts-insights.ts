@@ -3,7 +3,7 @@
  * same facts the tables show and sized in ₹, so it can be checked. No model
  * calls and no invented commentary.
  */
-import { cut, measure, NOT_TAGGED, type DataCuts, type Filters } from "@/lib/sales/data-cuts";
+import { cut, factsOf, measure, NOT_TAGGED, type DataCuts, type Fact, type Filters } from "@/lib/sales/data-cuts";
 
 export type Finding = {
   id: string;
@@ -19,6 +19,8 @@ const median = (xs: number[]) => {
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
+
+const inScope = (heads: number[], filters: Filters) => (f: Fact) => heads.includes(f.bu) && (Object.keys(filters) as (keyof Filters)[]).every((k) => filters[k] === undefined || f[k] === filters[k]);
 
 /** `cr` formats money; the screen passes its own so text follows the unit selector. */
 export function findings(dc: DataCuts, heads: number[], filters: Filters = {}, cr: (v: number) => string = inCrores): Finding[] {
@@ -58,9 +60,7 @@ export function findings(dc: DataCuts, heads: number[], filters: Filters = {}, c
 
   // 3. Renewal leakage.
   if (mis.retentionPct !== null) {
-    const lost = dc.facts.mis.reduce(
-      (s, f) => (heads.includes(f.bu) && (Object.keys(filters) as (keyof Filters)[]).every((k) => filters[k] === undefined || f[k] === filters[k]) ? s + f.lost : s), 0
-    );
+    const lost = dc.facts.mis.filter(inScope(heads, filters)).reduce((s, f) => s + f.lost, 0);
     if (lost > 0)
       out.push({
         id: "retention", kind: "risk", impact: lost,
@@ -77,46 +77,43 @@ export function findings(dc: DataCuts, heads: number[], filters: Filters = {}, c
       detail: "The amount is the revenue exposed if those relationships are lost.",
     });
 
-  // 5. Plan realism — where the AOP departs most from today's run-rate.
+  // 5. Plan realism — where the AOP departs most from the Latest Estimate of the year before.
+  const year = measure(dc, "le", heads, filters).revenue;
   const moves = (["basis", "lob"] as const)
     .flatMap((d) => cut(dc, d, heads, filters))
-    .filter((r) => r.label !== NOT_TAGGED && r.mis.revenue > mis.revenue * 0.02)
-    .map((r) => ({ r, d: r.aop.revenue - r.mis.revenue, pct: ((r.aop.revenue - r.mis.revenue) / r.mis.revenue) * 100 }));
+    .filter((r) => r.label !== NOT_TAGGED && r.le.revenue > year * 0.02)
+    .map((r) => ({ r, d: r.aop.revenue - r.le.revenue, pct: ((r.aop.revenue - r.le.revenue) / r.le.revenue) * 100 }));
   const up = [...moves].sort((a, b) => b.d - a.d)[0];
   const down = [...moves].sort((a, b) => a.d - b.d)[0];
   if (up && up.pct > 25)
-    out.push({ id: "stretch", kind: "plan", impact: up.d, title: `AOP depends most on ${up.r.label}: +${up.pct.toFixed(0)}%`, detail: `Plan ${cr(up.r.aop.revenue)} against ${cr(up.r.mis.revenue)} actual. Please validate the supporting pipeline.` });
+    out.push({ id: "stretch", kind: "plan", impact: up.d, title: `AOP depends most on ${up.r.label}: +${up.pct.toFixed(0)}%`, detail: `AOP ${cr(up.r.aop.revenue)} against a Latest Estimate of ${cr(up.r.le.revenue)}. Please validate the supporting pipeline.` });
   if (down && down.d < 0)
-    out.push({ id: "shrink", kind: "plan", impact: down.d, title: `AOP plans ${down.r.label} below current: ${down.pct.toFixed(0)}%`, detail: `Plan ${cr(down.r.aop.revenue)} against ${cr(down.r.mis.revenue)} actual. Confirm this is intended.` });
+    out.push({ id: "shrink", kind: "plan", impact: down.d, title: `AOP plans ${down.r.label} below the Latest Estimate: ${down.pct.toFixed(0)}%`, detail: `AOP ${cr(down.r.aop.revenue)} against a Latest Estimate of ${cr(down.r.le.revenue)}. Confirm this is intended.` });
 
   return out.sort((a, b) => Math.abs(b.impact ?? 0) - Math.abs(a.impact ?? 0));
 }
 
-export type Bridge = { actual: number; volume: number; yieldEffect: number; plan: number };
+export type Bridge = { estimate: number; volume: number; yieldEffect: number; plan: number };
 
-/** Actual → plan, split into premium volume and yield. */
+/** Latest Estimate of the year before → AOP, split into premium volume and yield. */
 export function planBridge(dc: DataCuts, heads: number[], filters: Filters = {}): Bridge | null {
-  const a = measure(dc, "mis", heads, filters);
-  const p = measure(dc, "aop", heads, filters);
-  if (a.premium <= 0 || p.premium <= 0) return null;
-  const y0 = a.revenue / a.premium;
-  const volume = (p.premium - a.premium) * y0;
-  return { actual: a.revenue, volume, yieldEffect: p.revenue - a.revenue - volume, plan: p.revenue };
+  const a = measure(dc, "le", heads, filters), p = measure(dc, "aop", heads, filters);
+  if (!a.yieldPct || !p.yieldPct || a.revenue <= 0) return null;
+  const sameYield = (p.revenue / p.yieldPct) * a.yieldPct; // the AOP's premium at the yield of the year before
+  return { estimate: a.revenue, volume: sameYield - a.revenue, yieldEffect: p.revenue - sameYield, plan: p.revenue };
 }
 
 export type Levers = { yieldBps: number; retentionPts: number; productivityPct: number; newRms: number };
 const NEW_RM_RAMP = 0.5; // a new RM delivers half the average in year one
 
-/** What-if: revenue effect of each lever, against the gap to plan. */
+/** What-if: revenue effect of each lever over a full year, against the gap from the Latest Estimate to the AOP. */
 export function simulate(dc: DataCuts, heads: number[], filters: Filters, l: Levers) {
-  const a = measure(dc, "mis", heads, filters);
+  const a = measure(dc, "le", heads, filters);
   const p = measure(dc, "aop", heads, filters);
-  const decided = dc.facts.mis.reduce(
-    (s, f) => (heads.includes(f.bu) && (Object.keys(filters) as (keyof Filters)[]).every((k) => filters[k] === undefined || f[k] === filters[k]) ? s + f.renewed + f.lost : s), 0
-  );
+  const decided = factsOf(dc, "le").filter(inScope(heads, filters)).reduce((s, f) => s + f.renewed + f.lost, 0);
   const retentionRoom = a.retentionPct === null ? 0 : 100 - a.retentionPct;
   const parts = {
-    yield: (a.premium * l.yieldBps) / 10000,
+    yield: a.yieldPct ? (a.revenue * (l.yieldBps / 100)) / a.yieldPct : 0,
     retention: (decided * Math.min(l.retentionPts, retentionRoom)) / 100,
     productivity: (a.revenue * l.productivityPct) / 100,
     hiring: l.newRms * (a.revPerRm ?? 0) * NEW_RM_RAMP,

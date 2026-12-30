@@ -9,6 +9,7 @@
 
 import { computeHead, HEAD_ROWS, COST_LEAVES, costBucket, type Vals } from "./head-structure";
 import { scopedValues, type Dataset, type CostOverride } from "./head-data";
+import { UNASSIGNED, unassignedHeads } from "@/lib/unassigned";
 
 export type CostCat = "payroll" | "travel" | "admin";
 export type Bucket = "direct" | "mid" | "support";
@@ -44,10 +45,10 @@ export function headsForCat(cat: CostCat): CostHead[] {
 }
 export type CostRow = { name: string; isTotal?: boolean; direct: number; mid: number; support: number; total: number };
 
-export const COST_CATS: { key: CostCat; label: string; icon: string; note: string }[] = [
-  { key: "payroll", label: "Payroll Cost", icon: "👥", note: "Fixed, variable, JB, LTIP & car  — total people cost." },
-  { key: "travel", label: "Travel Cost", icon: "✈️", note: "Front-, mid-office and common travelling cost." },
-  { key: "admin", label: "Administrative Cost", icon: "🏢", note: "Non-payroll, non-travel overheads (rent, tech, services)." },
+export const COST_CATS: { key: CostCat; label: string; note: string }[] = [
+  { key: "payroll", label: "Payroll Cost", note: "Fixed and variable pay, joining bonus, LTIP and car." },
+  { key: "travel", label: "Travel Cost", note: "Travelling of front office, mid office and support." },
+  { key: "admin", label: "Administrative Cost", note: "All other cost, such as rent, technology and services." },
 ];
 
 function bucketsFor(v: Vals, cat: CostCat): { direct: number; mid: number; support: number } {
@@ -56,17 +57,17 @@ function bucketsFor(v: Vals, cat: CostCat): { direct: number; mid: number; suppo
   return { direct: v.FO_NP_OTHER || 0, mid: v.MO_NP_OTHER || 0, support: v.CC_NP_OTHER || 0 };
 }
 
-/** One row per scope (first = company total), for a category + dataset. */
-export function costControlMatrix(
-  dataset: Dataset,
-  cat: CostCat,
-  scopes: { name: string; isTotal?: boolean; id?: string }[],
-  months: number[],
-  cost?: CostOverride
-): CostRow[] {
-  return scopes.map((s) => {
-    const v = computeHead(scopedValues(dataset, months, cost, s.id ? [s.id] : undefined));
-    const b = bucketsFor(v, cat);
-    return { name: s.name, isTotal: s.isTotal, direct: b.direct, mid: b.mid, support: b.support, total: b.direct + b.mid + b.support };
-  });
+/** The company first, then its verticals by cost, then what was posted or planned without one:
+ *  the rows add up to the company. */
+export function costControlMatrix(dataset: Dataset, cat: CostCat, units: { id: string; name: string }[], months: number[], cost?: CostOverride): CostRow[] {
+  const row = (name: string, heads: Record<string, number>, isTotal = false): CostRow => {
+    const b = bucketsFor(computeHead(heads), cat);
+    return { name, isTotal, ...b, total: b.direct + b.mid + b.support };
+  };
+  const left = unassignedHeads(dataset, months, cost, units.map((u) => u.id)), rest = left && row(UNASSIGNED, left);
+  return [
+    row("Edme Platform", scopedValues(dataset, months, cost), true),
+    ...units.map((u) => row(u.name, scopedValues(dataset, months, cost, [u.id]))).sort((a, b) => b.total - a.total),
+    ...(rest && [rest.direct, rest.mid, rest.support].some((v) => Math.abs(v) >= 1) ? [rest] : []),
+  ];
 }

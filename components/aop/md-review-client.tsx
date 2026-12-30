@@ -7,14 +7,14 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import ExportButtons from "@/components/ui/export-buttons";
 import Money from "@/components/ui/money";
 import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
-import { EMPTY, STATUS_PILL, type ApprovalStatus } from "@/components/aop/aop-approvals-client";
 import { combine, type PL } from "@/lib/aop/combine";
 import { firstView, NO_PAPER, PlViewSelect, type PlView } from "@/components/aop/pl-view";
-import { CLEARED } from "@/lib/aop/status";
-import type { AopDetail } from "@/lib/aop-details";
+import { awaitsCost, beforeCost, CLEARED, planStatus } from "@/lib/aop/status";
+import { shortOf } from "@/lib/aop/targets";
+import { EMPTY_DETAIL, type AopDetail } from "@/lib/aop-details";
 import { cn } from "@/lib/utils";
 
-export type TeamUnit = { id: string; name: string; status: ApprovalStatus; note: string | null; growth: number | null; branches: string[]; detail: AopDetail | null };
+export type TeamUnit = { id: string; name: string; status: string; note: string | null; growth: number | null; /** The revenue it was asked to plan for. */ target: number | null; /** Why it is planned below that. */ gapNote: string | null; branches: string[]; detail: AopDetail | null };
 export type Team = { id: string; name: string; canDecide: boolean; forThem: boolean; units: TeamUnit[] };
 
 const cleared = (u: TeamUnit) => CLEARED.includes(u.status);
@@ -24,11 +24,11 @@ const ROWS: { label: string; of: (p: PL) => number; strong?: boolean; less?: boo
   { label: "Committed brokerage", of: (p) => p.brokerage, strong: true },
   { label: "Hiring and direct cost", of: (p) => p.ownCost - p.dept, less: true },
   { label: "Direct cost from departments", of: (p) => p.dept, less: true },
-  { label: "Contribution margin 1", of: (p) => p.brokerage - p.ownCost, strong: true },
+  { label: "Contribution Margin 1", of: (p) => p.brokerage - p.ownCost, strong: true },
   { label: "Mid office cost", of: (p) => p.midOffice, less: true },
-  { label: "Contribution margin 2", of: (p) => p.brokerage - p.ownCost - p.midOffice, strong: true },
+  { label: "Contribution Margin 2", of: (p) => p.brokerage - p.ownCost - p.midOffice, strong: true },
   { label: "Support expenses", of: (p) => p.support, less: true },
-  { label: "Operating profit", of: (p) => p.brokerage - p.ownCost - p.midOffice - p.support, strong: true },
+  { label: "EBITDA", of: (p) => p.brokerage - p.ownCost - p.midOffice - p.support, strong: true },
 ];
 const profit = ROWS[ROWS.length - 1].of;
 /** Shown above committed brokerage in the consultation paper view. */
@@ -77,10 +77,11 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
 
   // Columns: one team's directors, or every Managing Director's combined P&L.
   const cols = team
-    ? team.units.map((u) => ({ id: u.id, name: u.name, sub: u.branches.join(", "), pl: pl([u.detail]), counted: cleared(u), unit: u as TeamUnit | null }))
-    : teams.map((t) => ({ id: t.id, name: t.name, sub: `${t.units.filter(cleared).length} of ${t.units.length} approved`, pl: pl(t.units.filter(cleared).map((u) => u.detail)), counted: true, unit: null }));
-  const all = combine(cols.filter((c) => c.counted).map((c) => c.pl));
+    ? team.units.map((u) => ({ id: u.id, name: u.name, sub: u.branches.join(", "), pl: pl([u.detail]), counted: cleared(u), target: u.target, unit: u as TeamUnit | null }))
+    : teams.map((t) => ({ id: t.id, name: t.name, sub: `${t.units.filter(cleared).length} of ${t.units.length} approved`, pl: pl(t.units.filter(cleared).map((u) => u.detail)), counted: true, target: t.units.some((u) => u.target !== null) ? t.units.filter(cleared).reduce((s, u) => s + (u.target ?? 0), 0) : null, unit: null }));
+  const all = combine(cols.filter((c) => c.counted).map((c) => c.pl)), withTarget = cols.some((c) => c.target !== null), asked = cols.reduce((t, c) => t + (c.counted ? c.target ?? 0 : 0), 0);
   const units = team ? team.units : teams.flatMap((t) => t.units), done = units.filter(cleared).length;
+  const uncosted = units.filter((u) => cleared(u) && u.detail && awaitsCost(u.detail)).length;
   const waiting = (team ? [team] : teams).flatMap((t) => t.units.filter((u) => u.status === "md_review").map((u) => ({ t, u })));
 
   return (
@@ -102,9 +103,9 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
       <section className="fm-engraved overflow-hidden rounded-[14px] p-5 text-white sm:p-7" style={{ background: "var(--hero-grad)", ["--engrave" as string]: "rgb(255 255 255 / 0.06)" }}>
         <p className="text-[14.5px] font-medium text-white/80">{team ? `${team.name}, combined P&L` : "All Managing Directors, combined P&L"}</p>
         <h2 className="mt-1 max-w-[48ch] font-serif text-[27px] font-semibold leading-[1.15] text-white sm:text-[33px]">
-          {done === 0 ? (units.length ? "No AOP has been approved" : "No directors assigned") : <><Money v={all.brokerage} /> brokerage, <span style={{ color: profit(all) < 0 ? "#ffab9c" : "var(--earn)" }}><Money v={profit(all)} /></span> operating profit</>}
+          {done === 0 ? (units.length ? "No AOP has been approved" : "No directors assigned") : <><Money v={all.brokerage} /> brokerage, <span style={{ color: profit(all) < 0 ? "var(--loss-deep)" : "var(--earn)" }}><Money v={profit(all)} /></span> EBITDA</>}
         </h2>
-        <p className="mt-2 text-[14px] text-white/80">{done} of {units.length} directors approved. {done < units.length ? "Remaining AOPs are added on approval." : units.length ? "The combined P&L is complete." : ""}</p>
+        <p className="mt-2 text-[14px] text-white/80">{done} of {units.length} directors approved. {done < units.length ? "Remaining AOPs are added on approval." : units.length && !uncosted ? "The combined P&L is complete." : ""}{uncosted > 0 && ` EBITDA is ${beforeCost(uncosted).toLowerCase()}, which Finance has not added yet.`}</p>
         {units.length > 0 && <div className="mt-4 flex max-w-[520px] gap-[3px]" aria-hidden>{units.map((u) => <i key={u.id} className="h-2 flex-1 rounded-[2px]" style={{ background: cleared(u) ? "var(--earn)" : u.status === "md_review" ? "var(--cost-deep)" : "rgb(255 255 255 / 0.2)" }} />)}</div>}
       </section>
 
@@ -122,9 +123,11 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
                     <div className="min-w-[180px] flex-1">
                       <button onClick={() => setOpen(u)} className="text-left text-[15px] font-semibold text-ink hover:underline">{u.name}</button>
                       <span className="block text-[12.5px] text-ink-subtle">{team ? (u.branches.length ? list(u.branches) : "No branch assigned") : `Reports to ${t.name}`}</span>
+                      {u.gapNote && <span className="mt-1 block max-w-[60ch] text-[12.5px] text-ink-muted"><b>Below target:</b> {u.gapNote}</span>}
                     </div>
                     <Figure label="Brokerage"><Money v={p.brokerage} /></Figure>
-                    <Figure label="Operating profit"><Money v={profit(p)} /></Figure>
+                    {u.target !== null && <Figure label="Target"><span className={shortOf(u.target, p.brokerage) ? "text-edred" : ""}><Money v={u.target} /></span></Figure>}
+                    <Figure label="Contribution Margin 1"><Money v={p.brokerage - p.ownCost} /></Figure>
                     <Figure label="Growth">{u.growth === null ? "—" : `${u.growth >= 0 ? "+" : ""}${u.growth.toFixed(1)}%`}</Figure>
                     {t.canDecide ? (
                       <div className="flex items-center gap-2">
@@ -169,7 +172,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
                 <tr>
                   <td className="sticky left-0 z-[1] bg-card text-[13px] text-ink">Status</td>
                   <td className="r text-ink-muted">{done} of {units.length}</td>
-                  {team.units.map((u) => <td key={u.id} className="r"><span className={`pill ${STATUS_PILL[u.status].cls}`}>{STATUS_PILL[u.status].label}</span></td>)}
+                  {team.units.map((u) => <td key={u.id} className="r"><span className={`pill ${planStatus(u.status).pill}`}>{planStatus(u.status).label}</span></td>)}
                 </tr>
               )}
               {[...(view === "paper" ? PAPER_ROWS : []), ...ROWS].map((r) => (
@@ -180,18 +183,27 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
                 </tr>
               ))}
               <tr>
-                <td className="sticky left-0 z-[1] bg-card text-[13px] text-ink">Operating margin</td>
+                <td className="sticky left-0 z-[1] bg-card text-[13px] text-ink">EBITDA margin</td>
                 {[{ id: "all", pl: all, counted: true }, ...cols].map((c, i) => <td key={c.id} className={cn("r", i === 0 && "bg-navy/[0.07]", !c.counted && "opacity-55")}>{c.pl.brokerage > 0 ? `${((profit(c.pl) / c.pl.brokerage) * 100).toFixed(1)}%` : "—"}</td>)}
               </tr>
+              {withTarget && (["Revenue target", "Plan against target"] as const).map((label, k) => (
+                <tr key={label}>
+                  <td className="sticky left-0 z-[1] whitespace-nowrap bg-card text-[13px] text-ink">{label}</td>
+                  {[{ id: "all", pl: all, target: asked || null, counted: true }, ...cols].map((c, i) => {
+                    const gap = c.target === null || !c.pl.brokerage ? null : c.pl.brokerage - c.target;
+                    return <td key={c.id} className={cn("r", i === 0 && "bg-navy/[0.07]", !c.counted && "opacity-55")}>{k === 0 ? (c.target === null ? "—" : <Money v={c.target} />) : gap === null ? "—" : <span className={shortOf(c.target, c.pl.brokerage) ? "text-edred" : "text-edgreen"}><Money v={gap} plus /></span>}</td>;
+                  })}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
         <p className="px-5 py-3 text-[12.5px] text-ink-subtle">{team ? "Shaded columns are pending approval and are excluded from Combined. " : ""}{view === "paper" && !impact ? `${NO_PAPER} ` : ""}Finance adds mid office and support cost after the Managing Director approves.</p>
       </Card>
 
-      {loose.length > 0 && <p className="text-[13px] text-ink-muted">{list(loose)} {loose.length > 1 ? "have" : "has"} no Managing Director, so {loose.length > 1 ? "their plans go" : "that plan goes"} routed directly to Finance. {canMap && <Link href="/reporting-structure" className="font-semibold text-navy hover:underline">Change this in Reporting Structure</Link>}</p>}
+      {loose.length > 0 && <p className="text-[13px] text-ink-muted">{list(loose)} {loose.length > 1 ? "have" : "has"} no Managing Director, so {loose.length > 1 ? "their plans go" : "that plan goes"} directly to Finance. {canMap && <Link href="/reporting-structure" className="font-semibold text-navy hover:underline">Change this in Reporting Structure</Link>}</p>}
 
-      <AopVerticalDetail title={open?.name ?? ""} subtitle={`${fiscalYear} AOP`} detail={open ? open.detail ?? EMPTY : null} onClose={() => setOpen(null)} />
+      <AopVerticalDetail title={open?.name ?? ""} subtitle={`${fiscalYear} AOP`} detail={open ? open.detail ?? EMPTY_DETAIL : null} onClose={() => setOpen(null)} />
     </div>
   );
 }

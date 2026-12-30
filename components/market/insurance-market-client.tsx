@@ -37,6 +37,8 @@ function relTime(iso: string): string {
  * Static reference intelligence (India + Global)
  * ------------------------------------------------------------------ */
 type Stat = { label: string; value: string; sub: string; trend?: "up" | "down" | "flat" };
+// Direction only: a rising loss is not good news and a falling combined ratio is not bad.
+const TREND = { up: "Rising", down: "Falling", flat: "Stable" } as const;
 
 const INDIA_STATS: Stat[] = [
   { label: "Market size (GWP)", value: "₹11.2L Cr", sub: "~US$135bn · FY26 est.", trend: "up" },
@@ -220,11 +222,7 @@ export default function InsuranceMarketClient({
               <div className="text-[11px] uppercase tracking-wider font-bold text-white/45">{s.label}</div>
               <div className="mt-1 flex items-baseline gap-1.5">
                 <span className="font-mono text-[24px] font-extrabold leading-none text-gold tabular-nums">{s.value}</span>
-                {s.trend && (
-                  <span className={`text-[11px] font-bold ${s.trend === "up" ? "text-edgreen" : s.trend === "down" ? "text-[#ff8a93]" : "text-white/50"}`}>
-                    {s.trend === "up" ? "▲" : s.trend === "down" ? "▼" : "•"}
-                  </span>
-                )}
+                {s.trend && <span className="text-[11px] font-bold text-white/70">{TREND[s.trend]}</span>}
               </div>
               <div className="text-[11px] text-white/55 mt-1 leading-snug">{s.sub}</div>
             </div>
@@ -248,15 +246,7 @@ export default function InsuranceMarketClient({
                 <div className="text-[11px] font-bold uppercase tracking-wider text-ink-subtle">{s.label}</div>
                 <div className="mt-1.5 flex items-baseline gap-1.5">
                   <span className="font-mono text-[23px] font-extrabold text-navy leading-none tabular-nums">{s.value}</span>
-                  {s.trend && (
-                    <span
-                      className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${
-                        s.trend === "up" ? "bg-edgreen/12 text-edgreen" : s.trend === "down" ? "bg-edred/12 text-edred" : "bg-ink/10 text-ink-subtle"
-                      }`}
-                    >
-                      {s.trend === "up" ? "▲ up" : s.trend === "down" ? "▼ down" : "• flat"}
-                    </span>
-                  )}
+                  {s.trend && <span className="rounded bg-ink/[0.07] px-1.5 py-0.5 text-[11px] font-bold text-ink-muted">{TREND[s.trend]}</span>}
                 </div>
                 <div className="text-[11px] text-ink-muted mt-1.5 leading-snug">{s.sub}</div>
               </div>

@@ -1,3 +1,5 @@
+import { SETUP_028 } from "@/lib/setup";
+
 /**
  * The one menu definition. The sidebar, the page tabs under the header and the
  * Ctrl K search all read from here, so a page is listed once and never drifts.
@@ -25,7 +27,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "market-opportunity",
         label: "Market Opportunity",
         pages: [
-          { href: "/market-opportunity", label: "Opportunity", kw: "market opportunity tam segments markets" },
+          { href: "/market-opportunity", label: "Market Opportunity", kw: "tam segments markets" },
           { href: "/market-opportunity/playbook", label: "Go-to-Market Playbook", kw: "dealer specialty target cost to hit distribution" },
           { href: "/market-opportunity/product-lab", label: "Product Innovation", kw: "viral world first products" },
         ],
@@ -46,7 +48,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { href: "/cash-flow", label: "Cash Flow", kw: "cash movement" },
         ],
       },
-      one("le-forecast", "Latest Estimate & Forecast", "/le-forecast", "latest estimate"),
+      one("le-forecast", "Latest Estimate", "/le-forecast", "forecast outlook year end full year"),
       {
         id: "reconciliation",
         label: "Reconciliation",
@@ -74,6 +76,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "aop-build",
         label: "Preparation",
         pages: [
+          ...(SETUP_028 ? [{ href: "/aop-targets", label: "AOP Targets", kw: "company target top down stretch growth allocate new business required" }] : []),
           { href: "/aop-builder", label: "AOP Builder", kw: "aop annual operating plan" },
           { href: "/aop-costs", label: "Cost Planner", kw: "aop cost finance" },
           { href: "/allocation-rules", label: "Allocation Rules", kw: "cost allocation" },
@@ -84,9 +87,9 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Review & Approve",
         pages: [
           { href: "/md-review", label: "Managing Director P&L", kw: "md director approve combined aop" },
-          { href: "/aop-approvals", label: "Approvals", kw: "aop submit finance board reminder cycle pendency" },
+          { href: "/aop-approvals", label: "AOP Approvals", kw: "submit finance board reminder cycle pendency" },
           { href: "/aop-board", label: "Board Review", kw: "aop approval" },
-          { href: "/aop-comparison", label: "Comparison", kw: "aop compare scenarios" },
+          { href: "/aop-comparison", label: "AOP Comparison", kw: "aop compare scenarios" },
         ],
       },
       {
@@ -95,9 +98,9 @@ export const NAV_SECTIONS: NavSection[] = [
         pages: [
           { href: "/management-pl-mom", label: "Management P&L (Monthly)", kw: "aop monthly" },
           { href: "/aop-management-pl", label: "Management P&L (Yearly)", kw: "aop cm1 cm2" },
-          { href: "/aop-pl", label: "P&L (Statutory)", kw: "aop profit loss" },
-          { href: "/aop-bs", label: "Balance Sheet", kw: "aop" },
-          { href: "/aop-cfs", label: "Cash Flow", kw: "aop cfs" },
+          { href: "/aop-pl", label: "AOP P&L (Statutory)", kw: "profit loss companies act" },
+          { href: "/aop-bs", label: "AOP Balance Sheet", kw: "bs opening" },
+          { href: "/aop-cfs", label: "AOP Cash Flow", kw: "cfs" },
         ],
       },
       {
@@ -121,17 +124,17 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "performance",
         label: "Performance",
         pages: [
-          { href: "/vertical", label: "Vertical", kw: "performance business unit scorecard" },
-          { href: "/branch-performance", label: "Branch", kw: "performance office city" },
-          { href: "/industry-performance", label: "Industry", kw: "performance sector" },
+          { href: "/vertical", label: "Vertical Performance", kw: "business unit scorecard" },
+          { href: "/branch-performance", label: "Branch Performance", kw: "office city" },
+          { href: "/industry-performance", label: "Industry Performance", kw: "sector" },
         ],
       },
       {
         id: "sales-teams",
         label: "Sales Teams",
         pages: [
-          { href: "/sales-team-mis", label: "Team MIS", kw: "sales actual" },
-          { href: "/sales-team-aop", label: "Team AOP", kw: "sales plan" },
+          { href: "/sales-team-mis", label: "Sales Team MIS", kw: "actual" },
+          { href: "/sales-team-aop", label: "Sales Team AOP", kw: "plan" },
         ],
       },
       one("variance", "Variance", "/variance", "aop vs actual analysis"),
@@ -179,7 +182,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { href: "/chart-of-accounts", label: "Chart of Accounts", kw: "gl codes" },
         ],
       },
-      one("controls", "Control Alerts", "/controls", "checks"),
+      SETUP_028 ? one("month-close", "Month Close", "/month-close", "close books sign off lock reopen control alerts checks") : one("controls", "Control Alerts", "/controls", "checks"),
     ],
   },
   {
@@ -191,7 +194,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "business-units",
         label: "Business Verticals",
         pages: [
-          { href: "/business-units", label: "Verticals", kw: "bu setup business" },
+          { href: "/business-units", label: "Business Verticals", kw: "bu setup" },
           { href: "/reporting-structure", label: "Reporting Structure", kw: "managing director md branch mapping reports to" },
         ],
       },
@@ -214,8 +217,8 @@ export function navFor(role: string, isMd = false): NavSection[] {
     items: s.items
       .map((i) => ({ ...i, pages: i.pages.filter((p) => BH_ALLOWED.includes(p.href) && (isMd || p.href !== "/md-review")) }))
       .filter((i) => i.pages.length)
-      // A single page left behind reads better under its own name.
-      .map((i) => (i.pages.length === 1 && i.label !== i.pages[0].label ? { ...i, label: i.label === "P&L" ? i.label : `${i.label} · ${i.pages[0].label}` } : i)),
+      // A single page left behind goes by its own name.
+      .map((i) => (i.pages.length === 1 ? { ...i, label: i.pages[0].label } : i)),
   })).filter((s) => s.items.length);
 }
 

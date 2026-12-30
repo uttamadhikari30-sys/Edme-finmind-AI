@@ -2,10 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { PercentInput } from "@/components/ui/amount-input";
+import { grouped, readAmount } from "@/lib/amount";
 import { computeFinancials, type Opening, type AopInputs } from "@/lib/aop-financials";
+import type { AopSummary } from "@/lib/aop/summary";
+import { beforeCost } from "@/lib/aop/status";
 import EngineStatementTable from "@/components/aop/engine-statement-table";
 import Money from "@/components/ui/money";
+import Stat from "@/components/ui/stat";
 import { firstView, NO_PAPER, PlViewSelect } from "@/components/aop/pl-view";
+import { useUnsaved } from "@/lib/ui/unsaved";
 
 const L = (v: number | string) => <Money v={v} />;
 
@@ -47,7 +53,9 @@ export default function FinancialsClient({
   paper = 0,
   initialOpening,
   weights,
+  uncosted,
   canEdit,
+  version,
   view,
 }: {
   fiscalYear: string;
@@ -56,39 +64,49 @@ export default function FinancialsClient({
   paper?: number;
   initialOpening: Opening;
   weights: number[];
+  /** Plans still without mid office and support cost. */
+  uncosted: number;
   canEdit: boolean;
+  version: AopSummary["version"];
   view: "pl" | "bs" | "cfs";
 }) {
   const [o, setO] = useState<Opening>(initialOpening);
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useUnsaved(dirty);
   const [achievement, setAchievement] = useState(100);
 
   // Target-achievement scaling: revenue flexes with achievement %, cost stays at plan.
-  const after = useMemo(() => computeFinancials({ ...aop, revenue: aop.revenue * (achievement / 100) }, o, weights), [aop, achievement, o, weights]);
+  const after = useMemo(() => computeFinancials({ ...aop, revenue: aop.revenue * (achievement / 100) }, o, fiscalYear, weights), [aop, achievement, o, fiscalYear, weights]);
   // The same plan without the consultation paper. Only the P&L page offers it.
-  const before = useMemo(() => computeFinancials({ ...aop, revenue: (aop.revenue - paper) * (achievement / 100) }, o, weights), [aop, paper, achievement, o, weights]);
+  const before = useMemo(() => computeFinancials({ ...aop, revenue: (aop.revenue - paper) * (achievement / 100) }, o, fiscalYear, weights), [aop, paper, achievement, o, fiscalYear, weights]);
   const [plView, setPlView] = useState(firstView(paper));
   const showPaper = view === "pl" && plView === "paper", fin = view === "pl" && plView === "normal" ? before : after;
 
   function set(key: keyof Opening, v: number) {
     setO((prev) => ({ ...prev, [key]: v }));
-    setMsg(null);
+    setDirty(true); setMsg(null);
   }
 
   async function save() {
     setSaving(true); setMsg(null);
-    const res = await fetch("/api/aop/save-opening", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fiscal_year: fiscalYear, opening: o }),
-    });
-    const data = await res.json();
-    setSaving(false);
-    setMsg(res.ok ? "✓ Opening balances saved" : `${data.error}`);
+    try {
+      const res = await fetch("/api/aop/save-opening", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fiscal_year: fiscalYear, opening: o }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) setDirty(false);
+      setMsg(res.ok ? { ok: true, text: "The opening balance sheet and assumptions are saved." } : { ok: false, text: data?.error ?? "The opening balance sheet could not be saved. Please try again." });
+    } catch {
+      setMsg({ ok: false, text: "There is no connection. Your entries are still on this page. Please save again." });
+    } finally {
+      setSaving(false);
+    }
   }
 
-  const numInp = "w-32 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:bg-paper";
   const assets = OPENING_FIELDS.filter((f) => f.group === "asset");
   const liabs = OPENING_FIELDS.filter((f) => f.group === "liab");
   const assums = OPENING_FIELDS.filter((f) => f.group === "assum");
@@ -113,9 +131,7 @@ export default function FinancialsClient({
           </div>
           <span className="text-[11px] text-ink-subtle">or</span>
           <div className="flex items-center gap-1.5">
-            <input type="number" value={achievement}
-              onChange={(e) => setAchievement(Math.max(0, Math.min(200, Number(e.target.value) || 0)))}
-              className="w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-right font-mono focus:border-navy outline-none" />
+            <PercentInput label="Target achievement, percent" value={achievement} onChange={setAchievement} max={200} />
             <span className="text-[12px] text-ink-muted">% custom</span>
           </div>
           <span className="ml-auto text-[11px] text-ink-muted">
@@ -126,11 +142,11 @@ export default function FinancialsClient({
 
       {/* KPI band */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <Metric label="Revenue (Brokerage)" value={L(fin.pl.revenue)} tone="green" />
-        <Metric label="EBITDA" value={L(fin.pl.ebitda)} sub={`${fin.pl.ebitdaMargin.toFixed(1)}%`} tone="navy" />
-        <Metric label="PAT" value={L(fin.pl.pat)} sub={`${fin.pl.patMargin.toFixed(1)}%`} tone={fin.pl.pat >= 0 ? "navy" : "red"} />
-        <Metric label="Closing Cash" value={L(fin.cf.closingCash)} tone="gold" />
-        <Metric label="Balance Check" value={L(fin.bs.check)} sub={Math.abs(fin.bs.check) < 1 ? "balanced" : "opening imbalance"} tone={Math.abs(fin.bs.check) < 1 ? "green" : "red"} />
+        <Stat label="Revenue (brokerage)" value={L(fin.pl.revenue)} tone="green" />
+        <Stat label="EBITDA" value={L(fin.pl.ebitda)} sub={<>{fin.pl.ebitdaMargin.toFixed(1)}% margin{uncosted > 0 && <span className="block">{beforeCost(uncosted)}</span>}</>} />
+        <Stat label="PAT" value={L(fin.pl.pat)} sub={`${fin.pl.patMargin.toFixed(1)}% margin`} tone={fin.pl.pat >= 0 ? "navy" : "red"} />
+        <Stat label="Closing cash" value={L(fin.cf.closingCash)} tone="gold" />
+        <Stat label="Balance check" value={L(fin.bs.check)} sub={Math.abs(fin.bs.check) < 1 ? "Assets equal equity and liabilities" : "The opening balances differ"} tone={Math.abs(fin.bs.check) < 1 ? "green" : "red"} />
       </div>
 
       {showPaper && (
@@ -154,38 +170,8 @@ export default function FinancialsClient({
         </Card>
       )}
 
-      {/* Opening balances + assumptions */}
-      <Card>
-        <CardHeader
-          title={`Opening Balance Sheet & Assumptions (${fiscalYear})`}
-          tag={{ label: canEdit ? "Finance input" : "read-only", tone: "navy" }}
-          right={canEdit && (
-            <button onClick={save} disabled={saving}
-              className="px-4 py-1.5 rounded-lg bg-edred text-white text-[12px] font-semibold hover:bg-edred-600 disabled:opacity-60">
-              {saving ? "Saving…" : "Save opening"}
-            </button>
-          )}
-        />
-        <CardBody>
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-            <OpeningGroup title="Opening Assets" fields={assets} o={o} set={set} canEdit={canEdit} numInp={numInp} />
-            <OpeningGroup title="Opening Equity & Liabilities" fields={liabs} o={o} set={set} canEdit={canEdit} numInp={numInp} />
-            <OpeningGroup title="Assumptions" fields={assums} o={o} set={set} canEdit={canEdit} numInp={numInp} />
-            <OpeningGroup title="Schedules" fields={sched} o={o} set={set} canEdit={canEdit} numInp={numInp} />
-          </div>
-          {Math.abs(fin.openingImbalance) >= 1 && (
-            <p className="text-[11px] text-edred mt-3">
-              Opening assets and equity+liabilities differ by {L(fin.openingImbalance)}. The opening balance sheet must balance for the statements to reconcile.
-            </p>
-          )}
-          {msg && (
-            <div className={`mt-3 text-[12.5px] font-semibold rounded-lg px-4 py-2 ${msg.startsWith("✓") ? "bg-edgreen-50 text-edgreen border border-edgreen/20" : "bg-edred-50 text-edred border border-edred/20"}`}>{msg}</div>
-          )}
-        </CardBody>
-      </Card>
-
       <EngineStatementTable
-        title={view === "pl" ? "AOP Profit & Loss" : view === "bs" ? "AOP Balance Sheet" : "AOP Cash Flow"}
+        title={view === "pl" ? "AOP P&L (Statutory)" : view === "bs" ? "AOP Balance Sheet" : "AOP Cash Flow"}
         fyLabel={fiscalYear}
         view={view}
         fin={fin}
@@ -193,16 +179,48 @@ export default function FinancialsClient({
         opening={o}
       />
 
+      {/* Opening balances + assumptions */}
+      <Card>
+        <CardHeader
+          title={`Opening Balance Sheet & Assumptions (${fiscalYear})`}
+          tag={{ label: canEdit ? "Entered by Finance" : "View only", tone: "navy" }}
+          right={canEdit && (
+            <button onClick={save} disabled={saving || !dirty}
+              className="px-4 py-1.5 rounded-lg bg-navy text-white text-[12px] font-semibold hover:bg-navy-800 disabled:opacity-60">
+              {saving ? "Saving…" : "Save"}
+            </button>
+          )}
+        />
+        <CardBody>
+          {version !== "draft" && <p className="mb-3 text-[12px] text-ink-muted">The AOP is {version === "approved" ? "approved by the Board" : "frozen"}, so these figures cannot be changed. Board Review can reopen it.</p>}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+            <OpeningGroup title="Opening Assets" fields={assets} o={o} set={set} canEdit={canEdit} />
+            <OpeningGroup title="Opening Equity & Liabilities" fields={liabs} o={o} set={set} canEdit={canEdit} />
+            <OpeningGroup title="Assumptions" fields={assums} o={o} set={set} canEdit={canEdit} />
+            <OpeningGroup title="Schedules" fields={sched} o={o} set={set} canEdit={canEdit} />
+          </div>
+          {Math.abs(fin.openingImbalance) >= 1 && (
+            <p className="text-[11px] text-edred mt-3">
+              Opening assets differ from opening equity and liabilities by {L(fin.openingImbalance)}. The statements balance once this difference is nil.
+            </p>
+          )}
+          {msg && (
+            <div role="status" className={`mt-3 text-[12.5px] font-semibold rounded-lg px-4 py-2 ${msg.ok ? "bg-edgreen-50 text-edgreen border border-edgreen/20" : "bg-edred-50 text-edred border border-edred/20"}`}>{msg.text}</div>
+          )}
+        </CardBody>
+      </Card>
+
       <p className="text-[11px] text-ink-muted">
-        Generated from the frozen AOP (committed brokerage and cost) plus the opening balance sheet above. Receivables and payables
-        use your DSO/DPO assumptions; cash is the balancing figure. The month-on-month view phases the annual plan across the year.
+        Prepared from {version === "approved" ? "the approved AOP" : version === "frozen" ? "the frozen AOP" : "the plans entered so far (the AOP is still open for entry)"} and the opening balance sheet above.
+        Receivables and payables follow the days entered, and cash is the balancing figure. The plan is phased over the year like this year&apos;s posted months.
+        {after.pl.commission + after.pl.vpb > 0 && <> EBITDA here is after fees and commission and variable pay of {L(after.pl.commission + after.pl.vpb)} from the schedules, which Board Review does not include.</>}
       </p>
     </div>
   );
 }
 
-function OpeningGroup({ title, fields, o, set, canEdit, numInp }: {
-  title: string; fields: typeof OPENING_FIELDS; o: Opening; set: (k: keyof Opening, v: number) => void; canEdit: boolean; numInp: string;
+function OpeningGroup({ title, fields, o, set, canEdit }: {
+  title: string; fields: typeof OPENING_FIELDS; o: Opening; set: (k: keyof Opening, v: number) => void; canEdit: boolean;
 }) {
   return (
     <div>
@@ -211,11 +229,14 @@ function OpeningGroup({ title, fields, o, set, canEdit, numInp }: {
         {fields.map((f) => (
           <div key={f.key} className="flex items-center justify-between gap-2">
             <span className="text-[11.5px] text-ink-muted">{f.label}</span>
-            <div className="flex items-center gap-1">
-              <input type="number" disabled={!canEdit} className={numInp}
-                value={o[f.key]} onChange={(e) => set(f.key, Number(e.target.value))} />
-              {f.suffix && <span className="text-[11px] text-ink-subtle w-8">{f.suffix}</span>}
-            </div>
+            {f.suffix ? (
+              <div className="flex items-center gap-1">
+                <PercentInput label={`${f.label}, ${f.suffix}`} value={o[f.key]} onChange={(v) => set(f.key, v)} disabled={!canEdit} max={f.suffix === "days" ? 365 : 100} className="py-1 text-[12px]" />
+                <span className="text-[11px] text-ink-subtle w-8">{f.suffix}</span>
+              </div>
+            ) : (
+              <SignedAmount label={f.label} value={o[f.key]} onChange={(v) => set(f.key, v)} disabled={!canEdit} />
+            )}
           </div>
         ))}
       </div>
@@ -223,16 +244,13 @@ function OpeningGroup({ title, fields, o, set, canEdit, numInp }: {
   );
 }
 
-type Tone = "navy" | "green" | "red" | "gold" | "purple";
-function Metric({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone: Tone }) {
-  const color: Record<Tone, string> = { navy: "text-navy", green: "text-edgreen", red: "text-edred", gold: "text-gold", purple: "text-edpurple" };
+/** An amount in rupees that may be negative: accumulated losses, or a deferred tax credit. */
+function SignedAmount({ label, value, onChange, disabled }: { label: string; value: number; onChange: (v: number) => void; disabled: boolean }) {
+  const [text, setText] = useState<string | null>(null), bad = text !== null && readAmount(text) === null;
   return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[18px] font-bold mt-0.5 ${color[tone]}`}>{value}</div>
-        {sub && <div className="text-[11px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
+    <input inputMode="decimal" autoComplete="off" aria-label={label} aria-invalid={bad || undefined} title="In rupees. You can also type 45 L or 2.5 cr" placeholder="0" disabled={disabled}
+      value={text ?? (value ? grouped(value) : "")} onFocus={(e) => { const box = e.currentTarget; setText(value ? String(value) : ""); requestAnimationFrame(() => box.select()); }}
+      onChange={(e) => { setText(e.target.value); const v = readAmount(e.target.value); if (v !== null) onChange(v); }} onBlur={() => setText(null)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      className={`w-32 rounded-md border bg-card px-2 py-1 text-[12px] text-right font-mono text-ink focus:border-navy outline-none disabled:opacity-60 ${bad ? "border-edred" : "border-[var(--border)]"}`} />
   );
 }

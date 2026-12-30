@@ -2,11 +2,11 @@
  * Plan against actual, worked out in one place.
  *
  * Every page that compares the ledger with the AOP reads from here, so they always
- * agree. "To date" means the months of this year that have ended, for the actual and
- * for the AOP alike: a part-year actual is never measured against a full-year AOP.
+ * agree. "To date" means the months of this year that have ended and are posted, for the
+ * actual and for the AOP alike: a part-year actual is never measured against a full-year AOP.
  */
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { yearToDate } from "@/lib/periods";
+import { postedIn, postedMonths, yearToDate } from "@/lib/periods";
 import { fyFor } from "@/lib/dept-costs/model";
 
 export type Perf = {
@@ -24,26 +24,27 @@ export type AccountPerf = { code: string; name: string; type: "revenue" | "expen
 
 const zero = (): Perf => ({ revenue: 0, expense: 0, revAOP: 0, expAOP: 0, fyRevAOP: 0, fyExpAOP: 0 });
 
-export async function loadPerformance(supabase: any, orgId: string) {
-  const fy = fyFor(0);
-  const [periodsQ, budgetQ] = await Promise.all([
-    supabase.from("fiscal_periods").select("id, period_label, start_date, end_date").eq("org_id", orgId),
+/** `fy` asks for another year than the current one. */
+export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0)) {
+  const [periodsQ, posted, budgetQ] = await Promise.all([
+    supabase.from("fiscal_periods").select("id, period_label, start_date, end_date, status").eq("org_id", orgId),
+    postedMonths(supabase),
     supabase.from("budgets").select("id").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
   ]);
   if (periodsQ.error) throw periodsQ.error;
   if (budgetQ.error) throw budgetQ.error;
-  const { ended, endedIds, label } = yearToDate((periodsQ.data as any[]) ?? []);
+  const all = (periodsQ.data as any[]) ?? [], past = yearToDate(all, undefined, undefined, fy).ended;
   const budgetId = budgetQ.data?.[0]?.id as string | undefined;
 
-  const [ledger, plan] = await Promise.all([
-    ended.length
+  const [lines, plan] = await Promise.all([
+    past.length
       ? fetchAll<any>((a, b) =>
           supabase
             .from("journal_entry_lines")
             .select("id, debit_amount, credit_amount, business_unit_id, chart_of_accounts!inner(account_code, account_name, account_type), journal_entries!inner(status, org_id, period_id)")
             .eq("journal_entries.status", "posted")
             .eq("journal_entries.org_id", orgId)
-            .in("journal_entries.period_id", [...endedIds])
+            .in("journal_entries.period_id", past.map((p) => p.id))
             .order("id", { ascending: true })
             .range(a, b)
         )
@@ -60,6 +61,7 @@ export async function loadPerformance(supabase: any, orgId: string) {
       : [],
   ]);
 
+  const { ended, endedIds, label, waiting } = yearToDate(all, undefined, posted ?? postedIn(lines), fy), ledger = lines.filter((r) => endedIds.has(r.journal_entries.period_id));
   const byBu = new Map<string, Perf>();
   const company = zero();
   const accounts = new Map<string, AccountPerf>();
@@ -100,6 +102,8 @@ export async function loadPerformance(supabase: any, orgId: string) {
     fy,
     label,
     months: ended.length,
+    /** Months that have ended and are not posted yet, such as "Dec 2026". */
+    waiting: waiting.map((p) => p.period_label as string),
     of: (buId: string) => byBu.get(buId) ?? zero(),
     company,
     accounts: [...accounts.values()].sort((a, b) => a.code.localeCompare(b.code)),

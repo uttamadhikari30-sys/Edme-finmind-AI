@@ -13,7 +13,8 @@ export default async function DataCutsPage() {
   await requireUser();
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const { data } = await supabase.from("org_members").select("org_id, role").eq("user_id", user?.id ?? "").limit(1).maybeSingle();
+  const { data, error: unread } = await supabase.from("org_members").select("org_id, role").eq("user_id", user?.id ?? "").limit(1).maybeSingle();
+  if (unread) throw unread;
   const role = String((data as any)?.role ?? "").toLowerCase();
   if (!data || !DATA_CUT_VIEWERS.includes(role)) redirect("/dashboard");
   const dc = await loadDataCuts(supabase, (data as any).org_id);

@@ -7,10 +7,14 @@ import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import VarianceAccountability from "@/components/market/variance-accountability";
 import PathToAop from "@/components/market/path-to-aop";
+import { loadBase } from "@/lib/aop/base";
+import { attainment } from "@/lib/attainment";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { loadRenewals, monthsLeft } from "@/lib/path-to-aop";
-import { loadPerformance } from "@/lib/performance";
-import { loadVariance, pendingFor } from "@/lib/variance";
+import { loadPerformance, type Perf } from "@/lib/performance";
+import { rowsOf } from "@/lib/supabase/rows";
+import { unassigned, UNASSIGNED } from "@/lib/unassigned";
+import { pendingFor, readVariance } from "@/lib/variance";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +23,15 @@ export default async function MarketToTargetPage() {
   const supabase = createClient();
 
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: membership } = (await supabase
-    .from("org_members").select("org_id, role").eq("user_id", user?.id ?? "").limit(1).single()) as
-    { data: { org_id: string; role: string } | null };
+  const { data: membership, error } = (await supabase
+    .from("org_members").select("org_id, role").eq("user_id", user?.id ?? "").limit(1).maybeSingle()) as
+    { data: { org_id: string; role: string } | null; error: any };
+  if (error) throw error;
   if (!membership) return null;
   const orgId = membership.org_id;
   const role = (membership.role || "").toLowerCase();
 
-  const variance = await loadVariance(supabase);
+  const variance = await readVariance(supabase);
   let scopeBuId: string | null = null;
   if (role === "bh" && user) {
     const mine = await ownVertical(supabase, orgId, user.id);
@@ -43,9 +48,10 @@ export default async function MarketToTargetPage() {
     scopeBuId = mine.id;
   }
 
-  const [{ data: bus }, perf] = await Promise.all([
-    supabase.from("business_units").select("id, code, name, manager_user_id").eq("org_id", orgId).order("code"),
+  const [unitsQ, perf, base] = await Promise.all([
+    supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"),
     loadPerformance(supabase, orgId),
+    loadBase(supabase, orgId, scopeBuId ?? undefined),
   ]);
 
   const monthsElapsed = perf.months;
@@ -60,44 +66,38 @@ export default async function MarketToTargetPage() {
     : [];
   const pace = monthsElapsed / 12;
 
-  let rows: MTTRow[] = (bus ?? [])
-    .map((b: any) => {
-      const { revenue: actual, expense, fyRevAOP: target, fyExpAOP: targetExpense } = perf.of(b.id);
-      const profit = actual - expense;
-      const margin = actual > 0 ? (profit / actual) * 100 : 0;
-      const targetProfit = target - targetExpense;
-      const attain = target > 0 ? (actual / target) * 100 : 0;
-      const gap = Math.max(target - actual, 0);
-      const runRate = monthsElapsed > 0 ? (actual / monthsElapsed) * 12 : 0;
-      const projAttain = target > 0 ? (runRate / target) * 100 : 0;
-      const status = projAttain >= 102 ? "Ahead" : projAttain >= 95 ? "On track" : projAttain >= 85 ? "At risk" : "Behind";
-      return { id: b.id, name: b.name, code: b.code, actual, target, expense, profit, margin, targetProfit, attain, gap, runRate, projAttain, status };
-    })
-    .filter((r) => r.actual > 0 || r.target > 0);
-  if (scopeBuId) rows = rows.filter((r) => r.id === scopeBuId);
-  rows.sort((a, b) => b.projAttain - a.projAttain);
+  const rowOf = (id: string, name: string, p: Perf, estimate: number): MTTRow => {
+    const { revenue: actual, expense, fyRevAOP: target } = p, expected = target > 0 ? (estimate / target) * 100 : 0;
+    return {
+      id, name, actual, expense, target, estimate, expected,
+      profit: actual - expense, margin: actual > 0 ? ((actual - expense) / actual) * 100 : 0,
+      attain: target > 0 ? (actual / target) * 100 : 0, gap: target - actual,
+      status: target > 0 ? attainment(expected) : null,
+    };
+  };
+  const rows = rowsOf(unitsQ)
+    .filter((b) => !scopeBuId || b.id === scopeBuId)
+    .map((b) => rowOf(b.id, b.name, perf.of(b.id), base.of(b.id).revenue))
+    .filter((r) => r.actual || r.expense || r.target)
+    .sort((a, b) => b.expected - a.expected);
+  const onTrack = rows.filter((r) => r.status === "Ahead" || r.status === "On track").length, withAop = rows.filter((r) => r.target > 0).length;
+  // Amounts without a vertical belong to the company, so its row makes the table add up to it.
+  const rest = scopeBuId ? null : unassigned(perf, rows.map((r) => r.id));
+  if (rest) rows.push({ ...rowOf("none", UNASSIGNED, rest, base.total.revenue - rows.reduce((t, r) => t + r.estimate, 0)), status: null });
 
-  const tot = rows.reduce(
-    (t, r) => ({
-      actual: t.actual + r.actual, target: t.target + r.target, expense: t.expense + r.expense,
-      profit: t.profit + r.profit, gap: t.gap + r.gap, runRate: t.runRate + r.runRate,
-    }),
-    { actual: 0, target: 0, expense: 0, profit: 0, gap: 0, runRate: 0 }
-  );
-  const totAttain = tot.target > 0 ? (tot.actual / tot.target) * 100 : 0;
-  const totProj = tot.target > 0 ? (tot.runRate / tot.target) * 100 : 0;
-  const totMargin = tot.actual > 0 ? (tot.profit / tot.actual) * 100 : 0;
-  const onTrack = rows.filter((r) => r.status === "Ahead" || r.status === "On track").length;
+  const sum = (k: "actual" | "target" | "expense" | "estimate") => rows.reduce((t, r) => t + r[k], 0);
+  const total = rowOf("total", "Total", { revenue: sum("actual"), expense: sum("expense"), revAOP: 0, expAOP: 0, fyRevAOP: sum("target"), fyExpAOP: 0 }, sum("estimate"));
 
   return (
     <>
       <PageHeader
         title="Performance to Target"
-        subtitle={scopeBuId ? "Revenue, P&L and run rate of your vertical against the AOP" : "Revenue, P&L, shortfall and full-year run rate of each vertical against the AOP"}
+        subtitle={scopeBuId ? "Revenue, P&L and Latest Estimate of your vertical against the AOP" : "Revenue, P&L, shortfall and Latest Estimate of each vertical against the AOP"}
       />
 
       {variance && <VarianceAccountability board={variance} renewals={open} />}
 
+      {!due && <p role="status" className="mb-4 rounded-lg border border-edred/20 bg-edred-50 px-4 py-2.5 text-[13px] font-semibold text-edred">The policy register could not be read, so the Path to AOP is not shown. Please refresh the page.</p>}
       {due && monthsElapsed > 0 && (
         <PathToAop units={rows.map((r) => ({ id: r.id, name: r.name, actual: r.actual, aop: r.target }))} renewals={due.renewals} period={perf.label} end={`Mar ${left.to.slice(0, 4)}`} today={istDate()} scoped={!!scopeBuId}
           sample={due.sample || !!variance?.units.some((u) => u.on_sample)} />
@@ -108,34 +108,30 @@ export default async function MarketToTargetPage() {
         pace={pace}
         monthsElapsed={monthsElapsed}
         scoped={!!scopeBuId}
-        totals={{
-          actual: tot.actual, target: tot.target, expense: tot.expense, profit: tot.profit,
-          gap: tot.gap, runRate: tot.runRate, attain: totAttain, proj: totProj, margin: totMargin,
-          onTrack, count: rows.length,
-        }}
+        totals={{ ...total, onTrack, count: withAop }}
       />
 
       <div className="mt-4">
         <AIInsightsCard
           page="market-to-target"
           density="wide"
-          title="FINMIND Target Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             scope: scopeBuId ? "single vertical" : "company-wide",
             months_elapsed: monthsElapsed,
             pace_pct: +(pace * 100).toFixed(0),
-            attainment_pct: +totAttain.toFixed(0),
-            projected_attainment_pct: +totProj.toFixed(0),
-            gap_to_close_lakh: +(tot.gap / 1e5).toFixed(1),
-            revenue_lakh: +(tot.actual / 1e5).toFixed(1),
-            cost_lakh: +(tot.expense / 1e5).toFixed(1),
-            profit_lakh: +(tot.profit / 1e5).toFixed(1),
-            margin_pct: +totMargin.toFixed(1),
+            attainment_pct: +total.attain.toFixed(0),
+            latest_estimate_lakh: +(total.estimate / 1e5).toFixed(1),
+            latest_estimate_pct_of_aop: +total.expected.toFixed(0),
+            gap_to_aop_lakh: +(total.gap / 1e5).toFixed(1),
+            revenue_lakh: +(total.actual / 1e5).toFixed(1),
+            cost_lakh: +(total.expense / 1e5).toFixed(1),
+            ebitda_lakh: +(total.profit / 1e5).toFixed(1),
+            margin_pct: +total.margin.toFixed(1),
             verticals_on_track: onTrack,
-            verticals_total: rows.length,
+            verticals_total: withAop,
             behind: rows.filter((r) => r.status === "Behind" || r.status === "At risk").map((r) => r.name),
-            top: rows.slice(0, 3).map((r) => ({ name: r.name, attain_pct: +r.attain.toFixed(0), proj_pct: +r.projAttain.toFixed(0), margin_pct: +r.margin.toFixed(0) })),
+            top: rows.filter((r) => r.status).slice(0, 3).map((r) => ({ name: r.name, attain_pct: +r.attain.toFixed(0), latest_estimate_pct_of_aop: +r.expected.toFixed(0), margin_pct: +r.margin.toFixed(0) })),
           }}
         />
       </div>

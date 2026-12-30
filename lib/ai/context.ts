@@ -1,5 +1,5 @@
 /**
- * Rich grounding context for the FINMIND Copilot — a compact but comprehensive
+ * Rich grounding context for the assistant — a compact but comprehensive
  * snapshot of the live MIS & AOP picture, so the model answers from real
  * numbers. Company-wide for CFO/CEO/Finance/Admin; scoped to a single vertical
  * for Business Heads (they never see company totals or other verticals).
@@ -7,7 +7,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { computeHead, type Vals } from "@/lib/pl/head-structure";
-import { scopedValues, ALL_MONTHS, closedMonths, monthsLabel, planIsEstimate, PLAN_GROWTH, type Dataset } from "@/lib/pl/head-data";
+import { scopedValues, ALL_MONTHS, closedMonths, monthsLabel, planIsEstimate, planSource, planYears, type Dataset } from "@/lib/pl/head-data";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { DATA_CUT_VIEWERS } from "@/lib/sales/data-cuts-access";
 import { loadDataCuts } from "@/lib/sales/data-cuts-loader";
@@ -116,7 +116,7 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
     lines.push(`The P&L lines below use the same ledger and AOP totals. New and Renewal follow the policy register, and payroll, travel and other cost are split between Front Office, Mid Office and Common by the percentages in Cost Control; say so if you quote those splits.`);
     lines.push(headSummary(`MIS P&L ACTUAL, ${ytd}`, actYTD));
     lines.push(headSummary(`MIS P&L AOP for the same months, ${ytd}`, aopYTD));
-    lines.push(headSummary("LATEST ESTIMATE, full year (closed months as posted, the rest at the AOP times the achievement so far)", leFY));
+    lines.push(headSummary("LATEST ESTIMATE, full year (completed months as posted, the rest as the Business Head entered it, or at the AOP times the achievement so far)", leFY));
     lines.push(
       `Full year (₹Cr): Latest Estimate revenue ${cr(leFY.REV_TOTAL)} vs AOP ${cr(aopFY.REV_TOTAL)} (${pctv(leFY.REV_TOTAL, aopFY.REV_TOTAL)}); ` +
         `Normalised EBITDA ${cr(leFY.EBITDA)} vs AOP ${cr(aopFY.EBITDA)} (${pctv(leFY.EBITDA, aopFY.EBITDA)}).`
@@ -127,7 +127,7 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
         : `Prior year: last year's ledger has not been loaded, so there is no year-on-year figure. Say so if asked.`
     );
     lines.push(
-      `NEXT YEAR ${planIsEstimate(cost) ? `management estimate (Latest Estimate plus ${Math.round((PLAN_GROWTH - 1) * 100)}%, not an approved AOP)` : "approved AOP"} (₹Cr): Revenue ${cr(planFY.REV_TOTAL)} (${pctv(planFY.REV_TOTAL, leFY.REV_TOTAL)} vs this year's estimate), Normalised EBITDA ${cr(planFY.EBITDA)} (${planFY.EBITDA_PCT.toFixed(1)}%).`
+      `AOP IN HAND, ${planYears(cost).fy}. ${planSource(cost)}${planIsEstimate(cost) ? " (not an approved AOP)" : ""} (₹Cr): Revenue ${cr(planFY.REV_TOTAL)}${cost.ahead ? "" : ` (${pctv(planFY.REV_TOTAL, leFY.REV_TOTAL)} vs this year's Latest Estimate)`}, Normalised EBITDA ${cr(planFY.EBITDA)} (${planFY.EBITDA_PCT.toFixed(1)}%).`
     );
 
     // Vertical league table (company view only).
@@ -147,7 +147,7 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
         const heads = dc.dims.heads.map((_, i) => i);
         const one = (m: Measures) => `rev ${cr1(m.revenue)}, premium ${cr1(m.premium)}, yield ${m.yieldPct?.toFixed(1) ?? "n/a"}%`;
         const t = measure(dc, "mis", heads);
-        lines.push(`DATA CUTS (₹Cr; MIS actual | AOP FY2027-28 plan). Brokerage ${cr1(t.brokerage)}, reward ${cr1(t.reward)}, new ${cr1(t.newRev)}, renewal ${cr1(t.renewalRev)}, RMs ${t.rms ?? "n/a"}, revenue/RM ${t.revPerRm ? cr1(t.revPerRm) : "n/a"}, revenue/avg CTC ${t.revPerCtc?.toFixed(1) ?? "n/a"}x, retention ${t.retentionPct?.toFixed(0) ?? "n/a"}%.`);
+        lines.push(`DATA CUTS (₹Cr; ${dc.labels.mis} | ${dc.labels.aop}). Brokerage ${cr1(t.brokerage)}, reward ${cr1(t.reward)}, new ${cr1(t.newRev)}, renewal ${cr1(t.renewalRev)}, RMs ${t.rms ?? "n/a"}, revenue/RM ${t.revPerRm ? cr1(t.revPerRm) : "n/a"}, revenue/avg CTC ${t.revPerCtc?.toFixed(1) ?? "n/a"}x, retention ${t.retentionPct?.toFixed(0) ?? "n/a"}%.`);
         (["basis", "lob", "state", "branch"] as CutDim[]).forEach((d) =>
           lines.push(`By ${d}: ${cut(dc, d, heads).slice(0, 10).map((r) => `${r.label} [${one(r.mis)} | AOP rev ${cr1(r.aop.revenue)}]`).join("; ")}.`)
         );

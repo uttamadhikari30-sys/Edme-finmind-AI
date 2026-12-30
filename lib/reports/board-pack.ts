@@ -1,7 +1,14 @@
 "use client";
 
+import { tell } from "@/lib/ui/ask";
 import { createClient } from "@/lib/supabase/client";
+import { rowsOf } from "@/lib/supabase/rows";
 import { loadPerformance } from "@/lib/performance";
+import { loadMonths, standingOf } from "@/lib/periods";
+import { unassigned, UNASSIGNED } from "@/lib/unassigned";
+import { formatCurrencyLakhs, LAKHS } from "@/lib/currency";
+import { downloadExcel, escapeHtml } from "@/lib/export";
+import { cellOf, type Cell, type Grid, type Sheet } from "@/lib/excel-table";
 
 /**
  * Live data shape used by all three exports (PPT / PDF / Excel).
@@ -16,50 +23,44 @@ export type BoardData = {
   margin: number;
   expenseRatio: number;
   patEst: number;
-  monthly: Array<{ period_label: string; revenue: number; expense: number; net_income: number }>;
-  verticals: Array<{ code: string; name: string; revenue: number; expense: number; net: number; margin: number }>;
+  monthly: Array<{ period_label: string; revenue: number; expense: number; ebitda: number }>;
+  /** By revenue, then what has no vertical, then the company: the rows add up to the last one. */
+  verticals: Array<{ code: string; name: string; revenue: number; expense: number; ebitda: number; margin: number; total?: boolean }>;
   topInsights: string[];
 };
 
-const L = (n: number) => `₹${(n / 1e5).toFixed(2)} L`;
-const CR = (n: number) => `₹${(n / 1e7).toFixed(2)} Cr`;
+const L = (n: number) => formatCurrencyLakhs(n, LAKHS);
+const fileName = (d: BoardData) => `${d.orgName}-BoardPack-${d.periodLabel}`.replace(/\s+/g, "");
+/** EBITDA margin the reports are read against. */
+const MARGIN = 15;
 
-/** Fetch live data needed for the board pack. */
-export async function fetchBoardData(): Promise<BoardData> {
+/** Fetch live data needed for the board pack. null while no month has been posted. */
+export async function fetchBoardData(): Promise<BoardData | null> {
   const supabase = createClient();
 
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: membership } = await supabase
+  const { data: membership, error } = await supabase
     .from("org_members")
     .select("org_id, organizations(name)")
     .eq("user_id", user?.id ?? "")
     .limit(1)
     .single();
+  if (error) throw error;
   const orgId = (membership as any).org_id as string;
   const orgName = ((membership as any).organizations as any)?.name ?? "Edme Insurance Brokers Limited";
 
-  const perf = await loadPerformance(supabase, orgId);
-  const { data: monthly } = await supabase.rpc("fn_monthly_pl", { p_org_id: orgId });
+  const [perf, { ended, endedIds }, monthlyQ, unitsQ] = await Promise.all([
+    loadPerformance(supabase, orgId),
+    loadMonths(supabase, orgId),
+    supabase.rpc("fn_monthly_pl", { p_org_id: orgId }),
+    supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"),
+  ]);
+  if (!perf.months) return null;
 
   // Vertical breakdown
-  const { data: bus } = await supabase
-    .from("business_units")
-    .select("id, code, name")
-    .eq("org_id", orgId)
-    .order("code");
-
-  const verticals = (bus ?? []).map((b: any) => {
-    const v = perf.of(b.id);
-    const net = v.revenue - v.expense;
-    return {
-      code: b.code,
-      name: b.name,
-      revenue: v.revenue,
-      expense: v.expense,
-      net,
-      margin: v.revenue > 0 ? (net / v.revenue) * 100 : 0,
-    };
-  });
+  const row = (code: string, name: string, v: { revenue: number; expense: number }) => ({ code, name, revenue: v.revenue, expense: v.expense, ebitda: v.revenue - v.expense, margin: v.revenue > 0 ? ((v.revenue - v.expense) / v.revenue) * 100 : 0 });
+  const units = rowsOf(unitsQ), own = units.map((b) => row(b.code, b.name, perf.of(b.id))).sort((a, b) => b.revenue - a.revenue), rest = unassigned(perf, units.map((b) => b.id));
+  const verticals = [...own, ...(rest && (Math.abs(rest.revenue) >= 1 || Math.abs(rest.expense) >= 1) ? [row("", UNASSIGNED, rest)] : []), { ...row("", "Company", perf.company), total: true }];
 
   const revenue = perf.company.revenue;
   const expense = perf.company.expense;
@@ -68,22 +69,21 @@ export async function fetchBoardData(): Promise<BoardData> {
   const expenseRatio = revenue > 0 ? (expense / revenue) * 100 : 0;
   const patEst = ebitda > 0 ? ebitda * 0.75 : ebitda;
 
-  const insights: string[] = [];
+  const insights: string[] = [], state = standingOf(ended);
   if (revenue > 0) {
     insights.push(`Revenue to date: ${L(revenue)} with ${margin.toFixed(1)}% EBITDA margin.`);
-    if (margin >= 20) insights.push(`EBITDA margin is above the 15% threshold.`);
-    else if (margin < 10) insights.push(`EBITDA margin is below the 15% threshold; overhead allocation should be reviewed.`);
-    const topVertical = [...verticals].sort((a, b) => b.revenue - a.revenue)[0];
+    insights.push(margin >= MARGIN ? `EBITDA margin is above the ${MARGIN}% threshold.` : `EBITDA margin is below the ${MARGIN}% threshold; overhead allocation should be reviewed.`);
+    const topVertical = own[0];
     if (topVertical && topVertical.revenue > 0)
       insights.push(`Top vertical: ${topVertical.name} at ${L(topVertical.revenue)} (${topVertical.margin.toFixed(1)}% margin).`);
     if (expenseRatio > 80) insights.push(`Expense ratio at ${expenseRatio.toFixed(1)}%; the largest expense accounts should be reviewed.`);
   } else {
-    insights.push("No journal entries have been posted for the closed months.");
+    insights.push("The posted months hold no revenue.");
   }
 
   return {
     orgName,
-    periodLabel: perf.label,
+    periodLabel: state ? `${perf.label} (${state})` : perf.label,
     generatedAt: new Date().toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short" }),
     revenue,
     expense,
@@ -91,11 +91,12 @@ export async function fetchBoardData(): Promise<BoardData> {
     margin,
     expenseRatio,
     patEst,
-    monthly: (monthly ?? []).slice(0, perf.months).map((m: any) => ({
+    // The database returns every month of every year; the reports hold the posted ones of this year.
+    monthly: rowsOf(monthlyQ).filter((m) => endedIds.has(m.period_id)).map((m) => ({
       period_label: m.period_label,
       revenue: Number(m.revenue),
       expense: Number(m.expense),
-      net_income: Number(m.net_income),
+      ebitda: Number(m.revenue) - Number(m.expense),
     })),
     verticals,
     topInsights: insights,
@@ -103,19 +104,10 @@ export async function fetchBoardData(): Promise<BoardData> {
 }
 
 // ────────────────────────────────────────────────────────────────────────
-// PPTX generation via pptxgenjs (loaded from CDN — no npm install needed)
+// PPTX generation via pptxgenjs
 // ────────────────────────────────────────────────────────────────────────
-async function loadPptxGen(): Promise<any> {
-  const w = window as any;
-  if (w.PptxGenJS) return w.PptxGenJS;
-  return new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://cdn.jsdelivr.net/gh/gitbrent/PptxGenJS@3.12.0/dist/pptxgen.bundle.js";
-    s.onload = () => resolve(w.PptxGenJS);
-    s.onerror = () => reject(new Error("The presentation library could not be loaded"));
-    document.head.appendChild(s);
-  });
-}
+/** Rows of the vertical table that fit on a slide. */
+const ROWS = 14;
 
 const COLORS = {
   navy: "1C3687",
@@ -127,11 +119,12 @@ const COLORS = {
   inkSubtle: "7888AA",
   bg: "F0F3FB",
   white: "FFFFFF",
+  onNavy: "C5CEEA",
 };
 
 export async function generateBoardPPT(data: BoardData) {
-  const Pptx = await loadPptxGen();
-  const pres = new Pptx();
+  const PptxGenJS: any = (await import("pptxgenjs")).default;
+  const pres = new PptxGenJS();
   pres.layout = "LAYOUT_WIDE"; // 13.33 × 7.5"
   pres.author = "FINMIND AI";
   pres.company = data.orgName;
@@ -150,15 +143,15 @@ export async function generateBoardPPT(data: BoardData) {
   });
   cover.addText("BOARD REPORT", {
     x: 0.7, y: 2.5, w: 12, h: 0.6,
-    fontFace: "Calibri", fontSize: 14, color: "FFFFFF80", charSpacing: 8,
+    fontFace: "Calibri", fontSize: 14, color: COLORS.onNavy, charSpacing: 8,
   });
   cover.addText(data.orgName, {
     x: 0.7, y: 3.2, w: 12, h: 1.2,
     fontFace: "Georgia", fontSize: 48, bold: true, color: COLORS.white,
   });
-  cover.addText(`${data.periodLabel} · MIS Snapshot`, {
+  cover.addText(`MIS, ${data.periodLabel}`, {
     x: 0.7, y: 4.5, w: 12, h: 0.6,
-    fontFace: "Calibri", fontSize: 22, color: "FFFFFFAA",
+    fontFace: "Calibri", fontSize: 22, color: COLORS.onNavy,
   });
   cover.addText(`Generated ${data.generatedAt} via FINMIND AI`, {
     x: 0.7, y: 6.8, w: 12, h: 0.4,
@@ -175,8 +168,8 @@ export async function generateBoardPPT(data: BoardData) {
 
   const kpiTiles = [
     { label: "REVENUE",       value: L(data.revenue),  accent: COLORS.navy },
-    { label: "EBITDA",        value: L(data.ebitda),   accent: data.ebitda >= 0 ? COLORS.green : COLORS.red },
-    { label: "EBITDA MARGIN", value: `${data.margin.toFixed(1)}%`, accent: data.margin >= 20 ? COLORS.green : data.margin >= 10 ? COLORS.gold : COLORS.red },
+    { label: "EBITDA",        value: L(data.ebitda),   accent: COLORS.green },
+    { label: "EBITDA MARGIN", value: `${data.margin.toFixed(1)}%`, accent: data.margin >= MARGIN ? COLORS.green : COLORS.gold },
     { label: "PAT (EST.)",    value: L(data.patEst),   accent: COLORS.navy },
     { label: "EXPENSE",       value: L(data.expense),  accent: COLORS.red },
     { label: "EXPENSE RATIO", value: `${data.expenseRatio.toFixed(1)}%`, accent: data.expenseRatio < 65 ? COLORS.green : COLORS.gold },
@@ -198,7 +191,7 @@ export async function generateBoardPPT(data: BoardData) {
     });
     s2.addText(k.value, {
       x: x + 0.15, y: y + 0.5, w: tileW - 0.3, h: 0.6,
-      fontFace: "Consolas", fontSize: 22, bold: true, color: k.accent,
+      fontFace: "Consolas", fontSize: 17, bold: true, color: k.accent,
     });
   });
 
@@ -208,9 +201,9 @@ export async function generateBoardPPT(data: BoardData) {
     fontFace: "Calibri", fontSize: 11, bold: true, color: COLORS.navy, charSpacing: 4,
   });
   data.topInsights.slice(0, 4).forEach((line, i) => {
-    s2.addText(`▸  ${line}`, {
-      x: 6.7, y: 1.7 + i * 0.5, w: 6.2, h: 0.45,
-      fontFace: "Calibri", fontSize: 13, color: COLORS.ink, bold: false,
+    s2.addText(line, {
+      x: 6.7, y: 1.7 + i * 0.6, w: 6.2, h: 0.55,
+      fontFace: "Calibri", fontSize: 13, color: COLORS.ink, bold: false, bullet: true, valign: "top",
     });
   });
 
@@ -218,7 +211,7 @@ export async function generateBoardPPT(data: BoardData) {
   if (data.monthly.length) {
     const s3 = pres.addSlide();
     s3.background = { color: COLORS.bg };
-    s3.addText(`Revenue & EBITDA — Monthly Trend`, {
+    s3.addText("Revenue and Expense by Month", {
       x: 0.5, y: 0.3, w: 12, h: 0.6,
       fontFace: "Georgia", fontSize: 28, bold: true, color: COLORS.navy,
     });
@@ -239,40 +232,29 @@ export async function generateBoardPPT(data: BoardData) {
     });
   }
 
-  // Slide 4: Vertical performance table
-  if (data.verticals.length) {
+  // Vertical performance: every vertical, on as many slides as that takes
+  const head = (text: string, align: "left" | "right" = "right") => ({ text, options: { bold: true, color: COLORS.white, fill: { color: COLORS.navy }, fontFace: "Calibri", fontSize: 11, align } });
+  for (let from = 0; from < data.verticals.length; from += ROWS) {
     const s4 = pres.addSlide();
     s4.background = { color: COLORS.bg };
     s4.addText(`Vertical Performance — ${data.periodLabel}`, {
       x: 0.5, y: 0.3, w: 12, h: 0.6,
       fontFace: "Georgia", fontSize: 28, bold: true, color: COLORS.navy,
     });
-    const sortedV = [...data.verticals].sort((a, b) => b.revenue - a.revenue);
-    const rows: any[][] = [
-      [
-        { text: "Code",     options: { bold: true, color: COLORS.white, fill: { color: COLORS.navy }, fontFace: "Calibri", fontSize: 11 } },
-        { text: "Vertical", options: { bold: true, color: COLORS.white, fill: { color: COLORS.navy }, fontFace: "Calibri", fontSize: 11 } },
-        { text: "Revenue",  options: { bold: true, color: COLORS.white, fill: { color: COLORS.navy }, fontFace: "Calibri", fontSize: 11, align: "right" } },
-        { text: "Expense",  options: { bold: true, color: COLORS.white, fill: { color: COLORS.navy }, fontFace: "Calibri", fontSize: 11, align: "right" } },
-        { text: "Net",      options: { bold: true, color: COLORS.white, fill: { color: COLORS.navy }, fontFace: "Calibri", fontSize: 11, align: "right" } },
-        { text: "Margin",   options: { bold: true, color: COLORS.white, fill: { color: COLORS.navy }, fontFace: "Calibri", fontSize: 11, align: "right" } },
-      ],
-    ];
-    sortedV.forEach((v, i) => {
-      const stripe = i % 2 === 0 ? COLORS.white : "F5F8FF";
+    const rows: any[][] = [[head("Code", "left"), head("Vertical", "left"), head("Revenue"), head("Expense"), head("EBITDA"), head("Margin")]];
+    data.verticals.slice(from, from + ROWS).forEach((v, i) => {
+      const fill = { color: v.total ? "E9ECF6" : i % 2 === 0 ? COLORS.white : "F5F8FF" };
+      const figure = (text: string, bold = !!v.total) => ({ text, options: { fill, fontFace: "Consolas", fontSize: 11, color: COLORS.ink, align: "right", bold } });
       rows.push([
-        { text: v.code, options: { fill: { color: stripe }, fontFace: "Calibri", fontSize: 11, color: COLORS.navy, bold: true } },
-        { text: v.name, options: { fill: { color: stripe }, fontFace: "Calibri", fontSize: 11, color: COLORS.ink } },
-        { text: L(v.revenue), options: { fill: { color: stripe }, fontFace: "Consolas", fontSize: 11, color: COLORS.ink, align: "right" } },
-        { text: L(v.expense), options: { fill: { color: stripe }, fontFace: "Consolas", fontSize: 11, color: COLORS.ink, align: "right" } },
-        { text: L(v.net),     options: { fill: { color: stripe }, fontFace: "Consolas", fontSize: 11, color: v.net >= 0 ? COLORS.green : COLORS.red, bold: true, align: "right" } },
-        { text: `${v.margin.toFixed(1)}%`, options: { fill: { color: stripe }, fontFace: "Consolas", fontSize: 11, color: COLORS.ink, align: "right" } },
+        { text: v.code, options: { fill, fontFace: "Calibri", fontSize: 11, color: COLORS.navy, bold: true } },
+        { text: v.name, options: { fill, fontFace: "Calibri", fontSize: 11, color: COLORS.ink, bold: !!v.total } },
+        figure(L(v.revenue)),
+        figure(L(v.expense)),
+        figure(L(v.ebitda), true),
+        figure(`${v.margin.toFixed(1)}%`),
       ]);
     });
-    s4.addTable(rows, {
-      x: 0.5, y: 1.2, w: 12.3, h: 5.5,
-      colW: [1.0, 4.0, 2.0, 2.0, 1.7, 1.6],
-    });
+    s4.addTable(rows, { x: 0.5, y: 1.2, w: 12.3, rowH: 0.38, colW: [1.0, 4.0, 2.0, 2.0, 1.7, 1.6] });
   }
 
   // Slide 5: Closing
@@ -282,17 +264,16 @@ export async function generateBoardPPT(data: BoardData) {
     x: 0.7, y: 2.5, w: 12, h: 1.2,
     fontFace: "Georgia", fontSize: 64, bold: true, color: COLORS.white,
   });
-  close.addText("Generated by FINMIND AI · " + data.orgName, {
+  close.addText(`${data.orgName}, prepared with FINMIND AI`, {
     x: 0.7, y: 4.0, w: 12, h: 0.6,
-    fontFace: "Calibri", fontSize: 16, color: "FFFFFFAA",
+    fontFace: "Calibri", fontSize: 16, color: COLORS.onNavy,
   });
-  close.addText("Confidential · For internal board use only.", {
+  close.addText("Confidential. For internal board use only.", {
     x: 0.7, y: 6.8, w: 12, h: 0.4,
     fontFace: "Calibri", fontSize: 11, color: COLORS.inkSubtle, italic: true,
   });
 
-  const fname = `${data.orgName.replace(/\s+/g, "-")}-BoardPack-${data.periodLabel.replace(/\s+/g, "")}.pptx`;
-  await pres.writeFile({ fileName: fname });
+  await pres.writeFile({ fileName: `${fileName(data)}.pptx` });
 }
 
 // ────────────────────────────────────────────────────────────────────────
@@ -302,23 +283,20 @@ export function generateBoardPDF(data: BoardData) {
   const monthlyRows = data.monthly
     .map(
       (m) =>
-        `<tr><td>${m.period_label}</td><td class="r">${L(m.revenue)}</td><td class="r">${L(m.expense)}</td><td class="r ${
-          m.net_income >= 0 ? "ok" : "bad"
-        }">${L(m.net_income)}</td></tr>`
+        `<tr><td>${m.period_label}</td><td class="r">${L(m.revenue)}</td><td class="r">${L(m.expense)}</td><td class="r"><b>${L(m.ebitda)}</b></td></tr>`
     )
     .join("");
 
-  const verticalRows = [...data.verticals]
-    .sort((a, b) => b.revenue - a.revenue)
+  const verticalRows = data.verticals
     .map(
       (v) =>
-        `<tr><td><b>${v.code}</b></td><td>${v.name}</td><td class="r">${L(v.revenue)}</td><td class="r">${L(
+        `<tr${v.total ? ' class="total"' : ""}><td><b>${escapeHtml(v.code)}</b></td><td>${escapeHtml(v.name)}</td><td class="r">${L(v.revenue)}</td><td class="r">${L(
           v.expense
-        )}</td><td class="r ${v.net >= 0 ? "ok" : "bad"}"><b>${L(v.net)}</b></td><td class="r">${v.margin.toFixed(1)}%</td></tr>`
+        )}</td><td class="r"><b>${L(v.ebitda)}</b></td><td class="r">${v.margin.toFixed(1)}%</td></tr>`
     )
     .join("");
 
-  const insights = data.topInsights.map((i) => `<li>${i}</li>`).join("");
+  const insights = data.topInsights.map((i) => `<li>${escapeHtml(i)}</li>`).join("");
 
   const html = `<!doctype html>
 <html><head>
@@ -350,8 +328,7 @@ export function generateBoardPDF(data: BoardData) {
   th.r, td.r { text-align: right; }
   td { padding: 5px 8px; border-bottom: 1px solid #f0f3fb; }
   tr:nth-child(even) td { background: #f5f8ff; }
-  .ok { color: #00A878; font-weight: bold; }
-  .bad { color: #ED1B2F; font-weight: bold; }
+  tr.total td { background: #e9ecf6; font-weight: bold; border-top: 2px solid #1C3687; }
   ul { padding-left: 18px; }
   ul li { margin-bottom: 6px; }
   .footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid #e8ecf8; font-size: 9px; color: #7888aa; text-align: center; }
@@ -361,18 +338,18 @@ export function generateBoardPDF(data: BoardData) {
   <div class="cover">
     <div class="brand">FINMIND <span class="ai">AI</span></div>
     <div class="title">${data.orgName}</div>
-    <div class="sub">BOARD REPORT · ${data.periodLabel}</div>
-    <div class="gen">Generated ${data.generatedAt} via FINMIND AI · Confidential · Internal use only</div>
+    <div class="sub">BOARD REPORT, ${data.periodLabel}</div>
+    <div class="gen">Generated ${data.generatedAt} via FINMIND AI. Confidential, for internal use only.</div>
   </div>
 
   <h1>${data.orgName} — Board Pack</h1>
-  <div style="color:#7888aa; font-size: 11px;">${data.periodLabel} · MIS Snapshot · Generated ${data.generatedAt}</div>
+  <div style="color:#7888aa; font-size: 11px;">MIS, ${data.periodLabel}. Generated ${data.generatedAt}.</div>
 
   <h2>Executive Summary</h2>
   <div class="kpi-grid">
     <div class="kpi"><div class="label">Revenue</div><div class="value">${L(data.revenue)}</div></div>
-    <div class="kpi ${data.ebitda >= 0 ? "green" : "red"}"><div class="label">EBITDA</div><div class="value">${L(data.ebitda)}</div></div>
-    <div class="kpi ${data.margin >= 20 ? "green" : data.margin >= 10 ? "gold" : "red"}"><div class="label">EBITDA Margin</div><div class="value">${data.margin.toFixed(1)}%</div></div>
+    <div class="kpi green"><div class="label">EBITDA</div><div class="value">${L(data.ebitda)}</div></div>
+    <div class="kpi ${data.margin >= MARGIN ? "green" : "gold"}"><div class="label">EBITDA Margin</div><div class="value">${data.margin.toFixed(1)}%</div></div>
     <div class="kpi"><div class="label">PAT (Est.)</div><div class="value">${L(data.patEst)}</div></div>
     <div class="kpi red"><div class="label">Expense</div><div class="value">${L(data.expense)}</div></div>
     <div class="kpi ${data.expenseRatio < 65 ? "green" : "gold"}"><div class="label">Expense Ratio</div><div class="value">${data.expenseRatio.toFixed(1)}%</div></div>
@@ -383,108 +360,54 @@ export function generateBoardPDF(data: BoardData) {
 
   <h2>Monthly Trend</h2>
   <table>
-    <thead><tr><th>Period</th><th class="r">Revenue</th><th class="r">Expense</th><th class="r">Net Income</th></tr></thead>
+    <thead><tr><th>Period</th><th class="r">Revenue</th><th class="r">Expense</th><th class="r">EBITDA</th></tr></thead>
     <tbody>${monthlyRows}</tbody>
   </table>
 
   <h2>Vertical Performance</h2>
   <table>
-    <thead><tr><th>Code</th><th>Vertical</th><th class="r">Revenue</th><th class="r">Expense</th><th class="r">Net</th><th class="r">Margin</th></tr></thead>
+    <thead><tr><th>Code</th><th>Vertical</th><th class="r">Revenue</th><th class="r">Expense</th><th class="r">EBITDA</th><th class="r">Margin</th></tr></thead>
     <tbody>${verticalRows}</tbody>
   </table>
 
-  <div class="footer">FINMIND AI · ${data.orgName} · Confidential · For internal board use only</div>
+  <div class="footer">${data.orgName}, prepared with FINMIND AI. Confidential, for internal board use only.</div>
   <script>window.addEventListener('load', () => setTimeout(() => window.print(), 400));</script>
 </body></html>`;
 
   const w = window.open("", "_blank", "width=1000,height=800");
-  if (!w) { alert("The pop-up was blocked. Please allow pop-ups for FINMIND AI to export PDF."); return; }
+  if (!w) return void tell("The PDF window was blocked", "Please allow pop-ups for this site, then export again.");
   w.document.open();
   w.document.write(html);
   w.document.close();
 }
 
 // ────────────────────────────────────────────────────────────────────────
-// Excel (SpreadsheetML — opens in Excel, Google Sheets, Numbers)
+// Excel, in the house style of every other export
 // ────────────────────────────────────────────────────────────────────────
-export function generateBoardExcel(data: BoardData) {
-  const sheet = (name: string, rows: any[][]) => {
-    const xmlRows = rows
-      .map(
-        (r) =>
-          `<Row>${r
-            .map((cell) => {
-              const isNum = typeof cell === "number";
-              const t = isNum ? "Number" : "String";
-              const v = isNum ? cell : String(cell ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-              return `<Cell><Data ss:Type="${t}">${v}</Data></Cell>`;
-            })
-            .join("")}</Row>`
-      )
-      .join("");
-    return `<Worksheet ss:Name="${name.slice(0, 30)}"><Table>${xmlRows}</Table></Worksheet>`;
-  };
-
-  const summaryRows = [
-    ["FINMIND AI — Board Pack", data.orgName],
-    ["Period", data.periodLabel],
-    ["Generated", data.generatedAt],
-    [],
-    ["KPI", "Value (₹ Lakhs)"],
-    ["Revenue", data.revenue / 1e5],
-    ["Expense", data.expense / 1e5],
-    ["EBITDA", data.ebitda / 1e5],
-    ["EBITDA Margin %", Number(data.margin.toFixed(2))],
-    ["Expense Ratio %", Number(data.expenseRatio.toFixed(2))],
-    ["PAT (Est.)", data.patEst / 1e5],
-  ];
-
-  const monthlyRows = [
-    ["Period", "Revenue (₹ L)", "Expense (₹ L)", "Net Income (₹ L)"],
-    ...data.monthly.map((m) => [
-      m.period_label,
-      Number((m.revenue / 1e5).toFixed(2)),
-      Number((m.expense / 1e5).toFixed(2)),
-      Number((m.net_income / 1e5).toFixed(2)),
+export async function generateBoardExcel(data: BoardData) {
+  const amount = (v: number, strong = false) => cellOf(L(v), { rupees: v, right: true, strong });
+  const percent = (v: number, strong = false) => cellOf(`${v.toFixed(1)}%`, { right: true, strong });
+  const heading = (...names: string[]): Cell[] => names.map((text, i) => ({ text, right: i > 0 }));
+  const sheet = (tab: string, grid: Grid): Sheet => ({ tab, title: `${data.orgName}, ${tab}`, note: `MIS, ${data.periodLabel}. Generated ${data.generatedAt}.`, grid, heads: 1 });
+  await downloadExcel(fileName(data), [
+    sheet("Summary", [
+      heading("Indicator", "To date"),
+      [{ text: "Revenue" }, amount(data.revenue)],
+      [{ text: "Expense" }, amount(data.expense)],
+      [{ text: "EBITDA", strong: true }, amount(data.ebitda, true)],
+      [{ text: "EBITDA margin" }, percent(data.margin)],
+      [{ text: "Expense ratio" }, percent(data.expenseRatio)],
+      [{ text: "PAT (estimate)" }, amount(data.patEst)],
     ]),
-  ];
-
-  const verticalRows = [
-    ["Code", "Vertical", "Revenue (₹ L)", "Expense (₹ L)", "Net (₹ L)", "Margin %"],
-    ...[...data.verticals]
-      .sort((a, b) => b.revenue - a.revenue)
-      .map((v) => [
-        v.code,
-        v.name,
-        Number((v.revenue / 1e5).toFixed(2)),
-        Number((v.expense / 1e5).toFixed(2)),
-        Number((v.net / 1e5).toFixed(2)),
-        Number(v.margin.toFixed(2)),
-      ]),
-  ];
-
-  const insightsRows = [["Key Insights"], ...data.topInsights.map((i) => [i])];
-
-  const xml = `<?xml version="1.0"?>
-<?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
- xmlns:o="urn:schemas-microsoft-com:office:office"
- xmlns:x="urn:schemas-microsoft-com:office:excel"
- xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
- xmlns:html="http://www.w3.org/TR/REC-html40">
-${sheet("Summary", summaryRows)}
-${sheet("Insights", insightsRows)}
-${sheet("Monthly Trend", monthlyRows)}
-${sheet("Vertical Performance", verticalRows)}
-</Workbook>`;
-
-  const blob = new Blob([xml], { type: "application/vnd.ms-excel" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${data.orgName.replace(/\s+/g, "-")}-BoardPack-${data.periodLabel.replace(/\s+/g, "")}.xls`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+    sheet("Key Insights", [heading("Key insights"), ...data.topInsights.map((text) => [{ text }])]),
+    sheet("Monthly Trend", [
+      heading("Month", "Revenue", "Expense", "EBITDA"),
+      ...data.monthly.map((m) => [{ text: m.period_label }, amount(m.revenue), amount(m.expense), amount(m.ebitda)]),
+      [{ text: "To date", strong: true }, amount(data.revenue, true), amount(data.expense, true), amount(data.ebitda, true)],
+    ]),
+    sheet("Vertical Performance", [
+      [{ text: "Vertical" }, { text: "Code" }, ...heading("", "Revenue", "Expense", "EBITDA", "Margin").slice(1)],
+      ...data.verticals.map((v) => [{ text: v.name, strong: v.total }, { text: v.code, strong: v.total }, amount(v.revenue, v.total), amount(v.expense, v.total), amount(v.ebitda, v.total), percent(v.margin, v.total)]),
+    ]),
+  ]);
 }

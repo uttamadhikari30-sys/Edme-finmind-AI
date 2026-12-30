@@ -2,3 +2,27 @@
 export const IN_REVIEW = ["md_review", "submitted", "finance_updated", "approved"];
 /** Past the Managing Director, or never needed one: counted in totals. */
 export const CLEARED = ["submitted", "finance_updated", "approved"];
+
+/** How a plan's standing is worded and coloured, the same on every page. */
+export const PLAN_STATUS: Record<string, { label: string; pill: string }> = {
+  not_submitted: { label: "Not submitted", pill: "pill-plain" },
+  draft: { label: "Not submitted", pill: "pill-plain" },
+  md_review: { label: "With Managing Director", pill: "pill-purple" },
+  submitted: { label: "With Finance", pill: "pill-gold" },
+  finance_updated: { label: "With CEO / CFO", pill: "pill-navy" },
+  approved: { label: "Approved", pill: "pill-green" },
+  changes_requested: { label: "Revision requested", pill: "pill-red" },
+};
+export const planStatus = (s: string | null | undefined) => PLAN_STATUS[s ?? "not_submitted"] ?? PLAN_STATUS.not_submitted;
+
+/** A plan has its brokerage, and Finance has not added its mid office and support cost yet. */
+export const awaitsCost = (d: { brokerage: number; overhead: number }) => d.brokerage > 0 && !d.overhead;
+/** What an EBITDA of all plans leaves out while they are still being completed. */
+export const beforeCost = (n: number) => (n ? `Before the mid office and support cost of ${n} vertical${n === 1 ? "" : "s"}` : "");
+
+/** How ambitious a plan is, from its growth (stanceFromGrowth in economics.ts). */
+export const GROWTH_PROFILE = {
+  conservative: { label: "Conservative", why: "Less than 5% growth. The plan rests on keeping existing business." },
+  moderate: { label: "Moderate", why: "Growth of 5% to 18%, from renewals and measured new business." },
+  aggressive: { label: "Ambitious", why: "More than 18% growth. The plan depends on new business." },
+};

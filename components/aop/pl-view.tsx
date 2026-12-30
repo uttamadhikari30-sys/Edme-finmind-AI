@@ -29,24 +29,24 @@ export type PlFigures = { before: number; impact: number; hiring: number; direct
 
 type Row = { label: string; v: number | null; moves?: boolean; strong?: boolean; less?: boolean };
 export function plRows(f: PlFigures): Row[] {
-  const cm1 = f.before - f.hiring - f.direct - f.dept, cm2 = cm1 - (f.midOffice ?? 0);
+  const cm1 = f.before - f.hiring - f.direct - f.dept, cm2 = f.midOffice === null ? null : cm1 - f.midOffice;
   return [
     { label: "Committed brokerage", v: f.before, moves: true, strong: true },
     { label: "Less hiring", v: f.hiring, less: true },
     { label: "Less direct cost entered by the vertical", v: f.direct, less: true },
     { label: "Less direct cost from departments", v: f.dept, less: true },
-    { label: "Contribution margin 1", v: cm1, moves: true, strong: true },
+    { label: "Contribution Margin 1", v: cm1, moves: true, strong: true },
     { label: "Less mid office cost", v: f.midOffice, less: true },
-    { label: "Contribution margin 2", v: cm2, moves: true, strong: true },
+    { label: "Contribution Margin 2", v: cm2, moves: true, strong: true },
     { label: "Less support expenses", v: f.support, less: true },
-    { label: "Operating profit", v: cm2 - (f.support ?? 0), moves: true, strong: true },
+    { label: "EBITDA", v: cm2 === null || f.support === null ? null : cm2 - f.support, moves: true, strong: true },
   ];
 }
 
 /** The AOP P&L of one vertical: Normal, or Normal, the paper's impact, and the result. */
 export default function AopPl({ title, figures, view, onView, note }: { title: string; figures: PlFigures; view: PlView; onView: (v: PlView) => void; note?: React.ReactNode }) {
-  const rows = plRows(figures), paper = view === "paper", { before, impact } = figures, profit = rows[rows.length - 1].v ?? 0;
-  const pct = (p: number, b: number) => (b > 0 ? `${((p / b) * 100).toFixed(1)}%` : "—");
+  const rows = plRows(figures), paper = view === "paper", { before, impact } = figures, ebitda = rows[rows.length - 1].v;
+  const pending = <span className="text-ink-subtle">Pending</span>, pct = (p: number | null, b: number) => (p === null ? pending : b > 0 ? `${((p / b) * 100).toFixed(1)}%` : "—");
   return (
     <Card>
       <CardHeader title={title} right={<PlViewSelect value={view} onChange={onView} />} />
@@ -56,19 +56,19 @@ export default function AopPl({ title, figures, view, onView, note }: { title: s
             <thead><tr><th>Particulars</th><th className="r">Normal P&amp;L</th>{paper && <><th className="r">Consultation Paper Impact</th><th className="r">P&amp;L after Impact</th></>}</tr></thead>
             <tbody>
               {rows.map((r) => {
-                const cell = (v: number | null) => (v === null ? <span className="text-ink-subtle">Pending</span> : <Money v={v} />);
+                const cell = (v: number | null) => (v === null ? pending : <Money v={v} />);
                 return (
                   <tr key={r.label} className={cn(r.strong && "font-semibold")}>
                     <td className={cn("text-[13px]", r.less && "pl-7 text-ink-muted")}>{r.label}</td>
                     <td className="r">{cell(r.v)}</td>
-                    {paper && <><td className="r">{r.moves && impact ? <Money v={impact} plus /> : "—"}</td><td className="r">{cell(r.v === null ? null : r.v + (r.moves ? impact : 0))}</td></>}
+                    {paper && <><td className="r">{r.moves && impact && r.v !== null ? <Money v={impact} plus /> : "—"}</td><td className="r">{cell(r.v === null ? null : r.v + (r.moves ? impact : 0))}</td></>}
                   </tr>
                 );
               })}
               <tr>
-                <td className="text-[13px]">Operating margin</td>
-                <td className="r">{pct(profit, before)}</td>
-                {paper && <><td className="r">{impact && before > 0 && before + impact > 0 ? `${(((profit + impact) / (before + impact) - profit / before) * 100).toFixed(1)} pp` : "—"}</td><td className="r">{pct(profit + impact, before + impact)}</td></>}
+                <td className="text-[13px]">EBITDA margin</td>
+                <td className="r">{pct(ebitda, before)}</td>
+                {paper && <><td className="r">{ebitda !== null && impact && before > 0 && before + impact > 0 ? `${(((ebitda + impact) / (before + impact) - ebitda / before) * 100).toFixed(1)} points` : "—"}</td><td className="r">{pct(ebitda === null ? null : ebitda + impact, before + impact)}</td></>}
               </tr>
             </tbody>
           </table>

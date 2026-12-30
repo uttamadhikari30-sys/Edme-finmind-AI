@@ -58,11 +58,14 @@ export const CLIENT_RESULTS: Record<ClientResult, { label: string; pill: string 
   lost: { label: "Lost", pill: "pill-red" }, open: { label: "Renewal open", pill: "pill-navy" }, gone: { label: "Not in the policy register", pill: "pill-navy" },
 };
 
-/** Null until migration 023 is applied, or when the person has no company access. */
-export async function loadVariance(supabase: SupabaseClient): Promise<VarianceBoard | null> {
+/** Null when the person has no company access. */
+export async function readVariance(supabase: SupabaseClient): Promise<VarianceBoard | null> {
   const { data, error } = await supabase.rpc("fn_variance_board");
-  return error ? null : ((data as VarianceBoard) ?? null);
+  if (error) throw error;
+  return (data as VarianceBoard) ?? null;
 }
+/** For the task list, which every page shows and which stands without it. */
+export const loadVariance = (supabase: SupabaseClient) => readVariance(supabase).catch((e) => { console.error("variance board", e); return null; });
 
 /** Whose move it is, for this person. */
 export function pendingFor(b: VarianceBoard) {

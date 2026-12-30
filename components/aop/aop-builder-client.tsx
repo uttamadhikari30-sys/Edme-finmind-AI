@@ -1,439 +1,184 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
-import { parseCSV, pick, num, downloadText } from "@/lib/csv";
-import { AOP_CONV_THRESHOLD, brokerageBefore, isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
-import { followsPaper, PAPER_CAPS, paperPct } from "@/lib/aop/paper-caps";
-import { useUnsaved } from "@/lib/ui/unsaved";
+import { X } from "lucide-react";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
-import { formatCurrencyLakhs } from "@/lib/currency";
-
-export type PlanLine = {
-  client_id: string;
-  product_line_id: string;
-  client: string;
-  product: string;
-  basis: "renewal" | "new";
-  last_year_premium: number;
-  ytd_actual: number;    // current FY books booked Apr..Nov
-  est_dec: number;       // estimated books Dec
-  est_jan: number;       // estimated books Jan
-  est_feb: number;       // estimated books Feb
-  est_mar: number;       // estimated books Mar
-  estimate_4mo: number;  // = est_dec + est_jan + est_feb + est_mar (derived)
-  planned_premium: number;
-  brokerage_pct: number;
-  irdai_pct: number;     // signed brokerage-rate adjustment per IRDAI consultation paper
-  conversion_pct: number;
-  included: boolean;
-};
-
-const fourMo = (l: Partial<PlanLine>) =>
-  (Number(l.est_dec) || 0) + (Number(l.est_jan) || 0) + (Number(l.est_feb) || 0) + (Number(l.est_mar) || 0);
+import Stat from "@/components/ui/stat";
+import { AmountInput, PercentInput } from "@/components/ui/amount-input";
+import { AOP_CONV_THRESHOLD, brokerageBefore, isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
+import { applyFile, CARRY_GROWTH, change, FROM_LIST, lineKey, MONTHS_LEFT, NEW, newLine, renewable, sameName, tidy, yearPremium, type PlanLine } from "@/lib/aop/plan-line";
+import { followsPaper, PAPER_CAPS, paperPct } from "@/lib/aop/paper-caps";
+import { downloadBlob } from "@/lib/export";
+import { useUnsaved } from "@/lib/ui/unsaved";
+import { cn } from "@/lib/utils";
 
 export type ProductOpt = { id: string; code: string; name: string; brokerage_pct: number };
+type Message = { ok: boolean; text: string; list?: string[] };
 
-const L = (v: number | string) => <Money v={v} />;
-// Effective brokerage rate after the IRDAI consultation-paper adjustment.
-const effBrok = (l: PlanLine) => l.brokerage_pct * (1 + (l.irdai_pct || 0) / 100);
+const BOX = "rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-ink outline-none focus:border-navy";
+const QUIET = "rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy disabled:opacity-60";
+const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+const read = async (res: Response) => res.json().catch(() => ({ error: "The server did not respond. Please try again." }));
 
-export default function AopBuilderClient({
-  fiscalYear,
-  basisYear,
-  verticalName,
-  initialLines,
-  products,
-  canEdit = true,
-  businessUnitId,
-  leftOut = [],
-  priorBrokerage,
-}: {
-  fiscalYear: string;
-  basisYear: string;
-  verticalName: string;
-  initialLines: PlanLine[];
-  products: ProductOpt[];
-  canEdit?: boolean;
-  businessUnitId?: string;
-  /** Last year's clients that are not in the saved plan. */
-  leftOut?: PlanLine[];
-  /** Brokerage actually earned last year: what growth is measured against. */
-  priorBrokerage: number;
+/** Next year's revenue plan of a vertical, client by client. It starts from this year's business
+ *  in the policy list; only next year's figures are typed. */
+export default function AopBuilderClient({ years, verticalName, businessUnitId, initialLines, spare, products, base, canEdit, firstDraft }: {
+  /** The year before, this year, and the year being planned. */ years: [string, string, string]; verticalName: string; businessUnitId: string; initialLines: PlanLine[];
+  /** This year's and last year's clients that are not in the plan. */ spare: PlanLine[];
+  products: ProductOpt[]; /** This year's Latest Estimate revenue, which growth is measured on. */ base: number; canEdit: boolean;
+  /** Nothing is saved yet: the lines are a proposal. */ firstDraft: boolean;
 }) {
-  const [lines, setLines] = useState<PlanLine[]>(initialLines);
-  const [saved, setSaved] = useState(initialLines);
-  const router = useRouter();
-  const dirty = lines !== saved;
-  useUnsaved(dirty);
-  const missing = leftOut.filter((o) => !lines.some((l) => l.client_id === o.client_id && l.product_line_id === o.product_line_id));
-  const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [last, now, next] = years, router = useRouter();
+  const [lines, setLines] = useState(initialLines), [saved, setSaved] = useState(initialLines), [removed, setRemoved] = useState<PlanLine[]>([]);
+  const [find, setFind] = useState(""), [product, setProduct] = useState(""), [months, setMonths] = useState(false), [growth, setGrowth] = useState(CARRY_GROWTH);
+  const [adding, setAdding] = useState(false), [draft, setDraft] = useState({ client: "", product: products[0]?.id ?? "", premium: 0 });
+  const [busy, setBusy] = useState<"" | "save" | "file">(""), [msg, setMsg] = useState<Message | null>(null), file = useRef<HTMLInputElement>(null);
+  useUnsaved(lines !== saved);
+  const edit = (f: (ls: PlanLine[]) => PlanLine[], say: Message | null = null) => { setLines(f); setMsg(say); };
+  const set = (at: number, patch: Partial<PlanLine>) => edit((ls) => ls.map((l, i) => (i === at ? change(l, patch) : l)));
 
-  // Add-client form state
-  const [showAdd, setShowAdd] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [addMsg, setAddMsg] = useState<string | null>(null);
-  const [nc, setNc] = useState({
-    name: "",
-    productId: products[0]?.id ?? "",
-    premium: 500000,
-    brokerage_pct: products[0]?.brokerage_pct ?? 11,
-    irdai_pct: null as number | null, // null: taken from the consultation paper
-    conversion_pct: 70,
-    basis: "new" as "new" | "renewal",
-  });
+  const inPlan = new Set(lines.map(lineKey)), left = [...spare, ...removed.filter((r) => !spare.some((s) => lineKey(s) === lineKey(r)))].filter((l) => !inPlan.has(lineKey(l)));
+  const rows = lines.map((l, i) => ({ l, i })).filter(({ l }) => (!product || l.product_line_id === product) && (!find || sameName(l.client).includes(sameName(find))));
+  const growing = rows.filter(({ l }) => l.basis === "renewal" && renewable(l) > 0), filtered = rows.length !== lines.length;
 
-  function update(i: number, patch: Partial<PlanLine>) {
-    setLines((ls) =>
-      ls.map((l, idx) => {
-        if (idx !== i) return l;
-        const next = { ...l, ...patch };
-        next.estimate_4mo = fourMo(next);
-        // A line that follows the paper keeps following it when its rate or premium changes.
-        if (patch.irdai_pct === undefined && followsPaper(l)) next.irdai_pct = paperPct(next);
-        return next;
-      })
-    );
-    setMsg(null);
-  }
-  function removeLine(i: number) {
-    setLines((ls) => ls.filter((_, idx) => idx !== i));
-    setMsg(null);
-  }
+  const total = useMemo(() => {
+    const t = { year: 0, lost: 0, premium: 0, committed: 0, pipeline: 0, paper: 0 };
+    for (const l of lines) {
+      t.year += yearPremium(l); t.lost += l.lost ?? 0; t.premium += l.planned_premium;
+      if (isCommitted(l)) { t.committed += lineBrokerage(l); t.paper += paperImpact(l); } else t.pipeline += lineBrokerage(l);
+    }
+    return t;
+  }, [lines]);
+  const onBase = base > 0 && total.committed > 0 ? ((total.committed - base) / base) * 100 : null;
 
-  const totals = useMemo(() => {
-    const lyBrok = priorBrokerage;
-    let plPrem = 0, committedBrok = 0, pipelineBrok = 0, fyEstimate = 0, paper = 0;
-    lines.forEach((l) => {
-      fyEstimate += (l.ytd_actual || 0) + (l.estimate_4mo || 0);
-      if (!l.included) return;
-      plPrem += l.planned_premium;
-      const brok = lineBrokerage(l);
-      const counts = isCommitted(l);
-      if (counts) { committedBrok += brok; paper += paperImpact(l); }
-      else pipelineBrok += brok;
-    });
-    const growth = lyBrok > 0 ? ((committedBrok - lyBrok) / lyBrok) * 100 : 0;
-    return { lyBrok, plPrem, committedBrok, pipelineBrok, growth, fyEstimate, paper };
-  }, [lines, priorBrokerage]);
-
-  // The consultation paper caps the rate of a product. Each line takes the cap by itself;
-  // a different percentage can be entered for one line, or here for all lines of a product.
+  // The paper caps the rate of a product. A line takes the cap by itself; a percentage of one's own can be typed for one line, or here for a product.
   const byProduct = useMemo(() => {
     const m = new Map<string, { code: string; lines: number; before: number; impact: number; pct: number | null; auto: boolean }>();
-    lines.forEach((l) => {
-      const r = m.get(l.product_line_id);
-      const n = r ?? { code: l.product, lines: 0, before: 0, impact: 0, pct: l.irdai_pct || 0, auto: true };
-      if (!followsPaper(l)) n.auto = false;
-      if (r && r.pct !== (l.irdai_pct || 0)) n.pct = null; // its lines differ
-      n.lines++;
-      if (l.included && isCommitted(l)) { n.before += brokerageBefore(l); n.impact += paperImpact(l); }
-      m.set(l.product_line_id, n);
-    });
-    return m;
-  }, [lines]);
-  function setProductPct(id: string, pct: number) {
-    setLines((ls) => ls.map((l) => (l.product_line_id === id ? { ...l, irdai_pct: pct } : l)));
-    setMsg(null);
-  }
-  /** Back to the paper for one product, or for the whole plan. */
-  function followPaper(id?: string) {
-    setLines((ls) => ls.map((l) => (!id || l.product_line_id === id ? { ...l, irdai_pct: paperPct(l) } : l)));
-    setMsg(null);
-  }
-  /** A client carried forward follows the paper, or the percentage entered for its product. */
-  const carry = (o: PlanLine) => {
-    const p = byProduct.get(o.product_line_id);
-    setLines((ls) => [...ls, { ...o, irdai_pct: p && !p.auto && p.pct !== null ? p.pct : o.irdai_pct }]);
-    setMsg(null);
-  };
-  const ncPaper = nc.irdai_pct ?? paperPct({ product: products.find((p) => p.id === nc.productId)?.code ?? "", basis: nc.basis, planned_premium: nc.premium, brokerage_pct: nc.brokerage_pct });
-
-  async function addClient() {
-    if (!nc.name.trim()) { setAddMsg("Enter the client name"); return; }
-    const prod = products.find((p) => p.id === nc.productId);
-    if (!prod) { setAddMsg("Select a product"); return; }
-    setAdding(true);
-    setAddMsg(null);
-    // 1) create (or find) the client in the master
-    const res = await fetch("/api/aop/add-client", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ client_name: nc.name.trim(), business_unit_id: businessUnitId }),
-    });
-    const data = await res.json();
-    setAdding(false);
-    if (!res.ok) { setAddMsg(`${data.error}`); return; }
-    // 2) add the plan line locally (persisted on Save)
-    const dup = lines.some((l) => l.client_id === data.id && l.product_line_id === nc.productId);
-    if (dup) { setAddMsg("This product is already in the plan for this client"); return; }
-    setLines((ls) => [
-      {
-        client_id: data.id,
-        product_line_id: nc.productId,
-        client: data.name,
-        product: prod.code,
-        basis: nc.basis,
-        last_year_premium: 0,
-        ytd_actual: 0,
-        est_dec: 0, est_jan: 0, est_feb: 0, est_mar: 0,
-        estimate_4mo: 0,
-        planned_premium: Number(nc.premium) || 0,
-        brokerage_pct: Number(nc.brokerage_pct) || 0,
-        irdai_pct: ncPaper,
-        conversion_pct: Number(nc.conversion_pct) || 0,
-        included: true,
-      },
-      ...ls,
-    ]);
-    setAddMsg(`✓ Added ${data.name}${data.created ? " (new client)" : " (existing)"}. Select Save AOP plan to retain it`);
-    setNc((v) => ({ ...v, name: "", irdai_pct: null }));
-    setMsg(null);
-  }
-
-  // ---- CSV upload (Revenue plan) -----------------------------------------
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-
-  function downloadTemplate() {
-    const header = "Client,Product,Basis,Premium,Brokerage%,IRDAI%,Conversion%";
-    const sample = [
-      "Client One Ltd,FIRE,renewal,4500000,11.5,,100",
-      "Client Two Ltd,MOTOR,renewal,3800000,15,-20,100",
-      "New Prospect Pvt Ltd,GMC,new,1200000,10,,65",
-    ].join("\n");
-    const codes = products.map((p) => p.code).join(" | ");
-    downloadText("aop-revenue-template.csv", `${header}\n${sample}\n\n# Product codes: ${codes}\n# Basis: new | renewal\n# IRDAI%: leave empty to take it from the consultation paper`);
-  }
-
-  async function handleUpload(file: File) {
-    setUploading(true);
-    setMsg(null);
-    try {
-      const rows = parseCSV(await file.text()).filter((r) => pick(r, "client", "client name", "name"));
-      if (!rows.length) { setMsg("No data was found in the file."); return; }
-
-      const codeToId = new Map(products.map((p) => [p.code.toUpperCase(), p]));
-      // Resolve (or create) each unique client in the master
-      const names = [...new Set(rows.map((r) => pick(r, "client", "client name", "name")))];
-      const nameToId = new Map<string, { id: string; name: string }>();
-      for (const name of names) {
-        const res = await fetch("/api/aop/add-client", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ client_name: name, business_unit_id: businessUnitId }),
-        });
-        const data = await res.json();
-        if (res.ok) nameToId.set(name, { id: data.id, name: data.name });
-      }
-
-      const next = [...lines];
-      let added = 0, updated = 0;
-      const problems: string[] = [];
-      rows.forEach((r, ix) => {
-        const at = `line ${ix + 2}`;
-        const cname = pick(r, "client", "client name", "name");
-        const prod = codeToId.get(pick(r, "product", "product code").toUpperCase());
-        const client = nameToId.get(cname);
-        if (!prod || !client) { problems.push(`${at}: ${prod ? "client could not be added" : "product code not known"}`); return; }
-        const cell = (...keys: string[]) => { const t = pick(r, ...keys); const v = num(t); if (t && v === null) problems.push(`${at}: “${t}” is not a number`); return v; };
-        const ix0 = next.findIndex((l) => l.client_id === client.id && l.product_line_id === prod.id);
-        const was = ix0 >= 0 ? next[ix0] : null;
-        const b = pick(r, "basis").toLowerCase();
-        const basis = b ? (b === "new" ? "new" : "renewal") : was?.basis ?? "renewal";
-        // An empty cell keeps what the plan already says.
-        const line: PlanLine = {
-          last_year_premium: 0, ytd_actual: 0, est_dec: 0, est_jan: 0, est_feb: 0, est_mar: 0, estimate_4mo: 0, included: true,
-          ...was,
-          client_id: client.id,
-          product_line_id: prod.id,
-          client: client.name,
-          product: prod.code,
-          basis,
-          planned_premium: cell("premium") ?? was?.planned_premium ?? 0,
-          brokerage_pct: cell("brokerage%", "brokerage", "brok%") ?? was?.brokerage_pct ?? prod.brokerage_pct,
-          irdai_pct: cell("irdai%", "irdai", "irdai_pct") ?? (was && !followsPaper(was) ? was.irdai_pct : NaN),
-          conversion_pct: cell("conversion%", "conversion", "conv%") ?? was?.conversion_pct ?? (basis === "new" ? 70 : 100),
-        };
-        if (Number.isNaN(line.irdai_pct)) line.irdai_pct = paperPct(line);
-        if (was) { next[ix0] = line; updated++; }
-        else { next.unshift(line); added++; }
-      });
-      setLines(next);
-      setMsg(`${problems.length ? "" : "✓ "}${added} added, ${updated} updated. Select Save AOP plan to retain them.${problems.length ? ` Check ${problems.slice(0, 4).join("; ")}${problems.length > 4 ? ` and ${problems.length - 4} more` : ""}.` : ""}`);
-    } catch (e: any) {
-      setMsg(`${e?.message ?? "The file could not be read"}`);
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
+    for (const l of lines) {
+      const had = m.get(l.product_line_id), p = had ?? { code: l.product, lines: 0, before: 0, impact: 0, pct: l.irdai_pct, auto: true };
+      if (!followsPaper(l)) p.auto = false;
+      if (had && had.pct !== l.irdai_pct) p.pct = null; // its lines differ
+      p.lines++;
+      if (isCommitted(l)) { p.before += brokerageBefore(l); p.impact += paperImpact(l); }
+      m.set(l.product_line_id, p);
     }
+    return [...m].sort((a, b) => b[1].before - a[1].before);
+  }, [lines]);
+  const followPaper = (id?: string) => edit((ls) => ls.map((l) => (!id || l.product_line_id === id ? { ...l, irdai_pct: paperPct(l) } : l)));
+
+  function grow() {
+    const at = new Set(growing.map((r) => r.i));
+    edit((ls) => ls.map((l, i) => (at.has(i) ? change(l, { planned_premium: tidy(renewable(l) * (1 + growth / 100)) }) : l)),
+      { ok: true, text: `${many(at.size, "renewal is", "renewals are")} set to ${now} premium ${growth < 0 ? "less" : "plus"} ${Math.abs(growth)}%. Save the plan to keep this.` });
+  }
+  function remove(at: number) {
+    const l = lines[at];
+    setRemoved((r) => [l, ...r]);
+    edit((ls) => ls.filter((_, i) => i !== at));
+  }
+  function addClient(e: React.FormEvent) {
+    e.preventDefault();
+    const name = draft.client.replace(/\s+/g, " ").trim(), p = products.find((x) => x.id === draft.product), same = (l: PlanLine) => sameName(l.client) === sameName(name);
+    if (!name || !p) return setMsg({ ok: false, text: name ? "Choose a product." : "Enter the client name." });
+    if (lines.some((l) => same(l) && l.product_line_id === p.id)) return setMsg({ ok: false, text: `${name} already has ${p.name} in the plan.` });
+    const had = left.find((l) => same(l) && l.product_line_id === p.id), known = [...lines, ...left].find(same);
+    const line = change(had ?? newLine(known?.client ?? name, p, p.brokerage_pct, known ? known.client_id : NEW + name), draft.premium > 0 ? { planned_premium: draft.premium } : {});
+    edit((ls) => [line, ...ls], { ok: true, text: `${line.client} is added. Save the plan to keep it.` });
+    setDraft({ ...draft, client: "", premium: 0 }); setFind(""); setProduct("");
   }
 
+  async function download() {
+    setBusy("file"); setMsg(null);
+    const res = await fetch("/api/aop/plan-file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vertical: verticalName, lines }) });
+    setBusy("");
+    if (!res.ok) return setMsg({ ok: false, text: (await read(res)).error });
+    downloadBlob(await res.blob(), `${verticalName} ${next} client plan.xlsx`);
+  }
+  async function upload(f: File) {
+    setBusy("file"); setMsg(null);
+    const body = new FormData(); body.append("file", f);
+    const res = await fetch("/api/aop/plan-file", { method: "POST", body }).catch(() => null), out = res ? await read(res) : { error: "The file could not be sent. Please try again." };
+    setBusy(""); if (file.current) file.current.value = "";
+    if (!out.ok) return setMsg({ ok: false, text: out.errors ? "The file was not used. Correct these rows and upload it again." : out.error, list: out.errors });
+    const done = applyFile(lines, left, out.rows, (id) => products.find((p) => p.id === id)?.brokerage_pct ?? 0);
+    if (!done.added && !done.changed) return setMsg({ ok: true, text: "The file matches the plan. Nothing was changed." });
+    edit(() => done.lines, { ok: true, text: `${[done.changed && `${many(done.changed, "line")} changed`, done.added && `${many(done.added, "line")} added`].filter(Boolean).join(" and ")} from the file. Check the plan and save it.` });
+  }
   async function save() {
     const sent = lines;
-    setSaving(true);
-    setMsg(null);
-    const res = await fetch("/api/aop/save-plan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: businessUnitId, lines }),
-    });
-    const data = await res.json().catch(() => ({ error: "The server did not respond. Please try again." }));
-    setSaving(false);
-    if (res.ok) { setSaved(sent); router.refresh(); }
-    setMsg(res.ok ? `✓ Saved ${data.lines} lines — committed brokerage ${formatCurrencyLakhs(Number(data.planned_brokerage))}` : `${data.error}`);
+    setBusy("save"); setMsg(null);
+    const res = await fetch("/api/aop/save-plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fiscal_year: next, business_unit_id: businessUnitId, lines: sent }) }).catch(() => null);
+    const out = res ? await read(res) : { error: "The plan could not be sent. Please try again." };
+    setBusy("");
+    if (!out.ok) return setMsg({ ok: false, text: out.error });
+    // Clients that were new now have a place in the client list.
+    const fix = (l: PlanLine) => (l.client_id?.startsWith(NEW) ? { ...l, client_id: out.ids[NEW + sameName(l.client_id.slice(NEW.length))] ?? l.client_id } : l), done = sent.map(fix);
+    setSaved(done); setLines((cur) => (cur === sent ? done : cur.map(fix)));
+    setMsg({ ok: true, text: `The plan is saved with ${many(out.lines, "line")}.` });
+    router.refresh();
   }
 
-  const inp = "num-plain w-[88px] rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none";
+  const typed = (l: PlanLine, i: number, k: (typeof FROM_LIST)[number], what: string) =>
+    l.listed || !canEdit ? (l[k] ? <Money v={l[k]} /> : <span className="text-ink-subtle">—</span>) : <AmountInput label={`${what}, ${l.client}`} value={l[k]} onChange={(v) => set(i, { [k]: v })} className="w-[100px]" />;
+  const sum = (f: (l: PlanLine) => number) => <Money v={rows.reduce((t, { l }) => t + f(l), 0)} />, gold = "bg-gold/[0.07]";
 
   return (
     <div className="space-y-4">
-      {/* Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
-        <Metric label={`${basisYear} FY Estimate`} value={L(totals.fyEstimate)} tone="navy" sub="Year-to-date actual and four-month estimate" />
-        <Metric label="Planned Premium" value={L(totals.plPrem)} tone="navy" />
-        <Metric label={`Committed Brokerage (${fiscalYear})`} value={L(totals.committedBrok)} tone="green" />
-        <Metric label="Consultation Paper Impact" value={<Money v={totals.paper} plus />} tone={totals.paper < 0 ? "red" : "navy"} sub="Included in committed brokerage" />
-        <Metric label="Pipeline (< 60%, excluded)" value={L(totals.pipelineBrok)} tone="gold" />
-        <Metric
-          label={`Growth vs ${basisYear}`}
-          value={`${totals.growth >= 0 ? "+" : ""}${totals.growth.toFixed(1)}%`}
-          tone={totals.growth >= 0 ? "green" : "red"}
-        />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Stat label={`Premium ${now}`} value={<Money v={total.year} />} sub={total.lost > 0 ? <><Money v={total.lost} /> will not renew</> : "Booked and due for renewal"} />
+        <Stat label={`AOP premium ${next}`} value={<Money v={total.premium} />} sub={total.year > 0 ? `${signed(((total.premium - total.year) / total.year) * 100)} on ${now}` : undefined} />
+        <Stat label="Committed brokerage" value={<Money v={total.committed} />} tone="green" sub={onBase === null ? `No ${now} estimate to compare with` : `${signed(onBase)} on the ${now} Latest Estimate`} />
+        <Stat label="Consultation paper impact" value={<Money v={total.paper} plus />} sub="Included in committed brokerage" />
+        <Stat label="Pipeline, not counted" value={<Money v={total.pipeline} />} tone="gold" sub={`New business below ${AOP_CONV_THRESHOLD}% conversion`} />
       </div>
-
-      {(() => {
-        const g = totals.growth;
-        const stance =
-          g < 5 ? { k: "Conservative", c: "var(--ink-text)", bg: "rgb(var(--navy-rgb) / 0.08)", d: "A renewals-led plan with low execution risk." }
-          : g <= 18 ? { k: "Moderate", c: "var(--green)", bg: "rgb(var(--green-rgb) / 0.08)", d: "A balanced plan of renewals and measured new business." }
-          : { k: "Ambitious", c: "var(--red)", bg: "rgb(var(--red-rgb) / 0.08)", d: "An ambitious plan that depends on new business and pipeline conversion." };
-        return (
-          <div className="rounded-xl border px-4 py-2.5 flex items-center gap-3" style={{ background: stance.bg, borderColor: `color-mix(in srgb, ${stance.c} 20%, transparent)` }}>
-            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md text-white" style={{ background: stance.c }}>
-              {stance.k} plan
-            </span>
-            <span className="text-[12px] text-ink-muted">
-              {stance.d} <span className="text-ink-subtle">({totals.growth >= 0 ? "+" : ""}{totals.growth.toFixed(1)}% vs {basisYear})</span>
-            </span>
-          </div>
-        );
-      })()}
 
       <Card>
         <CardHeader
-          title={`${verticalName} — Client Plan`}
-          tag={{ label: `${lines.length} lines`, tone: "navy" }}
-          right={
-            canEdit ? (
-              <div className="flex items-center gap-2">
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="hidden"
-                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }}
-                />
-                <button onClick={downloadTemplate}
-                  className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-ink-muted text-[12px] font-semibold hover:bg-bg-alt"
-                  title="Download CSV template">
-                  Template
-                </button>
-                <button onClick={() => fileRef.current?.click()} disabled={uploading}
-                  className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5 disabled:opacity-60">
-                  {uploading ? "Importing…" : "Upload CSV"}
-                </button>
-                <button
-                  onClick={() => { setShowAdd((s) => !s); setAddMsg(null); }}
-                  className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5"
-                >
-                  {showAdd ? "Close" : "Add client"}
-                </button>
-                <button
-                  onClick={save}
-                  disabled={saving}
-                  className="px-4 py-1.5 rounded-lg bg-edred text-white text-[12px] font-semibold hover:bg-edred-600 disabled:opacity-60"
-                >
-                  {saving ? "Saving…" : "Save AOP plan"}
-                </button>
-              </div>
-            ) : (
-              <span className="pill pill-navy">View only</span>
-            )
-          }
+          title={`${verticalName} client plan`} tag={{ label: many(lines.length, "line"), tone: "navy" }}
+          right={canEdit ? (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <input ref={file} type="file" accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} />
+              <button type="button" onClick={download} disabled={!!busy} className={QUIET}>Download Excel</button>
+              <button type="button" onClick={() => file.current?.click()} disabled={!!busy} className={QUIET}>{busy === "file" ? "Working…" : "Upload Excel"}</button>
+              <button type="button" onClick={() => { setAdding((v) => !v); setMsg(null); }} aria-expanded={adding} className={QUIET}>{adding ? "Close" : "Add client"}</button>
+              <button type="button" onClick={save} disabled={!!busy || (lines === saved && !(firstDraft && lines.length > 0))} className="rounded-lg bg-edred px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-edred-600 disabled:opacity-60">{busy === "save" ? "Saving…" : "Save plan"}</button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">{lines.length > 0 && <button type="button" onClick={download} disabled={!!busy} className={QUIET}>Download Excel</button>}<span className="pill pill-plain">View only</span></div>
+          )}
         />
 
-        {showAdd && (
-          <div className="px-4 py-3 border-b border-[var(--border)] bg-navy/[0.02]">
-            <div className="grid grid-cols-2 lg:grid-cols-7 gap-2.5 items-end">
-              <Field label="Client name" className="lg:col-span-2">
-                <input
-                  className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] focus:border-navy outline-none"
-                  placeholder="New or existing client"
-                  value={nc.name}
-                  onChange={(e) => setNc((v) => ({ ...v, name: e.target.value }))}
-                />
-              </Field>
-              <Field label="Product">
-                <select
-                  className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] focus:border-navy outline-none"
-                  value={nc.productId}
-                  onChange={(e) => {
-                    const p = products.find((x) => x.id === e.target.value);
-                    setNc((v) => ({ ...v, productId: e.target.value, brokerage_pct: p?.brokerage_pct ?? v.brokerage_pct }));
-                  }}
-                >
-                  {products.map((p) => <option key={p.id} value={p.id}>{p.code}</option>)}
-                </select>
-              </Field>
-              <Field label="Basis">
-                <select
-                  className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] focus:border-navy outline-none"
-                  value={nc.basis}
-                  onChange={(e) => setNc((v) => ({ ...v, basis: e.target.value as "new" | "renewal" }))}
-                >
-                  <option value="new">New</option>
-                  <option value="renewal">Renewal</option>
-                </select>
-              </Field>
-              <Field label="Premium">
-                <input type="number" className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
-                  value={nc.premium} onChange={(e) => setNc((v) => ({ ...v, premium: Number(e.target.value) }))} />
-              </Field>
-              <Field label="Brokerage %">
-                <input type="number" step="0.5" className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
-                  value={nc.brokerage_pct} onChange={(e) => setNc((v) => ({ ...v, brokerage_pct: Number(e.target.value) }))} />
-              </Field>
-              <Field label="Consultation Paper %">
-                <input type="number" step="0.5" title="Taken from the consultation paper. Enter a number to change it"
-                  className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] text-right font-mono focus:border-navy outline-none"
-                  value={ncPaper} onChange={(e) => setNc((v) => ({ ...v, irdai_pct: e.target.value === "" ? null : Number(e.target.value) }))} />
-              </Field>
-            </div>
-            <div className="flex items-center gap-3 mt-2.5">
-              <button onClick={addClient} disabled={adding}
-                className="px-4 py-1.5 rounded-lg bg-navy text-white text-[12px] font-semibold hover:opacity-90 disabled:opacity-60">
-                {adding ? "Adding…" : "Add to plan"}
-              </button>
-              {nc.basis === "new" && (
-                <span className="text-[11px] text-ink-muted">New business counts only at conversion ≥ {AOP_CONV_THRESHOLD}%.</span>
-              )}
-              {addMsg && (
-                <span className={`text-[11.5px] font-semibold ${addMsg.startsWith("✓") ? "text-edgreen" : "text-edred"}`}>{addMsg}</span>
-              )}
-            </div>
+        {msg && (
+          <div role="status" className={cn("border-b px-5 py-2.5 text-[13px] font-semibold", msg.ok ? "border-edgreen/20 bg-edgreen-50 text-edgreen" : "border-edred/20 bg-edred-50 text-edred")}>
+            {msg.text}{msg.list && <ul className="mt-1 list-disc pl-5 font-normal">{msg.list.map((x) => <li key={x}>{x}</li>)}</ul>}
           </div>
         )}
+        {canEdit && firstDraft && lines.length > 0 && !msg && (
+          <p className="border-b border-[var(--border-2)] px-5 py-2.5 text-[13px] text-ink-muted">This is a first draft: every client due for renewal, at {now} premium plus {CARRY_GROWTH}%. Change what you expect to be different and save it.</p>
+        )}
 
-        {canEdit && missing.length > 0 && (
-          <details className="border-b border-[var(--border)] px-4 py-2.5 text-[12.5px]">
-            <summary className="cursor-pointer font-semibold text-navy">{missing.length} of last year&apos;s {missing.length === 1 ? "clients is" : "clients are"} not in this plan</summary>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {missing.map((o) => (
-                <button key={`${o.client_id}|${o.product_line_id}`} type="button" onClick={() => carry(o)} className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[12px] text-ink-muted hover:border-navy hover:text-navy">
-                  + {o.client} · {o.product} · {L(o.last_year_premium)}
+        {adding && (
+          <form onSubmit={addClient} className="flex flex-wrap items-end gap-3 border-b border-[var(--border-2)] bg-navy/[0.03] px-5 py-3">
+            <Field label="Client name" className="min-w-[220px] flex-1">
+              <input autoFocus list="fm-known-clients" maxLength={200} value={draft.client} onChange={(e) => setDraft({ ...draft, client: e.target.value })} className={cn(BOX, "w-full")} />
+              <datalist id="fm-known-clients">{[...new Set([...left, ...lines].filter((l) => l.client_id).map((l) => l.client))].map((c) => <option key={c} value={c} />)}</datalist>
+            </Field>
+            <Field label="Product"><select value={draft.product} onChange={(e) => setDraft({ ...draft, product: e.target.value })} className={BOX}>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+            <Field label={`AOP premium ${next}`}><AmountInput label={`AOP premium ${next}`} value={draft.premium} onChange={(premium) => setDraft({ ...draft, premium })} /></Field>
+            <button className="rounded-lg bg-navy px-4 py-2 text-[12.5px] font-semibold text-white">Add to plan</button>
+          </form>
+        )}
+
+        {canEdit && left.length > 0 && (
+          <details className="border-b border-[var(--border-2)] px-5 py-2.5 text-[13px]">
+            <summary className="cursor-pointer font-semibold text-navy">{many(left.length, "client line")} from {last} and {now} {left.length === 1 ? "is" : "are"} not in this plan</summary>
+            <div className="mt-2 flex max-h-[220px] flex-wrap gap-1.5 overflow-y-auto">
+              {left.map((l) => (
+                <button key={lineKey(l)} type="button" onClick={() => edit((ls) => [l, ...ls])} className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[12px] text-ink-muted hover:border-navy hover:text-navy">
+                  Add {l.client}, {l.product}, <Money v={yearPremium(l) || l.last_year_premium} />
                 </button>
               ))}
             </div>
@@ -441,27 +186,27 @@ export default function AopBuilderClient({
         )}
 
         {lines.length > 0 && (
-          <details className="border-b border-[var(--border)] px-4 py-2.5 text-[12.5px]">
+          <details className="border-b border-[var(--border-2)] px-5 py-2.5 text-[13px]">
             <summary className="cursor-pointer font-semibold text-navy">Consultation Paper Impact by product</summary>
             <p className="mt-2 max-w-[110ch] text-ink-muted">Taken from the IRDAI consultation paper of 23 September 2026 (Box 4A, distribution entities). It is a proposal and not yet in force. Where the brokerage rate is above the cap, the percentage brings it down to the cap.{canEdit && " Enter another percentage to change it for all lines of a product."}</p>
-            {canEdit && lines.some((l) => !followsPaper(l)) && <button type="button" onClick={() => followPaper()} className="mt-2 rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy">Use the paper for all products</button>}
-            <ul className="mt-2 space-y-0.5 text-ink-subtle">{[...byProduct.values()].filter((p) => PAPER_CAPS[p.code]?.note).map((p) => <li key={p.code}><b>{p.code}:</b> {PAPER_CAPS[p.code].note}.</li>)}</ul>
+            {canEdit && lines.some((l) => !followsPaper(l)) && <button type="button" onClick={() => followPaper()} className={cn(QUIET, "mt-2")}>Use the paper for every line</button>}
+            <ul className="mt-2 space-y-0.5 text-ink-subtle">{byProduct.filter(([, p]) => PAPER_CAPS[p.code]?.note).map(([id, p]) => <li key={id}><b>{p.code}:</b> {PAPER_CAPS[p.code].note}.</li>)}</ul>
             <div className="mt-2 overflow-x-auto">
               <table className="fm-table">
                 <thead><tr><th>Product</th><th className="r">Broker cap in the paper</th><th className="r">Lines</th><th className="r">Normal Brokerage</th><th className="r">Consultation Paper %</th><th className="r">Impact</th><th className="r">Brokerage after Impact</th></tr></thead>
                 <tbody>
-                  {[...byProduct].sort((a, b) => b[1].before - a[1].before).map(([id, p]) => (
+                  {byProduct.map(([id, p]) => (
                     <tr key={id}>
                       <td className="font-semibold">{p.code}</td>
                       <td className="r" title={PAPER_CAPS[p.code]?.note}>{capText(p.code)}</td>
                       <td className="r text-ink-muted">{p.lines}</td>
-                      <td className="r">{L(p.before)}</td>
+                      <td className="r"><Money v={p.before} /></td>
                       <td className="r">
-                        <PctInput label={`Consultation Paper % for ${p.code}`} value={p.pct} disabled={!canEdit} onCommit={(v) => setProductPct(id, v)} />
+                        <PercentInput label={`Consultation Paper % for ${p.code}`} value={p.pct} min={-100} disabled={!canEdit} onChange={(v) => edit((ls) => ls.map((l) => (l.product_line_id === id ? { ...l, irdai_pct: v } : l)))} />
                         <div className="mt-0.5 text-[11.5px] text-ink-subtle">{p.auto ? "From the paper" : canEdit ? <button type="button" onClick={() => followPaper(id)} className="font-semibold text-navy hover:underline">Use the paper</button> : "Entered"}</div>
                       </td>
-                      <td className={`r ${p.impact < 0 ? "text-edred" : ""}`}>{p.impact ? <Money v={p.impact} plus /> : "—"}</td>
-                      <td className="r font-semibold">{L(p.before + p.impact)}</td>
+                      <td className="r">{p.impact ? <Money v={p.impact} plus /> : "—"}</td>
+                      <td className="r font-semibold"><Money v={p.before + p.impact} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -470,140 +215,73 @@ export default function AopBuilderClient({
           </details>
         )}
 
-        <CardBody className="p-0 overflow-x-auto">
-          <table className="fm-table">
+        {lines.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--border-2)] px-5 py-2.5 text-[12.5px] text-ink-muted">
+            <input type="search" aria-label="Find a client" placeholder="Find a client" value={find} onChange={(e) => setFind(e.target.value)} className={cn(BOX, "w-[190px]")} />
+            <select aria-label="Product" value={product} onChange={(e) => setProduct(e.target.value)} className={BOX}>
+              <option value="">All products</option>
+              {products.filter((p) => lines.some((l) => l.product_line_id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={months} onChange={(e) => setMonths(e.target.checked)} className="h-4 w-4 accent-navy" />Show {now} by month</label>
+            {canEdit && growing.length > 0 && (
+              <span className="flex items-center gap-2 sm:ml-auto">Growth on {filtered ? "the renewals shown" : "all renewals"}
+                <PercentInput label="Growth on renewals" value={growth} min={-100} max={500} onChange={setGrowth} />%
+                <button type="button" onClick={grow} className={QUIET}>Apply to {growing.length}</button>
+              </span>
+            )}
+          </div>
+        )}
+
+        <CardBody className="overflow-x-auto p-0">
+          <table className="fm-table fm-sheet">
             <thead>
               <tr>
-                <th>Client</th>
-                <th>Product</th>
-                <th>Basis</th>
-                <th className="r" title="Basis-year books (full year)">Prior-Year Business</th>
-                <th className="r" title="Booked April to November. Filled with 8/12 of the policy premium until you enter the real figure">Apr–Nov</th>
-                <th className="r" title="Estimated books December">Dec</th>
-                <th className="r" title="Estimated books January">Jan</th>
-                <th className="r" title="Estimated books February">Feb</th>
-                <th className="r" title="Estimated books March">Mar</th>
-                <th className="r" title="Full-year current estimate = YTD + Dec–Mar">FY Estimate</th>
-                <th className="r">Planned Premium</th>
-                <th className="r">Brokerage %</th>
-                <th className="r" title="Change in brokerage rate under the IRDAI consultation paper, for example −20">Consultation Paper %</th>
-                <th className="r" title="Brokerage rate after the consultation paper">Effective %</th>
-                <th className="r" title="Change in this line's brokerage because of the consultation paper">Paper Impact</th>
-                <th className="r">Conversion %</th>
-                <th className="r">Brokerage</th>
-                <th>Included</th>
-                <th></th>
+                <th className="pin" style={{ minWidth: 200 }}>Client</th><th>Product</th><th>Type</th>
+                {months && <><th className="r">{last}</th><th className="r">{now} Apr to Nov</th>{MONTHS_LEFT.map(([k, m]) => <th key={k} className="r">{m}</th>)}</>}
+                <th className="r">Premium {now}</th><th className="r">AOP premium {next}</th><th className="r">Growth</th><th className="r">Brokerage %</th><th className="r">Consultation Paper %</th><th className="r">Paper Impact</th><th className="r">Conversion %</th><th className="r">Committed brokerage</th>
+                {canEdit && <th aria-label="Remove" />}
               </tr>
             </thead>
             <tbody>
-              {lines.map((l, i) => {
-                const eff = effBrok(l);
-                const brok = lineBrokerage(l), impact = paperImpact(l);
-                const fyEst = (l.ytd_actual || 0) + fourMo(l);
-                const counts = isCommitted(l);
-                const sm = `num-plain w-[74px] rounded-md border border-[var(--border)] bg-card px-1.5 py-1 text-[12px] text-right font-mono focus:border-navy outline-none${canEdit ? "" : " opacity-60"}`;
+              {rows.map(({ l, i }) => {
+                const had = yearPremium(l), counts = isCommitted(l), impact = paperImpact(l), who = `${l.client}, ${l.product}`;
                 return (
-                  <tr key={`${l.client_id}|${l.product_line_id}`} className={l.included ? "" : "opacity-40"}>
-                    <td className="whitespace-nowrap font-semibold">{l.client}</td>
-                    <td className="text-[11.5px] text-ink-muted">{l.product}</td>
-                    <td>
-                      <span className={`pill ${l.basis === "new" ? "pill-gold" : "pill-navy"}`}>
-                        {l.basis === "new" ? "New" : "Renewal"}
-                      </span>
+                  <tr key={lineKey(l)}>
+                    <td className="pin font-semibold text-ink">{l.client}{l.clients ? <span className="block text-[11.5px] font-normal text-ink-subtle">{many(l.clients, "client")}</span> : null}</td>
+                    <td className="text-ink-muted" title={products.find((p) => p.id === l.product_line_id)?.name}>{l.product}</td>
+                    <td>{canEdit ? <select aria-label={`Type, ${who}`} value={l.basis} onChange={(e) => set(i, { basis: e.target.value as PlanLine["basis"] })} className={cn(BOX, "px-1")}><option value="renewal">Renewal</option><option value="new">New</option></select> : l.basis === "new" ? "New" : "Renewal"}</td>
+                    {months && <><td className="r text-ink-muted">{typed(l, i, "last_year_premium", last)}</td><td className="r">{typed(l, i, "ytd_actual", `${now} Apr to Nov`)}</td>{MONTHS_LEFT.map(([k, m]) => <td key={k} className="r">{typed(l, i, k, `${now} ${m}`)}</td>)}</>}
+                    <td className="r">{had ? <Money v={had} /> : <span className="text-ink-subtle">—</span>}{!!l.lost && <span className="block font-sans text-[11.5px] text-ink-subtle"><Money v={l.lost} /> will not renew</span>}</td>
+                    <td className={cn("r", gold)}>{canEdit ? <AmountInput label={`AOP premium ${next}, ${who}`} value={l.planned_premium} onChange={(v) => set(i, { planned_premium: v })} /> : <Money v={l.planned_premium} />}</td>
+                    <td className="r text-ink-muted">{had > 0 ? signed(((l.planned_premium - had) / had) * 100) : "—"}</td>
+                    <td className={cn("r", gold)}>{canEdit ? <PercentInput label={`Brokerage %, ${who}`} value={l.brokerage_pct} onChange={(v) => set(i, { brokerage_pct: v })} /> : `${l.brokerage_pct}%`}</td>
+                    <td className={cn("r", gold)}>
+                      {canEdit ? <PercentInput label={`Consultation Paper %, ${who}`} value={l.irdai_pct} min={-100} onChange={(v) => set(i, { irdai_pct: v })} /> : `${l.irdai_pct}%`}
+                      {!!l.irdai_pct && <span className="block font-sans text-[11.5px] text-ink-subtle">{((l.brokerage_pct * (100 + l.irdai_pct)) / 100).toFixed(2)}% after</span>}
                     </td>
-                    <td className="r text-ink-subtle">{L(l.last_year_premium)}</td>
-                    <td className="r">
-                      <input type="number" className={sm} value={l.ytd_actual} disabled={!canEdit}
-                        onChange={(e) => update(i, { ytd_actual: Number(e.target.value) })} />
-                    </td>
-                    <td className="r">
-                      <input type="number" className={sm} value={l.est_dec} disabled={!canEdit}
-                        onChange={(e) => update(i, { est_dec: Number(e.target.value) })} />
-                    </td>
-                    <td className="r">
-                      <input type="number" className={sm} value={l.est_jan} disabled={!canEdit}
-                        onChange={(e) => update(i, { est_jan: Number(e.target.value) })} />
-                    </td>
-                    <td className="r">
-                      <input type="number" className={sm} value={l.est_feb} disabled={!canEdit}
-                        onChange={(e) => update(i, { est_feb: Number(e.target.value) })} />
-                    </td>
-                    <td className="r">
-                      <input type="number" className={sm} value={l.est_mar} disabled={!canEdit}
-                        onChange={(e) => update(i, { est_mar: Number(e.target.value) })} />
-                    </td>
-                    <td className="r font-semibold text-navy">{L(fyEst)}</td>
-                    <td className="r">
-                      <input type="number" className={inp} value={l.planned_premium} disabled={!canEdit}
-                        onChange={(e) => update(i, { planned_premium: Number(e.target.value) })} />
-                    </td>
-                    <td className="r">
-                      <input type="number" step="0.5" disabled={!canEdit}
-                        className="num-plain w-14 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
-                        value={l.brokerage_pct}
-                        onChange={(e) => update(i, { brokerage_pct: Number(e.target.value) })} />
-                    </td>
-                    <td className="r">
-                      <input type="number" step="0.5" disabled={!canEdit}
-                        className={`num-plain w-14 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
-                          l.irdai_pct ? "border-edpurple/50 bg-edpurple-50/40" : "border-[var(--border)] bg-card"
-                        }`}
-                        value={l.irdai_pct}
-                        onChange={(e) => update(i, { irdai_pct: Number(e.target.value) })} />
-                    </td>
-                    <td className={`r font-mono text-[11.5px] ${l.irdai_pct ? "text-edpurple font-semibold" : "text-ink-subtle"}`}>
-                      {eff.toFixed(2)}%
-                    </td>
-                    <td className={`r ${!impact || !counts ? "text-ink-subtle" : impact < 0 ? "text-edred" : ""}`}>{impact ? <Money v={impact} plus /> : "—"}</td>
-                    <td className="r">
-                      <input type="number"
-                        className={`num-plain w-14 rounded-md border px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none ${
-                          l.basis === "new" && !counts ? "border-edred bg-edred-50" : "border-[var(--border)] bg-card"
-                        }`}
-                        value={l.conversion_pct}
-                        onChange={(e) => update(i, { conversion_pct: Number(e.target.value) })}
-                        disabled={!canEdit || l.basis === "renewal"} />
-                    </td>
-                    <td className={`r font-semibold ${counts ? "text-edgreen" : "text-ink-subtle line-through"}`}>
-                      {L(brok)}
-                    </td>
-                    <td>
-                      <input type="checkbox" checked={l.included} disabled={!canEdit}
-                        onChange={(e) => update(i, { included: e.target.checked })}
-                        className="w-4 h-4 accent-navy" />
-                    </td>
-                    <td className="r">
-                      {canEdit && (
-                        <button onClick={() => removeLine(i)} className="text-ink-subtle hover:text-edred text-[14px] leading-none px-1" title="Remove">×</button>
-                      )}
-                    </td>
+                    <td className="r text-ink-muted">{impact && counts ? <Money v={impact} plus /> : "—"}</td>
+                    <td className={cn("r", gold)}>{l.basis === "renewal" ? <span className="text-ink-subtle">—</span> : canEdit ? <PercentInput label={`Conversion %, ${who}`} value={l.conversion_pct} onChange={(v) => set(i, { conversion_pct: v })} /> : `${l.conversion_pct}%`}</td>
+                    <td className={cn("r", counts ? "font-semibold text-ink" : "text-ink-subtle")}><Money v={lineBrokerage(l)} />{!counts && <span className="block font-sans text-[11.5px]">Pipeline</span>}</td>
+                    {canEdit && <td><button type="button" onClick={() => remove(i)} aria-label={`Remove ${who}`} title="Remove" className="rounded p-1 text-ink-subtle hover:text-edred"><X size={15} /></button></td>}
                   </tr>
                 );
               })}
-              {lines.length === 0 && (
-                <tr>
-                  <td colSpan={19} className="text-center text-ink-subtle py-6">
-                    {canEdit ? "No clients added. Select Add client to begin the plan." : "The Business Head has not entered a plan."}
-                  </td>
-                </tr>
-              )}
+              {rows.length === 0 && <tr><td colSpan={18} className="py-8 text-center text-[13px] text-ink-muted">{lines.length ? "No client matches." : canEdit ? "The policy list has no business to carry forward for this vertical. Add a client or upload an Excel file." : "The Business Head has not saved a plan."}</td></tr>}
             </tbody>
+            {rows.length > 0 && (
+              <tfoot>
+                <tr>
+                  <td className="pin">{filtered ? `Total of ${many(rows.length, "line")} shown` : "Total"}</td><td /><td />
+                  {months && FROM_LIST.map((k) => <td key={k} className="r">{sum((l) => l[k])}</td>)}
+                  <td className="r">{sum(yearPremium)}</td><td className="r">{sum((l) => l.planned_premium)}</td><td /><td /><td /><td className="r">{sum((l) => (isCommitted(l) ? paperImpact(l) : 0))}</td><td /><td className="r">{sum((l) => (isCommitted(l) ? lineBrokerage(l) : 0))}</td>
+                  {canEdit && <td />}
+                </tr>
+              </tfoot>
+            )}
           </table>
         </CardBody>
+        {lines.length > 0 && <p className="px-5 py-3 text-[12.5px] text-ink-subtle">Renewals count in full and new business from {AOP_CONV_THRESHOLD}% conversion. {now} premium comes from the policy list: what is booked, and what falls due for renewal by March.</p>}
       </Card>
-
-      {msg && (
-        <div className={`text-[12.5px] font-semibold rounded-lg px-4 py-2.5 ${
-          msg.startsWith("✓") ? "bg-edgreen-50 text-edgreen border border-edgreen/20" : "bg-edred-50 text-edred border border-edred/20"
-        }`}>
-          {msg}
-        </div>
-      )}
-      <p className="text-[11px] text-ink-muted">
-        For each client: <b>Apr–Nov</b> books (8/12 of the policy premium until you enter the real figure) + the <b>Dec / Jan / Feb / Mar</b> monthly estimates give the current-year <b>FY estimate</b> — your planning basis.
-        Set <b>Planned Premium</b> for {fiscalYear}, the <b>Brokerage %</b>, and the <b>Consultation Paper %</b>, which changes that rate (−20 turns 15% into 12%) and is taken from the paper's broker cap; brokerage is computed on the <b>effective</b> rate. Renewal brokerage always counts; new business counts only when
-        conversion ≥ {AOP_CONV_THRESHOLD}%.{canEdit && " Add new clients with “Add client” (saved to the master list), then Save."}
-      </p>
     </div>
   );
 }
@@ -613,40 +291,4 @@ const capText = (code: string) => {
   const c = PAPER_CAPS[code?.toUpperCase()];
   return !c ? "Not in the paper" : c.fresh === c.renewal ? `${c.renewal}%` : `${c.renewal}%, new ${c.fresh}%`;
 };
-
-/** Shows "Varies" while a product's lines differ, and applies a number once it is complete. */
-function PctInput({ label, value, disabled, onCommit }: { label: string; value: number | null; disabled: boolean; onCommit: (v: number) => void }) {
-  const [text, setText] = useState<string | null>(null);
-  const commit = () => {
-    const v = Number(text);
-    if (text !== null && text.trim() !== "" && Number.isFinite(v) && v >= -100 && v <= 100 && v !== value) onCommit(v);
-    setText(null);
-  };
-  return (
-    <input aria-label={label} inputMode="decimal" disabled={disabled} placeholder="Varies" value={text ?? (value === null ? "" : String(value))}
-      onChange={(e) => setText(e.target.value.replace("−", "-"))} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()}
-      className="w-20 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:opacity-60" />
-  );
-}
-
-function Field({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
-  return (
-    <div className={className}>
-      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-1">{label}</div>
-      {children}
-    </div>
-  );
-}
-
-function Metric({ label, value, tone, sub }: { label: string; value: React.ReactNode; tone: "navy" | "green" | "gold" | "red"; sub?: React.ReactNode }) {
-  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[19px] font-bold mt-0.5 ${color}`}>{value}</div>
-        {sub && <div className="text-[11px] text-ink-muted mt-0.5">{sub}</div>}
-      </CardBody>
-    </Card>
-  );
-}
+const Field = ({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) => <label className={cn("block text-[12px] font-semibold text-ink-muted", className)}><span className="mb-1 block">{label}</span>{children}</label>;

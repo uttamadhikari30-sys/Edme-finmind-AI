@@ -74,7 +74,7 @@ export default function VarianceAccountability({ board, renewals = [] }: { board
                   return (
                     <Fragment key={u.id}>
                       <tr>
-                        <td><span className="font-semibold text-ink">{u.name}</span>{u.state === "explain" && !u.has_head ? <span className="block text-[12px] text-edred">No Business Head login</span> : u.md && <span className="block text-[12px] text-ink-subtle">Reports to {u.md}</span>}</td>
+                        <td className="min-w-[150px]"><span className="font-semibold text-ink">{u.name}</span>{u.state === "explain" && !u.has_head ? <span className="block text-[12px] text-edred">No Business Head login</span> : u.md && <span className="block text-[12px] text-ink-subtle">Reports to {u.md}</span>}</td>
                         <Pct v={variancePct(u.revenue, u.revenue_aop)} limit={limit} off={u.state === "awaiting"} />
                         <Pct v={variancePct(u.ebitda, u.ebitda_aop)} limit={limit} off={u.state === "awaiting"} />
                         <td className="r">{u.measure && u.state !== "awaiting" ? <><Money v={gapOf(u)} /><span className="block text-[12px] text-ink-subtle">{MEASURE[u.measure]}</span></> : "—"}</td>

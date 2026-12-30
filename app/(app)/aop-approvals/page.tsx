@@ -3,107 +3,46 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import AopApprovalsClient, { type ApprovalRow } from "@/components/aop/aop-approvals-client";
-import { fetchAopDetails } from "@/lib/aop-details";
-import { fyFor } from "@/lib/dept-costs/model";
+import { loadAopSummary } from "@/lib/aop/summary";
+import { planYear, yearBeside } from "@/lib/aop/plan-year";
+import { isOverhead } from "@/lib/aop/plan-costs";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { OVERHEAD_LINE } from "@/lib/aop/economics";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_FY = fyFor(1);
-
 export default async function AopApprovalsPage() {
-  await requireUser();
-  const supabase = createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const { data: member } = (await supabase
-    .from("org_members")
-    .select("org_id, role")
-    .eq("user_id", user?.id ?? "")
-    .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+  const user = await requireUser(), supabase = createClient();
+  const { data: member, error: unread } = await supabase.from("org_members").select("org_id, role").eq("user_id", user.id).limit(1).maybeSingle();
+  if (unread) throw unread;
   if (!member) return null;
-  const role = (member.role || "").toLowerCase();
+  const orgId = (member as any).org_id as string, role = ((member as any).role as string).toLowerCase();
   if (role === "bh") redirect("/dashboard");
-  const orgId = member.org_id;
-  const isBoard = ["owner", "cfo", "ceo"].includes(role);
-  const isFinance = isBoard || role === "finance";
+  const { fy: planFy, basis, begun } = await planYear(supabase, orgId);
 
-  const { data: bus } = await supabase
-    .from("business_units")
-    .select("id, code, name")
-    .eq("org_id", orgId)
-    .eq("is_active", true)
-    .order("code");
-
-  const { data: subs } = await supabase
-    .from("aop_submissions")
-    .select(
-      "business_unit_id, status, stance, committed_brokerage, own_cost, operating_profit, overhead_cost, estimated_profit, growth_pct, submitted_at"
-    )
-    .eq("org_id", orgId)
-    .eq("fiscal_year", PLAN_FY);
-
-  const { data: cyc } = await supabase
-    .from("aop_cycles")
-    .select("opens_on, due_on, active")
-    .eq("org_id", orgId)
-    .eq("fiscal_year", PLAN_FY)
-    .maybeSingle();
-  let cycle: { opensOn: string; dueOn: string; daysLeft: number; daysPending: number } | null = null;
-  if (cyc && (cyc as any).active) {
-    const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
-    const today = istDate();
-    cycle = {
-      opensOn: (cyc as any).opens_on,
-      dueOn: (cyc as any).due_on,
-      daysLeft: days(today, (cyc as any).due_on),
-      daysPending: Math.max(0, days((cyc as any).opens_on, today)),
-    };
-  }
-
-  const details = await fetchAopDetails(supabase, orgId, PLAN_FY);
-
-  const byBu = new Map<string, any>();
-  (subs ?? []).forEach((s: any) => byBu.set(s.business_unit_id, s));
-
-  const rows: ApprovalRow[] = (bus ?? []).map((b: any) => {
-    const s = byBu.get(b.id);
-    const held = (details[b.id]?.costs ?? []).filter((c) => c.category === "mid_office" || c.category === "back_office");
-    return {
-      bu_id: b.id,
-      code: b.code,
-      name: b.name,
-      status: (s?.status ?? "not_submitted") as ApprovalRow["status"],
-      stance: (s?.stance as string) ?? null,
-      committed_brokerage: Number(s?.committed_brokerage) || 0,
-      own_cost: Number(s?.own_cost) || 0,
-      operating_profit: Number(s?.operating_profit) || 0,
-      overhead_cost: Number(s?.overhead_cost) || 0,
-      estimated_profit: Number(s?.estimated_profit) || 0,
-      growth_pct: Number(s?.growth_pct) || 0,
-      planned_overhead: held.reduce((t, c) => t + c.amount, 0),
-      overhead_from_planner: held.some((c) => c.label !== OVERHEAD_LINE),
-      submitted_at: (s?.submitted_at as string) ?? null,
-    };
-  });
+  const [summary, notes, cycle] = await Promise.all([
+    loadAopSummary(supabase, orgId, planFy),
+    supabase.from("aop_submissions").select("business_unit_id, decision_note").eq("org_id", orgId).eq("fiscal_year", planFy).eq("status", "changes_requested"),
+    supabase.from("aop_cycles").select("opens_on, due_on").eq("org_id", orgId).eq("fiscal_year", planFy).eq("active", true).maybeSingle(),
+  ]);
+  if (notes.error) throw notes.error;
+  if (cycle.error) throw cycle.error;
+  const note = new Map(((notes.data as any[]) ?? []).map((s) => [s.business_unit_id, s.decision_note as string | null]));
+  const rows = summary.rows.map((r): ApprovalRow => ({
+    ...r, note: note.get(r.id) ?? null,
+    // Mid office and support cost with lines of its own in the Cost Planner is changed there, not here.
+    planner: (summary.details[r.id]?.costs ?? []).some((c) => isOverhead(c) && c.label !== OVERHEAD_LINE),
+  }));
+  // The next year is planned once this AOP is approved, and at the latest from October.
+  const month = istDate().slice(5, 7), nextYear = begun && (summary.version === "approved" || month >= "10" || month < "04") ? yearBeside(planFy, 1) : null;
+  const board = ["owner", "cfo", "ceo"].includes(role), open = cycle.data as { opens_on: string; due_on: string } | null;
 
   return (
     <>
-      <PageHeader
-        title="AOP Approvals"
-        subtitle={`${PLAN_FY} · Submission, Managing Director review, Finance allocation and CEO / CFO sign-off for each vertical`}
-      />
+      <PageHeader title="AOP Approvals" subtitle={`${planFy}. Submission, Managing Director review, Finance cost and CEO / CFO approval of each vertical`} />
       <AopApprovalsClient
-        fiscalYear={PLAN_FY}
-        rows={rows}
-        details={details}
-        isFinance={isFinance}
-        isBoard={isBoard}
-        cycle={cycle}
+        fiscalYear={planFy} basisYear={basis} nextYear={nextYear} rows={rows} details={summary.details} isFinance={board || role === "finance"} isBoard={board}
+        locked={summary.version !== "draft"} cycle={open && { opensOn: open.opens_on, dueOn: open.due_on }}
       />
     </>
   );

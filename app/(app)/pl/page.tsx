@@ -7,6 +7,7 @@ import { closedMonths, getHeadValues, monthsLabel } from "@/lib/pl/head-data";
 import { computeHead, type Vals } from "@/lib/pl/head-structure";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { ownVertical } from "@/lib/own-vertical";
+import { rowsOf } from "@/lib/supabase/rows";
 import NoVertical from "@/components/ui/no-vertical";
 
 export const dynamic = "force-dynamic";
@@ -19,12 +20,13 @@ export default async function PLPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: membership } = (await supabase
+  const { data: membership, error: unread } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user?.id ?? "")
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (unread) throw unread;
   if (!membership) return null;
   const orgId = membership.org_id;
   const role = membership.role;
@@ -36,7 +38,7 @@ export default async function PLPage() {
   }
   const cost = await loadCostConfig(supabase, orgId, scopeBuId ?? undefined);
 
-  const [{ data: bus }, { data: companiesList }] = await Promise.all([
+  const [unitsQ, companiesQ] = await Promise.all([
     supabase
       .from("business_units")
       .select("id, code, name, company_id")
@@ -56,16 +58,16 @@ export default async function PLPage() {
   return (
     <>
       <PageHeader
-        title="Profit & Loss Statement"
+        title="P&L Statement"
         subtitle={
           scopeBuId
-            ? "P&L of your vertical: Actual, AOP, Prior Year, Latest Estimate and variance"
-            : "Detailed P&L: Actual, AOP, Prior Year, Latest Estimate and variance"
+            ? "P&L of your vertical: Actual, AOP, Latest Estimate and variance"
+            : "Detailed P&L: Actual, AOP, Latest Estimate and variance"
         }
       />
       <PLStatementClient
-        bus={bus ?? []}
-        companies={(companiesList as any[]) ?? []}
+        bus={rowsOf(unitsQ)}
+        companies={rowsOf(companiesQ)}
         lockedBuId={scopeBuId}
         cost={cost}
       />
@@ -78,7 +80,7 @@ export default async function PLPage() {
             period: monthsLabel(cost, months),
             actual_cr: inCr(getHeadValues("mis_actual", months, cost)),
             aop_cr: inCr(getHeadValues("mis_aop", months, cost)),
-            note: "P&L for an Indian general insurance broker. Suggest where to compress overhead, which accounts to investigate, and how the cost mix compares to industry peers.",
+            note: "Suggest which cost lines and accounts to investigate, and where cost differs most from the AOP.",
           }}
         />
       </div>

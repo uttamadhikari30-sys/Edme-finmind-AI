@@ -58,10 +58,10 @@ export default function PeriodPicker({ fy, months, span, onChange }: { fy: strin
                     const i = s[0] + k, on = !!span && i >= span[0] && i <= span[1];
                     return (
                       <button key={m.label} type="button" aria-pressed={on} onClick={() => month(i)}
-                        aria-label={`${m.label}${m.state === "ahead" ? ", AOP only" : m.state === "running" ? ", still running" : ""}`}
+                        aria-label={`${m.label}${m.state === "ahead" ? ", AOP only" : m.state === "running" ? ", still running" : m.state === "due" ? ", not posted yet" : ""}`}
                         className={cn("rounded-md border px-1 py-1.5 text-center text-[12.5px] font-semibold leading-tight", on ? "border-navy bg-navy/[0.12] text-navy" : "border-transparent bg-bg-alt text-ink hover:border-navy", m.state === "ahead" && !on && "text-ink-subtle")}>
                         {m.label.split(" ")[0]}
-                        {m.state !== "done" && <span className="block text-[11px] font-medium text-ink-subtle">{m.state === "ahead" ? "AOP only" : "In progress"}</span>}
+                        {m.state !== "done" && <span className="block text-[11px] font-medium text-ink-subtle">{m.state === "ahead" ? "AOP only" : m.state === "due" ? "Not posted" : "In progress"}</span>}
                       </button>
                     );
                   })}

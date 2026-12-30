@@ -3,11 +3,13 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import MisDeckClient, { type MisDeck } from "@/components/mis/mis-deck-client";
-import { fyFor } from "@/lib/dept-costs/model";
+import NoMonthYet from "@/components/ui/no-month-yet";
 import { loadPerformance } from "@/lib/performance";
+import { loadMonths, standingOf } from "@/lib/periods";
+import { rowsOf } from "@/lib/supabase/rows";
+import { unassigned } from "@/lib/unassigned";
 
 export const dynamic = "force-dynamic";
-const CY_FY = fyFor(0);
 const TAX = 0.25;
 
 export default async function MISDeckPage() {
@@ -15,16 +17,18 @@ export default async function MISDeckPage() {
   const supabase = createClient();
 
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: member } = (await supabase
-    .from("org_members").select("org_id, role").eq("user_id", user?.id ?? "").limit(1).single()) as
-    { data: { org_id: string; role: string } | null };
+  const { data: member, error } = (await supabase
+    .from("org_members").select("org_id, role").eq("user_id", user?.id ?? "").limit(1).maybeSingle()) as
+    { data: { org_id: string; role: string } | null; error: any };
+  if (error) throw error;
   if (!member) return null;
   if ((member.role || "").toLowerCase() === "bh") redirect("/dashboard");
   const orgId = member.org_id;
 
-  const [{ data: bus }, perf, { data: monthlyRaw }] = await Promise.all([
+  const [unitsQ, perf, { ended, endedIds }, monthlyQ] = await Promise.all([
     supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"),
     loadPerformance(supabase, orgId),
+    loadMonths(supabase, orgId),
     supabase.rpc("fn_monthly_pl", { p_org_id: orgId }),
   ]);
 
@@ -33,25 +37,29 @@ export default async function MISDeckPage() {
   const aopEbitda = aopRevenue - aopCost;
   const pat = ebitda > 0 ? ebitda * (1 - TAX) : ebitda;
 
-  const verticals = (bus ?? [])
-    .map((b: any) => {
+  const units = rowsOf(unitsQ), rest = unassigned(perf, units.map((b) => b.id));
+  const verticals = units
+    .map((b) => {
       const v = perf.of(b.id);
-      return { name: `${b.code} · ${b.name}`, actual: v.revenue, aop: v.revAOP, attainment: v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : 0 };
+      return { name: `${b.code} · ${b.name}`, actual: v.revenue, aop: v.revAOP, attainment: v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : null };
     })
     .filter((v) => v.actual || v.aop)
     .sort((a, b) => b.actual - a.actual);
 
   const costLines = perf.accounts.filter((a) => a.type === "expense").map((a) => ({ name: a.name, aop: a.aop, actual: a.actual })).sort((a, b) => b.actual - a.actual);
 
-  const monthly = (monthlyRaw ?? [])
-    .slice(0, perf.months)
-    .map((m: any) => ({ label: String(m.period_label), revenue: Number(m.revenue), expense: Number(m.expense), netIncome: Number(m.net_income) }));
-  const asAt = monthly.length ? monthly[monthly.length - 1].label : CY_FY;
+  // The database returns every month of every year; the deck holds the posted ones of this year.
+  const monthly = rowsOf(monthlyQ)
+    .filter((m) => endedIds.has(m.period_id))
+    .map((m) => ({ label: String(m.period_label), revenue: Number(m.revenue), expense: Number(m.expense) }));
+  const asAt = monthly.at(-1)?.label;
+  if (!asAt) return <NoMonthYet title="MIS Presentation" subtitle={`Monthly MIS review, ${perf.fy}`} body="The presentation is prepared from the months that have their revenue and cost posted." />;
 
   const deck: MisDeck = {
     org: "Edme Insurance Brokers Limited",
-    fy: CY_FY,
+    fy: perf.fy,
     asAt,
+    state: standingOf(ended),
     monthsPosted: monthly.length,
     company: {
       revenue, cost, ebitda, pat,
@@ -62,12 +70,13 @@ export default async function MISDeckPage() {
     },
     monthly,
     verticals,
+    rest: rest && (Math.abs(rest.revenue) >= 1 || Math.abs(rest.revAOP) >= 1) ? { actual: rest.revenue, aop: rest.revAOP } : null,
     costLines,
   };
 
   return (
     <>
-      <PageHeader title="MIS Presentation" subtitle={`Monthly MIS review · ${CY_FY} · as at ${asAt}`} />
+      <PageHeader title="MIS Presentation" subtitle={`Monthly MIS review, ${perf.fy}, as at ${asAt}`} />
       <MisDeckClient deck={deck} />
     </>
   );

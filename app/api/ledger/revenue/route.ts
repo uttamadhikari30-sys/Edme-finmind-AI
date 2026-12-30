@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { dbMessage } from "@/lib/supabase/message";
 import { logAudit } from "@/lib/audit";
 import { fyFor } from "@/lib/dept-costs/model";
 import { istDate } from "@/lib/dept-costs/timeline";
@@ -29,22 +30,28 @@ async function setting() {
   ]);
   if (p.error || b.error) return { fail: bad("The months and verticals could not be read. Try again.", 500) };
   const today = istDate();
-  const months: RevMonth[] = yearToDate((p.data as any[]) ?? []).year.map((m) => ({ id: m.id, label: m.period_label, end: m.end_date, open: m.status !== "closed" && m.start_date <= today }));
+  const months: RevMonth[] = yearToDate((p.data as any[]) ?? []).year.map((m) => ({ id: m.id, label: m.period_label, end: m.end_date, open: m.status !== "closed" && m.start_date <= today, closed: m.status === "closed" }));
   return { supabase, user, role, orgId, months, units: (b.data as RevUnit[]) ?? [], today };
+}
+
+/** The actual revenue loaded so far with this file, by vertical and month. */
+async function loaded(supabase: ReturnType<typeof createClient>, orgId: string, months: RevMonth[]) {
+  const have = new Map<string, number>();
+  if (months.length) for (const l of await fetchAll<any>((a, b) => supabase.from("journal_entry_lines")
+    .select("id, business_unit_id, debit_amount, credit_amount, chart_of_accounts!inner(account_type), journal_entries!inner(entry_number, period_id, org_id, status)")
+    .eq("chart_of_accounts.account_type", "revenue").eq("journal_entries.org_id", orgId).eq("journal_entries.status", "posted").like("journal_entries.entry_number", `${REVENUE_FILE}%`)
+    .in("journal_entries.period_id", months.map((m) => m.id)).order("id", { ascending: true }).range(a, b))) {
+    const k = `${l.business_unit_id}|${l.journal_entries.period_id}`;
+    have.set(k, (have.get(k) ?? 0) + Number(l.credit_amount) - Number(l.debit_amount));
+  }
+  return have;
 }
 
 /** The Excel to fill in, with the actual revenue loaded so far. */
 export async function GET() {
   const s = await setting();
   if (s.fail) return s.fail;
-  const have = new Map<string, number>();
-  if (s.months.length) for (const l of await fetchAll<any>((a, b) => s.supabase.from("journal_entry_lines")
-    .select("id, business_unit_id, debit_amount, credit_amount, chart_of_accounts!inner(account_type), journal_entries!inner(entry_number, period_id, org_id, status)")
-    .eq("chart_of_accounts.account_type", "revenue").eq("journal_entries.org_id", s.orgId).eq("journal_entries.status", "posted").like("journal_entries.entry_number", `${REVENUE_FILE}%`)
-    .in("journal_entries.period_id", s.months.map((m) => m.id)).order("id", { ascending: true }).range(a, b))) {
-    const k = `${l.business_unit_id}|${l.journal_entries.period_id}`;
-    have.set(k, (have.get(k) ?? 0) + Number(l.credit_amount) - Number(l.debit_amount));
-  }
+  const have = await loaded(s.supabase, s.orgId, s.months);
   let logo: Buffer | undefined;
   try { logo = readFileSync(join(process.cwd(), "public", "edme-logo.png")); } catch { /* the file without the logo */ }
   const fy = fyFor(0), buf = await buildRevenueFile(s.units, s.months, fy, have, logo).xlsx.writeBuffer();
@@ -58,7 +65,7 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null), file = form?.get("file");
   if (!(file instanceof File)) return bad("Select the Excel file to upload.");
   if (file.size > 4_000_000) return bad("The file is larger than 4 MB.");
-  const read = await readRevenueFile(await file.arrayBuffer(), s.units, s.months);
+  const read = await readRevenueFile(await file.arrayBuffer(), s.units, s.months, s.months.some((m) => m.closed) ? await loaded(s.supabase, s.orgId, s.months) : undefined);
   if ("error" in read) return bad(read.error);
   try {
     const old = await replacedBy(s.supabase, s.orgId, read.months);
@@ -74,6 +81,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, saved: true, total, months: labels, ...done });
   } catch (e) {
     console.error("revenue load", e);
-    return bad("The revenue was not saved, and the figures are as they were. Try again.", 500);
+    return bad(dbMessage(e as any, "The revenue was not saved, and the figures are as they were. Try again."), 500);
   }
 }

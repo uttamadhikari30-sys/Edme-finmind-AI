@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { SendHorizontal, Sparkles, X } from "lucide-react";
 import { ASSISTANT } from "@/lib/ui/assistant";
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -10,7 +10,7 @@ const SUGGESTIONS = [
   "Summarise this month's P&L for the board",
   "Which verticals are behind AOP and why?",
   "Where are our biggest cost overruns?",
-  "How does the FY2027-28 AOP compare to this year?",
+  "How does the new AOP compare with the Latest Estimate?",
   "Draft 3 actions to lift EBITDA margin",
 ];
 
@@ -41,6 +41,12 @@ export default function FinmindCopilot() {
     const content = (text ?? input).trim();
     if (!content || busy) return;
     setErr(null);
+    // A question without an answer returns to the box, to be changed or sent again.
+    const unanswered = (why: string) => {
+      setMessages(messages);
+      setInput((typed) => typed || content);
+      setErr(why);
+    };
     const next = [...messages, { role: "user" as const, content }];
     setMessages(next);
     setInput("");
@@ -52,15 +58,10 @@ export default function FinmindCopilot() {
         body: JSON.stringify({ messages: next }),
       });
       const data = await res.json();
-      if (res.ok && data.text) {
-        setMessages((m) => [...m, { role: "assistant", content: data.text }]);
-      } else if (data.fallback) {
-        setErr("The AI service is not configured. Please contact your administrator.");
-      } else {
-        setErr(data.error || "The request could not be completed. Please try again.");
-      }
+      if (res.ok && data.text) setMessages((m) => [...m, { role: "assistant", content: data.text }]);
+      else unanswered(data.error || "The request could not be completed. Please try again.");
     } catch {
-      setErr("The service could not be reached. Please try again.");
+      unanswered("The service could not be reached. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -86,20 +87,20 @@ export default function FinmindCopilot() {
           >
             {/* Header */}
             <div className="px-5 py-4 border-b border-[var(--border)] bg-gradient-to-br from-navy to-navy-800 text-white flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-[18px]">✦</div>
+              <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center"><Sparkles className="h-5 w-5" aria-hidden /></div>
               <div className="flex-1">
                 <div className="font-serif text-[17px] font-bold leading-none">
                   {ASSISTANT} <span className="text-[color:var(--target)] text-[12px] font-sans font-semibold align-middle">FINMIND AI</span>
                 </div>
                 <div className="text-[11px] text-white/70 mt-1">Based on your current MIS and AOP data</div>
               </div>
-              {messages.length > 0 && (
-                <button onClick={() => { setMessages([]); setErr(null); }} className="text-white/60 hover:text-white text-[11px] px-2 py-1 rounded border border-white/15">
+              {messages.length > 0 && !busy && (
+                <button type="button" onClick={() => { setMessages([]); setErr(null); }} className="text-white/60 hover:text-white text-[11px] px-2 py-1 rounded border border-white/15">
                   New chat
                 </button>
               )}
-              <button onClick={() => setOpen(false)} className="text-white/70 hover:text-white text-[18px] px-1.5">
-                ✕
+              <button type="button" onClick={() => setOpen(false)} title="Close" aria-label="Close" className="text-white/70 hover:text-white px-1.5">
+                <X className="h-[18px] w-[18px]" aria-hidden />
               </button>
             </div>
 
@@ -170,10 +171,11 @@ export default function FinmindCopilot() {
               <button
                 onClick={() => send()}
                 disabled={!input.trim() || busy}
-                className="w-10 h-10 rounded-xl bg-gradient-to-br from-edred to-edred-600 text-white flex items-center justify-center text-[18px] flex-shrink-0 hover:brightness-110 disabled:opacity-50"
+                className="w-10 h-10 rounded-xl bg-gradient-to-br from-edred to-edred-600 text-white flex items-center justify-center flex-shrink-0 hover:brightness-110 disabled:opacity-50"
                 title="Send"
+                aria-label="Send"
               >
-                →
+                <SendHorizontal className="h-[18px] w-[18px]" aria-hidden />
               </button>
             </div>
           </div>

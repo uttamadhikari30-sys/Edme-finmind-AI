@@ -5,6 +5,8 @@ import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { KpiStrip, type Kpi } from "@/components/ui/kpi-card";
 import IndiaSalesMap, { type StateVal } from "@/components/geo/india-sales-map";
+import { COVERAGE } from "@/components/sales/dimension-perf-client";
+import { NOT_TAGGED } from "@/lib/sales/data-cuts";
 import type { Rollup } from "@/lib/sales/policy-rollups";
 
 type Drill = Record<string, { branches: Rollup[]; industries: Rollup[]; verticals: Rollup[] }>;
@@ -14,11 +16,14 @@ export default function SalesMapClient({
   drill,
   total,
   totals,
+  period,
 }: {
   byState: Rollup[];
   drill: Drill;
   total: number;
   totals: Rollup;
+  /** The months covered, such as "Apr to Nov 2026". */
+  period: string;
 }) {
   const currency = useCurrency();
   const C = (v: number) => formatCurrencyLakhs(v, currency);
@@ -33,16 +38,16 @@ export default function SalesMapClient({
   const d = drill[selected];
 
   const national: Kpi[] = [
-    { label: "Revenue (brokerage)", value: C(totals.revenue), delta: totals.growthPct, sub: "YoY", tone: "green" },
+    { label: "Revenue (brokerage)", value: C(totals.revenue), delta: totals.revPrev > 0 ? totals.growthPct : undefined, sub: totals.revPrev > 0 ? "on the year before" : period, tone: "green" },
     { label: "GWP placed", value: C(totals.gwp), tone: "navy" },
     { label: "Avg yield %", value: `${totals.yieldPct.toFixed(1)}%`, tone: "gold" },
     { label: "Active clients", value: totals.clients.toLocaleString("en-IN"), tone: "navy" },
-    { label: "States covered", value: String(byState.length), tone: "navy" },
+    { label: "States covered", value: String(byState.filter((s) => s.key !== NOT_TAGGED).length), tone: "navy" },
   ];
 
   return (
     <div className="space-y-4">
-      <KpiStrip items={national} cols={5} />
+      <KpiStrip items={national} />
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* Map */}
@@ -50,7 +55,7 @@ export default function SalesMapClient({
           <CardBody className="py-3 px-4">
             <div className="flex items-center gap-2 mb-1">
               <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">Revenue by state</h3>
-              <span className="pill pill-green">Brokerage · last 12 months</span>
+              <span className="pill pill-green">Brokerage · {period}</span>
             </div>
             <IndiaSalesMap values={values} selected={selected} onSelect={setSelected} total={total} />
           </CardBody>
@@ -68,7 +73,7 @@ export default function SalesMapClient({
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   <Mini label="Revenue" value={C(sel.revenue)} tone="text-edgreen" />
                   <Mini label="GWP" value={C(sel.gwp)} tone="text-navy" />
-                  <Mini label="Growth YoY" value={`${sel.growthPct >= 0 ? "+" : ""}${sel.growthPct.toFixed(1)}%`} tone={sel.growthPct >= 0 ? "text-edgreen" : "text-edred"} />
+                  <Mini label="Growth YoY" value={yoy(sel)} tone={sel.revPrev <= 0 ? "text-ink-subtle" : sel.growthPct >= 0 ? "text-edgreen" : "text-edred"} />
                   <Mini label="Clients" value={String(sel.clients)} tone="text-navy" />
                 </div>
                 <DrillList title="Top branches" rows={d?.branches ?? []} C={C} />
@@ -104,7 +109,7 @@ export default function SalesMapClient({
                     <td className="r font-mono text-ink-muted">{C(s.gwp)}</td>
                     <td className="r font-mono text-gold">{s.yieldPct.toFixed(1)}%</td>
                     <td className="r font-mono text-ink-subtle">{s.clients}</td>
-                    <td className={`r font-mono ${s.growthPct >= 0 ? "text-edgreen" : "text-edred"}`}>{s.growthPct >= 0 ? "+" : ""}{s.growthPct.toFixed(1)}%</td>
+                    <td className={`r font-mono ${s.revPrev <= 0 ? "text-ink-subtle" : s.growthPct >= 0 ? "text-edgreen" : "text-edred"}`}>{yoy(s)}</td>
                     <td className="r font-mono text-ink-subtle">{total > 0 ? ((s.revenue / total) * 100).toFixed(1) : "0"}%</td>
                   </tr>
                 ))}
@@ -113,9 +118,12 @@ export default function SalesMapClient({
           </div>
         </CardBody>
       </Card>
+      <p className="px-1 text-[11px] text-ink-subtle">{COVERAGE}</p>
     </div>
   );
 }
+
+const yoy = (r: Rollup) => (r.revPrev > 0 ? `${r.growthPct >= 0 ? "+" : ""}${r.growthPct.toFixed(1)}%` : "—");
 
 function Mini({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (

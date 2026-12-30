@@ -3,6 +3,7 @@
 import { AlertTriangle, SearchCheck, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
+import Money from "@/components/ui/money";
 import type { Alert, Severity } from "@/lib/controls/scan";
 
 const SEV_META: Record<Severity, { label: string; dot: string; chip: string }> = {
@@ -111,7 +112,7 @@ export default function ControlsClient({
                 </div>
                 {a.amount != null && a.amount > 0 && (
                   <div className="text-right shrink-0">
-                    <div className="text-[13px] font-mono font-bold text-navy">₹{(a.amount / 1e5).toFixed(2)} L</div>
+                    <div className="text-[13px] font-mono font-bold text-navy"><Money v={a.amount} /></div>
                   </div>
                 )}
               </CardBody>

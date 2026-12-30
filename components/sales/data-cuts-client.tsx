@@ -7,10 +7,10 @@ import { KpiStrip, type Kpi } from "@/components/ui/kpi-card";
 import DataCutsIntelligence from "@/components/sales/data-cuts-intelligence";
 import DataCutsSetup from "@/components/sales/data-cuts-setup";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
-import { axisTick, axisTickStrong, gridStroke, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/ui/chart-theme";
+import { axisTick, axisTickStrong, C_REVENUE, gridStroke, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/ui/chart-theme";
 import {
-  BASIS_LABEL, buildScopes, cut, DIM_LABEL, growth, layerRows, measure,
-  type Basis, type CutDim, type DataCuts, type Filters, type Measures,
+  buildScopes, cut, DIM_LABEL, growth, layerRows, measure,
+  type Basis, type CutDim, type DataCuts, type Filters, type Measured, type Measures,
 } from "@/lib/sales/data-cuts";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,7 @@ const tone = (v: number | null) => (v === null ? "text-ink-subtle" : v >= 0 ? "t
 export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit: boolean }) {
   const currency = useCurrency();
   const C = (v: number) => formatCurrencyLakhs(v, currency);
-  const [view, setView] = useState<View>("mis");
+  const [view, setView] = useState<View>(dc.control.mis.some(Boolean) ? "mis" : "aop");
   const [tab, setTab] = useState<Tab>("layer");
   const [scopeId, setScopeId] = useState("all");
   const [filters, setFilters] = useState<Filters>({});
@@ -36,20 +36,21 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
     setFilters((f) => { const n = { ...f }; if (v === undefined) delete n[d]; else n[d] = v; return n; });
 
   const mis = useMemo(() => measure(dc, "mis", scope.heads, filters), [dc, scope, filters]);
+  const le = useMemo(() => measure(dc, "le", scope.heads, filters), [dc, scope, filters]);
   const aop = useMemo(() => measure(dc, "aop", scope.heads, filters), [dc, scope, filters]);
   const basis: Basis = view === "aop" ? "aop" : "mis";
   const m = basis === "aop" ? aop : mis;
-  const base = basis === "aop" ? mis.revenue : mis.prev;
+  const base = basis === "aop" ? le.revenue : mis.prev;
   const share = (v: number) => (m.revenue > 0 ? `${((v / m.revenue) * 100).toFixed(1)}% of revenue` : undefined);
 
   const kpis: Kpi[] = [
-    { label: "Revenue", value: C(m.revenue), delta: growth(m.revenue, base) ?? undefined, sub: basis === "aop" ? "vs actual" : "vs prior year", tone: "green" },
+    { label: "Revenue", value: C(m.revenue), delta: growth(m.revenue, base) ?? undefined, sub: basis === "aop" ? "vs Latest Estimate" : base > 0 ? "vs the same months last year" : dc.control.mis.some(Boolean) ? "no prior year on record" : "no month has been posted yet", tone: "green" },
     { label: "Premium", value: C(m.premium), sub: "placed", tone: "navy" },
     { label: "Brokerage", value: C(m.brokerage), sub: share(m.brokerage), tone: "green" },
     { label: "Reward", value: C(m.reward), sub: share(m.reward), tone: "gold" },
-    { label: "Yield", value: pct(m.yieldPct), sub: "revenue ÷ premium", tone: "gold" },
-    { label: "Revenue per RM", value: m.revPerRm === null ? "—" : C(m.revPerRm), sub: m.rms ? `${m.rms.toLocaleString("en-IN")} RMs` : active.length ? "clear filters to see" : "needs RM count", tone: "navy" },
-    { label: "Revenue per avg CTC", value: m.revPerCtc === null ? "—" : `${m.revPerCtc.toFixed(1)}x`, sub: m.avgCtc ? `CTC ${C(m.avgCtc)}` : active.length ? "clear filters to see" : "needs average CTC", tone: "navy" },
+    { label: "Yield", value: pct(m.yieldPct), sub: "brokerage ÷ premium", tone: "gold" },
+    { label: "Revenue per RM", value: m.revPerRm === null ? "—" : C(m.revPerRm), sub: m.rms ? `${m.rms.toLocaleString("en-IN")} RMs, full year` : active.length ? "clear filters to see" : "needs RM count", tone: "navy" },
+    { label: "Revenue per avg CTC", value: m.revPerCtc === null ? "—" : `${m.revPerCtc.toFixed(1)}x`, sub: m.avgCtc ? `CTC ${C(m.avgCtc)}, full year` : active.length ? "clear filters to see" : "needs average CTC", tone: "navy" },
     { label: "New business share", value: pct(m.revenue > 0 ? (m.newRev / m.revenue) * 100 : null), sub: C(m.newRev), tone: "purple" },
     ...(basis === "mis"
       ? ([
@@ -70,7 +71,7 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
   return (
     <div className="space-y-4">
       <div className="flex items-end gap-3 flex-wrap">
-        <Seg value={view} onChange={(v) => setView(v as View)} options={[["mis", "MIS Actual"], ["aop", "AOP Plan"], ["compare", "AOP vs MIS"]]} />
+        <Seg value={view} onChange={(v) => setView(v as View)} options={[["mis", "MIS Actual"], ["aop", "AOP"], ["compare", "AOP vs Latest Estimate"]]} />
         <Select label="Reporting level" value={scope.id} onChange={setScopeId}>
           {["Platform", "Reporting layer", "Team", "Sales head"].map((g) => (
             <optgroup key={g} label={g}>{scopes.filter((s) => s.group === g).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</optgroup>
@@ -97,8 +98,8 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
       )}
 
       <div>
-        <div className="mb-2 text-[12px] text-ink-muted"><b className="text-ink">{scope.label}</b> · {BASIS_LABEL[basis]}{active.map((d) => ` · ${dc.dims[d][filters[d]!]}`).join("")}</div>
-        <KpiStrip items={kpis} cols={6} />
+        <div className="mb-2 text-[12px] text-ink-muted"><b className="text-ink">{scope.label}</b> · {dc.labels[basis]}{active.map((d) => ` · ${dc.dims[d][filters[d]!]}`).join("")}</div>
+        <KpiStrip items={kpis} />
       </div>
 
       <div role="tablist" aria-label="Data cuts" className="flex gap-1 flex-wrap border-b border-[var(--border)]">
@@ -110,8 +111,8 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
       {tab === "layer" && (
         <Card>
           <CutTable
-            view={view} C={C} first="Layer / team / sales head" showRm total={{ mis, aop }}
-            rows={layers.map((r) => ({ id: r.id, label: r.label, level: r.level, mis: r.mis, aop: r.aop, onPick: () => setScopeId(r.scopeId) }))}
+            view={view} C={C} first="Layer / team / sales head" showRm total={{ mis, le, aop }}
+            rows={layers.map((r) => ({ id: r.id, label: r.label, level: r.level, mis: r.mis, le: r.le, aop: r.aop, onPick: () => setScopeId(r.scopeId) }))}
           />
         </Card>
       )}
@@ -119,15 +120,15 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
       {isDim && (
         <>
           <Card>
-            <CardHeader title={`Revenue by ${DIM_LABEL[tab as CutDim]} (₹ Cr)`} />
+            <CardHeader title={`Revenue by ${DIM_LABEL[tab as CutDim]}`} />
             <CardBody>
-              <CutChart rows={rows} view={view} />
+              <CutChart rows={rows} view={view} C={C} />
             </CardBody>
           </Card>
           <Card>
             <CutTable
-              view={view} C={C} first={DIM_LABEL[tab as CutDim]} total={{ mis, aop }}
-              rows={rows.map((r) => ({ id: String(r.key), label: r.label, level: 1, mis: r.mis, aop: r.aop, onPick: r.key >= 0 ? () => setFilter(tab as CutDim, filters[tab as CutDim] === r.key ? undefined : r.key) : undefined }))}
+              view={view} C={C} first={DIM_LABEL[tab as CutDim]} total={{ mis, le, aop }}
+              rows={rows.map((r) => ({ id: String(r.key), label: r.label, level: 1, mis: r.mis, le: r.le, aop: r.aop, onPick: r.key >= 0 ? () => setFilter(tab as CutDim, filters[tab as CutDim] === r.key ? undefined : r.key) : undefined }))}
             />
           </Card>
         </>
@@ -137,29 +138,32 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
       {tab === "setup" && canEdit && <DataCutsSetup dc={dc} />}
 
       <p className="text-[11px] text-ink-subtle leading-relaxed">
-        MIS revenue reconciles to the posted ledger for each sales head; policies from the last 12 months supply the split. AOP reconciles to the {BASIS_LABEL.aop} management AOP;
-        New / Renewal and LOB follow each head&apos;s plan where entered, while geography and branch follow today&apos;s mix because the plan has none. Revenue includes reward.
+        MIS revenue is the posted ledger revenue of each sales head, split by the policies that started in the same months. The Latest Estimate and the AOP are full-year figures and agree with the
+        Management P&amp;L; the AOP&apos;s New / Renewal and LOB follow each head&apos;s plan where entered, while geography and branch follow today&apos;s mix because the plan has none. Revenue includes reward.
+        Premium and yield are as recorded in the policy register. Revenue per RM and per CTC compare a full year&apos;s revenue with a full year&apos;s cost.
+        {Math.abs(dc.unassigned) >= 1 && ` ${C(dc.unassigned)} of posted revenue is not assigned to a vertical and is not part of these figures.`}
       </p>
     </div>
   );
 }
 
-type Row = { id: string; label: string; level: 0 | 1 | 2; mis: Measures; aop: Measures; onPick?: () => void };
+type Trio = Record<Measured, Measures>;
+type Row = { id: string; label: string; level: 0 | 1 | 2; onPick?: () => void } & Trio;
 
-function CutTable({ rows, total, view, C, first, showRm = false }: { rows: Row[]; total: { mis: Measures; aop: Measures }; view: View; C: (v: number) => string; first: string; showRm?: boolean }) {
-  const of = (r: { mis: Measures; aop: Measures }) => (view === "aop" ? r.aop : r.mis);
+function CutTable({ rows, total, view, C, first, showRm = false }: { rows: Row[]; total: Trio; view: View; C: (v: number) => string; first: string; showRm?: boolean }) {
+  const of = (r: Trio) => (view === "aop" ? r.aop : r.mis);
   const den = of(total).revenue;
   type Cell = [string, string?];
-  const cells = (r: { mis: Measures; aop: Measures }): Cell[] => {
+  const cells = (r: Trio): Cell[] => {
     if (view === "compare") {
-      const g = growth(r.aop.revenue, r.mis.revenue), gp = growth(r.aop.premium, r.mis.premium);
+      const g = growth(r.aop.revenue, r.le.revenue), gp = growth(r.aop.premium, r.le.premium);
       return [
-        [C(r.mis.revenue)], [C(r.aop.revenue), "text-edgreen font-bold"], [signed(g), tone(g)], [C(r.mis.premium)], [C(r.aop.premium)], [signed(gp), tone(gp)],
-        [pct(r.mis.yieldPct), "text-gold"], [pct(r.aop.yieldPct), "text-gold"],
-        ...(showRm ? ([[r.mis.revPerRm === null ? "—" : C(r.mis.revPerRm)], [r.aop.revPerRm === null ? "—" : C(r.aop.revPerRm)]] as Cell[]) : []),
+        [C(r.mis.revenue)], [C(r.le.revenue)], [C(r.aop.revenue), "text-edgreen font-bold"], [signed(g), tone(g)], [C(r.le.premium)], [C(r.aop.premium)], [signed(gp), tone(gp)],
+        [pct(r.le.yieldPct), "text-gold"], [pct(r.aop.yieldPct), "text-gold"],
+        ...(showRm ? ([[r.le.revPerRm === null ? "—" : C(r.le.revPerRm)], [r.aop.revPerRm === null ? "—" : C(r.aop.revPerRm)]] as Cell[]) : []),
       ];
     }
-    const m = of(r), g = growth(m.revenue, view === "aop" ? r.mis.revenue : m.prev);
+    const m = of(r), g = growth(m.revenue, view === "aop" ? r.le.revenue : m.prev);
     return [
       [C(m.revenue), "text-edgreen font-bold"], [den > 0 ? pct((m.revenue / den) * 100) : "—"], [signed(g), tone(g)], [C(m.newRev)], [C(m.renewalRev)],
       [C(m.premium)], [C(m.brokerage)], [C(m.reward)], [pct(m.yieldPct), "text-gold"],
@@ -168,23 +172,24 @@ function CutTable({ rows, total, view, C, first, showRm = false }: { rows: Row[]
   };
   const heads =
     view === "compare"
-      ? ["MIS revenue", "AOP revenue", "Growth", "MIS premium", "AOP premium", "Growth", "MIS yield", "AOP yield", ...(showRm ? ["MIS rev / RM", "AOP rev / RM"] : [])]
-      : ["Revenue", "Mix", view === "aop" ? "vs actual" : "vs prior yr", "New", "Renewal", "Premium", "Brokerage", "Reward", "Yield", ...(showRm ? ["RMs", "Rev / RM", "Rev / CTC"] : [])];
+      ? ["Actual to date", "Latest Estimate", "AOP", "Growth", "LE premium", "AOP premium", "Growth", "MIS yield", "AOP yield", ...(showRm ? ["LE rev / RM", "AOP rev / RM"] : [])]
+      : ["Revenue", "Mix", view === "aop" ? "vs Latest Estimate" : "vs prior year", "New", "Renewal", "Premium", "Brokerage", "Reward", "Yield", ...(showRm ? ["RMs", "Rev / RM", "Rev / CTC"] : [])];
+  const tint = (pct: number) => ({ background: `color-mix(in srgb, rgb(var(--navy-rgb)) ${pct}%, rgb(var(--surface-rgb)))` }); // the name stays over the figures, so its tint is solid
   return (
     <div className="overflow-x-auto">
-      <table className="fm-table">
-        <thead><tr><th>{first.toUpperCase()}</th>{heads.map((h, i) => <th key={i} className="r">{h.toUpperCase()}</th>)}</tr></thead>
+      <table className="fm-table fm-sheet">
+        <thead><tr><th className="pin">{first.toUpperCase()}</th>{heads.map((h, i) => <th key={i} className="r">{h.toUpperCase()}</th>)}</tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} className={r.level === 0 ? "bg-navy/[0.06]" : undefined}>
-              <td style={{ paddingLeft: 12 + (showRm ? r.level * 16 : 0) }} className={cn("whitespace-nowrap", r.level === 0 ? "font-bold text-ink" : r.level === 1 ? "font-semibold text-ink" : "text-ink-muted")}>
+              <td style={{ paddingLeft: 12 + (showRm ? r.level * 16 : 0), ...(r.level === 0 && tint(6)) }} className={cn("pin whitespace-nowrap", r.level === 0 ? "font-bold text-ink" : r.level === 1 ? "font-semibold text-ink" : "text-ink-muted")}>
                 {r.onPick ? <button onClick={r.onPick} className="text-left hover:underline underline-offset-2">{r.label}</button> : r.label}
               </td>
               {cells(r).map(([v, cls], i) => <td key={i} className={cn("r whitespace-nowrap", cls ?? "text-ink-muted")}>{v}</td>)}
             </tr>
           ))}
           <tr className="bg-navy/[0.08] font-bold">
-            <td className="text-ink">Total</td>
+            <td className="pin text-ink" style={tint(8)}>Total</td>
             {cells(total).map(([v, cls], i) => <td key={i} className={cn("r whitespace-nowrap", cls ?? "text-ink")}>{v}</td>)}
           </tr>
         </tbody>
@@ -193,22 +198,22 @@ function CutTable({ rows, total, view, C, first, showRm = false }: { rows: Row[]
   );
 }
 
-function CutChart({ rows, view }: { rows: { label: string; mis: Measures; aop: Measures }[]; view: View }) {
-  const c = (v: number) => +(v / 1e7).toFixed(1);
+function CutChart({ rows, view, C }: { rows: ({ label: string } & Trio)[]; view: View; C: (v: number) => string }) {
   const data = rows.slice(0, 12).map((r) => {
     const m = view === "aop" ? r.aop : r.mis;
-    return { name: r.label, New: c(m.newRev), Renewal: c(m.renewalRev), MIS: c(r.mis.revenue), AOP: c(r.aop.revenue) };
+    return { name: r.label, New: m.newRev, Renewal: m.renewalRev, "Not tagged": Math.max(0, m.revenue - m.newRev - m.renewalRev), "Latest Estimate": r.le.revenue, AOP: r.aop.revenue };
   });
-  const series: [string, string][] = view === "compare" ? [["MIS", "#5B8DEF"], ["AOP", "#1FA463"]] : [["Renewal", "#1FA463"], ["New", "#C9A24A"]];
+  const series: [keyof (typeof data)[number], string][] = view === "compare" ? [["Latest Estimate", C_REVENUE], ["AOP", "var(--text-3)"]]
+    : [["Renewal", C_REVENUE], ["New", "var(--gold)"], ...(data.some((d) => d["Not tagged"] >= 1) ? [["Not tagged", "var(--text-3)"] as ["Not tagged", string]] : [])];
   if (!data.length) return <div className="py-8 text-center text-[12.5px] text-ink-muted">No revenue is recorded for this selection. Clear a filter to view more.</div>;
   return (
     <div style={{ width: "100%", height: Math.max(150, data.length * (view === "compare" ? 40 : 32) + 50) }}>
       <ResponsiveContainer>
         <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
           <CartesianGrid horizontal={false} stroke={gridStroke} />
-          <XAxis type="number" tick={axisTick} />
+          <XAxis type="number" tick={axisTick} tickFormatter={C} />
           <YAxis type="category" dataKey="name" width={170} tick={axisTickStrong} />
-          <Tooltip formatter={(v: any, n: any) => [`₹${v} Cr`, n]} cursor={tooltipCursor} contentStyle={tooltipStyle} itemStyle={tooltipItemStyle} labelStyle={tooltipLabelStyle} />
+          <Tooltip formatter={(v: any, n: any) => [C(Number(v)), n]} cursor={tooltipCursor} contentStyle={tooltipStyle} itemStyle={tooltipItemStyle} labelStyle={tooltipLabelStyle} />
           <Legend wrapperStyle={{ fontSize: 11.5 }} />
           {series.map(([k, color]) => <Bar key={k} dataKey={k} fill={color} stackId={view === "compare" ? undefined : "a"} isAnimationActive={false} />)}
         </BarChart>

@@ -4,6 +4,7 @@ import { createContext, Fragment, useContext, useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import OpportunityGeo from "@/components/market/opportunity-geo";
 import type { SegEcon } from "@/lib/sales/geo";
+import Range from "@/components/ui/range";
 import Stat from "@/components/ui/stat";
 
 export type Stance = "Conservative" | "Moderate" | "Ambitious";
@@ -118,6 +119,7 @@ const Cr = (v: number) => `₹${v.toFixed(1)} Cr`;
 // Large-number variant with thousands separators (e.g. ₹44,300 Cr).
 const CrBig = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")} Cr`;
 const STANCE_COLOR: Record<string, string> = { Conservative: "var(--ink-text)", Moderate: "var(--green)", Ambitious: "var(--red)" };
+const STANCE_PILL: Record<string, string> = { Conservative: "pill-navy", Moderate: "pill-green", Ambitious: "pill-red" };
 
 // P&L for one segment at a given capture % and cost multiplier.
 function segPnl(s: Segment, capturePct: number, costMult: number) {
@@ -219,15 +221,15 @@ function Opportunity() {
               const s = SCENARIOS[k];
               const active = scenario === k;
               return (
-                <button key={k} onClick={() => pickScenario(k)}
-                  className={`text-left rounded-xl border p-3.5 transition ${active ? "border-transparent text-white shadow-sm" : "bg-card border-[var(--border)] hover:border-navy"}`}
-                  style={active ? { background: s.color } : undefined}>
-                  <div className="flex items-center justify-between">
-                    <span className={`text-[13px] font-bold ${active ? "text-white" : "text-navy"}`}>{k}</span>
-                    <span className={`text-[11px] font-mono font-bold ${active ? "text-white/90" : "text-ink-subtle"}`}>{s.capture}% capture</span>
+                <button key={k} type="button" aria-pressed={active} onClick={() => pickScenario(k)}
+                  className={`text-left rounded-xl border p-3.5 transition ${active ? "shadow-sm" : "bg-card border-[var(--border)] hover:border-navy"}`}
+                  style={active ? { borderColor: s.color, background: `color-mix(in srgb, ${s.color} 12%, rgb(var(--surface-rgb)))` } : undefined}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13.5px] font-bold text-ink">{k}</span>
+                    <span className="whitespace-nowrap font-mono text-[12px] font-bold text-ink-muted">{s.capture}% capture</span>
                   </div>
-                  <p className={`text-[11px] mt-1.5 leading-snug ${active ? "text-white/90" : "text-ink-muted"}`}>{s.blurb}</p>
-                  <div className={`text-[11px] mt-2 font-semibold ${active ? "text-white/80" : "text-ink-subtle"}`}>
+                  <p className="mt-1.5 text-[12px] leading-snug text-ink-muted">{s.blurb}</p>
+                  <div className="mt-2 text-[12px] font-semibold text-ink-subtle">
                     Cost-to-serve ×{s.costMult.toFixed(2)} · scales in ~{s.years} yrs
                   </div>
                 </button>
@@ -266,7 +268,6 @@ function Opportunity() {
                 <div className="font-mono text-[16px] font-bold text-ink">{Cr(base.brokerage)}</div>
               </div>
               <div className="text-center">
-                <div className="text-[18px]" style={{ color: sc.color }}>→</div>
                 <div className="text-[11px] font-bold" style={{ color: sc.color }}>+{CrBig(portfolio.brokerage)} · {portfolio.multiple.toFixed(1)}×</div>
                 <div className="text-[11px] text-ink-subtle">over ~{sc.years} yrs (phased)</div>
               </div>
@@ -315,7 +316,7 @@ function Opportunity() {
             <div className="lg:col-span-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="text-[15px] font-bold text-navy">{seg.name}</div>
-                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style={{ background: STANCE_COLOR[seg.stance] }}>{seg.stance} fit</span>
+                <span className={`pill ${STANCE_PILL[seg.stance]}`}>{seg.stance} fit</span>
                 {seg.white && <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-edgreen/15 text-edgreen">Untapped in India</span>}
               </div>
               <p className="text-[12px] text-ink-muted mt-1.5 leading-snug">{seg.scope}</p>
@@ -331,18 +332,18 @@ function Opportunity() {
               <div className="mt-4">
                 <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-1">Share of pool captured <span className="text-ink-muted normal-case font-semibold">· adjust to select the strategy</span></div>
                 <div className="flex items-center gap-3">
-                  <input type="range" min={1} max={30} value={capturePct} onChange={(e) => setCapture(Number(e.target.value))} className="flex-1 accent-navy" />
+                  <span className="min-w-0 flex-1"><Range label="Share of the pool captured, percent" min={1} max={30} value={capturePct} onChange={setCapture} /></span>
                   <span className="font-mono text-[13px] font-bold text-navy w-12 text-right">{capturePct}%</span>
                 </div>
                 <div className="text-[11px] text-ink-subtle mt-1">Addressable premium pool ≈ {Cr(seg.pool)}</div>
               </div>
             </div>
 
-            {/* If we attack this market → revenue & profit */}
+            {/* The revenue and profit of this market */}
             <div className="lg:col-span-2">
               <div className="flex items-center justify-between mb-2">
                 <div className="text-[12px] font-semibold text-ink-muted">P&amp;L impact of entering <span className="text-navy font-bold">{seg.name}</span></div>
-                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style={{ background: sc.color }}>{scenario} · {capturePct}%</span>
+                <span className={`pill ${STANCE_PILL[scenario]}`}>{scenario} · {capturePct}%</span>
               </div>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <Stat label="Premium intermediated" value={Cr(calc.premium)} tone="navy" big />
@@ -360,8 +361,7 @@ function Opportunity() {
                     <div className="font-mono text-[16px] font-bold text-ink">{Cr(base.brokerage)}</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-[18px]" style={{ color: sc.color }}>→</div>
-                    <div className="text-[11px] font-bold" style={{ color: sc.color }}>+{Cr(calc.brokerage)} · {traj.growthPct.toFixed(0)}%</div>
+                        <div className="text-[11px] font-bold" style={{ color: sc.color }}>+{Cr(calc.brokerage)} · {traj.growthPct.toFixed(0)}%</div>
                     <div className="text-[11px] text-ink-subtle">over ~{sc.years} yrs</div>
                   </div>
                   <div className="text-right">
@@ -497,10 +497,9 @@ function Opportunity() {
           {TRENDS.map((tr) => (
             <Card key={tr.t}>
               <CardBody className="py-3.5">
-                <div className="text-[18px]">{tr.icon}</div>
                 <div className="text-[13px] font-bold text-navy mt-1">{tr.t}</div>
                 <div className="text-[11.5px] text-ink-muted mt-1 leading-snug">{tr.body}</div>
-                <div className="mt-2 text-[11px] text-edgreen font-semibold leading-snug">→ {tr.todo}</div>
+                <div className="mt-2 text-[11px] text-edgreen font-semibold leading-snug">{tr.todo}</div>
               </CardBody>
             </Card>
           ))}
@@ -534,28 +533,27 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
   const newProfit = base.profit + pnl.profit;
   const costPctOfBrok = pnl.brokerage > 0 ? (pnl.cost / pnl.brokerage) * 100 : 0;
   const profitPctOfBrok = Math.max(0, 100 - costPctOfBrok);
-  const rows: { icon: string; label: string; value: string }[] = [
-    { icon: "🎯", label: "Initial segment", value: st.beachhead },
-    { icon: "📡", label: "Distribution channel", value: st.channel },
-    { icon: "🧩", label: "Product proposition", value: st.product },
-    { icon: "₹", label: "Pricing model", value: st.pricing },
-    { icon: "🤝", label: "Partners", value: st.partners },
+  const rows: { label: string; value: string }[] = [
+    { label: "Initial segment", value: st.beachhead },
+    { label: "Distribution channel", value: st.channel },
+    { label: "Product proposition", value: st.product },
+    { label: "Pricing model", value: st.pricing },
+    { label: "Partners", value: st.partners },
   ];
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
       <div className="bg-card rounded-[16px] shadow-deep w-full max-w-2xl my-6 overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-[var(--border)] flex items-start gap-3" style={{ background: "linear-gradient(135deg, rgb(var(--navy-rgb) / 0.06), rgb(var(--green-rgb) / 0.06))" }}>
-          <span className="text-[22px] leading-none">🎯</span>
           <div className="flex-1">
             <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Go-to-market strategy</div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-serif text-[18px] font-bold text-navy">{s.name}</h3>
-              <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style={{ background: STANCE_COLOR[s.stance] }}>{s.stance} fit</span>
+              <span className={`pill ${STANCE_PILL[s.stance]}`}>{s.stance} fit</span>
               {s.white && <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-edgreen/15 text-edgreen">Untapped in India</span>}
             </div>
             <div className="text-[11px] text-ink-subtle mt-0.5">Pool ≈ {Cr(s.pool)} · brokerage {s.brokPct}% · cost-to-serve {s.costPct}%</div>
           </div>
-          <button onClick={onClose} className="text-ink-subtle hover:text-navy text-[20px] leading-none px-1">✕</button>
+          <button type="button" onClick={onClose} className="text-[13px] font-semibold text-ink-subtle hover:text-navy">Close</button>
         </div>
 
         <div className="p-5 space-y-4">
@@ -634,7 +632,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {rows.map((r) => (
               <div key={r.label} className="rounded-xl border border-[var(--border)] p-3">
-                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle flex items-center gap-1.5"><span>{r.icon}</span>{r.label}</div>
+                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{r.label}</div>
                 <div className="text-[11.5px] text-ink-muted leading-snug mt-1">{r.value}</div>
               </div>
             ))}
@@ -657,7 +655,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
               <ul className="space-y-1.5">
                 {st.kpis.map((k, i) => (
                   <li key={i} className="flex gap-2 text-[12px] text-ink-muted leading-snug">
-                    <span className="text-edgreen font-bold">✓</span>
+                    <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-edgreen" aria-hidden />
                     <span>{k}</span>
                   </li>
                 ))}
@@ -675,10 +673,10 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, colo
 }
 
 const TRENDS = [
-  { icon: "⚖️", t: "IRDAI commission caps", body: "Proposed caps — 0% motor TP, 5% motor OD, 2.5% group health.", todo: "Shift mix to fee / subscription and specialty where commission caps do not apply." },
-  { icon: "🤖", t: "AI-native distribution", body: "AI onboarding, monitoring and claim intake; humans approve claims.", todo: "Automate the funnel; keep people on approvals & legal — lower cost per policy." },
-  { icon: "🧩", t: "Embedded insurance", body: "Covers sold at checkout, inside a partner's journey, no claim form.", todo: "Build API-first embedded programs with marketplaces & OEMs." },
-  { icon: "🛡", t: "Specialty & parametric", body: "Reinsurer-backed programs for new risks (EV, gig, events, shipment).", todo: "Launch 2–3 specialty lines; capture the highest brokerage %." },
+  { t: "IRDAI commission caps", body: "Proposed caps — 0% motor TP, 5% motor OD, 2.5% group health.", todo: "Shift mix to fee / subscription and specialty where commission caps do not apply." },
+  { t: "AI-native distribution", body: "AI onboarding, monitoring and claim intake; humans approve claims.", todo: "Automate the funnel; keep people on approvals & legal — lower cost per policy." },
+  { t: "Embedded insurance", body: "Covers sold at checkout, inside a partner's journey, no claim form.", todo: "Build API-first embedded programs with marketplaces & OEMs." },
+  { t: "Specialty & parametric", body: "Reinsurer-backed programs for new risks (EV, gig, events, shipment).", todo: "Launch 2–3 specialty lines; capture the highest brokerage %." },
 ];
 
 function Bar({ base, add, color }: { base: number; add: number; color: string }) {
@@ -712,7 +710,7 @@ function JumpBar({ label, today, after, tone }: { label: string; today: number; 
     <div>
       <div className="flex items-baseline justify-between text-[11px] mb-1">
         <span className="font-semibold text-ink">{label}</span>
-        <span className="font-mono text-ink-subtle"><b className="text-ink">{Cr(today)}</b> → <b style={{ color: barColor }}>{Cr(after)}</b></span>
+        <span className="font-mono text-ink-subtle"><b className="text-ink">{Cr(today)}</b> to <b style={{ color: barColor }}>{Cr(after)}</b></span>
       </div>
       <div className="h-5 w-full rounded-md overflow-hidden flex bg-[var(--border)]">
         <div className="h-full flex items-center" style={{ width: `${todayW}%`, background: barColor, opacity: 0.4 }}>
@@ -722,7 +720,7 @@ function JumpBar({ label, today, after, tone }: { label: string; today: number; 
           <span className="text-[11px] text-white font-bold pr-1.5 truncate">+{Cr(jump)}</span>
         </div>
       </div>
-      <div className="text-[11px] font-bold mt-0.5" style={{ color: barColor }}>▲ +{jumpPct.toFixed(0)}% {tone === "navy" ? "revenue" : "profit"}</div>
+      <div className="text-[11px] font-bold mt-0.5" style={{ color: barColor }}>+{jumpPct.toFixed(0)}% {tone === "navy" ? "revenue" : "profit"}</div>
     </div>
   );
 }

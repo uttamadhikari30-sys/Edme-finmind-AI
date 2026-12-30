@@ -1,6 +1,7 @@
 /** Who reports to which Managing Director. Every read here gives an empty answer
  *  until migration 022 is applied, so the rest of the app carries on as before. */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { rowsOf } from "@/lib/supabase/rows";
 
 export type ManagingDirector = { id: string; name: string; user_id: string | null };
 export type Reporting = { ready: boolean; mds: ManagingDirector[]; units: { id: string; code: string; name: string; md: string | null }[]; branches: { id: string; name: string; unit: string | null }[] };
@@ -9,8 +10,7 @@ export type Reporting = { ready: boolean; mds: ManagingDirector[]; units: { id: 
 export async function teamOf(supabase: SupabaseClient, orgId: string, userId: string): Promise<string[] | null> {
   const { data: md, error } = await supabase.from("managing_directors").select("id").eq("org_id", orgId).eq("user_id", userId).maybeSingle();
   if (error || !md) return null;
-  const { data } = await supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true).eq("managing_director_id", md.id);
-  return (data ?? []).map((b: any) => b.id);
+  return rowsOf(await supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true).eq("managing_director_id", md.id)).map((b) => b.id);
 }
 
 export async function loadReporting(supabase: SupabaseClient, orgId: string): Promise<Reporting> {

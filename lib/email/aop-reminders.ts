@@ -77,10 +77,12 @@ export function individualReminder(p: {
   daysLeft: number;
   daysPending: number;
   overdue: boolean;
+  /** Senior management is copied on this email. */
+  escalated?: boolean;
 }) {
-  const url = `${APP_URL()}/aop-builder`;
+  const url = `${APP_URL()}/aop-builder`, told = p.escalated ? " Senior management has been notified." : "";
   const urgency = p.overdue
-    ? `<p style="font-size:14px;line-height:1.55;color:#ED1B2F;font-weight:600;margin:0 0 14px;">Your ${esc(p.fiscalYear)} AOP plan is <b>overdue by ${Math.abs(p.daysLeft)} day(s)</b>. Senior management has been notified.</p>`
+    ? `<p style="font-size:14px;line-height:1.55;color:#ED1B2F;font-weight:600;margin:0 0 14px;">Your ${esc(p.fiscalYear)} AOP plan is <b>overdue by ${Math.abs(p.daysLeft)} day(s)</b>.${told}</p>`
     : `<p style="font-size:14px;line-height:1.55;color:#4a5365;margin:0 0 14px;">You have <b>${p.daysLeft} day(s) remaining</b> to submit your ${esc(p.fiscalYear)} AOP plan.</p>`;
   const html = shell(
     "AOP plan reminder",
@@ -95,7 +97,7 @@ export function individualReminder(p: {
     ``,
     `Dear ${p.bhName},`,
     p.overdue
-      ? `Your AOP plan is overdue by ${Math.abs(p.daysLeft)} day(s). Senior management has been notified.`
+      ? `Your AOP plan is overdue by ${Math.abs(p.daysLeft)} day(s).${told}`
       : `You have ${p.daysLeft} day(s) remaining to submit your AOP plan.`,
     `Day ${p.daysPending} of the submission window.`,
     ``,

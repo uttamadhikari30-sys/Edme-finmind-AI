@@ -53,7 +53,7 @@ export default function BhTargetPopup({
         <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
         <div className="font-mono text-[18px] font-bold text-ink mt-0.5">{L(actual)}</div>
         <div className={`text-[11px] font-semibold mt-0.5 ${ok ? "text-edgreen" : "text-edred"}`}>
-          {ok ? "▲" : "▼"} AOP {L(aop)}
+          {ok ? "Above" : "Below"} AOP of {L(aop)}
         </div>
       </div>
     );
@@ -71,7 +71,7 @@ export default function BhTargetPopup({
             ? "rgb(var(--green-rgb))"
             : "var(--hero-grad)" }}
         >
-          <button onClick={() => setOpen(false)} className="absolute top-3 right-4 text-white/70 hover:text-white text-[18px]">✕</button>
+          <button onClick={() => setOpen(false)} className="absolute top-3 right-4 text-[13px] font-semibold text-white/80 hover:text-white">Close</button>
           <div className="text-[11px] uppercase tracking-[2px] text-white/60 font-bold">Performance summary · {period}</div>
           <div className="font-serif text-[24px] font-bold mt-1">Welcome, {name.split(" ")[0]}</div>
           <div className="text-[13.5px] text-white/85 mt-1.5">

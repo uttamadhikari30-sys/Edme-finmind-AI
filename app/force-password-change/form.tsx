@@ -53,7 +53,7 @@ export default function ForcePasswordChangeForm({ userEmail }: { userEmail: stri
             First sign-in. Please set a new password to continue.
           </p>
           <div className="mt-3 rounded-lg bg-edgreen-50 border border-edgreen/30 px-3 py-2 text-[11.5px] text-edgreen font-semibold">
-            ✓ Signed in as {userEmail}
+            Signed in as {userEmail}
           </div>
         </div>
 

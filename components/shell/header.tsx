@@ -37,7 +37,7 @@ export default function Header({ tasks }: { tasks: Task[] }) {
             <ChevronRight className="h-3.5 w-3.5" aria-hidden />
           </span>
         )}
-        {hit && hit.item.pages.length > 1 && (
+        {hit && hit.item.pages.length > 1 && hit.item.label !== hit.page.label && (
           <span className="hidden items-center gap-1.5 whitespace-nowrap text-ink-subtle xl:flex">
             {hit.item.label}
             <ChevronRight className="h-3.5 w-3.5" aria-hidden />

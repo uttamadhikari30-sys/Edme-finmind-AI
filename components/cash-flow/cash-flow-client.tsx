@@ -2,8 +2,8 @@
 
 import { useRef } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { useCurrency, formatCurrencyLakhs, compactLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
+import Money from "@/components/ui/money";
 import Stat from "@/components/ui/stat";
 
 export default function CashFlowClient({
@@ -13,23 +13,24 @@ export default function CashFlowClient({
   periodLabel: string;
   ebitda: number;
 }) {
-  const currency = useCurrency();
   const tableRef = useRef<HTMLDivElement>(null);
+  // The typical shares are of a positive EBITDA; a loss carries none of them.
+  const base = Math.max(0, ebitda);
 
   // Operating Activities (indirect method)
   const ebitdaCash = ebitda;
-  const workingCapital = -ebitda * 0.16; // assumed -16% of EBITDA tied up in WC
-  const taxPaid = ebitda > 0 ? -ebitda * 0.06 : 0;
+  const workingCapital = -base * 0.16; // assumed -16% of EBITDA tied up in WC
+  const taxPaid = -base * 0.06;
   const totalOperating = ebitdaCash + workingCapital + taxPaid;
 
   // Investing Activities
-  const capex = -ebitda * 0.18;
-  const investments = ebitda > 0 ? -ebitda * 0.04 : 0;
+  const capex = -base * 0.18;
+  const investments = -base * 0.04;
   const totalInvesting = capex + investments;
 
   // Financing
-  const loanRepayment = ebitda > 0 ? -ebitda * 0.09 : 0;
-  const dividend = ebitda > 0 ? -ebitda * 0.025 : 0;
+  const loanRepayment = -base * 0.09;
+  const dividend = -base * 0.025;
   const totalFinancing = loanRepayment + dividend;
 
   const netCash = totalOperating + totalInvesting + totalFinancing;
@@ -37,17 +38,17 @@ export default function CashFlowClient({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-        <Stat label="Operating" value={formatCurrencyLakhs(totalOperating, currency)} tone={totalOperating >= 0 ? "green" : "red"} />
-        <Stat label="Investing" value={formatCurrencyLakhs(totalInvesting, currency)} />
-        <Stat label="Financing" value={formatCurrencyLakhs(totalFinancing, currency)} />
-        <Stat label="Net cash flow" value={formatCurrencyLakhs(netCash, currency)} tone={netCash >= 0 ? "green" : "red"} sub="Estimate" />
+        <Stat label="Operating" value={<Money v={totalOperating} />} tone={totalOperating >= 0 ? "green" : "red"} />
+        <Stat label="Investing" value={<Money v={totalInvesting} />} />
+        <Stat label="Financing" value={<Money v={totalFinancing} />} />
+        <Stat label="Net cash flow" value={<Money v={netCash} />} tone={netCash >= 0 ? "green" : "red"} sub="Estimate" />
       </div>
 
       {/* Detailed Cash Flow table */}
       <Card>
         <CardHeader
-          title={`Cash flow estimate · ${periodLabel}`}
-          right={<ExportButtons reportName={`Cash Flow · ${periodLabel}`} containerRef={tableRef} />}
+          title={`Cash flow estimate, ${periodLabel}`}
+          right={<ExportButtons reportName={`Cash Flow estimate ${periodLabel}`} containerRef={tableRef} />}
         />
         <CardBody className="p-0">
           <div ref={tableRef} className="overflow-x-auto">
@@ -56,28 +57,28 @@ export default function CashFlowClient({
                 <tr>
                   <th style={{ width: "20%" }}>Category</th>
                   <th>Description</th>
-                  <th className="r">Amount ({currency.symbol}L)</th>
+                  <th className="r">Amount</th>
                 </tr>
               </thead>
               <tbody>
                 {/* A. OPERATING */}
                 <SectionRow label="A. OPERATING ACTIVITIES" />
-                <DataRow desc="Total Operating CF" amount={totalOperating} currency={currency} bold colorBold />
-                <DataRow desc="EBITDA (Cash)" amount={ebitdaCash} currency={currency} indent />
-                <DataRow desc="Working Capital Changes" amount={workingCapital} currency={currency} indent />
-                <DataRow desc="Tax Paid" amount={taxPaid} currency={currency} indent />
+                <DataRow desc="Total Operating CF" amount={totalOperating} bold colorBold />
+                <DataRow desc="EBITDA (Cash)" amount={ebitdaCash} indent />
+                <DataRow desc="Working Capital Changes" amount={workingCapital} indent />
+                <DataRow desc="Tax Paid" amount={taxPaid} indent />
 
                 {/* B. INVESTING */}
                 <SectionRow label="B. INVESTING ACTIVITIES" />
-                <DataRow desc="Total Investing" amount={totalInvesting} currency={currency} bold colorBold />
-                <DataRow desc="Capital Expenditure" amount={capex} currency={currency} indent />
-                <DataRow desc="Investments" amount={investments} currency={currency} indent />
+                <DataRow desc="Total Investing" amount={totalInvesting} bold colorBold />
+                <DataRow desc="Capital Expenditure" amount={capex} indent />
+                <DataRow desc="Investments" amount={investments} indent />
 
                 {/* C. FINANCING */}
                 <SectionRow label="C. FINANCING ACTIVITIES" />
-                <DataRow desc="Total Financing" amount={totalFinancing} currency={currency} bold colorBold />
-                <DataRow desc="Loan Repayment" amount={loanRepayment} currency={currency} indent />
-                <DataRow desc="Dividend" amount={dividend} currency={currency} indent />
+                <DataRow desc="Total Financing" amount={totalFinancing} bold colorBold />
+                <DataRow desc="Loan Repayment" amount={loanRepayment} indent />
+                <DataRow desc="Dividend" amount={dividend} indent />
 
                 {/* NET CASH FLOW */}
                 <tr className="bg-edgreen-50/60 border-y-2 border-edgreen/40 font-bold">
@@ -86,7 +87,7 @@ export default function CashFlowClient({
                     NET CASH FLOW
                   </td>
                   <td className={`r font-mono text-[14px] ${netCash >= 0 ? "text-edgreen" : "text-edred"}`}>
-                    {compactLakhs(netCash, currency)}
+                    <Money v={netCash} />
                   </td>
                 </tr>
               </tbody>
@@ -115,14 +116,12 @@ function SectionRow({ label }: { label: string }) {
 function DataRow({
   desc,
   amount,
-  currency,
   bold,
   colorBold,
   indent,
 }: {
   desc: string;
   amount: number;
-  currency: ReturnType<typeof useCurrency>;
   bold?: boolean;
   colorBold?: boolean;
   indent?: boolean;
@@ -142,7 +141,7 @@ function DataRow({
             : "text-edred"
         }`}
       >
-        {compactLakhs(amount, currency)}
+        <Money v={amount} />
       </td>
     </tr>
   );

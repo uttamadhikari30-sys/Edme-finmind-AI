@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Search } from "lucide-react";
 import { useOrg } from "@/components/shell/org-context";
 import { HOME, NAV_SECTIONS, navFor } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/client";
@@ -31,7 +32,7 @@ const pagesFor = (role: string, isMd?: boolean): Page[] => [
 
 const GROUP_ORDER = ["Pinned", "Recent", "Overview", ...NAV_SECTIONS.map((s) => s.label), "Verticals", "Actions"];
 
-type Item = { id: string; label: string; sub?: string; group: string; icon: string; run: () => void };
+type Item = { id: string; label: string; sub?: string; group: string; run: () => void };
 
 export default function CommandPalette() {
   const router = useRouter();
@@ -94,16 +95,15 @@ export default function CommandPalette() {
   }, [open, loadedVerticals, isBH, orgId]);
 
   const items: Item[] = useMemo(() => {
-    const go = (href: string) => () => {
-      router.push(href);
+    const go = (href: string) => async () => {
       close();
+      if (await okToLeave()) router.push(href);
     };
     const pages = pagesFor(role, isMd).map<Item>((p) => ({
       id: `page:${p.href}`,
       label: p.label,
       sub: `${p.group}${p.kw ? " · " + p.kw : ""}`,
       group: p.group,
-      icon: "›",
       run: go(p.href),
     }));
     const verts = verticals.map<Item>((v) => ({
@@ -111,7 +111,6 @@ export default function CommandPalette() {
       label: v.name,
       sub: `Open ${v.code} dashboard`,
       group: "Verticals",
-      icon: "◆",
       run: go(`/dashboard?bu=${v.id}`),
     }));
     const themeActions = (["light", "dark"] as const).map<Item>((mode) => ({
@@ -119,19 +118,17 @@ export default function CommandPalette() {
       label: mode === "light" ? "Light mode" : "Dark mode",
       sub: "Change the display mode",
       group: "Actions",
-      icon: mode === "light" ? "☀" : "☾",
       run: () => {
         setAppearance({ mode });
         close();
       },
     }));
-    const looks = THEMES.map<Item>((t) => ({ id: `theme:${t.id}`, label: `${t.label} theme`, sub: "Change the theme", group: "Actions", icon: "◐", run: () => { setAppearance({ theme: t.id }); close(); } }));
+    const looks = THEMES.map<Item>((t) => ({ id: `theme:${t.id}`, label: `${t.label} theme`, sub: "Change the theme", group: "Actions", run: () => { setAppearance({ theme: t.id }); close(); } }));
     const signOutAction: Item = {
       id: "action:signout",
       label: "Sign out",
       sub: "End your session",
       group: "Actions",
-      icon: "⎋",
       run: () => {
         close();
         signOut();
@@ -162,7 +159,7 @@ export default function CommandPalette() {
       .filter((x) => x.s >= 0)
       .sort((a, b) => a.s - b.s || a.i - b.i)
       .map((x) => x.it);
-    const ask: Item = { id: "ask", label: `Ask ${ASSISTANT}: ${query.trim()}`, sub: "Answer from your MIS and AOP figures", group: ASSISTANT, icon: "✦", run: () => { window.dispatchEvent(new CustomEvent("fm:assistant", { detail: query.trim() })); close(); } };
+    const ask: Item = { id: "ask", label: `Ask ${ASSISTANT}: ${query.trim()}`, sub: "Answer from your MIS and AOP figures", group: ASSISTANT, run: () => { window.dispatchEvent(new CustomEvent("fm:assistant", { detail: query.trim() })); close(); } };
     // A question goes to the assistant first; a page name goes to the page.
     return words.length > 3 || q.endsWith("?") ? [ask, ...hits] : [...hits, ask];
   }, [items, query, close]);
@@ -216,7 +213,7 @@ export default function CommandPalette() {
       >
         {/* Search input */}
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--border)]">
-          <span className="text-ink-subtle text-[15px]">🔎</span>
+          <Search className="h-4 w-4 text-ink-subtle" aria-hidden />
           <input
             ref={inputRef}
             value={query}
@@ -251,11 +248,6 @@ export default function CommandPalette() {
                   r.idx === active ? "bg-navy/[0.06]" : "hover:bg-bg-alt"
                 }`}
               >
-                <span
-                  className="flex-shrink-0 w-6 h-6 rounded-md flex items-center justify-center text-[12px]"
-                >
-                  {r.item!.icon}
-                </span>
                 <span className="min-w-0 flex-1">
                   <span className={`block text-[13px] font-semibold truncate ${r.idx === active ? "text-navy" : "text-ink"}`}>
                     {r.item!.label}

@@ -1,7 +1,7 @@
 /**
  * Branded multi-sheet Excel (.xlsx) for the P&L Head statement (ExcelJS).
  *   • Sheet 1 "Edme Platform" — Company + Vertical dropdowns at the top; every
- *     figure recalculates via INDEX/MATCH against a hidden _data sheet.
+ *     figure follows them, from a hidden _data sheet.
  *   • One static sheet per vertical.
  *   • MIS sheets place FTM and YTD side by side; AOP sheets a single block.
  *   • Edme logo, no gridlines, Edme-blue formatting on every sheet.
@@ -13,12 +13,15 @@ import { HEAD_ROWS } from "./head-structure";
 export type WbColumn = { key: string; label: string };
 export type WbBlock = { key: string; label: string; columns: WbColumn[] };
 export type BlockKinds = Record<string, Record<string, ("currency" | "pct" | "pp" | "blank")[]>>;
-export type WbScope = { name: string; data: Record<string, Record<string, (number | null)[]>> };
+/** Figures of the whole platform, of one company, or of one vertical and the company it belongs to. */
+export type WbScope = { kind: "platform" | "company" | "vertical"; name: string; company: string; data: Record<string, Record<string, (number | null)[]>> };
 
 const NAVY = "FF1C3687";
 const WHITE = "FFFFFFFF";
 const GREY = "FF7888AA";
 const INK = "FF11192D";
+const PLATFORM = "Edme Platform";
+const ALL = "All verticals";
 
 function numToCol(n: number): string {
   let s = "";
@@ -52,21 +55,20 @@ function toneFor(code: string, kind: string): Tone {
 export function buildHeadWorkbook(opts: {
   title: string;
   subtitle: string;
-  companyName: string;
-  companyNames: string[];
   blocks: WbBlock[];
   kinds: BlockKinds;
-  scopes: WbScope[]; // [0] = Edme Platform (interactive)
+  /** The platform, its companies, then the verticals; or one vertical alone. */
+  scopes: WbScope[];
   logo?: Buffer;
 }): ExcelJS.Workbook {
-  const { title, subtitle, companyName, companyNames, blocks, kinds, scopes, logo } = opts;
+  const { title, subtitle, blocks, kinds, scopes, logo } = opts;
   const wb = new ExcelJS.Workbook();
   wb.creator = "FINMIND AI";
   wb.created = new Date();
 
   const R = HEAD_ROWS.length;
   const S = scopes.length;
-  const vertNames = scopes.map((s) => s.name);
+  const companies = scopes.filter((s) => s.kind !== "vertical"), verticals = scopes.filter((s) => s.kind === "vertical");
 
   let logoId: number | undefined;
   if (logo) {
@@ -113,8 +115,9 @@ export function buildHeadWorkbook(opts: {
       g++;
     }
 
-  scopes.forEach((scope, si) => {
-    const interactive = si === 0;
+  scopes.forEach((scope) => {
+    if (scope.kind === "company") return; // chosen on the first sheet
+    const interactive = scope.kind === "platform";
     const safe = scope.name.replace(/[\\/?*[\]:]/g, " ").slice(0, 28) || "Sheet";
     const ws = wb.addWorksheet(safe, { views: [{ showGridLines: false, state: "frozen", ySplit: DATA_ROW0 - 1 }] });
 
@@ -126,13 +129,10 @@ export function buildHeadWorkbook(opts: {
     // Title + subtitle (merged from col 3 → right of the logo). On the
     // interactive sheet the title is a formula so it follows the selection.
     ws.mergeCells(1, 3, 1, Math.max(totalCols, 4));
-    const t = ws.getCell(1, 3);
-    const staticTitle = `FINMIND AI   ·   ${title} — ${scope.name}`;
-    if (interactive) {
-      t.value = { formula: `"FINMIND AI   ·   ${title} — "&$B$4&"  ·  "&$B$5`, result: `FINMIND AI   ·   ${title} — ${companyName}  ·  ${scope.name}` } as ExcelJS.CellFormulaValue;
-    } else {
-      t.value = staticTitle;
-    }
+    const t = ws.getCell(1, 3), heading = `FINMIND AI   ·   ${title} — `, POS = `$${numToCol(totalCols + 3)}$1`;
+    t.value = interactive
+      ? ({ formula: `"${heading}"&IF(${POS}=0,$B$5&" is not a vertical of "&$B$4&". Select another vertical.",IF($B$5="${ALL}",$B$4,$B$5&"  ·  "&$B$4))`, result: `${heading}${scope.name}` } as ExcelJS.CellFormulaValue)
+      : `${heading}${scope.name}`;
     t.font = { bold: true, size: 14, color: { argb: NAVY } };
     t.alignment = { horizontal: "left", vertical: "middle" };
     ws.getRow(1).height = 26;
@@ -148,12 +148,12 @@ export function buildHeadWorkbook(opts: {
     ws.getCell(4, 1).font = { bold: true, color: { argb: NAVY }, size: 10 };
     ws.mergeCells(4, 2, 4, 4);
     const compCell = ws.getCell(4, 2);
-    compCell.value = companyName;
+    compCell.value = scope.company;
     ws.getCell(5, 1).value = "Vertical";
     ws.getCell(5, 1).font = { bold: true, color: { argb: NAVY }, size: 10 };
     ws.mergeCells(5, 2, 5, 4);
     const vertCell = ws.getCell(5, 2);
-    vertCell.value = scope.name;
+    vertCell.value = interactive ? ALL : scope.name;
     ws.getRow(4).height = 19;
     ws.getRow(5).height = 19;
     [compCell, vertCell].forEach((c) => {
@@ -164,19 +164,26 @@ export function buildHeadWorkbook(opts: {
     });
 
     if (interactive) {
-      // same-sheet hidden helper columns for dropdown lists (max compatibility)
-      const vcol = totalCols + 3;
-      const ccol = totalCols + 4;
-      vertNames.forEach((n, i) => (ws.getCell(1 + i, vcol).value = n));
-      companyNames.forEach((n, i) => (ws.getCell(1 + i, ccol).value = n));
-      ws.getColumn(vcol).hidden = true;
-      ws.getColumn(ccol).hidden = true;
-      const vL = numToCol(vcol), cL = numToCol(ccol);
-      vertCell.dataValidation = { type: "list", allowBlank: false, formulae: [`=$${vL}$1:$${vL}$${vertNames.length}`], showErrorMessage: true };
-      compCell.dataValidation = { type: "list", allowBlank: false, formulae: [`=$${cL}$1:$${cL}$${companyNames.length}`], showErrorMessage: true };
+      // Hidden helper columns on the same sheet: which scope the two choices stand for (its
+      // place in _data, 0 when the vertical is not of that company), the verticals with their
+      // company, and for each company the list of its verticals.
+      const at = totalCols + 3, n = verticals.length, A = (c: number, r: number) => `$${numToCol(c)}$${r}`, first = at + 3, last = first + companies.length - 1;
+      verticals.forEach((v, i) => { ws.getCell(1 + i, at + 1).value = v.name; ws.getCell(1 + i, at + 2).value = v.company; });
+      companies.forEach((c, i) => {
+        const names = [ALL, ...verticals.filter((v) => c.kind === "platform" || v.company === c.name).map((v) => v.name)];
+        ws.getCell(1, first + i).value = c.name;
+        ws.getCell(2, first + i).value = names.length;
+        names.forEach((name, k) => (ws.getCell(3 + k, first + i).value = name));
+      });
+      const names = `${A(at + 1, 1)}:${A(at + 1, Math.max(1, n))}`, owners = `${A(at + 2, 1)}:${A(at + 2, Math.max(1, n))}`, list = `${A(first, 1)}:${A(last, 1)}`;
+      ws.getCell(1, at).value = {
+        formula: `IFERROR(IF($B$5="${ALL}",MATCH($B$4,${list},0),IF(OR($B$4="${PLATFORM}",INDEX(${owners},MATCH($B$5,${names},0))=$B$4),${companies.length}+MATCH($B$5,${names},0),0)),0)`,
+        result: 1,
+      } as ExcelJS.CellFormulaValue;
+      for (let c = at; c <= last; c++) ws.getColumn(c).hidden = true;
+      compCell.dataValidation = { type: "list", allowBlank: false, formulae: [list], showErrorMessage: true };
+      vertCell.dataValidation = { type: "list", allowBlank: false, formulae: [`OFFSET(${A(first, 3)},0,MATCH($B$4,${list},0)-1,INDEX(${A(first, 2)}:${A(last, 2)},MATCH($B$4,${list},0)),1)`], showErrorMessage: true };
     }
-
-    const vertAddr = `$B$5`; // vertical dropdown cell drives the data
 
     // Render each block
     for (const b of blocks) {
@@ -222,19 +229,15 @@ export function buildHeadWorkbook(opts: {
           const cell = ws.getCell(rowNum, start + 1 + k);
           const kind = kinds[b.key][c.key][i];
           const num = scope.data[b.key][c.key][i];
-          if (num == null || kind === "blank") {
+          // On the first sheet a figure the platform does not have may still be one of a vertical.
+          if (kind === "blank" || (num == null && !interactive)) {
             cell.value = "—";
             cell.alignment = { horizontal: "right" };
             cell.font = { color: { argb: "FFA7B0C4" } };
           } else {
             if (interactive) {
-              const gi = gIndex[`${b.key}|${c.key}`];
-              const scLet = numToCol(2 + gi * S);
-              const ecLet = numToCol(2 + gi * S + S - 1);
-              cell.value = {
-                formula: `INDEX(_data!$${scLet}$2:$${ecLet}$${R + 1}, ${i + 1}, MATCH(${vertAddr}, _data!$${scLet}$1:$${ecLet}$1, 0))`,
-                result: num,
-              } as ExcelJS.CellFormulaValue;
+              const from = 2 + gIndex[`${b.key}|${c.key}`] * S, pick = `INDEX(_data!$${numToCol(from)}$${i + 2}:$${numToCol(from + S - 1)}$${i + 2},1,${POS})`;
+              cell.value = { formula: `IF(${POS}=0,"—",IF(${pick}="","—",${pick}))`, result: num ?? "—" } as ExcelJS.CellFormulaValue;
             } else {
               cell.value = num;
             }

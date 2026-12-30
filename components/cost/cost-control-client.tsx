@@ -1,13 +1,15 @@
 "use client";
 
+import { ask } from "@/lib/ui/ask";
 import { ASSISTANT } from "@/lib/ui/assistant";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { costControlMatrix, COST_CATS, headsForCat, BUCKET_LABEL, type CostCat, type Bucket } from "@/lib/pl/cost-control";
-import { scopedValues, getHeadValues, deptTotal, planIsEstimate, profileBasis, monthsLabel, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, DEPT_MID_LEAF, type Dataset, type CostOverride } from "@/lib/pl/head-data";
-import { fyFor } from "@/lib/dept-costs/model";
+import { scopedValues, getHeadValues, deptTotal, planIsEstimate, planYears, profileBasis, monthsLabel, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, DEPT_MID_LEAF, type Dataset, type CostOverride } from "@/lib/pl/head-data";
+import { UNASSIGNED, unassignedHeads } from "@/lib/unassigned";
 import { headAmounts, rupeesToPct, defaultCostConfig, type CostConfig, type CostProfile } from "@/lib/pl/cost-config";
 
 type BU = { id: string; code: string; name: string };
@@ -71,35 +73,33 @@ export default function CostControlClient({
       return n;
     });
 
-  const scopes = useMemo(
-    () => [
-      { name: "Edme Platform", isTotal: true },
-      ...bus.map((b) => ({ id: b.id, name: b.name })),
-    ],
-    [bus]
-  );
-
-  const rows = useMemo(() => costControlMatrix(dataset, cat, scopes, months, override), [dataset, cat, scopes, months, override]);
-  const company = rows.find((r) => r.isTotal)!;
-  const verticals = rows.filter((r) => !r.isTotal).sort((a, b) => b.total - a.total);
-  const fy = dataset === "aop_plan" ? `${fyFor(1)} Plan` : `${monthsLabel(override, months)} Actual`;
+  // The company, its verticals and what has none: the rows below the company add up to it.
+  const [company, ...listed] = useMemo(() => costControlMatrix(dataset, cat, bus, months, override), [dataset, cat, bus, months, override]);
+  const nextAop = `AOP ${planYears(override).fy}`, fy = dataset === "aop_plan" ? nextAop : `Actual ${monthsLabel(override, months)}`;
   const catMeta = COST_CATS.find((c) => c.key === cat)!;
   const heads = useMemo(() => headsForCat(cat), [cat]);
 
+  // How a head reaches the verticals, as scopedValues shares it out.
+  const driven = liveCost.splits?.[dataset === "aop_plan" ? "aop" : "mis"];
+  const shared = (code: string, b: Bucket) =>
+    code === DEPT_DIRECT_LEAF && dept?.direct ? "Chosen by the department, and own cost"
+    : code === DEPT_COMMON_LEAF && (profile === "plan" ? liveCost.dept?.next : liveCost.dept?.actual?.find(Boolean))?.commonSplit ? "Fixed percentage rule"
+    : b !== "direct" && driven?.[b] ? "By cost driver" : "Own cost of each vertical";
+
   // Each head by vertical.
   const headView = useMemo(() => {
-    const vlist = scopes.filter((s) => !("isTotal" in s && s.isTotal));
-    const whole = scopedValues(dataset, months, override);
-    const parts = vlist.map((s) => ({ name: s.name, v: scopedValues(dataset, months, override, "id" in s ? [s.id as string] : undefined) }));
+    const whole = scopedValues(dataset, months, override), rest = unassignedHeads(dataset, months, override, bus.map((b) => b.id));
+    const parts = bus.map((b) => ({ name: b.name, v: scopedValues(dataset, months, override, [b.id]) }));
     return heads.map((h) => {
       const comp = whole[h.code] ?? 0;
       const vs = parts
-        .map((p) => ({ name: p.name, amt: p.v[h.code] ?? 0, pct: comp > 0 ? ((p.v[h.code] ?? 0) / comp) * 100 : 0 }))
-        .filter((v) => v.amt > 0)
+        .map((p) => ({ name: p.name, amt: p.v[h.code] ?? 0 }))
+        .filter((v) => Math.abs(v.amt) >= 1)
         .sort((a, b) => b.amt - a.amt);
-      return { ...h, company: comp, verticals: vs };
+      const none = rest?.[h.code] ?? 0, all = Math.abs(none) >= 1 ? [...vs, { name: UNASSIGNED, amt: none }] : vs;
+      return { ...h, company: comp, count: vs.length, verticals: all.map((v) => ({ ...v, pct: comp > 0 ? (v.amt / comp) * 100 : 0 })) };
     });
-  }, [heads, override, dataset, months, scopes]);
+  }, [heads, override, dataset, months, bus]);
 
   // Seed the edit inputs (in ₹ Cr) whenever the editable context changes.
   useEffect(() => {
@@ -126,9 +126,10 @@ export default function CostControlClient({
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch(url, init);
+      const res = await fetch(url, init).catch(() => null);
+      if (!res) throw new Error("The server could not be reached. Check your connection and try again.");
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || "The request could not be completed");
+      if (!res.ok) throw new Error(j.error || "The change could not be completed. Please try again.");
       return j;
     } finally {
       setBusy(false);
@@ -136,7 +137,7 @@ export default function CostControlClient({
   }
 
   async function approvedOnly() {
-    if (!confirm(`Remove the remaining estimate, so these heads show only CFO-approved department costs? Profit will change by the amount removed.`)) return;
+    if (!(await ask({ title: "Remove the remaining estimate?", text: "These heads will show only the department costs approved by the CFO. Profit will change by the amount removed.", action: "Remove estimate" }))) return;
     try {
       await post("/api/cost-config/save", {
         method: "POST",
@@ -189,7 +190,7 @@ export default function CostControlClient({
   }
 
   async function reset() {
-    if (!confirm("Reset all MIS and AOP expense heads to the default values? This cannot be undone.")) return;
+    if (!(await ask({ title: "Reset all expense heads?", text: "Every MIS and AOP expense head returns to its default value. This cannot be undone.", action: "Reset", danger: true }))) return;
     try {
       await post("/api/cost-config/reset", { method: "POST" });
       setLiveCost((prev) => ({ ...prev, ...defaultCostConfig() }));
@@ -212,7 +213,6 @@ export default function CostControlClient({
               onClick={() => setCat(c.key)}
               className={`px-4 py-2 rounded-lg transition text-[13px] font-bold ${cat === c.key ? "bg-navy text-white shadow-soft" : "text-ink-subtle hover:text-navy"}`}
             >
-              <span className="mr-1.5">{c.icon}</span>
               {c.label}
             </button>
           ))}
@@ -220,8 +220,8 @@ export default function CostControlClient({
         <div className="flex-1" />
         <div className="inline-flex rounded-lg border border-[var(--border)] bg-card p-0.5">
           {([
-            { id: "mis_actual", label: "MIS Actual" },
-            { id: "aop_plan", label: "AOP Plan" },
+            { id: "mis_actual", label: "Actual" },
+            { id: "aop_plan", label: nextAop },
           ] as { id: Dataset; label: string }[]).map((d) => (
             <button
               key={d.id}
@@ -332,7 +332,7 @@ export default function CostControlClient({
           <CardBody className="p-0">
             <div className="flex items-center gap-3 px-5 py-3 border-b border-[var(--border)] flex-wrap">
               <h3 className="font-serif text-[16px] font-bold text-navy">
-                Edit {catMeta.label} heads · <span className="text-edgreen">{dataset === "aop_plan" ? "AOP Plan" : "MIS Actual"}</span>
+                Edit {catMeta.label} heads · <span className="text-edgreen">{fy}</span>
               </h3>
               <span className="text-[12px] text-ink-muted">{fixed ? `The total stays at the ${C(company.total)} ${profile === "actual" ? "booked in the ledger" : "in the approved AOP"}. Your amounts set how it is split between the heads.` : "Company ₹ Cr, applied to every vertical and every P&L"}</span>
               <div className="flex-1" />
@@ -446,7 +446,7 @@ export default function CostControlClient({
                     <td className="r font-mono text-navy font-bold">{C(company.total)}</td>
                     <td className="r font-mono text-ink-subtle">100%</td>
                   </tr>
-                  {verticals.map((r) => (
+                  {listed.map((r) => (
                     <tr key={r.name}>
                       <td className="text-ink-muted">{r.name}</td>
                       <td className="r font-mono text-edgreen">{C(r.direct)}</td>
@@ -490,17 +490,17 @@ export default function CostControlClient({
                             <Fragment key={h.code}>
                               <tr className="cursor-pointer hover:bg-navy-50/30" onClick={() => toggleHead(h.code)}>
                                 <td className="text-ink-muted">
-                                  <span className="inline-block w-4 text-ink-subtle">{open ? "▾" : "▸"}</span>
+                                  <span className="inline-block w-5 align-middle text-ink-subtle">{open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}</span>
                                   {h.label}
                                 </td>
                                 <td className="text-ink-subtle text-[11.5px]">{BUCKET_LABEL[h.bucket]}</td>
-                                <td className="r text-ink-subtle text-[11.5px]">{h.verticals.length} verticals · {(h.code === DEPT_DIRECT_LEAF && dept?.direct) || (h.code === DEPT_COMMON_LEAF && (profile === "plan" ? liveCost.dept?.next : liveCost.dept?.actual?.find(Boolean))?.commonSplit) ? "department choice + share" : "by revenue share"}</td>
+                                <td className="r text-ink-subtle text-[11.5px]">{h.count} {h.count === 1 ? "vertical" : "verticals"} · {shared(h.code, h.bucket)}</td>
                                 <td className="r font-mono font-bold text-navy">{C(h.company)}</td>
                               </tr>
                               {open &&
                                 h.verticals.map((v) => (
                                   <tr key={h.code + v.name} className="bg-card/40">
-                                    <td className="pl-10 text-ink-subtle text-[12px]">↳ {v.name}</td>
+                                    <td className="pl-10 text-ink-subtle text-[12px]">{v.name}</td>
                                     <td />
                                     <td className="r font-mono text-ink-subtle text-[11.5px]">{v.pct.toFixed(1)}%</td>
                                     <td className={`r font-mono text-[12.5px] ${tone}`}>{C(v.amt)}</td>
@@ -526,10 +526,9 @@ export default function CostControlClient({
       )}
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        Numbers are in {currency.code}. {catMeta.note} Direct cost sits with the Front Office vertical that incurs it;
-        Mid-office and Support (Common) cost are allocated to each vertical by its revenue share. Finance can edit any head
-        (or upload the template) — a change here flows to the MIS P&L, AOP management P&L, MoM and {ASSISTANT}. Toggle MIS actuals
-        vs the AOP plan; the 3-sheet Excel covers Payroll, Travel and Admin.
+        Amounts are in {currency.code}. {catMeta.note} Direct cost sits with the vertical that incurs it. {driven?.mid || driven?.support ? "Mid Office and Support cost are shared by the cost drivers in Allocation Rules." : "Mid Office and Support cost are shown as booked to each vertical until the cost drivers in Allocation Rules are switched on."} Finance
+        can edit any head here or upload the template. A change updates the P&L Statement, the monthly and yearly Management P&L and {ASSISTANT}.
+        The Excel file has one sheet each for payroll, travel and administrative cost.
       </div>
     </div>
   );

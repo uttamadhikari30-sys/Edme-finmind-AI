@@ -62,7 +62,7 @@ export default function DataCutsSetup({ dc }: { dc: DataCuts }) {
     <Card>
       <CardBody className="pb-3">
         <div className="flex items-center gap-2 flex-wrap">
-          <p className="flex-1 min-w-[260px] text-[12.5px] text-ink-muted">Assign each sales head to a team and enter the number of RMs, average CTC (₹ lakh a year) and reward (₹ Cr, included in revenue). Updated rows are marked as confirmed.</p>
+          <p className="flex-1 min-w-[260px] text-[12.5px] text-ink-muted">Assign each sales head to a team and enter the number of RMs, average CTC (₹ lakh a year) and reward (₹ Cr, included in revenue: MIS for the months posted so far, AOP for the full year). Updated rows are marked as confirmed.</p>
           <a href="/api/export/data-cuts-template" download className="px-3 py-2 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-ink">Download template</a>
           <button disabled={busy} onClick={() => file.current?.click()} className="px-3 py-2 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-ink disabled:opacity-50">Upload Excel</button>
           <input ref={file} type="file" accept=".xlsx" hidden onChange={(e) => upload(e.target.files?.[0])} />

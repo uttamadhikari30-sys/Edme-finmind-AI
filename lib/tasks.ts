@@ -2,9 +2,12 @@
  *  all read this one list. Row security decides what each role can count. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { teamOf } from "@/lib/aop/managing-directors";
+import { loadTargets } from "@/lib/aop/targets";
 import { countLate } from "@/lib/dept-costs/server";
-import { fyFor } from "@/lib/dept-costs/model";
+import { planYear } from "@/lib/aop/plan-year";
 import { dayLabel, istDate, leftLabel } from "@/lib/dept-costs/timeline";
+import { loadCloseStatus, nextToClose, spanOf } from "@/lib/month-close";
+import { SETUP_028 } from "@/lib/setup";
 import { gapOf, loadVariance, pendingFor, type VarianceUnit } from "@/lib/variance";
 
 export type Task = { id: string; menu: string; title: string; detail?: string; href: string; count: number; urgent: boolean; /** In rupees, and what it is. */ amount?: number; what?: string; /** Who must act, when it is not this person. */ owner?: string };
@@ -14,16 +17,16 @@ const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many
 
 export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; role: string; userId: string }): Promise<Task[]> {
   const { orgId, role, userId } = who;
-  const planFy = fyFor(1), today = istDate();
+  const today = istDate();
   const out: Task[] = [];
-  const cycleQ = supabase.from("aop_cycles").select("due_on").eq("org_id", orgId).eq("fiscal_year", planFy).eq("active", true).maybeSingle();
   const dueText = (due?: string) => {
     if (!due) return { text: undefined, late: false };
     const left = Math.round((Date.parse(due) - Date.parse(today)) / 864e5);
     return { text: `Due ${dayLabel(due)}, ${leftLabel(left)}`, late: left < 0 };
   };
 
-  const [team, variance] = await Promise.all([teamOf(supabase, orgId, userId), loadVariance(supabase)]);
+  const [team, variance, { fy: planFy }] = await Promise.all([teamOf(supabase, orgId, userId), loadVariance(supabase), planYear(supabase, orgId)]);
+  const cycleQ = supabase.from("aop_cycles").select("due_on").eq("org_id", orgId).eq("fiscal_year", planFy).eq("active", true).maybeSingle();
   if (team?.length) {
     const { count } = await supabase.from("aop_submissions").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("fiscal_year", planFy).eq("status", "md_review").in("business_unit_id", team);
     if (count) out.push({ id: "aop-md", menu: "aop-approve", title: `${n(count, "director's AOP needs", "directors' AOPs need")} your approval`, href: "/md-review", count, urgent: false });
@@ -43,27 +46,40 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
   if (role === "bh") {
     const { data: bus } = await supabase.from("business_units").select("id, name").eq("org_id", orgId).eq("manager_user_id", userId).eq("is_active", true);
     if (!bus?.length) return out;
-    const [{ data: subs, error }, { data: cycle }] = await Promise.all([
+    const [{ data: subs, error }, { data: cycle }, targets] = await Promise.all([
       supabase.from("aop_submissions").select("business_unit_id, status, decision_note").eq("org_id", orgId).eq("fiscal_year", planFy).in("business_unit_id", bus.map((b: any) => b.id)),
       cycleQ,
+      SETUP_028 ? loadTargets(supabase, orgId, planFy) : null,
     ]);
     if (error) return out;
     const due = dueText((cycle as any)?.due_on);
     for (const b of bus as any[]) {
       const s = (subs as any[])?.find((x) => x.business_unit_id === b.id);
       if (s?.status === "changes_requested") out.push({ id: `aop-${b.id}`, menu: "aop-build", title: `Your ${planFy} AOP was returned for revision`, detail: s.decision_note || due.text, href: "/aop-builder", count: 1, urgent: true });
-      else if (!s || s.status === "draft") out.push({ id: `aop-${b.id}`, menu: "aop-build", title: `Submit your ${planFy} AOP`, detail: due.text, href: "/aop-builder", count: 1, urgent: due.late });
+      else if (!s || s.status === "draft") out.push({ id: `aop-${b.id}`, menu: "aop-build", title: `Submit your ${planFy} AOP`, detail: due.text, href: "/aop-builder", count: 1, urgent: due.late, amount: targets?.of(b.id) ?? undefined, what: "revenue target" });
     }
     return out;
   }
 
   if (!["owner", "cfo", "ceo", "finance"].includes(role)) return out;
   const approver = role === "owner" || role === "cfo", board = role !== "finance";
-  const [costs, late, subs] = await Promise.all([
+  const [costs, late, subs, targets, version, close] = await Promise.all([
     supabase.from("dept_cost_sheets").select("submitted_inr", { count: "exact" }).eq("org_id", orgId).eq("status", "hod_approved"),
     countLate(supabase, orgId),
     supabase.from("aop_submissions").select("status, committed_brokerage").eq("org_id", orgId).eq("fiscal_year", planFy).in("status", ["md_review", "submitted", "finance_updated"]),
+    SETUP_028 && board ? loadTargets(supabase, orgId, planFy) : null,
+    supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", planFy).maybeSingle(),
+    SETUP_028 && role !== "ceo" ? loadCloseStatus(supabase) : null,
   ]);
+  if (close) {
+    // Finance has three days after a month ends before it is asked for.
+    const ready = close.months.filter((m) => m.state === "ready" && !m.mine && !m.moved), next = nextToClose(close.months.filter((m) => m.state === "open" || m.moved));
+    if (close.can_sign && ready.length) out.push({ id: "month-sign", menu: "month-close", title: `Sign off ${spanOf(ready)}`, href: "/month-close", count: ready.length, urgent: false, amount: ready.reduce((t, m) => t + m.revenue, 0), what: "revenue" });
+    if (next && Date.parse(today) - Date.parse(next.end) > 3 * 864e5) out.push({ id: "month-close", menu: "month-close", title: `Close the books of ${next.label}`, detail: next.moved ? "Its figures changed after it was marked ready" : next.blocks[0] ?? "Ready to be marked for sign-off", href: "/month-close", count: 1, urgent: false, owner: role === "finance" ? undefined : "Finance" });
+  }
+  // Targets come before the verticals plan, so they are asked for from October.
+  const season = today.slice(5, 7) >= "10" || today.slice(5, 7) <= "03", open = !["frozen", "approved"].includes((version.data as any)?.status);
+  if (targets?.ready && !targets.header?.issuedAt && season && open) out.push({ id: "aop-targets", menu: "aop-build", title: targets.header ? `Issue the ${planFy} targets to the Business Heads` : `Set the ${planFy} company target`, href: "/aop-targets", count: 1, urgent: false });
   if (costs.count && role !== "ceo") {
     out.push({ id: "dept-review", menu: "department-costs", title: approver ? `${n(costs.count, "department cost needs", "department costs need")} your approval` : `${n(costs.count, "department cost is", "department costs are")} with the CFO`, detail: approver ? undefined : "You may still edit or return it", href: "/department-costs", count: costs.count, urgent: false, amount: ((costs.data as any[]) ?? []).reduce((t, s) => t + (Number(s.submitted_inr) || 0), 0) || undefined, what: "submitted cost", owner: approver ? undefined : "CFO" });
   }

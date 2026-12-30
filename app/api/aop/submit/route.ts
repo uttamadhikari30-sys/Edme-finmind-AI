@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { IN_REVIEW } from "@/lib/aop/status";
 import { logAudit } from "@/lib/audit";
-import { computeVerticalEconomics, priorFiscalYear } from "@/lib/aop/economics";
+import { computeVerticalEconomics } from "@/lib/aop/economics";
+import { loadTargets, shortOf } from "@/lib/aop/targets";
 import { ownVertical } from "@/lib/own-vertical";
 
 export const runtime = "nodejs";
@@ -10,12 +11,12 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/aop/submit
- * Body: { fiscal_year, business_unit_id? }
+ * Body: { fiscal_year, business_unit_id?, gap_note? }
  *
  * A Business Head submits their vertical's AOP for review. Economics are
  * recomputed server-side from the saved plan + cost lines (never trusted from
  * the client), the stance is locked in, and the plan becomes read-only until
- * the board requests changes.
+ * the board requests changes. A plan below its issued target needs a reason.
  */
 export async function POST(req: NextRequest) {
   const supabase = createClient();
@@ -34,9 +35,9 @@ export async function POST(req: NextRequest) {
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string)?.toLowerCase();
 
-  const body = (await req.json()) as { fiscal_year?: string; business_unit_id?: string };
+  const body = (await req.json().catch(() => ({}))) as { fiscal_year?: string; business_unit_id?: string; gap_note?: string };
   const fy = body.fiscal_year?.trim();
-  if (!fy) return NextResponse.json({ error: "fiscal_year required" }, { status: 400 });
+  if (!fy) return NextResponse.json({ error: "The request could not be read. Please refresh the page and try again." }, { status: 400 });
 
   // Resolve the vertical: BHs submit their own; the owner may pass one.
   let buId = body.business_unit_id ?? null;
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
   } else if (role !== "owner") {
     return NextResponse.json({ error: "Only the vertical's Business Head can submit its plan." }, { status: 403 });
   }
-  if (!buId) return NextResponse.json({ error: "business_unit_id required" }, { status: 400 });
+  if (!buId) return NextResponse.json({ error: "Choose a vertical." }, { status: 400 });
 
   // Don't re-submit something already in review / approved.
   const { data: existing } = await supabase
@@ -69,10 +70,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `AOP ${fy} is locked.` }, { status: 409 });
   }
 
-  const econ = await computeVerticalEconomics(supabase, orgId, buId, fy, priorFiscalYear(fy));
+  const [econ, targets] = await Promise.all([computeVerticalEconomics(supabase, orgId, buId, fy), loadTargets(supabase, orgId, fy)]);
   if (econ.planLines === 0) {
     return NextResponse.json({ error: "Save at least one client line before submission." }, { status: 400 });
   }
+
+  const short = shortOf(targets.of(buId), econ.committedBrokerage), reason = String(body.gap_note ?? "").trim().slice(0, 1000);
+  if (short && !reason) return NextResponse.json({ error: "The plan is below its revenue target. Submit it again with the reason." }, { status: 422 });
 
   const now = new Date().toISOString();
   const row = {
@@ -95,6 +99,7 @@ export async function POST(req: NextRequest) {
     decided_at: null,
     decision_note: null,
     updated_at: now,
+    ...(targets.ready && { gap_note: short ? reason : null }),
   };
 
   // The database sends it to the vertical's Managing Director first, if it has one.
@@ -103,7 +108,7 @@ export async function POST(req: NextRequest) {
     .upsert(row, { onConflict: "org_id,business_unit_id,fiscal_year" })
     .select("status")
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) { console.error("aop.submit", error.message); return NextResponse.json({ error: "The AOP was not submitted. Please try again." }, { status: 500 }); }
   const status = (saved as any).status as string;
 
   await logAudit(supabase, {
@@ -118,6 +123,7 @@ export async function POST(req: NextRequest) {
       business_unit_id: buId,
       stance: econ.stance,
       operating_profit: econ.operatingProfit,
+      ...(short && { below_target: Math.round(short), reason }),
     },
   });
 

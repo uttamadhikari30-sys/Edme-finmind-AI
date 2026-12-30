@@ -5,8 +5,12 @@ import VerticalMatrixClient from "@/components/vertical/vertical-matrix-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import BehindTargetAdvisor from "@/components/ai/behind-target-advisor";
 import { ownVertical } from "@/lib/own-vertical";
+import NoMonthYet from "@/components/ui/no-month-yet";
 import NoVertical from "@/components/ui/no-vertical";
 import { loadPerformance } from "@/lib/performance";
+import { rowsOf } from "@/lib/supabase/rows";
+import { unassigned } from "@/lib/unassigned";
+import { loadTiers } from "@/lib/vpb/tiers";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +21,13 @@ export default async function VerticalPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: membership } = (await supabase
+  const { data: membership, error } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user?.id ?? "")
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (error) throw error;
   if (!membership) return null;
   const orgId = membership.org_id;
   const role = membership.role;
@@ -34,7 +39,7 @@ export default async function VerticalPage() {
     scopeBuId = mine.id;
   }
 
-  const [{ data: bus }, { data: members }, { data: companiesList }] = await Promise.all([
+  const [unitsQ, { data: members }, companiesQ, perf, tiers] = await Promise.all([
     supabase
       .from("business_units")
       .select("id, code, name, manager_user_id, company_id")
@@ -49,11 +54,13 @@ export default async function VerticalPage() {
       .eq("org_id", orgId)
       .eq("is_active", true)
       .order("sort_order"),
+    loadPerformance(supabase, orgId),
+    loadTiers(supabase, orgId),
   ]);
 
-  const perf = await loadPerformance(supabase, orgId);
+  if (!perf.months) return <NoMonthYet title="Vertical Performance" subtitle={`Revenue, EBITDA and variable pay, ${perf.fy}`} body="Performance is measured on the months that have their revenue and cost posted." />;
 
-  const verticals = (bus ?? []).map((b: any) => {
+  const verticals = rowsOf(unitsQ).map((b) => {
     const manager = (members ?? []).find((m: any) => m.user_id === b.manager_user_id);
     return {
       id: b.id,
@@ -79,7 +86,9 @@ export default async function VerticalPage() {
       />
       <VerticalMatrixClient
         verticals={shownVerticals}
-        companies={(companiesList as any[]) ?? []}
+        rest={scopeBuId ? null : unassigned(perf, verticals.map((v) => v.id))}
+        companies={rowsOf(companiesQ)}
+        tiers={tiers}
         currentPeriodLabel={perf.label}
       />
 
@@ -112,7 +121,7 @@ export default async function VerticalPage() {
                 rev_aop_inr: v.revAOP,
                 achievement_pct: v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : null,
               })),
-            note: "Insurance broking concentration risk: top vertical should not exceed 35% of revenue.",
+            note: "Actual and AOP cover the same months. Comment on the dependence on the largest verticals, and on those furthest from their AOP.",
           }}
         />
       </div>

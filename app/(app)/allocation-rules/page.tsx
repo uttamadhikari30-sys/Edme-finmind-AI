@@ -5,6 +5,7 @@ import AllocationRulesClient from "@/components/allocation/allocation-rules-clie
 import DriverAllocationClient from "@/components/allocation/driver-allocation-client";
 import { ALLOCATION_EDITORS, fyOf, loadAllocation } from "@/lib/allocation/server";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
 
@@ -12,16 +13,17 @@ export default async function AllocationRulesPage() {
   const user = await requireUser();
   const supabase = createClient();
 
-  const { data: membership } = (await supabase
+  const { data: membership, error: unread } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user.id)
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (unread) throw unread;
   if (!membership) return null;
   const orgId = membership.org_id;
 
-  const [{ data: rules }, { data: targets }, { data: accounts }, { data: bus }, allocation, cost] = await Promise.all([
+  const [rulesQ, targetsQ, accountsQ, busQ, allocation, cost] = await Promise.all([
     supabase
       .from("allocation_rules")
       .select("*")
@@ -44,6 +46,7 @@ export default async function AllocationRulesPage() {
     loadAllocation(supabase, orgId),
     loadCostConfig(supabase, orgId),
   ]);
+  const rules = rowsOf(rulesQ), canEdit = ALLOCATION_EDITORS.includes(membership.role);
 
   return (
     <>
@@ -51,16 +54,17 @@ export default async function AllocationRulesPage() {
         title="Allocation Rules"
         subtitle="How Mid Office and Support cost is shared across the verticals"
       />
-      <DriverAllocationClient {...allocation} cost={cost} years={{ mis: fyOf("mis"), aop: fyOf("aop") }} canEdit={ALLOCATION_EDITORS.includes(membership.role)} />
+      <DriverAllocationClient {...allocation} cost={cost} years={{ mis: fyOf("mis"), aop: fyOf("aop") }} canEdit={canEdit} />
       <details className="mt-6">
-        <summary className="cursor-pointer text-[13.5px] font-semibold text-navy">Fixed percentage rules ({rules?.length ?? 0})</summary>
+        <summary className="cursor-pointer text-[13.5px] font-semibold text-navy">Fixed percentage rules ({rules.length})</summary>
         <div className="mt-3">
           <AllocationRulesClient
             orgId={orgId}
-            rules={rules ?? []}
-            targets={(targets as any[]) ?? []}
-            accounts={accounts ?? []}
-            bus={bus ?? []}
+            rules={rules}
+            targets={rowsOf(targetsQ)}
+            accounts={rowsOf(accountsQ)}
+            bus={rowsOf(busQ)}
+            canEdit={canEdit}
           />
         </div>
       </details>

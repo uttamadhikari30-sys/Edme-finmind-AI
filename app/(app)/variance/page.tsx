@@ -3,55 +3,52 @@ import { requireUser } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import PageHeader from "@/components/ui/page-header";
 import EmptyState from "@/components/ui/empty-state";
-import { formatINR, formatPct } from "@/lib/utils";
+import { formatPct } from "@/lib/utils";
+import Money from "@/components/ui/money";
 import PeriodSelector from "@/components/ui/period-selector";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
-import { yearToDate } from "@/lib/periods";
+import { begun, monthChoices, yearOf } from "@/lib/month-list";
+import { loadMonths } from "@/lib/periods";
+import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
 
 export default async function VariancePage({
   searchParams,
 }: {
-  searchParams: { period?: string; budget?: string };
+  searchParams: { period?: string };
 }) {
   const user = await requireUser();
   const supabase = createClient();
-  const { data: membership } = await supabase
+  const { data: membership, error } = await supabase
     .from("org_members")
     .select("org_id")
     .eq("user_id", user.id)
     .limit(1)
-    .single();
+    .maybeSingle();
+  if (error) throw error;
   if (!membership) return null;
   const orgId = membership.org_id;
 
-  const [{ data: periods }, { data: budgets }] = await Promise.all([
-    supabase
-      .from("fiscal_periods")
-      .select("id, period_label, start_date, end_date")
-      .eq("org_id", orgId)
-      .order("start_date"),
-    supabase
-      .from("budgets")
-      .select("id, name, fiscal_year")
-      .eq("org_id", orgId)
-      .order("created_at", { ascending: false }),
+  const [periodsQ, budgetsQ, { year, ended, endedIds }] = await Promise.all([
+    supabase.from("fiscal_periods").select("id, period_label, start_date, end_date").eq("org_id", orgId),
+    supabase.from("budgets").select("id, fiscal_year").eq("org_id", orgId).order("created_at", { ascending: false }),
+    loadMonths(supabase, orgId),
   ]);
+  // Opens on the latest posted month: until this year has one, on the last month of the year before.
+  // A month is compared with the AOP of its own year.
+  const months = begun(monthChoices(rowsOf(periodsQ))), budgets = rowsOf(budgetsQ), budgetOf = (p: { start_date: string }) => budgets.find((b) => b.fiscal_year === yearOf(p.start_date));
+  const latest = months.find((p) => p.id === ended.at(-1)?.id) ?? months.filter((p) => year[0] && p.start_date < year[0].start_date && budgetOf(p)).at(-1);
+  const month = months.find((p) => p.id === searchParams.period) ?? latest ?? months.at(-1), fy = month ? yearOf(month.start_date) : "", budget = month && budgetOf(month);
 
-  const { ended, current, year } = yearToDate((periods as any[]) ?? []);
-  const defaultPeriod = (ended[ended.length - 1] ?? current ?? year[0] ?? periods?.[periods.length - 1])?.id;
-  const periodId = searchParams.period || defaultPeriod;
-  const budgetId = searchParams.budget || budgets?.[0]?.id;
-
-  if (!periods?.length || !budgets?.length || !periodId || !budgetId) {
+  if (!month || !budget) {
     return (
       <>
-        <PageHeader title="Variance Analysis" subtitle="Actual against AOP by account" />
+        <PageHeader title="Variance" subtitle="Actual against AOP by account" right={month && <PeriodSelector periods={months} active={month.id} basePath="/variance" />} />
         <Card>
           <CardBody>
             <EmptyState
-              title="No AOP is available for comparison"
+              title={month ? `No AOP is available for ${fy}` : "No month has begun yet"}
               body="This report compares actual figures with the AOP once an AOP has been approved for the year."
             />
           </CardBody>
@@ -60,13 +57,8 @@ export default async function VariancePage({
     );
   }
 
-  const { data: variance } = await supabase.rpc("fn_variance_analysis", {
-    p_org_id: orgId,
-    p_period_id: periodId,
-    p_budget_id: budgetId,
-  });
-
-  const rows = byAccount((variance ?? []) as any[]);
+  const open = year.some((p) => p.id === month.id) && !endedIds.has(month.id); // of this year, and not posted yet
+  const rows = byAccount(rowsOf(await supabase.rpc("fn_variance_analysis", { p_org_id: orgId, p_period_id: month.id, p_budget_id: budget.id })));
   const revenue = rows.filter((r) => r.account_type === "revenue");
   const expense = rows.filter((r) => r.account_type === "expense");
 
@@ -84,28 +76,29 @@ export default async function VariancePage({
   return (
     <>
       <PageHeader
-        title="Variance Analysis"
+        title="Variance"
         subtitle="Actual against AOP. A positive variance is favourable for revenue and adverse for expense."
-        right={<PeriodSelector periods={periods ?? []} active={periodId} basePath="/variance" />}
+        right={<PeriodSelector periods={months} active={month.id} basePath="/variance" />}
       />
+      {open && <p className="mb-4 rounded-lg border border-[var(--border)] bg-card px-4 py-2.5 text-[13px] text-ink-muted">{month.period_label} is not complete: its books are still being posted, and its AOP is for the full month.</p>}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-5">
         <KpiTile label="Revenue Actual vs AOP" actual={totals.actualRev} budget={totals.budgetRev} positiveIsGood />
         <KpiTile label="Expense Actual vs AOP" actual={totals.actualExp} budget={totals.budgetExp} positiveIsGood={false} />
-        <KpiTile label="Net Income Actual vs AOP" actual={netActual} budget={netBudget} positiveIsGood />
+        <KpiTile label="EBITDA Actual vs AOP" actual={netActual} budget={netBudget} positiveIsGood />
       </div>
 
       <Card>
-        <CardHeader title="Revenue · Actual vs AOP" tag={{ label: formatINR(totalsVarRev, { compact: true }), tone: totalsVarRev >= 0 ? "green" : "red" }} />
+        <CardHeader title="Revenue, Actual vs AOP" tag={{ label: <Money v={totalsVarRev} plus />, tone: totalsVarRev >= 0 ? "green" : "red" }} />
         <CardBody className="p-0">
-          <VarianceTable rows={revenue} />
+          <VarianceTable rows={revenue} positiveIsGood />
         </CardBody>
       </Card>
 
       <Card className="mt-4">
-        <CardHeader title="Expense · Actual vs AOP" tag={{ label: formatINR(totalsVarExp, { compact: true }), tone: totalsVarExp <= 0 ? "green" : "red" }} />
+        <CardHeader title="Expense, Actual vs AOP" tag={{ label: <Money v={totalsVarExp} plus />, tone: totalsVarExp <= 0 ? "green" : "red" }} />
         <CardBody className="p-0">
-          <VarianceTable rows={expense} />
+          <VarianceTable rows={expense} positiveIsGood={false} />
         </CardBody>
       </Card>
 
@@ -113,17 +106,17 @@ export default async function VariancePage({
         <AIInsightsCard
           page="variance"
           density="wide"
-          title="FINMIND Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
+            period: `${month.period_label}${open ? ", not complete" : ""}`,
             revenue_actual_lakh: +(totals.actualRev / 1e5).toFixed(1),
-            revenue_budget_lakh: +(totals.budgetRev / 1e5).toFixed(1),
+            revenue_aop_lakh: +(totals.budgetRev / 1e5).toFixed(1),
             revenue_variance_lakh: +(totalsVarRev / 1e5).toFixed(1),
             expense_actual_lakh: +(totals.actualExp / 1e5).toFixed(1),
-            expense_budget_lakh: +(totals.budgetExp / 1e5).toFixed(1),
+            expense_aop_lakh: +(totals.budgetExp / 1e5).toFixed(1),
             expense_variance_lakh: +(totalsVarExp / 1e5).toFixed(1),
-            net_actual_lakh: +(netActual / 1e5).toFixed(1),
-            net_budget_lakh: +(netBudget / 1e5).toFixed(1),
+            ebitda_actual_lakh: +(netActual / 1e5).toFixed(1),
+            ebitda_aop_lakh: +(netBudget / 1e5).toFixed(1),
             top_adverse_revenue: revenue
               .map((r: any) => ({ name: r.account_name, v: Number(r.actual) - Number(r.budget) }))
               .filter((x) => x.v < 0)
@@ -153,7 +146,7 @@ function sum(rows: any[], key: "actual" | "budget") {
   return rows.reduce((a, r) => a + Number(r[key]), 0);
 }
 
-function VarianceTable({ rows }: { rows: any[] }) {
+function VarianceTable({ rows, positiveIsGood }: { rows: any[]; positiveIsGood: boolean }) {
   if (!rows.length) return <div className="px-5 py-6 text-sm text-ink-subtle">No accounts to display.</div>;
   return (
     <div className="overflow-x-auto">
@@ -170,17 +163,15 @@ function VarianceTable({ rows }: { rows: any[] }) {
         </thead>
         <tbody>
           {rows.map((r) => {
-            const v = Number(r.variance);
+            const v = Number(r.variance), tone = (positiveIsGood ? v >= 0 : v <= 0) ? "text-edgreen" : "text-edred";
             return (
               <tr key={r.account_id}>
                 <td className="font-mono text-[11px] text-ink-subtle">{r.account_code}</td>
                 <td>{r.account_name}</td>
-                <td className="r">{formatINR(Number(r.actual), { compact: true })}</td>
-                <td className="r">{formatINR(Number(r.budget), { compact: true })}</td>
-                <td className={`r font-bold ${v >= 0 ? "text-edgreen" : "text-edred"}`}>
-                  {formatINR(v, { compact: true })}
-                </td>
-                <td className={`r font-bold ${v >= 0 ? "text-edgreen" : "text-edred"}`}>
+                <td className="r"><Money v={r.actual} /></td>
+                <td className="r"><Money v={r.budget} /></td>
+                <td className={`r font-bold ${tone}`}><Money v={v} plus /></td>
+                <td className={`r font-bold ${tone}`}>
                   {r.variance_pct != null ? formatPct(Number(r.variance_pct), 1) : "—"}
                 </td>
               </tr>
@@ -199,13 +190,11 @@ function KpiTile({ label, actual, budget, positiveIsGood }: { label: string; act
     <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden">
       <div className="text-[11px] font-bold uppercase tracking-[0.9px] text-ink-subtle">{label}</div>
       <div className="mt-2 font-mono text-[20px] font-semibold leading-none text-navy">
-        {formatINR(actual, { compact: true })}
+        <Money v={actual} />
       </div>
       <div className="mt-2 text-[11px] text-ink-subtle">
-        AOP: {formatINR(budget, { compact: true })} ·{" "}
-        <span className={good ? "text-edgreen font-bold" : "text-edred font-bold"}>
-          {variance >= 0 ? "+" : ""}{formatINR(variance, { compact: true })}
-        </span>
+        AOP: <Money v={budget} />, variance{" "}
+        <span className={good ? "text-edgreen font-bold" : "text-edred font-bold"}><Money v={variance} plus /></span>
       </div>
     </div>
   );

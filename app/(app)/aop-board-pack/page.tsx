@@ -3,123 +3,47 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import BoardPackClient, { type DeckData } from "@/components/aop/board-pack-client";
-import { computeFinancials, DEFAULT_OPENING, OPENING_KEYS, type Opening } from "@/lib/aop-financials";
-import { fyFor } from "@/lib/dept-costs/model";
-import { committedBrokerage } from "@/lib/aop/economics";
-import { loadPlanCosts } from "@/lib/aop/plan-costs";
-import { loadPlanLines } from "@/lib/aop/plan-lines";
+import { computeFinancials, summaryLines, type Opening } from "@/lib/aop-financials";
+import { loadOpening } from "@/lib/aop-financials-data";
+import { scenarioOf, scenarioText, underScenario, withLevers } from "@/lib/aop/scenarios";
+import { planYear } from "@/lib/aop/plan-year";
+import { loadAopSummary } from "@/lib/aop/summary";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_FY = fyFor(1);
-const BASIS_FY = fyFor(0);
-const CONV = 60;
+const lever = (v: string | undefined, lo: number, hi: number) => { const n = Number(v ?? 0); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : 0; };
+/** Any of these means an opening balance sheet was entered. */
+const SHEET: (keyof Opening)[] = ["cash", "receivables", "other_current_assets", "fixed_assets_net", "payables", "other_current_liabilities", "share_capital", "reserves"];
 
-const SCN_MULT: Record<string, { mult: number; label: string }> = {
-  cons: { mult: 0.92, label: "Conservative" },
-  base: { mult: 1.0, label: "Base" },
-  aggr: { mult: 1.12, label: "Ambitious" },
-};
-const clamp = (v: number, lo: number, hi: number) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0);
-
-export default async function BoardPackPage({
-  searchParams,
-}: {
-  searchParams?: { scenario?: string; brokUplift?: string; costAdj?: string };
-}) {
+export default async function BoardPackPage({ searchParams }: { searchParams?: { scenario?: string; brokUplift?: string; costAdj?: string } }) {
   await requireUser();
   const supabase = createClient();
 
-  // Scenario / lever state carried over from the AOP Presentation (defaults = committed plan).
-  const scnKey = SCN_MULT[searchParams?.scenario ?? ""] ? (searchParams!.scenario as string) : "base";
-  const scn = SCN_MULT[scnKey];
-  const brokUplift = clamp(Number(searchParams?.brokUplift ?? 0), -20, 30);
-  const costAdj = clamp(Number(searchParams?.costAdj ?? 0), -20, 20);
-  const BF = scn.mult * (1 + brokUplift / 100); // brokerage factor
-  const CF = 1 + costAdj / 100; // cost factor
-  const offPlan = scnKey !== "base" || brokUplift !== 0 || costAdj !== 0;
+  // The scenario carried over from the Scenario Presentation. Without one, the plan as saved.
+  const scenario = scenarioOf(searchParams?.scenario), brokerage = lever(searchParams?.brokUplift, -20, 30), cost = lever(searchParams?.costAdj, -20, 20);
+  const text = scenarioText(scenario, brokerage, cost), drivers = withLevers(scenario.d, brokerage, cost);
 
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: member } = (await supabase
-    .from("org_members").select("org_id, role").eq("user_id", user?.id ?? "").limit(1).single()) as
-    { data: { org_id: string; role: string } | null };
+  const { data: member, error: unread } = (await supabase.from("org_members").select("org_id, role").eq("user_id", user?.id ?? "").limit(1).maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (unread) throw unread;
   if (!member) return null;
-  const role = (member.role || "").toLowerCase();
-  if (role === "bh") redirect("/dashboard");
-  const orgId = member.org_id;
+  if ((member.role || "").toLowerCase() === "bh") redirect("/dashboard");
+  const { fy: planFy, basis: basisFy } = await planYear(supabase, member.org_id);
 
-  const [{ data: bus }, plan, costs, { data: basisPol }, { data: ver }, { data: ob }] =
-    await Promise.all([
-      supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("is_active", true).order("code"),
-      loadPlanLines(supabase, orgId, PLAN_FY),
-      loadPlanCosts(supabase, orgId, PLAN_FY),
-      supabase.from("policies").select("business_unit_id, brokerage_amt").eq("org_id", orgId).eq("fiscal_year", BASIS_FY),
-      supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", PLAN_FY).maybeSingle(),
-      supabase.from("aop_opening_balances").select("*").eq("org_id", orgId).eq("fiscal_year", PLAN_FY).maybeSingle(),
-    ]);
-
-  const brok = new Map<string, number>();
-  (plan ?? []).forEach((p: any) => {
-    brok.set(p.business_unit_id, (brok.get(p.business_unit_id) ?? 0) + committedBrokerage(p));
-  });
-  const bhC = new Map<string, number>(), ovh = new Map<string, number>();
-  (costs ?? []).forEach((c: any) => {
-    const m = c.category === "mid_office" || c.category === "back_office" ? ovh : bhC;
-    m.set(c.business_unit_id, (m.get(c.business_unit_id) ?? 0) + (Number(c.amount) || 0));
-  });
-  const ly = new Map<string, number>();
-  (basisPol ?? []).forEach((p: any) => ly.set(p.business_unit_id, (ly.get(p.business_unit_id) ?? 0) + (Number(p.brokerage_amt) || 0)));
-
-  const verticals = (bus ?? []).map((b: any) => {
-    const cb = (brok.get(b.id) ?? 0) * BF;
-    const cost = ((bhC.get(b.id) ?? 0) + (ovh.get(b.id) ?? 0)) * CF;
-    const profit = cb - cost;
-    const lyb = ly.get(b.id) ?? 0;
-    return {
-      name: `${b.code} · ${b.name}`,
-      brokerage: cb, cost, profit,
-      margin: cb > 0 ? (profit / cb) * 100 : 0,
-      growth: lyb > 0 ? ((cb - lyb) / lyb) * 100 : 0,
-    };
-  });
-
-  const tot = verticals.reduce((t, v) => ({ brokerage: t.brokerage + v.brokerage, cost: t.cost + v.cost, profit: t.profit + v.profit }), { brokerage: 0, cost: 0, profit: 0 });
-  const totLy = [...ly.values()].reduce((s, x) => s + x, 0);
-  const totals = {
-    brokerage: tot.brokerage, cost: tot.cost, profit: tot.profit,
-    margin: tot.brokerage > 0 ? (tot.profit / tot.brokerage) * 100 : 0,
-    lyBrokerage: totLy, growth: totLy > 0 ? ((tot.brokerage - totLy) / totLy) * 100 : 0,
-    verticals: verticals.length,
-  };
-
-  const opening: Opening = { ...DEFAULT_OPENING };
-  if (ob) OPENING_KEYS.forEach((k) => { const v = (ob as any)[k]; if (v != null) (opening as any)[k] = Number(v); });
-  let bhCost = 0, overhead = 0;
-  (costs ?? []).forEach((c: any) => {
-    const amt = Number(c.amount) || 0;
-    if (c.category === "mid_office" || c.category === "back_office") overhead += amt; else bhCost += amt;
-  });
-  bhCost *= CF;
-  overhead *= CF;
-  const fin = computeFinancials({ revenue: tot.brokerage, bhCost, overhead }, opening);
+  const [{ rows: plans, details, version }, opening] = await Promise.all([loadAopSummary(supabase, member.org_id, planFy), loadOpening(supabase, member.org_id, planFy)]);
+  const { total: plan, uncosted } = underScenario(plans), { rows, total } = underScenario(plans, drivers);
+  const hiring = plans.reduce((t, r) => t + (details[r.id]?.hiring ?? 0), 0) * (1 + drivers.cost / 100);
+  const fin = computeFinancials({ revenue: total.revenue, hiring, direct: total.ownCost - hiring, overhead: total.overhead }, opening, planFy);
 
   const deck: DeckData = {
-    org: "Edme Insurance Brokers Limited",
-    planFy: PLAN_FY,
-    basisFy: BASIS_FY,
-    status: ((ver as any)?.status as string) || "draft",
-    scenario: { key: scnKey, label: scn.label, brokUplift, costAdj, offPlan },
-    totals,
-    verticals,
-    pl: { revenue: fin.pl.revenue, ebitda: fin.pl.ebitda, ebitdaMargin: fin.pl.ebitdaMargin, depreciation: fin.pl.depreciation, ebit: fin.pl.ebit, tax: fin.pl.totalTax, pat: fin.pl.pat, patMargin: fin.pl.patMargin },
-    bs: { totalAssets: fin.bs.totalAssets, cash: fin.bs.cash, receivables: fin.bs.receivables, fixedAssets: fin.bs.fixedAssets, payables: fin.bs.payables, equity: fin.bs.shareCapital + fin.bs.reserves, check: fin.bs.check },
-    cf: { operatingCF: fin.cf.operatingCF, investingCF: fin.cf.investingCF, netCash: fin.cf.netCash, closingCash: fin.cf.closingCash },
-    hasFinancials: tot.brokerage > 0 && (opening.share_capital > 0 || opening.cash > 0 || opening.reserves > 0),
+    org: "Edme Insurance Brokers Limited", planFy, basisFy, status: version, scenario: text, plan, total, rows, uncosted,
+    lines: summaryLines(fin), patMargin: fin.pl.patMargin, ebitdaMargin: fin.pl.ebitdaMargin, schedules: fin.pl.commission + fin.pl.vpb,
+    hasSheet: SHEET.some((k) => opening[k] !== 0), difference: fin.bs.check,
   };
 
   return (
     <>
-      <PageHeader title="Board Presentation" subtitle={offPlan ? `${PLAN_FY} · ${scn.label} scenario (brokerage ${brokUplift >= 0 ? "+" : ""}${brokUplift}%, cost ${costAdj >= 0 ? "+" : ""}${costAdj}%)` : `${PLAN_FY} · Board approval presentation prepared from the AOP and its financial statements`} />
+      <PageHeader title="Board Presentation" subtitle={text ? `${planFy} · ${text}` : `${planFy} · The AOP as saved, for the approval of the Board`} />
       <BoardPackClient deck={deck} />
     </>
   );

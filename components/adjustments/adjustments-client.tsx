@@ -1,15 +1,19 @@
 "use client";
 
+import { ask, tell } from "@/lib/ui/ask";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import Stat from "@/components/ui/stat";
+import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
+import { startMonth } from "@/lib/month-list";
+import { dbMessage } from "@/lib/supabase/message";
 import Link from "next/link";
 
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
-type Period = { id: string; period_label: string; status: string };
+type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
 type BU = { id: string; code: string; name: string };
 type Adj = {
   id: string;
@@ -59,7 +63,7 @@ export default function AdjustmentsClient({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const defaultPeriod = periods.find((p) => p.status !== "closed")?.id ?? periods[0]?.id ?? "";
+  const defaultPeriod = startMonth(periods)?.id ?? "";
 
   const [form, setForm] = useState({
     period_id: defaultPeriod,
@@ -84,10 +88,16 @@ export default function AdjustmentsClient({
     setErr(null);
     if (!form.account_id || !form.description || form.amount <= 0) {
       setBusy(false);
-      setErr("Account, Description, and a positive Amount are required.");
+      setErr("Enter an account, a description and an amount above zero.");
       return;
     }
-    const { error } = await supabase.from("adjustment_entries").insert({
+    const month = periods.find((p) => p.id === form.period_id);
+    if (!month || month.status === "closed") {
+      setBusy(false);
+      setErr(month ? `${month.period_label} is closed. Select an open period.` : "Select the period of the adjustment.");
+      return;
+    }
+    const { data: saved, error } = await supabase.from("adjustment_entries").insert({
       org_id: orgId,
       period_id: form.period_id,
       account_id: form.account_id,
@@ -98,9 +108,9 @@ export default function AdjustmentsClient({
       amount: form.amount,
       is_increase: form.is_increase,
       status: "posted",
-    });
+    }).select("id");
     setBusy(false);
-    if (error) return setErr(error.message);
+    if (error || !saved?.length) return setErr(dbMessage(error ?? {}, "The adjustment was not saved. Its period may be closed, or your role may not have permission."));
     setShowForm(false);
     setForm({
       period_id: defaultPeriod,
@@ -116,21 +126,20 @@ export default function AdjustmentsClient({
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this adjustment?")) return;
+    if (!(await ask({ title: "Delete this adjustment?", text: "It is removed from this working list. This cannot be undone.", action: "Delete", danger: true }))) return;
     const { data, error } = await supabase.from("adjustment_entries").delete().eq("id", id).select("id");
-    if (error || !data?.length) return setErr(error?.message ?? "The adjustment was not deleted. Your role may not have permission.");
+    if (error || !data?.length) return void tell("The adjustment was not deleted", dbMessage(error ?? {}, "Its period may be closed, or your role may not have permission."));
     router.refresh();
   }
 
   const filtered = tab === "all" ? adjustments : adjustments.filter((a) => a.adjustment_type === tab);
 
   // KPIs
-  const revTotal = adjustments
-    .filter((a) => a.adjustment_type === "revenue")
+  // By the kind of account, so that accruals and prepayments count as well.
+  const effect = (kind: string) => adjustments
+    .filter((a) => a.chart_of_accounts?.account_type === kind)
     .reduce((s, a) => s + (a.is_increase ? Number(a.amount) : -Number(a.amount)), 0);
-  const costTotal = adjustments
-    .filter((a) => a.adjustment_type === "cost")
-    .reduce((s, a) => s + (a.is_increase ? Number(a.amount) : -Number(a.amount)), 0);
+  const revTotal = effect("revenue"), costTotal = effect("expense");
   const netImpact = revTotal - costTotal;
 
   // Account list filtered by tab
@@ -145,8 +154,8 @@ export default function AdjustmentsClient({
       <Card>
         <CardBody className="bg-edpurple-50/40 py-3 px-4 flex items-center gap-3">
           <div className="text-[12px] text-ink-muted flex-1">
-            <span className="font-semibold text-edpurple">Restricted</span> Only Finance, the CFO and the Owner can view and post adjustments. You are signed in as{" "}
-            <span className="pill pill-navy">{role}</span>. This is a working list and does not change the reports by itself. When an adjustment is agreed,{" "}
+            <span className="font-semibold text-edpurple">Restricted</span> Only Finance, the CFO and the Owner can view and record adjustments. You are signed in as{" "}
+            <span className="pill pill-navy">{({ owner: "Owner", cfo: "CFO", finance: "Finance" } as Record<string, string>)[role] ?? role}</span>. This is a working list and does not change the reports by itself. When an adjustment is agreed,{" "}
             <Link href="/journal-entries/new" className="font-semibold text-navy underline underline-offset-2">post it as a journal entry</Link>.
           </div>
         </CardBody>
@@ -154,8 +163,8 @@ export default function AdjustmentsClient({
 
       {/* KPI tiles */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        <Stat label="Revenue Adjustments" value={formatCurrencyLakhs(revTotal, currency)} tone={revTotal >= 0 ? "green" : "red"} />
-        <Stat label="Cost Adjustments" value={formatCurrencyLakhs(costTotal, currency)} tone="red" />
+        <Stat label="Effect on revenue" value={formatCurrencyLakhs(revTotal, currency)} tone={revTotal >= 0 ? "green" : "red"} />
+        <Stat label="Effect on cost" value={formatCurrencyLakhs(costTotal, currency)} tone={costTotal > 0 ? "red" : "green"} />
         <Stat
           label="Net effect if posted"
           value={formatCurrencyLakhs(netImpact, currency)}
@@ -207,15 +216,15 @@ export default function AdjustmentsClient({
               </Field>
               <Field label="Account">
                 <select value={form.account_id} onChange={(e) => setForm({ ...form, account_id: e.target.value })} className={inp} required>
-                  <option value="">— Select account —</option>
+                  <option value="">Select account</option>
                   {filteredAccounts.map((a) => (
                     <option key={a.id} value={a.id}>{a.account_code} · {a.account_name}</option>
                   ))}
                 </select>
               </Field>
-              <Field label="Business Unit (optional)">
+              <Field label="Vertical (optional)">
                 <select value={form.business_unit_id} onChange={(e) => setForm({ ...form, business_unit_id: e.target.value })} className={inp}>
-                  <option value="">— Company-level —</option>
+                  <option value="">Whole company</option>
                   {bus.map((b) => (
                     <option key={b.id} value={b.id}>{b.code} · {b.name}</option>
                   ))}
@@ -277,7 +286,7 @@ export default function AdjustmentsClient({
                     <th>Date</th>
                     <th>Period</th>
                     <th>Account</th>
-                    <th>BU</th>
+                    <th>Vertical</th>
                     <th>Type</th>
                     <th>Description</th>
                     <th className="r">Amount</th>
@@ -290,7 +299,7 @@ export default function AdjustmentsClient({
                     const amt = a.is_increase ? Number(a.amount) : -Number(a.amount);
                     return (
                       <tr key={a.id}>
-                        <td className="text-ink-muted">{new Date(a.created_at).toLocaleDateString()}</td>
+                        <td className="text-ink-muted">{dayLabel(istDate(a.created_at))}</td>
                         <td className="text-ink-muted">{a.fiscal_periods?.period_label}</td>
                         <td>
                           <span className="font-mono text-[11px] text-ink-subtle mr-2">
@@ -302,11 +311,11 @@ export default function AdjustmentsClient({
                           {a.business_units?.code ? (
                             <span className="pill pill-navy">{a.business_units.code}</span>
                           ) : (
-                            <span className="text-ink-subtle text-[11px]">Co.</span>
+                            <span className="text-ink-subtle text-[11px]">Company</span>
                           )}
                         </td>
                         <td>
-                          <span className={`pill pill-${TYPE_TONE[a.adjustment_type] ?? "navy"}`}>
+                          <span className={`pill capitalize pill-${TYPE_TONE[a.adjustment_type] ?? "navy"}`}>
                             {a.adjustment_type}
                           </span>
                         </td>
@@ -318,7 +327,7 @@ export default function AdjustmentsClient({
                         </td>
                         <td>
                           <span className={`pill ${a.is_increase ? "pill-green" : "pill-red"}`}>
-                            {a.is_increase ? "▲ Increase" : "▼ Decrease"}
+                            {a.is_increase ? "Increase" : "Decrease"}
                           </span>
                         </td>
                         <td>
@@ -340,9 +349,8 @@ export default function AdjustmentsClient({
       </Card>
 
       <div className="text-[11px] text-ink-subtle italic px-2">
-        Adjustments are recorded separately from journal entries in the audit trail and are included in all P&L,
-        MIS, Dashboard and Latest Estimate reports. Use them for accruals, prepayments, write-backs and
-        year-end corrections.
+        Use this list for accruals, prepayments, write-backs and year-end corrections while they are being agreed. They
+        are not part of the P&L, MIS, Dashboard or Latest Estimate until they are posted as journal entries.
       </div>
     </div>
   );

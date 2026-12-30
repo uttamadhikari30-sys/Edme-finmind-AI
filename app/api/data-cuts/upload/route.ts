@@ -28,7 +28,8 @@ export async function POST(req: NextRequest) {
   ws.eachRow((row, n) => { if (!header && text(row.getCell(1).value).toUpperCase() === "CODE") header = n; });
   if (!header || SETUP_HEADERS.some((h, i) => text(ws.getCell(header, i + 1).value) !== h)) return bad("Column headings do not match. Download a fresh template and copy your figures in.");
 
-  const { data: units } = await m.supabase.from("reporting_units").select("code, name").eq("org_id", m.orgId);
+  const { data: units, error: unitError } = await m.supabase.from("reporting_units").select("code, name").eq("org_id", m.orgId);
+  if (unitError) return NextResponse.json({ error: "The list of teams could not be read. Please try again." }, { status: 500 });
   const unitCode = new Map(((units as any[]) ?? []).map((u) => [String(u.name).toLowerCase(), u.code as string]));
   const rows: SetupRow[] = [];
   for (let n = header + 1; n <= ws.rowCount; n++) {

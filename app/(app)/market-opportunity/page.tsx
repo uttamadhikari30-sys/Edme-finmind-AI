@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 export default async function MarketOpportunityPage() {
   const user = await requireUser();
   const supabase = createClient();
-  const { data: member } = await supabase.from("org_members").select("org_id").eq("user_id", user.id).limit(1).maybeSingle();
+  const { data: member, error: unread } = await supabase.from("org_members").select("org_id").eq("user_id", user.id).limit(1).maybeSingle();
+  if (unread) throw unread;
   if (!member) return null;
   const { company, label } = await loadPerformance(supabase, (member as any).org_id);
   return (
@@ -24,7 +25,6 @@ export default async function MarketOpportunityPage() {
         <AIInsightsCard
           page="market-opportunity"
           density="wide"
-          title="FINMIND Market Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             focus: "new insurance markets to enter — creator economy, gig workers, EV & solar, SME embedded, specialty/parametric, AI-led distribution",

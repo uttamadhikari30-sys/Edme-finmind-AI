@@ -1,10 +1,13 @@
 "use client";
 
+import { ask } from "@/lib/ui/ask";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { APPROVERS, DEPARTMENTS, deptLabel } from "@/lib/dept-costs/model";
+import { ROLE_LABEL } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
+import { dbMessage } from "@/lib/supabase/message";
 
 const ROLES = [
   { id: "owner",   label: "Owner",         desc: "Full control of the workspace" },
@@ -132,7 +135,7 @@ export default function UsersClient({
       .select("user_id");
     setBusy(false);
     if (error || !data?.length) {
-      setErr(error?.message ?? "No changes were made.");
+      setErr(error ? dbMessage(error, "The user was not changed. Please try again.") : "No changes were made.");
       return;
     }
     setEditing(null);
@@ -242,7 +245,7 @@ export default function UsersClient({
 
     if (error || !invite) {
       setBusy(false);
-      setErr(error?.message ?? "Could not create invite");
+      setErr(error ? dbMessage(error, "The invitation was not created. Please try again.") : "The invitation was not created. Please try again.");
       return;
     }
 
@@ -284,7 +287,7 @@ export default function UsersClient({
     });
     setBusy(false);
     if (error) {
-      setErr(`Resend failed: ${error.message}`);
+      setErr(`The invitation email was not sent. ${error.message}`);
     } else {
       setSuccess({ email: invite.email, link, emailSent: true });
     }
@@ -303,13 +306,13 @@ export default function UsersClient({
       .eq("user_id", member.user_id)
       .select("user_id");
     setBusy(false);
-    if (error || !data?.length) setErr(error?.message ?? "No changes were made. Only the Owner or CFO can change roles.");
+    if (error || !data?.length) setErr(error ? dbMessage(error, "The role was not changed. Please try again.") : "No changes were made. Only the Owner or CFO can change roles.");
     router.refresh();
   }
 
   async function removeMember(member: Member) {
     if (member.role === "owner" && owners < 2) return setErr("This is the only Owner. Please assign another Owner first.");
-    if (!confirm(`Remove ${member.email} from the workspace?`)) return;
+    if (!(await ask({ title: "Remove this user?", text: `${member.email} will lose access to the platform. What they entered is kept.`, action: "Remove", danger: true }))) return;
     setBusy(true);
     setErr(null);
     const { data, error } = await supabase
@@ -319,7 +322,7 @@ export default function UsersClient({
       .eq("user_id", member.user_id)
       .select("user_id");
     setBusy(false);
-    if (error || !data?.length) setErr(error?.message ?? "No user was removed. You cannot remove your own account.");
+    if (error || !data?.length) setErr(error ? dbMessage(error, "The user was not removed. Please try again.") : "No user was removed. You cannot remove your own account.");
     router.refresh();
   }
 
@@ -328,7 +331,7 @@ export default function UsersClient({
     setErr(null);
     const { error } = await supabase.from("org_invites").delete().eq("id", id);
     setBusy(false);
-    if (error) setErr(error.message);
+    if (error) setErr(dbMessage(error, "The invitation was not withdrawn. Please try again."));
     router.refresh();
   }
 
@@ -724,7 +727,7 @@ export default function UsersClient({
                         ))}
                       </select>
                     ) : (
-                      <span className={`pill pill-${ROLE_TONE[m.role] || "navy"}`}>{m.role}</span>
+                      <span className={`pill pill-${ROLE_TONE[m.role] || "navy"}`}>{ROLE_LABEL[m.role] ?? m.role}</span>
                     )}
                   </td>
                   <td className="text-ink-muted">
@@ -770,8 +773,8 @@ export default function UsersClient({
                 <div className="font-serif text-[17px] font-bold leading-none">Edit member</div>
                 <div className="text-[11px] text-white/70 mt-1">{editing.email}</div>
               </div>
-              <button onClick={() => setEditing(null)} className="text-white/70 hover:text-white text-[18px] px-1">
-                ✕
+              <button onClick={() => setEditing(null)} className="px-1 text-[13px] font-semibold text-white/80 hover:text-white">
+                Close
               </button>
             </div>
 
@@ -849,7 +852,7 @@ export default function UsersClient({
                 </div>
                 {resetResult && (
                   <div className="mt-2 text-[11.5px] text-edgreen font-semibold">
-                    ✓ Password set to <code className="font-mono bg-card px-1.5 py-0.5 rounded border border-edgreen/30">{resetResult}</code>. Please share it with the user securely.
+                    Password set to <code className="font-mono bg-card px-1.5 py-0.5 rounded border border-edgreen/30">{resetResult}</code>. Please share it with the user securely.
                   </div>
                 )}
                 <div className="mt-2 text-[11px] text-ink-muted leading-relaxed">

@@ -17,13 +17,13 @@ export function impactByUnit(lines: any[]): PaperImpact {
   return out;
 }
 
-/** An estimate is before the paper. An approved AOP is after it, because the verticals'
- *  plans are approved with the impact in them. So each side is reached from there. */
+/** An estimate is before the paper. A saved plan is after it, because the verticals plan
+ *  with the impact in it. So each side is reached from there. */
 export function beforeAndAfter(plan: Vals, impact: PaperImpact, books?: Books, buIds?: string[]): { before: Vals; after: Vals } {
   const before = { ...plan }, after = { ...plan };
   for (const [id, d] of Object.entries(impact)) {
     if (buIds && !buIds.includes(id)) continue;
-    const approved = !!books?.units.find((u) => u.id === id)?.next, to = approved ? before : after, sign = approved ? -1 : 1;
+    const planned = !!books?.units.find((u) => u.id === id)?.next, to = planned ? before : after, sign = planned ? -1 : 1;
     to.NEW = (to.NEW ?? 0) + sign * d.fresh;
     to.RENEWAL = (to.RENEWAL ?? 0) + sign * d.renewal;
   }

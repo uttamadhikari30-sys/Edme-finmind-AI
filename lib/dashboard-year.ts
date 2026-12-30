@@ -3,35 +3,39 @@
  *  AOP and the "year to date" follow lib/performance.ts, so every page agrees. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { yearToDate } from "@/lib/periods";
+import { postedIn, postedMonths, yearToDate } from "@/lib/periods";
+import { istDate } from "@/lib/dept-costs/timeline";
 import { fyFor } from "@/lib/dept-costs/model";
+import { yearBeside } from "@/lib/aop/plan-year";
+import { enteredRevenue, estimateOf } from "@/lib/estimate";
 
-export type YearMonth = { label: string; state: "done" | "running" | "ahead" };
+/** due: the month has ended and its books are not posted yet. */
+export type YearMonth = { label: string; state: "done" | "due" | "running" | "ahead"; /** Signed off in Month Close. */ final?: boolean };
 /** Twelve amounts each, April first. id is null for amounts posted without a vertical. */
-export type UnitYear = { id: string | null; rev: number[]; exp: number[]; planRev: number[]; planExp: number[] };
-export type CostYear = { unit: string | null; name: string; v: number[] };
+export type UnitYear = { id: string | null; rev: number[]; exp: number[]; planRev: number[]; planExp: number[]; /** Revenue its Business Head entered for a month; null where none was. */ typed?: (number | null)[] };
+export type CostYear = { unit: string | null; name: string; v: number[]; /** Its AOP. */ plan: number[] };
 /** Months whose revenue or cost still holds sample entries: posted, but by no one. */
 export type Sample = { rev: boolean[]; exp: boolean[] };
 export type Year = { fy: string; months: YearMonth[]; units: UnitYear[]; costs: CostYear[]; sample: Sample };
 
-/** The posted ledger lines and the AOP lines of this year. The dashboard and the P&L
- *  statements both start here, so they cannot disagree. `around` adds last year's ledger
- *  and next year's AOP, where there are any. */
-export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUnit?: string, around = false) {
-  const fy = fyFor(0), nextFy = fyFor(1);
-  const [periodsQ, budgetQ] = await Promise.all([
-    supabase.from("fiscal_periods").select("id, period_label, start_date, end_date").eq("org_id", orgId),
-    supabase.from("budgets").select("id, fiscal_year").eq("org_id", orgId).in("fiscal_year", around ? [fy, nextFy] : [fy]).order("created_at", { ascending: false }),
+/** The posted ledger lines, the AOP lines and the Business Heads' own estimates of this year.
+ *  The dashboard and the P&L statements both start here, so they cannot disagree. `before` adds
+ *  last year's ledger, where there is one. */
+export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUnit?: string, o: { /** Also the ledger of the year before. */ before?: boolean; /** Another year than the current one. */ fy?: string; /** Who is asking, when `supabase` is not theirs. */ asker?: SupabaseClient } = {}) {
+  const fy = o.fy ?? fyFor(0);
+  const [periodsQ, company, budgetQ] = await Promise.all([
+    supabase.from("fiscal_periods").select("id, period_label, start_date, end_date, status").eq("org_id", orgId),
+    postedMonths(o.asker ?? supabase),
+    supabase.from("budgets").select("id").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
   ]);
   if (periodsQ.error) throw periodsQ.error;
   if (budgetQ.error) throw budgetQ.error;
-  const periods = (periodsQ.data as any[]) ?? [], { year, endedIds, current } = yearToDate(periods);
+  const periods = (periodsQ.data as any[]) ?? [], { year } = yearToDate(periods, undefined, undefined, fy);
   const inYear = (label: string) => {
     const y = Number(label.slice(3, 7));
     return periods.filter((p) => p.start_date >= `${y}-04-01` && p.start_date <= `${y + 1}-03-31`).sort((a, b) => a.start_date.localeCompare(b.start_date));
   };
-  const priorYear = around ? inYear(fyFor(-1)) : [], nextYear = around ? inYear(nextFy) : [];
-  const budgetOf = (label: string) => ((budgetQ.data as any[]) ?? []).find((b) => b.fiscal_year === label)?.id as string | undefined;
+  const priorYear = o.before ? inYear(yearBeside(fy, -1)) : [];
   const posted = (ids: string[]) =>
     ids.length
       ? fetchAll<any>((a, b) => {
@@ -43,19 +47,28 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUni
           return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
         })
       : Promise.resolve([] as any[]);
-  const planned = (budgetId?: string) =>
-    budgetId
-      ? fetchAll<any>((a, b) => {
-          const q = supabase.from("budget_lines").select("id, amount, business_unit_id, period_id, chart_of_accounts!inner(account_name, account_type)").eq("budget_id", budgetId);
-          return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
-        })
-      : Promise.resolve([] as any[]);
-  const [ledger, plan, priorLedger, nextPlan] = await Promise.all([posted(year.map((p) => p.id)), planned(budgetOf(fy)), posted(priorYear.map((p) => p.id)), planned(around ? budgetOf(nextFy) : undefined)]);
-  return { fy, year, endedIds, current, ledger, plan, priorYear, priorLedger, nextYear, nextPlan };
+  const estimates = () => fetchAll<any>((a, b) => {
+    const q = supabase.from("le_forecast_lines").select("id, business_unit_id, period_label, premium, brokerage_pct, conversion_pct, pipeline").eq("org_id", orgId).eq("fiscal_year", fy);
+    return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
+  });
+  const [ledger, plan, priorLedger, le] = await Promise.all([posted(year.map((p) => p.id)), aopLines(supabase, budgetQ.data?.[0]?.id, onlyUnit), posted(priorYear.map((p) => p.id)), estimates()]);
+  /** What Business Heads entered for a month, in rupees of revenue. */
+  const entered = le.map((l) => ({ unit: l.business_unit_id as string, month: l.period_label as string, revenue: enteredRevenue(l) }));
+  const { endedIds, current } = yearToDate(periods, istDate(), company ?? postedIn(ledger), fy);
+  return { fy, year, endedIds, current, ledger, plan, entered, priorYear, priorLedger };
 }
 
-export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit?: string): Promise<Year> {
-  const { fy, year, endedIds, current, ledger, plan } = await loadLines(supabase, orgId, onlyUnit);
+/** The lines of an AOP in MIS. */
+export const aopLines = (supabase: SupabaseClient, budgetId?: string, onlyUnit?: string): Promise<any[]> =>
+  budgetId
+    ? fetchAll<any>((a, b) => {
+        const q = supabase.from("budget_lines").select("id, amount, business_unit_id, period_id, chart_of_accounts!inner(account_code, account_name, account_type), fiscal_periods!inner(start_date)").eq("budget_id", budgetId);
+        return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
+      })
+    : Promise.resolve([]);
+
+export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit?: string, ofYear?: string): Promise<Year> {
+  const { fy, year, endedIds, current, ledger, plan, entered } = await loadLines(supabase, orgId, onlyUnit, { fy: ofYear }), today = istDate();
   const at = new Map(year.map((p, i) => [p.id, i]));
 
   const none = () => year.map(() => 0);
@@ -63,6 +76,11 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit
   const unit = (id: string | null) => {
     if (!units.has(id)) units.set(id, { id, rev: none(), exp: none(), planRev: none(), planExp: none() });
     return units.get(id)!;
+  };
+  const cost = (id: string | null, name: string) => {
+    const k = `${id}|${name}`;
+    if (!costs.has(k)) costs.set(k, { unit: id, name, v: none(), plan: none() });
+    return costs.get(k)!;
   };
   const sample: Sample = { rev: year.map(() => false), exp: year.map(() => false) };
   for (const r of ledger) {
@@ -72,20 +90,25 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit
     if (c.account_type === "revenue") unit(r.business_unit_id).rev[i] += net;
     else if (c.account_type === "expense") {
       unit(r.business_unit_id).exp[i] -= net;
-      const k = `${r.business_unit_id}|${c.account_name}`;
-      if (!costs.has(k)) costs.set(k, { unit: r.business_unit_id, name: c.account_name, v: none() });
-      costs.get(k)!.v[i] -= net;
+      cost(r.business_unit_id, c.account_name).v[i] -= net;
     }
   }
   for (const r of plan) {
     const i = at.get(r.period_id), t = r.chart_of_accounts.account_type;
     if (i === undefined) continue;
     if (t === "revenue") unit(r.business_unit_id).planRev[i] += Number(r.amount) || 0;
-    else if (t === "expense") unit(r.business_unit_id).planExp[i] += Number(r.amount) || 0;
+    else if (t === "expense") {
+      unit(r.business_unit_id).planExp[i] += Number(r.amount) || 0;
+      cost(r.business_unit_id, r.chart_of_accounts.account_name).plan[i] += Number(r.amount) || 0;
+    }
+  }
+  for (const e of entered) {
+    const i = year.findIndex((p) => p.period_label === e.month);
+    if (i >= 0) (unit(e.unit).typed ??= year.map(() => null))[i] = e.revenue;
   }
   return {
     fy,
-    months: year.map((p) => ({ label: p.period_label, state: endedIds.has(p.id) ? "done" : p.id === current?.id ? "running" : "ahead" })),
+    months: year.map((p) => ({ label: p.period_label, state: endedIds.has(p.id) ? "done" : p.id === current?.id ? "running" : p.end_date < today ? "due" : "ahead", final: p.status === "closed" })),
     units: [...units.values()], costs: [...costs.values()], sample,
   };
 }
@@ -109,7 +132,7 @@ export function inPeriod(months: YearMonth[], span: Span | null): { at: number[]
   const done = months.filter((m) => m.state === "done").length;
   const [a, b] = span ?? [0, Math.max(0, done - 1)];
   const all = months.map((_, i) => i).filter((i) => i >= a && i <= b);
-  const ended = all.filter((i) => months[i].state === "done"), live = all.filter((i) => months[i].state === "running"), open = all.filter((i) => months[i].state !== "done");
+  const ended = all.filter((i) => months[i].state === "done"), live = all.filter((i) => months[i].state === "running" || months[i].state === "due"), open = all.filter((i) => months[i].state !== "done");
   const at = ended.length ? ended : live.length ? live : all, name = (l: number[]) => (l.length ? spanLabel(months, [l[0], l[l.length - 1]]) : "");
   return { at, mode: ended.length ? "actual" : live.length ? "running" : "plan", label: name(at), waiting: ended.length ? name(open) : live.length ? name(open.filter((i) => !live.includes(i))) : "" };
 }
@@ -136,18 +159,47 @@ export function byMonth(units: UnitYear[], n: number): Totals[] {
 }
 export const addUp = (list: Totals[]): Totals => list.reduce((t, m) => ({ rev: t.rev + m.rev, exp: t.exp + m.exp, planRev: t.planRev + m.planRev, planExp: t.planExp + m.planExp }), { rev: 0, exp: 0, planRev: 0, planExp: 0 });
 
-/** Year end, if the months still to come achieve their AOP at the rate seen so far.
- *  null until a month has ended, or when there is no AOP to go by. */
-export function outlook(months: Totals[], done: number): Totals | null {
-  if (!done || addUp(months.slice(0, done)).planRev <= 0) return null;
-  return addUp(expected(months, done));
+/** Year end by the Latest Estimate (lib/estimate.ts). null until a month has ended, or
+ *  when there is no AOP to go by. */
+export function outlook(units: UnitYear[], done: number): Totals | null {
+  if (!done || units.reduce((t, u) => t + u.planRev.slice(0, done).reduce((s, v) => s + v, 0), 0) <= 0) return null;
+  return addUp(expected(units, done));
 }
 
-/** The months still to come as the outlook sees them, the running month included, as in the latest estimate of the P&L. The year-end what-if starts here. */
-export function expected(months: Totals[], done: number): Totals[] {
-  const d = addUp(months.slice(0, done)), rev = share(d.rev, d.planRev) / 100, exp = d.planExp > 0 ? d.exp / d.planExp : 1;
-  return months.map((m, i) => (i < done ? m : { ...m, rev: m.planRev * rev, exp: m.planExp * exp }));
+/** The year month by month with the Latest Estimate in the months still open, the running month included. The year-end what-if starts here. */
+export function expected(units: UnitYear[], done: number): Totals[] {
+  return byMonth(units.map((u) => ({ ...u, ...estimateOf(u, done) })), units[0]?.rev.length ?? 0);
 }
+/** How many of the open months the Business Heads entered themselves, and out of how many. */
+export function enteredMonths(units: UnitYear[], done: number): { entered: number; of: number } {
+  const mine = units.filter((u) => u.id && u.planRev.some((v) => v > 0));
+  return { entered: mine.reduce((t, u) => t + (u.typed ?? []).filter((v, i) => i >= done && v !== null).length, 0), of: mine.reduce((t, u) => t + u.rev.length - done, 0) };
+}
+/** Each cost account of the chosen verticals, with the Latest Estimate in the open months: the
+ *  estimated cost of a vertical is split over its accounts as its AOP is, or as its actual where
+ *  it has none, so the accounts always add up to it. */
+export function costLines(costs: CostYear[], units: UnitYear[], done: number): { name: string; v: number[]; plan: number[] }[] {
+  const out = new Map<string, { name: string; v: number[]; plan: number[] }>(), spent = (c: CostYear) => c.v.slice(0, done).reduce((t, v) => t + v, 0);
+  for (const u of units) {
+    const mine = costs.filter((c) => c.unit === u.id), exp = estimateOf(u, done).exp, all = mine.reduce((t, c) => t + spent(c), 0);
+    const planned = u.rev.map((_, i) => mine.reduce((t, c) => t + c.plan[i], 0));
+    for (const c of mine) {
+      if (!out.has(c.name)) out.set(c.name, { name: c.name, v: c.v.map(() => 0), plan: c.v.map(() => 0) });
+      const row = out.get(c.name)!;
+      c.v.forEach((v, i) => {
+        row.v[i] += i < done ? v : planned[i] > 0 ? (exp[i] * c.plan[i]) / planned[i] : all > 0 ? (exp[i] * spent(c)) / all : 0;
+        row.plan[i] += c.plan[i];
+      });
+    }
+  }
+  return [...out.values()].sort((a, b) => b.v.reduce((t, x) => t + x, 0) - a.v.reduce((t, x) => t + x, 0));
+}
+/** How close a Business Head's own estimates came to the actual, over the ended months that have one. */
+export function accuracyOf(u: UnitYear, done: number): { months: number; off: number } | null {
+  const had = (u.typed ?? []).flatMap((v, i) => (i < done && v !== null ? [{ v, actual: u.rev[i] }] : [])), actual = had.reduce((t, x) => t + x.actual, 0);
+  return had.length && actual > 0 ? { months: had.length, off: (had.reduce((t, x) => t + Math.abs(x.v - x.actual), 0) / actual) * 100 } : null;
+}
+
 /** The year with other revenue in the open months. Cost either stays as expected, or moves
  *  with revenue at the cost ratio of those months. */
 export function whatIf(base: Totals[], done: number, rev: Record<number, number>, moves: boolean): Totals[] {

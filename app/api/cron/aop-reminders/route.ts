@@ -122,6 +122,7 @@ export async function GET(req: NextRequest) {
         daysLeft,
         daysPending,
         overdue,
+        escalated: overdue,
       });
       const r = await sendReminderEmail({ to, cc: ccEmails, subject, html, text });
       attempted++;

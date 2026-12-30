@@ -4,8 +4,8 @@ import { exportTableToCSV, exportTableToPDF } from "@/lib/export";
 
 /**
  * Export bar for the P&L Head statement. Excel is a branded multi-sheet .xlsx
- * built server-side (Sheet 1 = Platform with an in-Excel dropdown to pick the
- * vertical, then one sheet per vertical). The Excel control is a native
+ * built server-side (Sheet 1 = Platform with in-Excel dropdowns to pick the
+ * company and the vertical, then one sheet per vertical). The Excel control is a native
  * download link (no async fetch) so the browser downloads it reliably on click.
  * CSV & PDF come from the rendered table.
  */
@@ -14,6 +14,7 @@ export default function HeadExportBar({
   exportKind,
   exportScope = "fy",
   exportView = "normal",
+  exportOf,
   containerRef,
 }: {
   title: string;
@@ -21,10 +22,12 @@ export default function HeadExportBar({
   exportScope?: string;
   /** "paper" adds the consultation paper columns to the AOP workbook. */
   exportView?: "normal" | "paper";
+  /** The figures of the monthly workbook. */
+  exportOf?: string;
   containerRef?: React.RefObject<HTMLElement>;
 }) {
   const table = () => containerRef?.current?.querySelector("table") ?? document.querySelector("table");
-  const href = `/api/export/head-xlsx?kind=${exportKind}&scope=${encodeURIComponent(exportScope)}${exportView === "paper" ? "&view=paper" : ""}`;
+  const href = `/api/export/head-xlsx?kind=${exportKind}&scope=${encodeURIComponent(exportScope)}${exportView === "paper" ? "&view=paper" : ""}${exportOf ? `&of=${exportOf}` : ""}`;
 
   return (
     <div className="flex items-center gap-1.5">
@@ -32,7 +35,7 @@ export default function HeadExportBar({
         href={href}
         download
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-edgreen/40 bg-edgreen/[0.06] text-[11.5px] font-semibold text-edgreen hover:bg-edgreen/[0.12]"
-        title="Download the Excel workbook for the platform and each vertical"
+        title="Download the Excel workbook: the platform, with a choice of company and vertical, and a sheet for each vertical"
       >
         Excel
       </a>

@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 export default async function ReportingStructurePage() {
   const user = await requireUser();
   const supabase = createClient();
-  const { data: m } = await supabase.from("org_members").select("org_id, role").eq("user_id", user.id).limit(1).maybeSingle();
+  const { data: m, error: unread } = await supabase.from("org_members").select("org_id, role").eq("user_id", user.id).limit(1).maybeSingle();
+  if (unread) throw unread;
   if (!m) return null;
   const [data, { data: people }] = await Promise.all([
     loadReporting(supabase, (m as any).org_id),

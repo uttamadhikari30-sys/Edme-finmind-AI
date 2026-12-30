@@ -1,215 +1,132 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
-import { formatCurrencyLakhs } from "@/lib/currency";
+import Stat from "@/components/ui/stat";
+import { planStatus } from "@/lib/aop/status";
+import { ask } from "@/lib/ui/ask";
+import { useUnsaved } from "@/lib/ui/unsaved";
+import { cn } from "@/lib/utils";
 
 export type OverheadLine = { category: "mid_office" | "back_office"; label: string; amount: number };
 export type VerticalCost = {
-  id: string;
-  code: string;
-  name: string;
-  committedBrokerage: number;
-  bhCost: number; // hiring + direct (entered by the BH)
-  lines: OverheadLine[]; // mid + back office (entered by Finance)
+  id: string; name: string; /** Where its AOP stands. */ status: string;
+  /** Committed brokerage of the plan. */ brokerage: number;
+  /** Hiring and direct cost, with what departments charge to the vertical. */ ownCost: number;
+  /** Mid office and support cost, entered here. */ lines: OverheadLine[];
 };
 
-const L = (v: number | string) => <Money v={v} />;
+const QUIET = "rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy disabled:opacity-60";
+const KINDS = [
+  { key: "mid_office", title: "Mid Office Cost", sub: "Placement, claims and servicing teams that work for this vertical", add: "Add mid office cost" },
+  { key: "back_office", title: "Support Expenses", sub: "Accounts, administration and other support charged to this vertical", add: "Add support expense" },
+] as const;
+const sum = (list: OverheadLine[]) => list.reduce((t, l) => t + l.amount, 0);
 
-export default function DirectCostClient({
-  fiscalYear,
-  verticals,
-  frozen,
-}: {
-  fiscalYear: string;
-  verticals: VerticalCost[];
-  frozen: boolean;
-}) {
-  const router = useRouter();
-  const [selId, setSelId] = useState(verticals[0]?.id ?? "");
-  const [draft, setDraft] = useState<Record<string, OverheadLine[]>>(() => {
-    const m: Record<string, OverheadLine[]> = {};
-    verticals.forEach((v) => (m[v.id] = v.lines.map((d) => ({ ...d }))));
-    return m;
-  });
-  const [saving, setSaving] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+/** Finance enters each vertical's mid office and support cost, and freezes it for all of them. */
+export default function DirectCostClient({ fiscalYear, verticals, frozen, locked, canEdit }: { fiscalYear: string; verticals: VerticalCost[]; frozen: boolean; /** The whole AOP is frozen or approved. */ locked: boolean; canEdit: boolean }) {
+  const router = useRouter(), [id, setId] = useState(verticals[0]?.id ?? ""), [draft, setDraft] = useState<Record<string, OverheadLine[]>>({});
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [kept, setKept] = useState<Record<string, OverheadLine[]>>({}); // just saved, shown until the page has been read again
+  useEffect(() => setKept({}), [verticals]);
+  useUnsaved(Object.keys(draft).length > 0);
+  const v = verticals.find((x) => x.id === id) ?? verticals[0], lines = draft[v.id] ?? kept[v.id] ?? v.lines, approved = v.status === "approved", open = canEdit && !frozen && !locked && !approved;
+  const edit = (next: OverheadLine[]) => { setDraft((d) => ({ ...d, [v.id]: next })); setMsg(null); };
+  const set = (at: number, patch: Partial<OverheadLine>) => edit(lines.map((l, i) => (i === at ? { ...l, ...patch } : l)));
+  const overhead = sum(lines), ebitda = v.brokerage - v.ownCost - overhead;
 
-  const sel = verticals.find((v) => v.id === selId);
-  const lines = draft[selId] ?? [];
-
-  function setLines(next: OverheadLine[]) { setDraft((d) => ({ ...d, [selId]: next })); setMsg(null); }
-  function update(i: number, patch: Partial<OverheadLine>) { setLines(lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l))); }
-  function add(category: "mid_office" | "back_office") { setLines([...lines, { category, label: "", amount: 0 }]); }
-  function remove(i: number) { setLines(lines.filter((_, idx) => idx !== i)); }
-
-  const totals = useMemo(() => {
-    let mid = 0, back = 0;
-    lines.forEach((l) => { if (l.category === "mid_office") mid += Number(l.amount) || 0; else back += Number(l.amount) || 0; });
-    return { mid, back, overhead: mid + back };
-  }, [lines]);
-
-  if (!sel) return <div className="text-[13px] text-ink-muted">No verticals found.</div>;
-
-  const totalCost = sel.bhCost + totals.overhead;
-  const aopProfit = sel.committedBrokerage - totalCost;
-  const margin = sel.committedBrokerage > 0 ? (aopProfit / sel.committedBrokerage) * 100 : 0;
-
-  async function save() {
-    setSaving(true); setMsg(null);
-    const res = await fetch("/api/aop/save-direct-costs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: selId, lines }),
-    });
-    const data = await res.json();
-    setSaving(false);
-    setMsg(res.ok ? `✓ Saved. Overhead ${formatCurrencyLakhs(Number(data.total_cost))}` : `${data.error}`);
-  }
-
-  async function freezeAction(action: "freeze" | "reopen") {
-    if (action === "freeze" && !confirm(`Freeze Mid Office and Support overhead for ${fiscalYear}? Each Business Head will then see their full P&L including allocated overhead.`)) return;
-    if (action === "reopen" && !confirm(`Reopen overhead for ${fiscalYear} for editing?`)) return;
+  async function post(url: string, body: object): Promise<any | null> {
     setBusy(true); setMsg(null);
-    const res = await fetch("/api/aop/freeze-overhead", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fiscal_year: fiscalYear, action }),
-    });
-    const data = await res.json();
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fiscal_year: fiscalYear, ...body }) }).catch(() => null), out = res ? await res.json().catch(() => null) : null;
     setBusy(false);
-    if (res.ok) router.refresh();
-    else setMsg(`${data.error}`);
+    if (res?.ok || res?.status === 409) router.refresh();
+    if (res?.ok) return out ?? {};
+    setMsg({ ok: false, text: out?.error ?? "The server did not respond. Please try again." });
+    return null;
+  }
+  async function save() {
+    const sent = lines, unit = v.id, out = await post("/api/aop/save-direct-costs", { business_unit_id: unit, lines: sent });
+    if (!out) return;
+    setKept((k) => ({ ...k, [unit]: sent.filter((l) => l.label.trim() || l.amount) }));
+    setDraft((d) => { if (d[unit] !== sent) return d; const { [unit]: _, ...rest } = d; return rest; }); // anything typed meanwhile stays
+    setMsg(out.warning ? { ok: false, text: out.warning } : { ok: true, text: `Mid office and support cost of ${v.name} is saved.` });
+  }
+  async function freeze(action: "freeze" | "reopen") {
+    if (action === "freeze" && Object.keys(draft).length) return setMsg({ ok: false, text: "Save your changes before you freeze the cost." });
+    if (!(await ask(action === "freeze"
+      ? { title: `Freeze mid office and support cost for ${fiscalYear}?`, text: "Each Business Head will then see the full P&L, with this cost in it.", action: "Freeze" }
+      : { title: `Reopen mid office and support cost for ${fiscalYear}?`, text: "The amounts can then be changed again, and Business Heads no longer see them.", action: "Reopen" }))) return;
+    if (await post("/api/aop/freeze-overhead", { action })) setMsg({ ok: true, text: action === "freeze" ? "The cost is frozen. Business Heads now see the full P&L." : "The cost is open for changes again." });
   }
 
-  const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none disabled:bg-paper disabled:text-ink-subtle";
-  const numInp = "num-plain w-28 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none disabled:bg-paper disabled:text-ink-subtle";
-
-  const mid = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === "mid_office");
-  const back = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === "back_office");
+  const why = !canEdit ? "Finance enters this cost." : locked ? `The ${fiscalYear} AOP is locked. Reopen it in Board Review to change a cost.` : frozen ? "Mid office and support cost is frozen for every vertical. Reopen it to change an amount."
+    : approved ? `The AOP of ${v.name} is approved. Return it for revision in Approvals to change its cost.` : "Business Heads do not see these amounts until you freeze them.";
 
   return (
     <div className="space-y-4">
-      {/* Freeze control */}
-      <Card>
-        <CardBody className="py-3 flex items-center gap-3 flex-wrap">
-          <span className={`text-[12px] font-bold px-3 py-1.5 rounded-lg border ${
-            frozen ? "bg-edgreen/10 text-edgreen border-edgreen/30" : "bg-navy/10 text-navy border-navy/30"
-          }`}>{frozen ? "● Overhead frozen" : "● Draft, open for entry"}</span>
-          {!frozen ? (
-            <button onClick={() => freezeAction("freeze")} disabled={busy}
-              className="px-4 py-1.5 rounded-lg bg-edgreen text-white text-[12px] font-semibold hover:opacity-90 disabled:opacity-60">
-              {busy ? "…" : "Freeze overhead and release P&L"}
-            </button>
-          ) : (
-            <button onClick={() => freezeAction("reopen")} disabled={busy}
-              className="px-4 py-1.5 rounded-lg border border-edred/40 text-edred text-[12px] font-semibold hover:bg-edred-50 disabled:opacity-60">
-              {busy ? "…" : "Reopen for editing"}
-            </button>
-          )}
-          <span className="text-[11px] text-ink-muted">Business Heads cannot see these costs until you freeze them.</span>
-        </CardBody>
-      </Card>
+      <section aria-label="Status" className="fm-glass flex flex-wrap items-center gap-3 rounded-[10px] px-5 py-3.5">
+        <span className={cn("pill", frozen ? "pill-green" : "pill-navy")}>{frozen ? "Frozen" : "Open for entry"}</span>
+        <p className="min-w-[240px] flex-1 text-[12.5px] text-ink-muted">{why}</p>
+        {canEdit && !frozen && <button type="button" onClick={() => freeze("freeze")} disabled={busy} className="rounded-lg bg-navy px-4 py-2 text-[12.5px] font-semibold text-white disabled:opacity-60">Freeze and show the full P&amp;L</button>}
+        {canEdit && frozen && !locked && <button type="button" onClick={() => freeze("reopen")} disabled={busy} className={QUIET}>Reopen</button>}
+      </section>
 
-      {/* Vertical selector */}
-      <div className="flex items-center gap-3">
-        <label className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Vertical</label>
-        <select value={selId} onChange={(e) => { setSelId(e.target.value); setMsg(null); }}
-          className="rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[13px] font-semibold text-navy focus:border-navy outline-none">
-          {verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+      <label className="flex flex-wrap items-center gap-3 text-[12.5px] font-semibold text-ink-muted">
+        Vertical
+        <select value={v.id} onChange={(e) => { setId(e.target.value); setMsg(null); }} className="rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[13px] font-semibold text-navy outline-none focus:border-navy">
+          {verticals.map((x) => <option key={x.id} value={x.id}>{x.name}{draft[x.id] ? " (not saved)" : ""}</option>)}
         </select>
-      </div>
+        <span className={cn("pill", planStatus(v.status).pill)}>{planStatus(v.status).label}</span>
+      </label>
 
-      {/* AOP P&L for the selected vertical */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <Metric label="Committed Brokerage" value={L(sel.committedBrokerage)} tone="green" />
-        <Metric label="Own Cost (hiring and direct)" value={L(sel.bhCost)} tone="gold" />
-        <Metric label="Overhead (Mid Office and Support)" value={L(totals.overhead)} tone="red" />
-        <Metric label="AOP Profit" value={L(aopProfit)} tone={aopProfit >= 0 ? "navy" : "red"} />
-        <Metric label="Margin" value={`${margin.toFixed(1)}%`} tone={margin >= 0 ? "navy" : "red"} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Stat label="Committed brokerage" value={<Money v={v.brokerage} />} tone="green" />
+        <Stat label="Own cost" value={<Money v={v.ownCost} />} sub="Hiring, direct and departments" />
+        <Stat label="Mid office and support" value={<Money v={overhead} />} tone="gold" />
+        <Stat label="EBITDA" value={<Money v={ebitda} />} tone={ebitda >= 0 ? "navy" : "gold"} />
+        <Stat label="EBITDA margin" value={v.brokerage > 0 ? `${((ebitda / v.brokerage) * 100).toFixed(1)}%` : "—"} tone={ebitda >= 0 ? "navy" : "gold"} />
       </div>
 
       <Card>
-        <CardHeader
-          title={`${sel.name} — Overhead (${fiscalYear})`}
-          tag={{ label: frozen ? "Frozen" : "Finance entry", tone: "navy" }}
-          right={
-            !frozen && (
-              <button onClick={save} disabled={saving}
-                className="px-4 py-1.5 rounded-lg bg-edred text-white text-[12px] font-semibold hover:bg-edred-600 disabled:opacity-60">
-                {saving ? "Saving…" : "Save overhead"}
-              </button>
-            )
-          }
-        />
+        <CardHeader title={`${v.name} mid office and support cost`} tag={{ label: fiscalYear, tone: "navy" }}
+          right={open ? <button type="button" onClick={save} disabled={busy || !draft[v.id]} className="rounded-lg bg-edred px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-edred-600 disabled:opacity-60">{busy ? "Working…" : "Save cost"}</button> : <span className="pill pill-plain">View only</span>} />
+        {msg && <div role="status" className={cn("border-b px-5 py-2.5 text-[13px] font-semibold", msg.ok ? "border-edgreen/20 bg-edgreen-50 text-edgreen" : "border-edred/20 bg-edred-50 text-edred")}>{msg.text}</div>}
         <CardBody className="space-y-5">
-          <OverheadSection title="Mid-Office" subtitle="Operations / support allocated to this vertical"
-            rows={mid} total={L(totals.mid)} frozen={frozen} inp={inp} numInp={numInp}
-            onAdd={() => add("mid_office")} update={update} remove={remove} />
-          <OverheadSection title="Back-Office" subtitle="Accounts / admin allocated to this vertical"
-            rows={back} total={L(totals.back)} frozen={frozen} inp={inp} numInp={numInp}
-            onAdd={() => add("back_office")} update={update} remove={remove} />
+          {KINDS.map((k) => {
+            const rows = lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === k.key);
+            return (
+              <section key={k.key} aria-label={k.title}>
+                <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+                  <div><h4 className="text-[13.5px] font-bold text-navy">{k.title}</h4><p className="text-[12px] text-ink-muted">{k.sub}</p></div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-[13px] font-semibold text-ink"><Money v={sum(rows.map((x) => x.l))} /></span>
+                    {open && <button type="button" onClick={() => edit([...lines, { category: k.key, label: "", amount: 0 }])} className={QUIET}>{k.add}</button>}
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="fm-table" style={{ minWidth: 420 }}>
+                    <thead><tr><th>Cost Head</th><th className="r">Annual Cost</th>{open && <th aria-label="Remove" style={{ width: 46 }} />}</tr></thead>
+                    <tbody>
+                      {rows.map(({ l, i }) => (
+                        <tr key={i}>
+                          <td className="min-w-[200px]">{open ? <input value={l.label} maxLength={200} aria-label="Cost head" placeholder={k.title} onChange={(e) => set(i, { label: e.target.value })} className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-ink outline-none focus:border-navy" /> : <span className="font-semibold">{l.label || k.title}</span>}</td>
+                          <td className="r">{open ? <AmountInput label={`Annual cost, ${l.label || k.title}`} value={l.amount} onChange={(amount) => set(i, { amount })} className="w-[130px]" /> : <Money v={l.amount} />}</td>
+                          {open && <td><button type="button" onClick={() => edit(lines.filter((_, x) => x !== i))} aria-label={`Remove ${l.label || "this line"}`} title="Remove" className="rounded p-1 text-ink-subtle hover:text-edred"><X size={14} aria-hidden /></button></td>}
+                        </tr>
+                      ))}
+                      {rows.length === 0 && <tr><td colSpan={open ? 3 : 2} className="py-4 text-center text-[12.5px] text-ink-subtle">No cost entered.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            );
+          })}
         </CardBody>
       </Card>
-
-      {msg && (
-        <div className={`text-[12.5px] font-semibold rounded-lg px-4 py-2.5 ${
-          msg.startsWith("✓") ? "bg-edgreen-50 text-edgreen border border-edgreen/20" : "bg-edred-50 text-edred border border-edred/20"
-        }`}>{msg}</div>
-      )}
-      <p className="text-[11px] text-ink-muted">
-        Finance enters mid-office and back-office overhead per vertical. Freeze it to lock the allocation and reveal each vertical's full AOP P&L to its Business Head.
-      </p>
     </div>
-  );
-}
-
-function OverheadSection({ title, subtitle, rows, total, frozen, inp, numInp, onAdd, update, remove }: {
-  title: string; subtitle: string; rows: { l: OverheadLine; i: number }[]; total: React.ReactNode; frozen: boolean;
-  inp: string; numInp: string; onAdd: () => void; update: (i: number, p: Partial<OverheadLine>) => void; remove: (i: number) => void;
-}) {
-  return (
-    <div>
-      <div className="flex items-end justify-between mb-2">
-        <div>
-          <div className="text-[13px] font-bold text-navy">{title}</div>
-          <div className="text-[11px] text-ink-muted">{subtitle}</div>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="text-[12px] font-mono font-semibold text-ink">{total}</div>
-          {!frozen && <button onClick={onAdd} className="px-2.5 py-1 rounded-md border border-navy/30 text-navy text-[11px] font-semibold hover:bg-navy/5">+ Add</button>}
-        </div>
-      </div>
-      <table className="fm-table">
-        <thead><tr><th>Label</th><th className="r">Annual Cost</th><th></th></tr></thead>
-        <tbody>
-          {rows.map(({ l, i }) => (
-            <tr key={i}>
-              <td><input className={inp} disabled={frozen} placeholder="e.g. Shared ops allocation" value={l.label}
-                onChange={(e) => update(i, { label: e.target.value })} /></td>
-              <td className="r"><input type="number" className={numInp} disabled={frozen} value={l.amount}
-                onChange={(e) => update(i, { amount: Number(e.target.value) })} /></td>
-              <td className="r">{!frozen && <button onClick={() => remove(i)} className="text-ink-subtle hover:text-edred text-[14px] leading-none px-1" title="Remove">×</button>}</td>
-            </tr>
-          ))}
-          {rows.length === 0 && <tr><td colSpan={3} className="text-center text-ink-subtle py-4 text-[12px]">No lines entered.</td></tr>}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Metric({ label, value, tone }: { label: string; value: React.ReactNode; tone: "navy" | "green" | "gold" | "red" }) {
-  const color = { navy: "text-navy", green: "text-edgreen", gold: "text-gold", red: "text-edred" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-3">
-        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className={`font-mono text-[18px] font-bold mt-0.5 ${color}`}>{value}</div>
-      </CardBody>
-    </Card>
   );
 }

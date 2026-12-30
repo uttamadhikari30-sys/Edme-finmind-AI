@@ -1,5 +1,6 @@
 "use client";
 
+import { ask } from "@/lib/ui/ask";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
@@ -78,7 +79,7 @@ export default function Timeline({ actor, fy, sheets, deadline, today, emailOn }
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button disabled={busy || !f.submit_by || !f.head_by || !f.cfo_by} onClick={() => save(f)} className={cn(btn, "bg-navy text-white")}>{busy ? "Saving…" : "Save dates"}</button>
           <button disabled={busy} onClick={() => setEdit(false)} className={cn(btn, "text-ink-muted hover:text-navy")}>Cancel</button>
-          {deadline && <button disabled={busy} onClick={() => confirm(`Remove the ${fy} dates? Reminders for this year will stop.`) && save({ submit_by: null, head_by: null, cfo_by: null })} className={cn(btn, "text-edred hover:underline")}>Remove dates</button>}
+          {deadline && <button disabled={busy} onClick={async () => { if (await ask({ title: `Remove the ${fy} dates?`, text: "Reminders for this year will stop.", action: "Remove dates", danger: true })) save({ submit_by: null, head_by: null, cfo_by: null }); }} className={cn(btn, "text-edred hover:underline")}>Remove dates</button>}
         </div>
       )}
       {err && <p role="alert" className="mt-2 text-[12.5px] font-medium text-edred">{err}</p>}

@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
+import { ROLE_LABEL } from "@/lib/roles";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import PageHeader from "@/components/ui/page-header";
 import ChangePassword from "@/components/settings/change-password";
@@ -9,12 +10,13 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const user = await requireUser();
   const supabase = createClient();
-  const { data: membership } = await supabase
+  const { data: membership, error: unread } = await supabase
     .from("org_members")
     .select("org_id, role, full_name, organizations(name, slug, currency, fiscal_year_start_month, created_at)")
     .eq("user_id", user.id)
     .limit(1)
-    .single();
+    .maybeSingle();
+  if (unread) throw unread;
 
   const org = membership?.organizations as any;
 
@@ -37,7 +39,7 @@ export default async function SettingsPage() {
           <CardBody>
             <Row label="Email" value={user.email ?? "—"} />
             <Row label="Display name" value={membership?.full_name ?? (user.user_metadata?.full_name as string) ?? "—"} />
-            <Row label="Role" value={membership?.role ?? "—"} />
+            <Row label="Role" value={ROLE_LABEL[membership?.role] ?? "Member"} />
           </CardBody>
         </Card>
       </div>

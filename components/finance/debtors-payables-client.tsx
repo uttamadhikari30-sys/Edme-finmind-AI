@@ -1,9 +1,10 @@
 "use client";
 
+import { ask } from "@/lib/ui/ask";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { parseCSV, pick, num, downloadText } from "@/lib/csv";
+import { parseCSV, downloadText } from "@/lib/csv";
 import Money from "@/components/ui/money";
 import Stat from "@/components/ui/stat";
 import { istDate } from "@/lib/dept-costs/timeline";
@@ -38,6 +39,14 @@ function bucketOf(due: string | null): Bucket {
 
 const TEAM_LABEL: Record<string, string> = { corporate: "Corporate", ri: "RI (Reinsurance)", other: "Other" };
 
+type Msg = { ok: boolean; text: string; list?: string[] };
+/** Asks the server for a change. A refusal comes back as a sentence, never as an exception. */
+async function send(body: object): Promise<Msg & { data: any }> {
+  const res = await fetch("/api/finance/save-dp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const data = (await res?.json().catch(() => null)) ?? {};
+  return { ok: !!res?.ok, text: data.error ?? "The server could not be reached. Check your connection and try again.", list: data.details, data };
+}
+
 function blank(): DP {
   return { id: "", kind: "debtor", party: "", team: "corporate", invoice_no: "", invoice_date: "", due_date: "", amount: 0, collected: 0, status: "open", notes: "" };
 }
@@ -47,7 +56,7 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
   const [items, setItems] = useState<DP[]>(initial);
   useEffect(() => setItems(initial), [initial]); // show what was just saved
   const [form, setForm] = useState<DP | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -75,27 +84,23 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
     return grid;
   }, [items]);
 
+  const open = (r: DP) => { setMsg(null); setForm({ ...r }); };
   async function save(row: DP) {
-    if (!row.party.trim()) { setMsg("Enter the party name"); return; }
     setBusy(true); setMsg(null);
-    const res = await fetch("/api/finance/save-dp", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ op: "save", item: row }),
-    });
-    const data = await res.json();
+    const r = await send({ op: "save", item: row });
     setBusy(false);
-    if (!res.ok) { setMsg(`${data.error}`); return; }
+    if (!r.ok) return setMsg(r);
     setForm(null);
-    setMsg("✓ Saved");
+    setMsg({ ok: true, text: `${row.party.trim()} has been saved.` });
     router.refresh();
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this entry?")) return;
-    setBusy(true);
-    const res = await fetch("/api/finance/save-dp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "delete", item: { id } }) });
+    if (!(await ask({ title: "Delete this entry?", text: "This cannot be undone.", action: "Delete", danger: true }))) return;
+    setBusy(true); setMsg(null);
+    const r = await send({ op: "delete", item: { id } });
     setBusy(false);
-    if (!res.ok) { setMsg(`${(await res.json().catch(() => ({}))).error ?? "The entry was not deleted"}`); return; }
+    if (!r.ok) return setMsg(r);
     setItems((xs) => xs.filter((x) => x.id !== id));
   }
 
@@ -112,39 +117,20 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
   function downloadTemplate() {
     downloadText("debtors-payables-template.csv",
       "Kind,Party,Team,Invoice,Invoice Date,Due Date,Amount,Collected,Notes\n" +
-      "debtor,Reliance Industries,corporate,INV-1001,2026-10-15,2026-11-14,2500000,0,GMC renewal\n" +
-      "debtor,GIC Re,ri,RI-2001,2026-10-01,2026-10-31,1800000,0,RI commission\n" +
-      "payable,Office rent,other,BILL-01,2026-11-01,2026-11-30,900000,0,Q3 rent\n" +
-      "# Kind: debtor | payable   Team: corporate | ri | other");
+      "Debtor,Example Client Ltd,Corporate,INV-1001,15-10-2026,14-11-2026,2500000,0,GMC renewal\n" +
+      "Debtor,Example Reinsurer,RI,RI-2001,01-10-2026,31-10-2026,1800000,0,Reinsurance commission\n" +
+      "Payable,Example Landlord,Other,BILL-01,01-11-2026,30-11-2026,900000,0,Office rent\n" +
+      "# Kind: Debtor or Payable. Team: Corporate or RI or Other. Dates as day-month-year. Amounts in rupees. An invoice already recorded for the party is updated and a blank cell keeps its present value.");
   }
 
   async function handleUpload(file: File) {
     setBusy(true); setMsg(null);
     try {
-      const rows = parseCSV(await file.text()).filter((r) => pick(r, "party"));
-      let saved = 0;
-      const failed: string[] = [];
-      for (const r of rows) {
-        const item: Partial<DP> = {
-          kind: pick(r, "kind").toLowerCase() === "payable" ? "payable" : "debtor",
-          party: pick(r, "party"),
-          team: (["corporate", "ri", "other"].includes(pick(r, "team").toLowerCase()) ? pick(r, "team").toLowerCase() : "corporate") as any,
-          invoice_no: pick(r, "invoice", "invoice no", "invoice_no"),
-          invoice_date: pick(r, "invoice date", "invoice_date"),
-          due_date: pick(r, "due date", "due_date"),
-          amount: num(pick(r, "amount")) ?? 0,
-          collected: num(pick(r, "collected")) ?? 0,
-          notes: pick(r, "notes"),
-        };
-        if (num(pick(r, "amount")) === null) { failed.push(`${item.party}: the amount is not a number`); continue; }
-        const res = await fetch("/api/finance/save-dp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "save", item }) });
-        if (res.ok) saved++;
-        else failed.push(`${item.party}: ${(await res.json().catch(() => ({}))).error ?? "not saved"}`);
-      }
-      setMsg(`${failed.length ? "" : "✓ "}Imported ${saved} of ${rows.length}${failed.length ? `. Not imported: ${failed.slice(0, 5).join("; ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}` : ""}`);
+      const r = await send({ op: "import", rows: parseCSV(await file.text()) }), n = r.data;
+      setMsg(r.ok ? { ok: true, text: `Upload complete: ${n.added} added, ${n.updated} updated${n.same ? `, ${n.same} unchanged` : ""}.` } : r);
       router.refresh();
-    } catch (e: any) {
-      setMsg(`${e?.message ?? "The file could not be read"}`);
+    } catch {
+      setMsg({ ok: false, text: "The file could not be read. Save it as CSV and try again." });
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -160,6 +146,8 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
         <Stat label="Payables (Outstanding)" value={L(totals.pay)} tone="gold" />
         <Stat label="Net Position" value={L(totals.net)} tone={totals.net >= 0 ? "navy" : "red"} />
       </div>
+
+      {msg && !form && <Notice msg={msg} />}
 
       {/* Collection report */}
       <Card>
@@ -209,24 +197,29 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
       </Card>
 
       {/* Receivables */}
-      <DPTable title="Receivables (Debtors)" rows={debtors} out={out} onEdit={(r) => setForm({ ...r })} onDelete={remove} onAdd={() => setForm({ ...blank(), kind: "debtor" })} tone="green" />
+      <DPTable title="Receivables (Debtors)" rows={debtors} out={out} onEdit={open} onDelete={remove} onAdd={() => open({ ...blank(), kind: "debtor" })} tone="green" />
       {/* Payables */}
-      <DPTable title="Payables (Creditors)" rows={payables} out={out} onEdit={(r) => setForm({ ...r })} onDelete={remove} onAdd={() => setForm({ ...blank(), kind: "payable" })} tone="gold" />
-
-      {msg && <div className={`text-[12.5px] font-semibold rounded-lg px-4 py-2.5 ${msg.startsWith("✓") ? "bg-edgreen-50 text-edgreen border border-edgreen/20" : "bg-edred-50 text-edred border border-edred/20"}`}>{msg}</div>}
+      <DPTable title="Payables (Creditors)" rows={payables} out={out} onEdit={open} onDelete={remove} onAdd={() => open({ ...blank(), kind: "payable" })} tone="gold" />
 
       {/* Edit / Add modal */}
-      {form && <EntryModal form={form} setForm={setForm} save={save} busy={busy} />}
+      {form && <EntryModal form={form} setForm={(f) => { if (!f) setMsg(null); setForm(f); }} save={save} busy={busy} msg={msg} />}
     </div>
   );
 }
+
+const Notice = ({ msg }: { msg: Msg }) => (
+  <div role={msg.ok ? "status" : "alert"} className={`text-[12.5px] font-semibold rounded-lg px-4 py-2.5 border ${msg.ok ? "bg-edgreen-50 text-edgreen border-edgreen/20" : "bg-edred-50 text-edred border-edred/20"}`}>
+    {msg.text}
+    {!!msg.list?.length && <ul className="mt-1 list-disc pl-5 font-medium">{msg.list.map((x) => <li key={x}>{x}</li>)}</ul>}
+  </div>
+);
 
 function DPTable({ title, rows, out, onEdit, onDelete, onAdd, tone }: {
   title: string; rows: DP[]; out: (i: DP) => number; onEdit: (r: DP) => void; onDelete: (id: string) => void; onAdd: () => void; tone: "green" | "gold";
 }) {
   return (
     <Card>
-      <CardHeader title={title} tag={{ label: `${rows.length} open`, tone: tone === "green" ? "green" : "gold" }}
+      <CardHeader title={title} tag={{ label: `${rows.filter((i) => out(i) > 0).length} open`, tone: tone === "green" ? "green" : "gold" }}
         right={<button onClick={onAdd} className="px-3 py-1.5 rounded-lg bg-navy text-white text-[12px] font-semibold hover:opacity-90">Add</button>} />
       <CardBody className="p-0">
         <table className="fm-table">
@@ -248,7 +241,7 @@ function DPTable({ title, rows, out, onEdit, onDelete, onAdd, tone }: {
                   <td><span className={`pill ${b === "90+" ? "pill-red" : b === "Not due" ? "pill-navy" : "pill-gold"}`}>{b}</span></td>
                   <td className="r whitespace-nowrap">
                     <button onClick={() => onEdit(i)} className="text-navy text-[11px] font-semibold px-1.5 hover:underline">Edit</button>
-                    <button onClick={() => onDelete(i.id)} className="text-ink-subtle hover:text-edred text-[14px] px-1">×</button>
+                    <button onClick={() => onDelete(i.id)} className="text-edred text-[11px] font-semibold px-1.5 hover:underline">Delete</button>
                   </td>
                 </tr>
               );
@@ -261,7 +254,7 @@ function DPTable({ title, rows, out, onEdit, onDelete, onAdd, tone }: {
   );
 }
 
-function EntryModal({ form, setForm, save, busy }: { form: DP; setForm: (f: DP | null) => void; save: (r: DP) => void; busy: boolean }) {
+function EntryModal({ form, setForm, save, busy, msg }: { form: DP; setForm: (f: DP | null) => void; save: (r: DP) => void; busy: boolean; msg: Msg | null }) {
   const f = form;
   const set = (p: Partial<DP>) => setForm({ ...f, ...p });
   const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-1.5 text-[12.5px] focus:border-navy outline-none";
@@ -285,6 +278,7 @@ function EntryModal({ form, setForm, save, busy }: { form: DP; setForm: (f: DP |
           <div><div className={lbl}>Collected (₹)</div><input type="number" className={inp} value={f.collected} onChange={(e) => set({ collected: Number(e.target.value) })} /></div>
           <div><div className={lbl}>Notes</div><input className={inp} value={f.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} /></div>
         </div>
+        {msg && !msg.ok && <div className="mt-4"><Notice msg={msg} /></div>}
         <div className="flex items-center justify-end gap-2 mt-5">
           <button onClick={() => setForm(null)} className="px-4 py-1.5 rounded-lg border border-[var(--border)] text-[12.5px] font-semibold">Cancel</button>
           <button onClick={() => save(f)} disabled={busy} className="px-5 py-1.5 rounded-lg bg-edred text-white text-[12.5px] font-semibold hover:bg-edred-600 disabled:opacity-60">{busy ? "Saving…" : "Save"}</button>

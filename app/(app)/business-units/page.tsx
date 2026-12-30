@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { rowsOf } from "@/lib/supabase/rows";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import BusinessUnitsClient from "@/components/admin/business-units-client";
@@ -9,18 +10,19 @@ export default async function BusinessUnitsPage() {
   const user = await requireUser();
   const supabase = createClient();
 
-  const { data: membership } = (await supabase
+  const { data: membership, error: unread } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user.id)
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (unread) throw unread;
   if (!membership) return null;
 
   const isAdmin = ["owner", "cfo"].includes(membership.role);
   const orgId = membership.org_id;
 
-  const [{ data: bus }, { data: members }, { data: companies }] = await Promise.all([
+  const [busQ, { data: members }, companiesQ] = await Promise.all([
     supabase
       .from("business_units")
       .select("id, code, name, description, manager_user_id, is_active, company_id")
@@ -34,6 +36,7 @@ export default async function BusinessUnitsPage() {
       .eq("is_active", true)
       .order("sort_order"),
   ]);
+  const bus = rowsOf(busQ), companies = rowsOf(companiesQ);
 
   return (
     <>

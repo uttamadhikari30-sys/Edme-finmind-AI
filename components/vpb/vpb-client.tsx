@@ -4,9 +4,11 @@ import { useRef, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
-import TierRulesEditor, { type Tier as DbTier } from "@/components/vpb/tier-rules-editor";
+import TierRulesEditor from "@/components/vpb/tier-rules-editor";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
+import EmptyState from "@/components/ui/empty-state";
 import Stat from "@/components/ui/stat";
+import { payTotal, POOL_PCT, variablePay, type Tier } from "@/lib/vpb/tiers";
 
 type Vertical = {
   id: string;
@@ -19,11 +21,12 @@ type Vertical = {
   revAOP: number;
   expAOP: number;
   fyRevAOP: number;
+  fyExpAOP: number;
+  /** Latest Estimate of the full year. */
+  estimate: { revenue: number; cost: number };
 };
 
-type Tab = "calculator" | "tier-rules" | "fy-projection";
-
-const VPB_POOL_PCT = 4.2 / 100;
+type Tab = "calculator" | "tier-rules" | "full-year";
 
 export default function VPBClient({
   verticals: allVerticals,
@@ -31,15 +34,16 @@ export default function VPBClient({
   orgId,
   tiers,
   canEditTiers,
-  months,
+  posted,
 }: {
   verticals: Vertical[];
   companies?: FilterCompany[];
   orgId: string;
-  tiers: DbTier[];
+  /** As saved; the standard ones apply while there are none. */
+  tiers: Tier[];
   canEditTiers: boolean;
-  /** Months of the year that have ended. */
-  months: number;
+  /** A month of this year has been posted: until then nothing has been earned or missed. */
+  posted: boolean;
 }) {
   const currency = useCurrency();
   const tableRef = useRef<HTMLDivElement>(null);
@@ -48,50 +52,13 @@ export default function VPBClient({
 
   const verticals = company ? allVerticals.filter((v) => v.company_id === company) : allVerticals;
 
-  const activeTiers = (tiers ?? []).filter((t) => t.is_active).sort((a, b) => a.priority - b.priority);
+  const calc = verticals.map((v) => ({ ...v, ...variablePay(v, tiers) }));
+  // The full year: the Latest Estimate against the full-year AOP, by the same tiers.
+  const year = verticals.map((v) => ({ ...v, ...variablePay({ revenue: v.estimate.revenue, expense: v.estimate.cost, revAOP: v.fyRevAOP, expAOP: v.fyExpAOP }, tiers) }));
 
-  // Below the lowest tier nothing is earned. Above the highest, the highest applies.
-  const NONE = { label: "Below threshold", min_pct: 0, max_pct: 0, vpb_pct: 0, tone: "red" } as unknown as DbTier;
-  function tierFor(pct: number): DbTier {
-    const top = [...activeTiers].sort((a, b) => Number(b.min_pct) - Number(a.min_pct));
-    return top.find((t) => pct >= Number(t.min_pct)) ?? NONE;
-  }
-
-  const calc = verticals.map((v) => {
-    const ebitda = v.revenue - v.expense;
-    const ebitdaAOP = v.revAOP - v.expAOP;
-    const revPct = v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : 0;
-    const ebitdaPct = ebitdaAOP > 0 ? (ebitda / ebitdaAOP) * 100 : 0;
-    const avgPct = (revPct + ebitdaPct) / 2;
-    const tier = v.revAOP > 0 ? tierFor(avgPct) : NONE;
-    const pool = v.revenue * VPB_POOL_PCT;
-    const earned = pool * (Number(tier!.vpb_pct) / 100);
-    const remaining = pool - earned;
-
-    // Compute next tier gap
-    const nextTier = [...activeTiers].sort((a, b) => Number(a.min_pct) - Number(b.min_pct)).find((t) => Number(t.min_pct) > avgPct);
-    const gap = nextTier ? Number(nextTier.min_pct) - avgPct : 0;
-
-    return {
-      ...v,
-      ebitda,
-      ebitdaAOP,
-      revPct,
-      ebitdaPct,
-      avgPct,
-      tier,
-      pool,
-      earned,
-      remaining,
-      nextTier,
-      gap,
-    };
-  });
-
-  const totalEarned = calc.reduce((s, c) => s + c.earned, 0);
-  const totalPool = calc.reduce((s, c) => s + c.pool, 0);
+  const { earned: totalEarned, pool: totalPool, remaining: totalRemaining } = payTotal(calc), yearTotal = payTotal(year);
   const aboveAOP = calc.filter((c) => c.revPct >= 100).length;
-  const needsAttention = calc.filter((c) => Number(c.tier!.vpb_pct) < 50).length;
+  const planned = calc.filter((c) => c.revAOP > 0), needsAttention = planned.filter((c) => c.tier.vpb_pct === 0).length, none = "No month has been posted yet";
 
   return (
     <div className="space-y-4">
@@ -108,22 +75,22 @@ export default function VPBClient({
       {/* 3 KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Stat
-          label={`Earned to date`}
-          value={formatCurrencyLakhs(totalEarned, currency)}
-          sub={totalPool > 0 ? `${((totalEarned / totalPool) * 100).toFixed(0)}% of pool` : "—"}
+          label="Earned to date"
+          value={posted ? formatCurrencyLakhs(totalEarned, currency) : "—"}
+          sub={!posted ? none : totalPool > 0 ? `${((totalEarned / totalPool) * 100).toFixed(0)}% of pool` : "—"}
           tone="green"
         />
         <Stat
           label="Above AOP"
-          value={`${aboveAOP}/${verticals.length}`}
-          sub="Verticals qualifying"
+          value={posted ? `${aboveAOP} of ${verticals.length}` : "—"}
+          sub={posted ? "Verticals at or above their revenue AOP" : none}
           tone="purple"
         />
         <Stat
           label="Requires Attention"
-          value={`${needsAttention} Business Head${needsAttention === 1 ? "" : "s"}`}
-          sub={`${needsAttention === 0 ? "All above threshold" : "0% VPB — below threshold"}`}
-          tone="red"
+          value={posted ? `${needsAttention} Business Head${needsAttention === 1 ? "" : "s"}` : "—"}
+          sub={!posted ? none : needsAttention ? "Below the lowest tier that pays" : planned.length ? "Every vertical with an AOP earns variable pay" : "No AOP yet"}
+          tone={posted && needsAttention ? "red" : "navy"}
         />
       </div>
 
@@ -132,7 +99,7 @@ export default function VPBClient({
         {([
           { id: "calculator", label: "Calculator" },
           { id: "tier-rules", label: "Tier rules" },
-          { id: "fy-projection", label: "Full year projection" },
+          { id: "full-year", label: "Full year, Latest Estimate" },
         ] as { id: Tab; label: string }[]).map((t) => (
           <button
             key={t.id}
@@ -147,19 +114,20 @@ export default function VPBClient({
       </div>
 
       {/* Tab content */}
-      {tab === "calculator" && (
+      {tab === "calculator" && !posted && <Card><CardBody><EmptyState title={none} body="Variable pay to date is worked out from the months that have their revenue and cost posted. The Latest Estimate of the full year is on the last tab." /></CardBody></Card>}
+      {tab === "calculator" && posted && (
         <Card>
           <CardHeader
             title="Business Heads, year to date"
-            tag={{ label: `Pool = ${(VPB_POOL_PCT * 100).toFixed(1)}% of Revenue`, tone: "purple" }}
+            tag={{ label: `Pool: ${POOL_PCT}% of revenue`, tone: "purple" }}
             right={<ExportButtons reportName="VPB Calculator" containerRef={tableRef} />}
           />
           <CardBody className="p-0">
             <div ref={tableRef} className="overflow-x-auto">
-              <table className="fm-table">
+              <table className="fm-table fm-sheet">
                 <thead>
                   <tr>
-                    <th>Business Head</th>
+                    <th className="pin">Business Head</th>
                     <th className="r">Revenue Actual</th>
                     <th className="r">Revenue AOP</th>
                     <th className="r">Revenue %</th>
@@ -185,12 +153,12 @@ export default function VPBClient({
                       .toUpperCase();
                     return (
                       <tr key={c.id}>
-                        <td>
+                        <td className="pin">
                           <div className="flex items-center gap-2">
                             <div className="w-7 h-7 rounded-full bg-navy text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0">
                               {initials}
                             </div>
-                            <div>
+                            <div className="whitespace-nowrap">
                               <div className="font-semibold text-navy text-[12px]">{c.headName}</div>
                               <div className="text-[11px] text-ink-subtle">{c.code}</div>
                             </div>
@@ -203,7 +171,7 @@ export default function VPBClient({
                         <td className={`r font-mono font-bold ${c.revPct >= 100 ? "text-edgreen" : "text-edred"}`}>
                           {c.revAOP > 0 ? `${c.revPct.toFixed(1)}%` : "—"}
                         </td>
-                        <td className={`r font-mono ${c.ebitda >= 0 ? "text-edgreen" : "text-edred"}`}>
+                        <td className="r font-mono text-ink">
                           {formatCurrencyLakhs(c.ebitda, currency)}
                         </td>
                         <td className="r font-mono text-ink-subtle">
@@ -216,20 +184,16 @@ export default function VPBClient({
                           {c.revAOP > 0 ? `${c.avgPct.toFixed(1)}%` : "—"}
                         </td>
                         <td>
-                          <span className={`pill ${c.tier!.tone === "purple" ? "pill-navy" : `pill-${c.tier!.tone}`}`}>
-                            {c.tier!.label}
-                          </span>
+                          <span className={`pill pill-${c.tier.tone}`}>{c.tier.label}</span>
                         </td>
-                        <td className={`r font-mono font-bold ${Number(c.tier!.vpb_pct) >= 75 ? "text-edpurple" : "text-ink-muted"}`}>
-                          {c.revAOP > 0 ? `${Number(c.tier!.vpb_pct)}%` : "—"}
+                        <td className={`r font-mono font-bold ${c.tier.vpb_pct >= 75 ? "text-edpurple" : "text-ink-muted"}`}>
+                          {c.revAOP > 0 ? `${c.tier.vpb_pct}%` : "—"}
                         </td>
                         <td className="r font-mono">{formatCurrencyLakhs(c.pool, currency)}</td>
                         <td className="r font-mono font-bold text-gold">{formatCurrencyLakhs(c.earned, currency)}</td>
                         <td className="r font-mono text-ink-muted">{formatCurrencyLakhs(c.remaining, currency)}</td>
-                        <td className="text-[11px] text-ink-muted">
-                          {c.nextTier && c.revAOP > 0
-                            ? `Requires an average of at least ${Number(c.nextTier.min_pct)}% for ${c.nextTier.label} — gap: ${c.gap.toFixed(1)}pp`
-                            : "—"}
+                        <td className="whitespace-nowrap text-[11px] text-ink-muted" title={c.next ? `The ${c.next.label} tier begins at an average of ${c.next.min_pct}%` : undefined}>
+                          {c.next ? `${c.next.label}, ${c.gap.toFixed(1)} points away` : "—"}
                         </td>
                       </tr>
                     );
@@ -238,7 +202,8 @@ export default function VPBClient({
                     <td colSpan={10} className="text-right uppercase text-[11px] text-navy">Total to date</td>
                     <td className="r font-mono text-navy">{formatCurrencyLakhs(totalPool, currency)}</td>
                     <td className="r font-mono text-gold">{formatCurrencyLakhs(totalEarned, currency)}</td>
-                    <td colSpan={2}></td>
+                    <td className="r font-mono">{formatCurrencyLakhs(totalRemaining, currency)}</td>
+                    <td></td>
                   </tr>
                 </tbody>
               </table>
@@ -251,33 +216,40 @@ export default function VPBClient({
         <TierRulesEditor orgId={orgId} tiers={tiers} canEdit={canEditTiers} />
       )}
 
-      {tab === "fy-projection" && (
+      {tab === "full-year" && (
         <Card>
-          <CardHeader title="Projection at the current run rate" tag={{ label: `${months} of 12 months`, tone: "navy" }} />
+          <CardHeader title="Variable pay at the Latest Estimate of the year" />
           <CardBody className="p-0">
             <div className="overflow-x-auto">
-              <table className="fm-table">
+              <table className="fm-table fm-sheet">
                 <thead>
-                  <tr><th>Business Head</th><th className="r">Revenue, full year</th><th className="r">AOP, full year</th><th className="r">Projected achievement</th><th>Current tier</th><th className="r">Variable pay, full year</th></tr>
+                  <tr><th className="pin">Business Head</th><th className="r">Revenue, Latest Estimate</th><th className="r">Revenue AOP</th><th className="r">Revenue %</th><th className="r">EBITDA, Latest Estimate</th><th className="r">EBITDA AOP</th><th className="r">EBITDA %</th><th className="r">Avg %</th><th>Tier</th><th className="r">Pool</th><th className="r">Variable pay</th></tr>
                 </thead>
                 <tbody>
-                  {calc.map((c) => {
-                    const fy = months ? (c.revenue / months) * 12 : 0;
-                    return (
-                      <tr key={c.id}>
-                        <td className="font-semibold">{c.headName}</td>
-                        <td className="r font-mono">{formatCurrencyLakhs(fy, currency)}</td>
-                        <td className="r font-mono text-ink-subtle">{c.fyRevAOP > 0 ? formatCurrencyLakhs(c.fyRevAOP, currency) : "—"}</td>
-                        <td className="r font-mono">{c.fyRevAOP > 0 ? `${((fy / c.fyRevAOP) * 100).toFixed(0)}%` : "—"}</td>
-                        <td>{c.revAOP > 0 ? c.tier.label : "No AOP"}</td>
-                        <td className="r font-mono font-bold text-gold">{formatCurrencyLakhs(months ? (c.earned / months) * 12 : 0, currency)}</td>
-                      </tr>
-                    );
-                  })}
+                  {year.map((c) => (
+                    <tr key={c.id}>
+                      <td className="pin whitespace-nowrap font-semibold">{c.headName}</td>
+                      <td className="r font-mono">{formatCurrencyLakhs(c.estimate.revenue, currency)}</td>
+                      <td className="r font-mono text-ink-subtle">{c.fyRevAOP > 0 ? formatCurrencyLakhs(c.fyRevAOP, currency) : "—"}</td>
+                      <td className="r font-mono">{c.fyRevAOP > 0 ? `${c.revPct.toFixed(1)}%` : "—"}</td>
+                      <td className="r font-mono">{formatCurrencyLakhs(c.ebitda, currency)}</td>
+                      <td className="r font-mono text-ink-subtle">{c.ebitdaAOP > 0 ? formatCurrencyLakhs(c.ebitdaAOP, currency) : "—"}</td>
+                      <td className="r font-mono">{c.ebitdaAOP > 0 ? `${c.ebitdaPct.toFixed(1)}%` : "—"}</td>
+                      <td className="r font-mono font-bold text-navy">{c.fyRevAOP > 0 ? `${c.avgPct.toFixed(1)}%` : "—"}</td>
+                      <td><span className={`pill pill-${c.tier.tone}`}>{c.tier.label}</span></td>
+                      <td className="r font-mono">{formatCurrencyLakhs(c.pool, currency)}</td>
+                      <td className="r font-mono font-bold text-gold">{formatCurrencyLakhs(c.earned, currency)}</td>
+                    </tr>
+                  ))}
+                  <tr className="bg-navy-50/60 border-t-2 border-navy/30 font-bold">
+                    <td colSpan={9} className="text-right uppercase text-[11px] text-navy">Total, full year</td>
+                    <td className="r font-mono text-navy">{formatCurrencyLakhs(yearTotal.pool, currency)}</td>
+                    <td className="r font-mono text-gold">{formatCurrencyLakhs(yearTotal.earned, currency)}</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
-            <p className="px-5 py-3 text-[11px] text-ink-subtle">Average monthly figure to date × 12, at each head's current tier.</p>
+            <p className="px-5 py-3 text-[11px] text-ink-subtle">Latest Estimate: posted months at actual, open months at the Business Head&apos;s own estimate or at the achievement to date. Each vertical&apos;s tier follows its full-year achievement.</p>
           </CardBody>
         </Card>
       )}

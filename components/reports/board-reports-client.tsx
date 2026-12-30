@@ -12,27 +12,24 @@ import {
 
 type Format = "pptx" | "pdf" | "xlsx";
 
-export default function BoardReportsClient({
-  orgId,
-  reports,
-}: {
-  orgId: string;
-  reports: any[];
-}) {
+export default function BoardReportsClient({ orgId }: { orgId: string }) {
   const router = useRouter();
   const supabase = createClient();
   const [busy, setBusy] = useState<Format | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [lastSuccess, setLastSuccess] = useState<string | null>(null);
 
+  /** Whether the report was added to the history. */
   async function logReport(title: string, format: Format) {
-    await supabase.from("board_reports").insert({
+    const { error } = await supabase.from("board_reports").insert({
       org_id: orgId,
       title,
       format,
       status: "ready",
     });
+    if (error) console.error("report history", error);
     router.refresh();
+    return !error;
   }
 
   async function handle(format: Format) {
@@ -41,24 +38,26 @@ export default function BoardReportsClient({
     setLastSuccess(null);
     try {
       const data = await fetchBoardData();
-      const title = `Board Pack · ${data.periodLabel}`;
+      if (!data) return setErr("No month has been posted yet, so there is nothing to report.");
+      const title = `Board Pack, ${data.periodLabel}`;
       if (format === "pptx") {
         await generateBoardPPT(data);
       } else if (format === "pdf") {
         generateBoardPDF(data);
       } else {
-        generateBoardExcel(data);
+        await generateBoardExcel(data);
       }
-      await logReport(title, format);
-      setLastSuccess(
+      const kept = await logReport(title, format);
+      const done =
         format === "pptx"
           ? "PowerPoint deck downloaded."
           : format === "pdf"
           ? "The print dialog has opened. Select Save as PDF to download."
-          : "Excel workbook downloaded."
-      );
-    } catch (e: any) {
-      setErr(e?.message ?? "The report could not be generated");
+          : "Excel workbook downloaded.";
+      setLastSuccess(kept ? done : `${done} It was not added to the report history.`);
+    } catch (e) {
+      console.error("monthly report", e);
+      setErr("The report could not be prepared. Please try again in a moment.");
     } finally {
       setBusy(null);
     }
@@ -73,7 +72,7 @@ export default function BoardReportsClient({
       )}
       {lastSuccess && (
         <div className="mb-3 px-4 py-2 rounded-lg bg-edgreen-50 border border-edgreen/30 text-[12px] text-edgreen font-medium">
-          ✓ {lastSuccess}
+          {lastSuccess}
         </div>
       )}
 
@@ -81,30 +80,27 @@ export default function BoardReportsClient({
         <ReportTile
           title="Board Presentation"
           desc="Presentation with key indicators, monthly trend and vertical performance."
-          format="PPTX"
-          tone="navy"
+          format="PowerPoint"
           loading={busy === "pptx"}
           onClick={() => handle("pptx")}
         />
         <ReportTile
           title="MIS PDF"
-          desc="Print-ready monthly MIS book: executive summary · KPI grid · key insights · monthly trend · vertical performance. Auto-print dialog."
+          desc="Print-ready monthly MIS book: executive summary, key indicators and insights, monthly trend and vertical performance. Opens the print dialog."
           format="PDF"
-          tone="red"
           loading={busy === "pdf"}
           onClick={() => handle("pdf")}
         />
         <ReportTile
           title="MIS Excel"
           desc="Workbook with summary, insights, monthly trend and vertical performance."
-          format="XLSX"
-          tone="green"
+          format="Excel"
           loading={busy === "xlsx"}
           onClick={() => handle("xlsx")}
         />
       </div>
 
-      <div className="text-[11px] text-ink-subtle italic px-2 mb-4">
+      <div className="px-2 mb-4 text-[12.5px] text-ink-subtle">
         Every report is prepared from posted journal entries at the time it is generated.
       </div>
     </>
@@ -115,36 +111,27 @@ function ReportTile({
   title,
   desc,
   format,
-  tone,
   loading,
   onClick,
 }: {
   title: string;
   desc: string;
   format: string;
-  tone: "navy" | "red" | "green";
   loading: boolean;
   onClick: () => void;
 }) {
-  const btnColors = {
-    navy: "bg-navy hover:bg-navy-800",
-    red: "bg-edred hover:bg-edred-600",
-    green: "bg-edgreen hover:brightness-110",
-  } as const;
-
   return (
     <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden hover:shadow-card transition-all">
       <div className="font-serif text-[16px] font-bold text-navy">{title}</div>
-      <div className="text-[11.5px] text-ink-muted mt-1.5 leading-relaxed min-h-[60px]">{desc}</div>
+      <div className="mt-1.5 min-h-[60px] text-[13px] leading-relaxed text-ink-muted">{desc}</div>
       <div className="mt-4 flex items-center gap-2">
         <button
           onClick={onClick}
           disabled={loading}
-          className={`px-3.5 py-1.5 rounded-lg text-white text-[11.5px] font-semibold shadow-soft disabled:opacity-60 ${btnColors[tone]}`}
+          className="rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white shadow-soft hover:bg-navy-800 disabled:opacity-60"
         >
-          {loading ? "Generating…" : `Generate ${format}`}
+          {loading ? "Preparing…" : `Download ${format}`}
         </button>
-        <span className="text-[11px] text-ink-subtle">~ {format === "PPTX" ? "5" : format === "PDF" ? "3" : "2"} sec</span>
       </div>
     </div>
   );

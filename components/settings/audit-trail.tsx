@@ -147,7 +147,7 @@ export default function AuditTrail({ rows }: { rows: AuditRow[] }) {
                           </div>
                         </td>
                         <td className="py-2 pr-3">
-                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded text-white whitespace-nowrap" style={{ background: g.color }}>
+                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded text-white whitespace-nowrap" style={{ background: `color-mix(in srgb, ${g.color} 62%, black)` }}>
                             {r.action}
                           </span>
                         </td>

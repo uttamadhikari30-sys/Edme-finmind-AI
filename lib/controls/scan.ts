@@ -231,5 +231,5 @@ export function scanControls(
 }
 
 function inr(v: number): string {
-  return `₹${(v / 1e5).toFixed(2)} L`;
+  return `₹${(v / 1e5).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L`;
 }

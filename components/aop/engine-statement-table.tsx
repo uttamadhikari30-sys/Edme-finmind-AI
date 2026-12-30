@@ -1,11 +1,10 @@
 "use client";
 
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Money from "@/components/ui/money";
 import type { Financials, Opening } from "@/lib/aop-financials";
 
-const MONTH_LABELS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
-const Lk = (v: number) => (Math.abs(v) < 1 ? "—" : `${v < 0 ? "−" : ""}₹${(Math.abs(v) / 1e5).toFixed(1)}`);
-const LkT = (v: number) => `${v < 0 ? "−" : ""}₹${(Math.abs(v) / 1e5).toFixed(2)} L`;
+const amount = (v: number) => (Math.abs(v) < 1 ? "—" : <Money v={v} />);
 
 type Line = { name: string; monthly: number[]; isTotal?: boolean; indent?: boolean; fy?: "sum" | "last" | "first" };
 type Section = { label: string; lines: Line[] };
@@ -20,7 +19,7 @@ const lerp = (open: number, close: number) => Z.map((_, i) => open + (close - op
 // Build the sectioned monthly line items in the Ind-AS format of the Edme Excel
 // workbook, mapped from the engine output (incl. commission, VPB, lease, deferred
 // tax and dividend schedules). Unmodeled lines remain nil.
-function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening, before?: Financials): Section[] {
+export function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening, before?: Financials): Section[] {
   const m = fin.monthly;
 
   if (view === "pl") {
@@ -37,11 +36,11 @@ function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening, b
       { label: "Expenses", lines: [
         { name: "(a) Fees and commission expense", monthly: neg(m.map((x) => x.commission)), indent: true },
         { name: "(b) Employee benefits expenses", monthly: neg(m.map((x) => x.employee)), indent: true },
-        { name: "(d) Other expenses", monthly: neg(m.map((x) => x.other)), indent: true },
+        { name: "(c) Other expenses", monthly: neg(m.map((x) => x.other)), indent: true },
         { name: "Total Expenses", monthly: neg(m.map((x) => x.totalExpenses)), isTotal: true },
       ] },
       { label: "Earnings", lines: [
-        { name: "EIBTA (EBITDA)", monthly: m.map((x) => x.ebitda), isTotal: true },
+        { name: "EBITDA", monthly: m.map((x) => x.ebitda), isTotal: true },
         { name: "Other income", monthly: Z, indent: true },
         { name: "Depreciation and amortisation", monthly: neg(m.map((x) => x.depreciation)), indent: true },
         { name: "Finance cost (lease liabilities)", monthly: neg(m.map((x) => x.financeCost)), indent: true },
@@ -58,13 +57,13 @@ function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening, b
     ];
   }
 
-  // Monthly balance-sheet snapshots (linear to year-end; cash & reserves exact)
+  // Monthly balance-sheet snapshots (linear to year-end; cash and reserves follow each month's profit)
   const cashM = m.map((x) => x.cash);
   const recvM = lerp(o.receivables, fin.bs.receivables);
   const payM = lerp(o.payables, fin.bs.payables);
   const fixedM = lerp(o.fixed_assets_net, fin.bs.fixedAssets);
   const dtaM = lerp(o.deferred_tax_asset_opening, fin.bs.deferredTaxAsset);
-  const resYE = lerp(o.reserves, fin.bs.reserves);
+  const reservesM = m.map((x) => x.reserves);
   const vpbProvM = lerp(0, fin.bs.vpbProvision);
   const leaseCurrM = lerp(0, fin.bs.leaseCurrent);
   const leaseNCM = lerp(o.lease_liability_opening, fin.bs.leaseNonCurrent);
@@ -82,20 +81,20 @@ function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening, b
     const totalNCA = add(fixedM, finAssetsM, goodwillM, dtaM);
     const totalCA = add(invM, recvM, cashM, ocaM);
     const totalAssets = add(totalNCA, totalCA);
-    const totalEquity = add(scM, resYE);
+    const totalEquity = add(scM, reservesM);
     const totalNCL = add(leaseNCM, acqPayM, ltProvM, ofnlM);
     const totalCL = add(leaseCurrM, payM, oclM, vpbProvM);
     const totalEqLiab = add(totalEquity, totalNCL, totalCL);
     const check = Z.map((_, i) => totalAssets[i] - totalEqLiab[i]);
     return [
-      { label: "Assets — Non-current", lines: [
+      { label: "Non-current assets", lines: [
         { name: "(a) Fixed assets (net)", monthly: fixedM, indent: true },
         { name: "(b) Financial assets (non-current)", monthly: finAssetsM, indent: true },
         { name: "(c) Goodwill", monthly: goodwillM, indent: true },
         { name: "(d) Deferred tax assets (net)", monthly: dtaM, indent: true },
         { name: "Total Non-Current Assets", monthly: totalNCA, isTotal: true },
       ] },
-      { label: "Assets — Current", lines: [
+      { label: "Current assets", lines: [
         { name: "(i) Investments", monthly: invM, indent: true },
         { name: "(ii) Trade and other receivables", monthly: recvM, indent: true },
         { name: "(iii) Cash and cash equivalents", monthly: cashM, indent: true },
@@ -105,24 +104,24 @@ function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening, b
       ] },
       { label: "Equity", lines: [
         { name: "(a) Equity share capital", monthly: scM, indent: true },
-        { name: "(b) Other equity (reserves)", monthly: resYE, indent: true },
+        { name: "(b) Other equity (reserves)", monthly: reservesM, indent: true },
         { name: "Total Equity", monthly: totalEquity, isTotal: true },
       ] },
-      { label: "Liabilities — Non-current", lines: [
+      { label: "Non-current liabilities", lines: [
         { name: "Lease liabilities (non-current)", monthly: leaseNCM, indent: true },
         { name: "Acquisition consideration payable", monthly: acqPayM, indent: true },
         { name: "Long-term provisions", monthly: ltProvM, indent: true },
         { name: "Other financial liabilities (non-current)", monthly: ofnlM, indent: true },
         { name: "Total Non-Current Liabilities", monthly: totalNCL, isTotal: true },
       ] },
-      { label: "Liabilities — Current", lines: [
+      { label: "Current liabilities", lines: [
         { name: "Lease liabilities (current)", monthly: leaseCurrM, indent: true },
         { name: "Trade and other payables", monthly: payM, indent: true },
         { name: "Other current liabilities", monthly: oclM, indent: true },
         { name: "Short-term provisions (VPB)", monthly: vpbProvM, indent: true },
         { name: "Total Current Liabilities", monthly: totalCL, isTotal: true },
         { name: "Total Equity and Liabilities", monthly: totalEqLiab, isTotal: true },
-        { name: "Check (Assets − Equity & Liab.)", monthly: check, indent: true },
+        { name: "Difference (should be nil)", monthly: check, indent: true },
       ] },
     ];
   }
@@ -140,7 +139,7 @@ function buildSections(view: "pl" | "bs" | "cfs", fin: Financials, o: Opening, b
   const netOps = Z.map((_, i) => cashFromOps[i] - ctax[i]);
   const capexM = Z.map(() => o.capex_annual / 12);
   const netInv = neg(capexM);
-  const repayM = Z.map(() => o.lease_repayment_annual / 12);
+  const repayM = Z.map(() => fin.cf.leaseRepayment / 12);
   const divM = Z.map(() => o.dividend_annual / 12);
   const netFin = Z.map((_, i) => -repayM[i] - divM[i]);
   const netChange = add(netOps, netInv, netFin);
@@ -193,8 +192,8 @@ export default function EngineStatementTable({
             <thead>
               <tr>
                 <th className="sticky left-0 bg-navy z-10" style={{ minWidth: 240 }}>Particulars</th>
-                {MONTH_LABELS.map((l, i) => <th key={l} className="r">{l}{i >= 9 ? " '28" : " '27"}</th>)}
-                <th className="r bg-navy-800">FY Total</th>
+                {fin.monthly.map((x) => <th key={x.label} className="r">{x.label}</th>)}
+                <th className="r bg-navy-800">{fyLabel}</th>
               </tr>
             </thead>
             <tbody>
@@ -211,7 +210,7 @@ function StatementSection({ sec, view }: { sec: Section; view: string }) {
   return (
     <>
       <tr>
-        <td colSpan={14} className="bg-navy-50 text-[11px] font-bold uppercase tracking-[1.5px] text-navy py-2">{sec.label}</td>
+        <td colSpan={14} className="bg-navy-50 text-[11px] font-bold uppercase tracking-[1.5px] text-navy py-2"><span className="sticky left-3 inline-block">{sec.label}</span></td>
       </tr>
       {sec.lines.map((ln) => {
         const mode = ln.fy ?? (view === "bs" ? "last" : "sum");
@@ -222,9 +221,9 @@ function StatementSection({ sec, view }: { sec: Section; view: string }) {
               {ln.name}
             </td>
             {ln.monthly.map((v, i) => (
-              <td key={i} className={`r font-mono ${ln.isTotal ? "font-bold text-navy" : v < 0 ? "text-edred" : "text-navy"}`}>{Lk(v)}</td>
+              <td key={i} className={`r font-mono ${ln.isTotal ? "font-bold text-navy" : "text-ink"}`}>{amount(v)}</td>
             ))}
-            <td className={`r font-mono font-bold bg-navy-50/30 ${fyTotal < 0 ? "text-edred" : "text-navy"}`}>{LkT(fyTotal)}</td>
+            <td className="r font-mono font-bold bg-navy-50/30 text-navy">{amount(fyTotal)}</td>
           </tr>
         );
       })}

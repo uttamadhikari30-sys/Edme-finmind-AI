@@ -13,12 +13,13 @@ export default async function IndustryPerformancePage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: member } = (await supabase
+  const { data: member, error } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user?.id ?? "")
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (error) throw error;
   if (!member) return null;
   if ((member.role || "").toLowerCase() === "bh") redirect("/dashboard");
   const orgId = member.org_id;
@@ -29,8 +30,8 @@ export default async function IndustryPerformancePage() {
 
   return (
     <>
-      <PageHeader title="Industry Performance" subtitle="Revenue (brokerage), GWP, yield & growth by client industry from policies placed in the last 12 months" />
-      <DimensionPerfClient rows={rows} totals={tot} dimLabel="industries" dimHeader="INDUSTRY" />
+      <PageHeader title="Industry Performance" subtitle={`Revenue (brokerage), GWP, yield and growth by client industry, ${data.label}`} />
+      <DimensionPerfClient rows={rows} totals={tot} dimLabel="industries" dimHeader="INDUSTRY" period={data.label} />
     </>
   );
 }

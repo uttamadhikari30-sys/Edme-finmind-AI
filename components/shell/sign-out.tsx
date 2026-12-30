@@ -9,7 +9,7 @@ import { okToLeave } from "@/lib/ui/unsaved";
 export function useSignOut() {
   const router = useRouter();
   return async () => {
-    if (!okToLeave()) return;
+    if (!(await okToLeave())) return;
     await createClient().auth.signOut();
     router.push("/login");
     router.refresh();

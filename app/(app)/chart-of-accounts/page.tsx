@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { rowsOf } from "@/lib/supabase/rows";
 import { requireUser } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import PageHeader from "@/components/ui/page-header";
@@ -16,13 +17,14 @@ const TYPE_ORDER = ["asset", "liability", "equity", "revenue", "expense"];
 export default async function ChartOfAccountsPage() {
   await requireUser();
   const supabase = createClient();
-  const { data: accounts } = await supabase
+  const read = await supabase
     .from("chart_of_accounts")
     .select("id, account_code, account_name, account_type, is_active")
     .order("account_code");
+  const accounts = rowsOf<{ id: string; account_code: string; account_name: string; account_type: string; is_active: boolean }>(read as any);
 
   const grouped: Record<string, typeof accounts> = {};
-  (accounts ?? []).forEach((a) => {
+  accounts.forEach((a) => {
     grouped[a.account_type] = grouped[a.account_type] ?? [];
     grouped[a.account_type]!.push(a);
   });

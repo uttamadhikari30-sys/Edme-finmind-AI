@@ -5,21 +5,35 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import { loadLines } from "@/lib/dashboard-year";
 import { loadVerticalShares } from "@/lib/pl/shares";
 import { fyFor } from "@/lib/dept-costs/model";
+import { monthNames, yearBeside } from "@/lib/aop/plan-year";
+import { loadPlanned, monthIndex, nowOf, phasePlan, type Bucket } from "@/lib/aop/phasing";
+import { isOverhead } from "@/lib/aop/plan-costs";
 
 /** What the accounts tell us: two kinds of revenue and three kinds of cost. */
 export const KINDS = ["sales", "consult", "pay", "travel", "other"] as const;
 export type Kind = (typeof KINDS)[number];
+export type CostKind = Exclude<Kind, "sales" | "consult">;
 /** Twelve amounts of each kind, April first, in rupees. */
 export type Amounts = Record<Kind, number[]>;
 
+/** A vertical's saved plan for next year, by month (lib/aop/phasing.ts). */
+export type NextYear = {
+  revenue: number[];
+  /** New business as a fraction of revenue, brokerage of premium, and fixed pay of its payroll. */
+  newShare: number; yield: number; fixed: number | null;
+  /** Its own cost, Mid Office and Support. One that nobody has entered yet is missing. */
+  cost: Partial<Record<Bucket, Record<CostKind, number[]>>>;
+};
 export type UnitBook = {
   /** null: posted without a vertical. */
   id: string | null;
   actual: Amounts;
   aop: Amounts;
-  /** Last year's ledger and next year's approved AOP, where there are any. */
+  /** Revenue the Business Head entered for a month still open. */
+  typed?: (number | null)[];
+  /** Last year's ledger and next year's plan, where there are any. */
   prior?: Amounts;
-  next?: Amounts;
+  next?: NextYear;
   /** Fraction of company revenue. */
   share: number;
   /** From the policy register: New as a fraction of brokerage, and brokerage as a fraction of premium. */
@@ -29,13 +43,19 @@ export type UnitBook = {
 export type Books = {
   fy: string;
   months: string[];
-  /** Months that have ended. */
+  /** Months that have ended and are posted. */
   done: number;
-  /** A month under way that already has postings. */
-  running: number | null;
+  /** Months not complete that already have postings: the one under way, or one whose books are still being entered. */
+  partial: number[];
+  /** Months signed off in Month Close. */
+  closed: number[];
   /** How a full-year amount falls over the months. */
   phase: number[];
   units: UnitBook[];
+  /** The year after `fy`, which `next` of a vertical is for. */
+  nextFy: string;
+  /** Its AOP is approved: a vertical without a plan has none, and nothing is estimated. */
+  nextApproved: boolean;
   /** False for a Business Head, who receives their own vertical only. */
   whole: boolean;
 };
@@ -51,21 +71,43 @@ export function kindOf(name: string, type: string): Kind | null {
   return /salar|wage|payroll|bonus|incentive|gratuity|provident|\bpf\b|\besic?\b|staff|employee|ltip/i.test(name) ? "pay" : "other";
 }
 
+
 const DAY = 86400000;
 const blank = (): Amounts => Object.fromEntries(KINDS.map((k) => [k, Array(12).fill(0)])) as Amounts;
 export const sumOf = (a: number[]) => a.reduce((t, v) => t + v, 0);
 
-/** Pass `onlyUnit` for a Business Head: nothing about another vertical is read. */
-export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUnit?: string): Promise<Books> {
+/** The policies of the last twelve months. `more` adds columns. */
+export function loadRegister(supabase: SupabaseClient, orgId: string, onlyUnit?: string, more = ""): Promise<any[]> {
   const since = new Date(Date.now() - 365 * DAY).toISOString().slice(0, 10);
-  const [l, shares, policies] = await Promise.all([
-    loadLines(supabase, orgId, onlyUnit, true),
-    loadVerticalShares(supabase),
-    fetchAll<any>((a, b) => {
-      const q = supabase.from("policy_register").select("id, business_unit_id, business_type, brokerage_amt, premium").eq("org_id", orgId).or(`inception_date.gte.${since},inception_date.is.null`);
-      return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
-    }),
+  return fetchAll<any>((a, b) => {
+    const q = supabase.from("policy_register").select(`id, business_unit_id, client_id, product_line_id, inception_date, business_type, brokerage_amt, premium${more}` as "*").eq("org_id", orgId).or(`inception_date.gte.${since},inception_date.is.null`);
+    return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
+  });
+}
+
+/** Each vertical's fraction of the company's revenue in the ledger: this year's, or last year's until
+ *  there is some. The rule of fn_vertical_shares, for a reader of the whole ledger. */
+function sharesIn(now: any[], before: any[]): Record<string, number> {
+  const add = (rows: any[]) => { const t = new Map<string | null, number>(); for (const r of rows) if (r.chart_of_accounts.account_type === "revenue") t.set(r.business_unit_id, (t.get(r.business_unit_id) ?? 0) + (Number(r.credit_amount) || 0) - (Number(r.debit_amount) || 0)); return t; };
+  const this_ = add(now), by = [...this_.values()].some((v) => v) ? this_ : add(before), all = sumOf([...by.values()]);
+  return all > 0 ? Object.fromEntries([...by].filter(([id]) => id).map(([id, v]) => [id!, v / all])) : {};
+}
+
+/** The books of a year (`fy`, the current one when left out) and the plan of the year after it. Pass
+ *  `onlyUnit` for a Business Head: nothing about another vertical is read. `asker` is the person
+ *  asking, when `supabase` reads the whole company for them on the server. */
+export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUnit?: string, fy = fyFor(0), asker?: SupabaseClient): Promise<Books> {
+  const nextFy = yearBeside(fy, 1);
+  const [l, given, planned, version, policies] = await Promise.all([
+    loadLines(supabase, orgId, onlyUnit, { before: true, fy, asker }),
+    asker ? null : loadVerticalShares(supabase),
+    loadPlanned(supabase, orgId, nextFy, onlyUnit),
+    supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", nextFy).maybeSingle(),
+    loadRegister(supabase, orgId, onlyUnit),
   ]);
+
+  if (version.error) throw version.error;
+  const nextApproved = (version.data as any)?.status === "approved", shares = given ?? sharesIn(l.ledger, l.priorLedger);
 
   const register = new Map<string, { brokerage: number; premium: number; fresh: number; tagged: number }>();
   for (const p of policies) {
@@ -90,8 +132,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUni
     }
     return units.get(id)!;
   };
-  /** April is 0, whichever months have been opened. */
-  const monthOf = (year: { id: string; start_date: string }[]) => new Map(year.map((p) => [p.id, (Number(p.start_date.slice(5, 7)) + 8) % 12]));
+  const monthOf = (year: { id: string; start_date: string }[]) => new Map(year.map((p) => [p.id, monthIndex(p.start_date)]));
   const post = (rows: any[], at: Map<string, number>, into: "actual" | "prior") => {
     for (const r of rows) {
       const i = at.get(r.journal_entries.period_id), k = kindOf(r.chart_of_accounts.account_name, r.chart_of_accounts.account_type);
@@ -100,28 +141,39 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUni
       (unit(r.business_unit_id)[into] ??= blank())[k][i] += r.chart_of_accounts.account_type === "revenue" ? net : -net;
     }
   };
-  const plan = (rows: any[], at: Map<string, number>, into: "aop" | "next") => {
-    for (const r of rows) {
-      const i = at.get(r.period_id), k = kindOf(r.chart_of_accounts.account_name, r.chart_of_accounts.account_type);
-      if (i !== undefined && k) (unit(r.business_unit_id)[into] ??= blank())[k][i] += Number(r.amount) || 0;
-    }
-  };
   const at = monthOf(l.year);
   post(l.ledger, at, "actual");
   post(l.priorLedger, monthOf(l.priorYear), "prior");
-  plan(l.plan, at, "aop");
-  plan(l.nextPlan, monthOf(l.nextYear), "next");
+  const now = nowOf(l.plan);
+  for (const r of now) { const k = kindOf(r.name, r.type); if (k) unit(r.unit).aop[k][r.month] += r.amount; }
+  for (const p of phasePlan(planned, policies, now)) {
+    const mine = planned.costs.filter((c) => c.business_unit_id === p.id && c.amount), cost: NextYear["cost"] = {};
+    // A department's charge alone is not yet the vertical's own cost.
+    const entered: Record<Bucket, boolean> = { direct: nextApproved || mine.some((c) => !isOverhead(c) && !c.dept), mid: nextApproved || mine.some(isOverhead), support: nextApproved || mine.some(isOverhead) };
+    for (const b of Object.keys(entered) as Bucket[]) {
+      if (!entered[b]) continue;
+      const by = { pay: Array(12).fill(0), travel: Array(12).fill(0), other: Array(12).fill(0) } as Record<CostKind, number[]>;
+      for (const c of p.cost) if (c.bucket === b) c.m.forEach((v, i) => { by[(kindOf(c.account.name, "expense") ?? "other") as CostKind][i] += v; });
+      cost[b] = by;
+    }
+    if (p.revenue.some((v) => v) || nextApproved) unit(p.id).next = { revenue: p.revenue, newShare: p.newShare, yield: p.yield, fixed: p.fixed, cost };
+  }
+  for (const e of l.entered) {
+    const p = l.year.find((x) => x.period_label === e.month);
+    if (p) (unit(e.unit).typed ??= Array(12).fill(null))[at.get(p.id)!] = e.revenue;
+  }
 
   const list = [...units.values()], perMonth = Array.from({ length: 12 }, (_, m) => list.reduce((t, u) => t + u.aop.sales[m] + u.aop.consult[m], 0)), year = sumOf(perMonth);
-  const open = l.current ? at.get(l.current.id)! : null, live = open !== null && list.some((u) => KINDS.some((k) => u.actual[k][open]));
-  const first = Number(fyFor(0).slice(3, 7));
+  const partial = l.year.filter((p) => !l.endedIds.has(p.id)).map((p) => at.get(p.id)!).filter((m) => list.some((u) => KINDS.some((k) => u.actual[k][m])));
   return {
     fy: l.fy,
-    months: Array.from({ length: 12 }, (_, m) => `${["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"][m]} ${m < 9 ? first : first + 1}`),
+    months: monthNames(l.fy),
     done: l.endedIds.size,
-    running: live ? open : null,
+    partial,
+    closed: l.year.filter((p) => p.status === "closed").map((p) => at.get(p.id)!),
     phase: year > 0 ? perMonth.map((v) => v / year) : perMonth.map(() => 1 / 12),
     units: list,
+    nextFy, nextApproved,
     whole: !onlyUnit,
   };
 }

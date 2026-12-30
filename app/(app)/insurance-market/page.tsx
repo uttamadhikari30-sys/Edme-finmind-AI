@@ -105,7 +105,6 @@ export default async function InsuranceMarketPage() {
         <AIInsightsCard
           page="insurance-market"
           density="wide"
-          title="FINMIND Market Intelligence"
           context={{
             org: "Edme Insurance Brokers Limited",
             focus: "India & global non-life insurance — growth lines, penetration gap, IRDAI conduct & solvency, reinsurance capacity",

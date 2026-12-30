@@ -44,7 +44,7 @@ export default function CompanyVerticalFilter({
   );
 
   const selectedCompany = companies.find((c) => c.id === company);
-  const scopeLabel = !company ? "Edme Platform MIS" : selectedCompany?.name ?? "Edme Platform MIS";
+  const scopeLabel = selectedCompany?.name ?? "All entities";
 
   function pickCompany(next: string) {
     onCompanyChange(next);

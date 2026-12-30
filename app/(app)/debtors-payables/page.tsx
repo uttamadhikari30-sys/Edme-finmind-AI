@@ -13,9 +13,9 @@ export default async function DebtorsPayablesPage() {
   const supabase = createClient();
 
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: member } = (await supabase
-    .from("org_members").select("org_id, role").eq("user_id", user?.id ?? "").limit(1).single()) as
-    { data: { org_id: string; role: string } | null };
+  const { data: member, error: unread } = (await supabase
+    .from("org_members").select("org_id, role").eq("user_id", user?.id ?? "").limit(1).maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (unread) throw unread;
   if (!member) return null;
   const role = (member.role || "").toLowerCase();
   if (role === "bh") redirect("/dashboard");
@@ -57,7 +57,7 @@ export default async function DebtorsPayablesPage() {
       <PageHeader title="Debtors & Payables" subtitle="Receivables & payables tracking · auto collection report for Corporate & RI teams" />
       <DebtorsPayablesClient initial={items} />
       <div className="mt-4">
-        <AIInsightsCard page="debtors-payables" density="wide" title="FINMIND Collection Advisor" context={aiCtx} />
+        <AIInsightsCard page="debtors-payables" density="wide" context={aiCtx} />
       </div>
     </>
   );

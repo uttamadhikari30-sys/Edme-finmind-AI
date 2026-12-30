@@ -1,5 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { growthOn, loadBase } from "@/lib/aop/base";
 import { isOwn, loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
+import { yearBeside } from "@/lib/aop/plan-year";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 
 /**
  * Shared, server-authoritative AOP economics for one vertical.
@@ -34,14 +37,6 @@ export function stanceFromGrowth(growthPct: number): Stance {
   return "aggressive";
 }
 
-/** "FY 2027-28" → "FY 2026-27" (the basis year used for growth). */
-export function priorFiscalYear(fy: string): string {
-  const m = fy.match(/(\d{4})-(\d{2})/);
-  if (!m) return fy;
-  const start = parseInt(m[1], 10) - 1;
-  return `FY ${start}-${String(start + 1).slice(2)}`;
-}
-
 export type VerticalEconomics = {
   committedBrokerage: number;
   ownCost: number;
@@ -53,35 +48,21 @@ export type VerticalEconomics = {
 
 /**
  * Committed brokerage (effective rate after IRDAI), BH own cost (hiring +
- * direct, with what departments charged to it), operating profit and growth vs the basis year, for a single BU.
+ * direct, with what departments charged to it), operating profit and growth on the Latest Estimate of the year before, for a single BU.
  */
 export async function computeVerticalEconomics(
   supabase: SupabaseClient,
   orgId: string,
   buId: string,
-  planFy: string,
-  basisFy: string
+  planFy: string
 ): Promise<VerticalEconomics> {
-  const { data: plan } = await supabase
-    .from("aop_plan_lines")
-    .select("planned_premium, brokerage_pct, irdai_pct, conversion_pct, basis")
-    .eq("org_id", orgId)
-    .eq("business_unit_id", buId)
-    .eq("fiscal_year", planFy);
-
-  const committed = (plan ?? []).reduce((t: number, p: any) => t + committedBrokerage(p), 0);
-
-  const ownCost = sumCost(await loadPlanCosts(supabase, orgId, planFy, buId), isOwn);
-
-  const { data: basisPol } = await supabase
-    .from("policies")
-    .select("brokerage_amt")
-    .eq("org_id", orgId)
-    .eq("business_unit_id", buId)
-    .eq("fiscal_year", basisFy);
-
-  const lyBrok = (basisPol ?? []).reduce((s: number, p: any) => s + (Number(p.brokerage_amt) || 0), 0);
-  const growthPct = lyBrok > 0 ? ((committed - lyBrok) / lyBrok) * 100 : 0;
+  const [plan, costs, base] = await Promise.all([
+    fetchAll<any>((a, b) => supabase.from("aop_plan_lines").select("id, planned_premium, brokerage_pct, irdai_pct, conversion_pct, basis").eq("org_id", orgId).eq("business_unit_id", buId).eq("fiscal_year", planFy).eq("included", true).order("id").range(a, b)),
+    loadPlanCosts(supabase, orgId, planFy, buId),
+    loadBase(supabase, orgId, buId, yearBeside(planFy, -1)),
+  ]);
+  const committed = plan.reduce((t: number, p: any) => t + committedBrokerage(p), 0), ownCost = sumCost(costs, isOwn);
+  const growthPct = growthOn(committed, base.of(buId).revenue) ?? 0;
 
   return {
     committedBrokerage: committed,
@@ -89,6 +70,6 @@ export async function computeVerticalEconomics(
     operatingProfit: committed - ownCost,
     growthPct,
     stance: stanceFromGrowth(growthPct),
-    planLines: (plan ?? []).length,
+    planLines: plan.length,
   };
 }

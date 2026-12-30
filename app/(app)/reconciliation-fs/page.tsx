@@ -4,12 +4,11 @@ import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
+import NoMonthYet from "@/components/ui/no-month-yet";
 import Stat from "@/components/ui/stat";
-import { fyFor } from "@/lib/dept-costs/model";
 import { loadPerformance } from "@/lib/performance";
 
 export const dynamic = "force-dynamic";
-const CY_FY = fyFor(0);
 const TAX = 0.25;
 const L = (v: number | string) => <Money v={v} />;
 
@@ -17,13 +16,14 @@ export default async function ReconciliationFSPage() {
   await requireUser();
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: membership } = (await supabase
-    .from("org_members").select("org_id").eq("user_id", user?.id ?? "").limit(1).single()) as
-    { data: { org_id: string } | null };
+  const { data: membership, error: unread } = (await supabase
+    .from("org_members").select("org_id").eq("user_id", user?.id ?? "").limit(1).maybeSingle()) as { data: { org_id: string } | null; error: any };
+  if (unread) throw unread;
   if (!membership) return null;
   const orgId = membership.org_id;
 
   const perf = await loadPerformance(supabase, orgId);
+  if (!perf.months) return <NoMonthYet title="MIS to Statutory" subtitle={`From the MIS result to profit after tax, ${perf.fy}`} body="The reconciliation starts from the months that have their revenue and cost posted." />;
   const { revenue, expense: opex } = perf.company;
   const ebitda = revenue - opex;
 
@@ -55,7 +55,7 @@ export default async function ReconciliationFSPage() {
 
   return (
     <>
-      <PageHeader title="MIS to Statutory P&L" subtitle={`From the MIS result to profit after tax · ${perf.label}`} />
+      <PageHeader title="MIS to Statutory" subtitle={`From the MIS result to profit after tax, ${perf.label}`} />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
         <Stat label="MIS Revenue" value={L(revenue)} tone="navy" />
@@ -67,7 +67,7 @@ export default async function ReconciliationFSPage() {
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Card>
-          <CardHeader title="MIS → Statutory P&L Walk" tag={{ label: "Ind-AS", tone: "navy" }} />
+          <CardHeader title="From MIS to Statutory P&L" tag={{ label: "Ind-AS", tone: "navy" }} />
           <CardBody className="p-0">
             <table className="fm-table">
               <thead><tr><th>Particulars</th><th className="r">Amount</th></tr></thead>
@@ -78,7 +78,7 @@ export default async function ReconciliationFSPage() {
                       {r.label}
                       {r.note && <span className="ml-1 text-[11px] text-ink-muted">({r.note})</span>}
                     </td>
-                    <td className={`r ${r.amount < 0 ? "text-edred" : r.kind === "total" ? "text-navy" : ""}`}>{L(r.amount)}</td>
+                    <td className={`r ${r.kind === "total" ? "text-navy" : r.amount < 0 ? "text-edred" : ""}`}>{L(r.amount)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -112,11 +112,10 @@ export default async function ReconciliationFSPage() {
         <AIInsightsCard
           page="pl"
           density="wide"
-          title="FINMIND FS Reconciliation Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
             view: "MIS to Ind-AS FS reconciliation",
-            fy: CY_FY,
+            fy: perf.fy,
             revenue_lakh: +(revenue / 1e5).toFixed(1),
             ebitda_lakh: +(ebitda / 1e5).toFixed(1),
             pbt_lakh: +(pbt / 1e5).toFixed(1),

@@ -22,7 +22,9 @@ export default async function AOPBSPage() {
         aop={d.aop}
         initialOpening={d.opening}
         weights={d.weights}
+        uncosted={d.uncosted}
         canEdit={d.canEdit}
+        version={d.version}
         view="bs"
       />
     </>

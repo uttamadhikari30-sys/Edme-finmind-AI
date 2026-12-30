@@ -1,4 +1,5 @@
 import { ASSISTANT } from "@/lib/ui/assistant";
+import { rowsOf } from "@/lib/supabase/rows";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
@@ -15,23 +16,18 @@ export default async function CostControlPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: member } = (await supabase
+  const { data: member, error: unread } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user?.id ?? "")
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (unread) throw unread;
   if (!member) return null;
   if ((member.role || "").toLowerCase() === "bh") redirect("/dashboard"); // Finance function
   const orgId = member.org_id;
 
-  const { data: bus } = await supabase
-    .from("business_units")
-    .select("id, code, name")
-    .eq("org_id", orgId)
-    .order("code");
-
-
+  const bus = rowsOf(await supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"));
   const cost = await loadCostConfig(supabase, orgId);
   const canEdit = ["owner", "finance"].includes((member.role || "").toLowerCase());
 
@@ -41,7 +37,7 @@ export default async function CostControlPage() {
         title="Cost Control"
         subtitle={`Payroll, travel and administrative cost by Direct, Mid Office and Support. Totals come from the ledger; a change to the split updates MIS, AOP, month-on-month and ${ASSISTANT}.`}
       />
-      <CostControlClient bus={bus ?? []} cost={cost} canEdit={canEdit} />
+      <CostControlClient bus={bus} cost={cost} canEdit={canEdit} />
     </>
   );
 }

@@ -112,6 +112,9 @@ export function formatCurrency(inrValue: number, currency: Currency = CURRENCIES
   return `${currency.symbol}${converted.toFixed(0)}`;
 }
 
+/** Rupees in Lakhs whatever the header says: for presentations and files. */
+export const LAKHS: Currency = { ...CURRENCIES.INR!, unit: "lakhs" };
+
 /** The same number without symbol or suffix, for table cells. */
 export function compactLakhs(inrValue: number, currency: Currency = view): string {
   if (inrValue == null || !Number.isFinite(inrValue)) return "—";

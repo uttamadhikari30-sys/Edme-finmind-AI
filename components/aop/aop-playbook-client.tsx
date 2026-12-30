@@ -2,433 +2,202 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import EmptyState from "@/components/ui/empty-state";
 import Money from "@/components/ui/money";
+import Range from "@/components/ui/range";
+import { stanceFromGrowth } from "@/lib/aop/economics";
+import { NO_CHANGE, SCENARIOS, assumes, scenarioOf, underScenario, type Drivers, type ScenarioKey } from "@/lib/aop/scenarios";
+import { GROWTH_PROFILE, beforeCost } from "@/lib/aop/status";
+import type { PlanRow } from "@/lib/aop/summary";
+import { cn } from "@/lib/utils";
 
-export type PlaybookRow = {
-  code: string;
-  name: string;
-  committed: number;
-  ownCost: number;
-  overhead: number;
-  priorBrokerage: number;
-};
+const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
+const same = (a: Drivers, b: Drivers) => a.rev === b.rev && a.irdai === b.irdai && a.cost === b.cost && a.overhead === b.overhead;
+const nil = (v: number) => Math.abs(v) < 1;
+const better = (v: number) => (nil(v) ? "text-ink-muted" : v > 0 ? "text-edgreen" : "text-gold");
+const TINT = { background: "rgb(var(--navy-3-rgb) / 0.10)" };
 
-const L = (v: number | string) => <Money v={v} />;
-const Lc = (v: number) => `₹${(v / 1e7).toFixed(2)} Cr`;
-const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+/** What each driver does to the AOP. Nothing is saved; the scenarios are those of the presentations. */
+export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: PlanRow[]; planFy: string; basisFy: string }) {
+  const [d, setD] = useState<Drivers>(NO_CHANGE);
+  const [owner, setOwner] = useState(rows[0]?.id ?? ""), [ownerKey, setOwnerKey] = useState<ScenarioKey>("mod");
 
-type Drivers = { rev: number; irdai: number; cost: number; overhead: number };
-const ZERO: Drivers = { rev: 0, irdai: 0, cost: 0, overhead: 0 };
+  const plan = useMemo(() => underScenario(rows), [rows]), scen = useMemo(() => underScenario(rows, d), [rows, d]);
+  const change = scen.total.ebitda - plan.total.ebitda, active = SCENARIOS.find((s) => same(s.d, d)), changed = !same(d, NO_CHANGE);
 
-const PRESETS: { key: string; label: string; d: Drivers; c: string }[] = [
-  { key: "cons", label: "Conservative", d: { rev: -8, irdai: -2, cost: 2, overhead: 2 }, c: "var(--ink-text)" },
-  { key: "base", label: "Base plan", d: ZERO, c: "var(--text-3)" },
-  { key: "mod", label: "Moderate", d: { rev: 6, irdai: 0, cost: 4, overhead: 3 }, c: "var(--green)" },
-  { key: "aggr", label: "Ambitious", d: { rev: 15, irdai: 1, cost: 8, overhead: 6 }, c: "var(--red)" },
-];
+  // One owner on a scenario, everyone else on the plan.
+  const one = rows.find((r) => r.id === owner) ?? rows[0], choice = scenarioOf(ownerKey);
+  const own = one && { plan: underScenario([one]).total, scen: underScenario([one], choice.d).total };
+  const ownChange = own ? own.scen.ebitda - own.plan.ebitda : 0;
 
-// Growth of the committed plan vs the prior-year actual → the owner's natural stance.
-function growthStance(growthPct: number): { key: string; label: string; c: string } {
-  if (growthPct < 5) return { key: "cons", label: "Conservative", c: "var(--ink-text)" };
-  if (growthPct <= 18) return { key: "mod", label: "Moderate", c: "var(--green)" };
-  return { key: "aggr", label: "Ambitious", c: "var(--red)" };
-}
-
-function scenarioRow(r: PlaybookRow, d: Drivers) {
-  const committed = r.committed * (1 + d.rev / 100) * (1 + d.irdai / 100);
-  const ownCost = r.ownCost * (1 + d.cost / 100);
-  const overhead = r.overhead * (1 + d.overhead / 100);
-  const operating = committed - ownCost;
-  const estimated = operating - overhead;
-  return { committed, ownCost, overhead, operating, estimated };
-}
-
-export default function AopPlaybookClient({
-  rows,
-  planFy,
-  basisFy,
-}: {
-  rows: PlaybookRow[];
-  planFy: string;
-  basisFy: string;
-}) {
-  const [d, setD] = useState<Drivers>(ZERO);
-  const [focusCode, setFocusCode] = useState<string>(rows[0]?.code ?? "");
-  const [focusKey, setFocusKey] = useState<string>("base");
-
-  const base = useMemo(() => rollup(rows, ZERO), [rows]);
-  const scen = useMemo(() => rollup(rows, d), [rows, d]);
-
-  const profitDelta = scen.estimated - base.estimated;
-  const profitDeltaPct = base.estimated !== 0 ? (profitDelta / Math.abs(base.estimated)) * 100 : 0;
-  const marginBase = base.committed > 0 ? (base.estimated / base.committed) * 100 : 0;
-  const marginScen = scen.committed > 0 ? (scen.estimated / scen.committed) * 100 : 0;
-
-  const activePreset = PRESETS.find((p) => sameDrivers(p.d, d))?.key ?? null;
-  const dirty = !sameDrivers(d, ZERO);
-
-  // ── Owner focus: apply a stance to ONE owner, see their own + company P&L move ──
-  const focusRow = rows.find((r) => r.code === focusCode) ?? null;
-  const focusDrivers = PRESETS.find((p) => p.key === focusKey)?.d ?? ZERO;
-  const ownerBase = focusRow ? scenarioRow(focusRow, ZERO) : null;
-  const ownerScen = focusRow ? scenarioRow(focusRow, focusDrivers) : null;
-  const ownerGrowth =
-    focusRow && focusRow.priorBrokerage > 0
-      ? ((focusRow.committed - focusRow.priorBrokerage) / focusRow.priorBrokerage) * 100
-      : null;
-  const ownerNatural = growthStance(ownerGrowth ?? 0);
-  // Company estimated with just this owner moved to the chosen stance (others at base).
-  const companyFocusEstimated =
-    ownerBase && ownerScen ? base.estimated - ownerBase.estimated + ownerScen.estimated : base.estimated;
-  const companyFocusDelta = companyFocusEstimated - base.estimated;
-  const ownerProfitDelta = ownerBase && ownerScen ? ownerScen.estimated - ownerBase.estimated : 0;
+  if (!rows.length) return <Card><EmptyState title="No AOP to analyse yet" body={`Scenarios start from the saved ${planFy} plans. They appear here as soon as a vertical saves its plan.`} cta={{ label: "Open Board Review", href: "/aop-board" }} /></Card>;
 
   return (
     <div className="space-y-4">
-      {/* Headline scenario profit */}
-      <div className="rounded-2xl bg-gradient-to-br from-navy to-navy-800 text-white p-5 shadow-card">
-        <div className="flex items-center gap-6 flex-wrap">
+      <section aria-label="Company result" className="rounded-2xl p-5 text-white shadow-card" style={{ background: "var(--hero-grad)" }}>
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
           <div className="min-w-[180px]">
-            <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-white/50 mb-1.5">
-              Company Estimated Profit · {planFy}
-            </div>
-            <div className="font-mono text-[38px] font-bold leading-none text-gold">{Lc(scen.estimated)}</div>
-            <div className="mt-2 text-[12px] text-white/70">{marginScen.toFixed(1)}% margin · {L(scen.estimated)}</div>
+            <p className="text-[12.5px] font-semibold text-white/70">Company EBITDA, {planFy}</p>
+            <p className="mt-1 font-mono text-[34px] font-bold leading-none" style={{ color: scen.total.ebitda < 0 ? "var(--loss-deep)" : "var(--earn)" }}><Money v={scen.total.ebitda} /></p>
+            <p className="mt-2 text-[12.5px] text-white/70">{scen.total.margin.toFixed(1)}% EBITDA margin</p>
+            {plan.uncosted > 0 && <p className="mt-0.5 max-w-[24ch] text-[12px] text-white/70">{beforeCost(plan.uncosted)}</p>}
           </div>
-
           <div className="min-w-[160px]">
-            <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-white/50 mb-1.5">Impact against base plan</div>
-            <div className={`font-mono text-[30px] font-bold leading-none ${profitDelta >= 0 ? "text-edgreen" : "text-edred"}`}>
-              {profitDelta >= 0 ? "+" : ""}{Lc(profitDelta)}
-            </div>
-            <div className={`mt-2 text-[12px] font-semibold ${profitDelta >= 0 ? "text-edgreen" : "text-edred"}`}>
-              {signed(profitDeltaPct)} against base
-            </div>
+            <p className="text-[12.5px] font-semibold text-white/70">Change against the plan</p>
+            <p className="mt-1 font-mono text-[26px] font-bold leading-none" style={{ color: nil(change) ? "var(--on-deep)" : change < 0 ? "var(--loss-deep)" : "var(--earn)" }}>{nil(change) ? "—" : <Money v={change} plus />}</p>
+            <p className="mt-2 text-[12.5px] text-white/70">{nil(change) ? "The plan as saved" : plan.total.ebitda ? `${signed((change / Math.abs(plan.total.ebitda)) * 100)} of the plan's EBITDA` : "The plan has no EBITDA to compare with"}</p>
           </div>
-
-          <div className="flex-1 min-w-[220px] grid grid-cols-3 gap-3">
-            <MiniKpi label="Revenue" base={base.committed} scen={scen.committed} />
-            <MiniKpi label="Total Cost" base={base.ownCost + base.overhead} scen={scen.ownCost + scen.overhead} invert />
-            <MiniKpi label="Operating" base={base.operating} scen={scen.operating} />
-          </div>
+          <dl className="grid min-w-[220px] flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
+            <Mini label="Committed brokerage" plan={plan.total.revenue} now={scen.total.revenue} />
+            <Mini label="Contribution Margin 1" plan={plan.total.cm1} now={scen.total.cm1} />
+            <Mini label="Total cost" plan={plan.total.cost} now={scen.total.cost} cost />
+          </dl>
         </div>
-
-        {/* Preset chips */}
-        <div className="flex gap-2 mt-4 flex-wrap">
-          {PRESETS.map((p) => (
-            <button
-              key={p.key}
-              onClick={() => setD(p.d)}
-              className={`px-3.5 py-1.5 rounded-lg text-[12px] font-bold border-2 transition ${
-                activePreset === p.key ? "border-white bg-card text-navy" : "border-white/20 text-white/70 hover:border-white/50 hover:text-white"
-              }`}
-            >
-              {p.label}
+        <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Scenario">
+          {SCENARIOS.map((s) => (
+            <button key={s.key} type="button" aria-pressed={active?.key === s.key} title={assumes(s.d)} onClick={() => setD(s.d)}
+              className={cn("rounded-lg border px-3.5 py-1.5 text-[12.5px] font-semibold transition", active?.key === s.key ? "border-white bg-white text-[color:var(--deep-3)]" : "border-white/25 text-white/80 hover:border-white/60 hover:text-white")}>
+              {s.label}
             </button>
           ))}
-          {dirty && (
-            <button onClick={() => setD(ZERO)} className="px-3.5 py-1.5 rounded-lg text-[12px] font-semibold text-white/60 hover:text-white underline">
-              Reset
-            </button>
-          )}
+          {changed && <button type="button" onClick={() => setD(NO_CHANGE)} className="px-2 py-1.5 text-[12.5px] font-semibold text-white/70 underline underline-offset-2 hover:text-white">Reset to the plan</button>}
+          <p className="text-[12.5px] text-white/70">{active ? assumes(active.d) : "Your own drivers"}</p>
         </div>
-      </div>
+      </section>
 
-      {/* Drivers */}
       <Card>
-        <CardHeader title="Drivers" tag={{ label: "a change to any driver updates all figures", tone: "purple" }} />
-        <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
-          <Slider label="Revenue (committed brokerage)" value={d.rev} min={-25} max={25}
-            onChange={(v) => setD((s) => ({ ...s, rev: v }))} tone="var(--green)" />
-          <Slider label="IRDAI consultation-paper %" value={d.irdai} min={-10} max={10} step={0.5}
-            onChange={(v) => setD((s) => ({ ...s, irdai: v }))} tone="var(--purple)" />
-          <Slider label="Own cost (hiring and direct)" value={d.cost} min={-25} max={25}
-            onChange={(v) => setD((s) => ({ ...s, cost: v }))} tone="var(--red)" />
-          <Slider label="Mid Office and Support overhead" value={d.overhead} min={-25} max={25}
-            onChange={(v) => setD((s) => ({ ...s, overhead: v }))} tone="var(--orange)" />
+        <CardHeader title="Drivers" />
+        <CardBody className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
+          <Slider label="Committed brokerage" value={d.rev} max={25} onChange={(v) => setD((s) => ({ ...s, rev: v }))} />
+          <Slider label="Consultation paper effect on brokerage" value={d.irdai} max={10} step={0.5} onChange={(v) => setD((s) => ({ ...s, irdai: v }))} />
+          <Slider label="Own cost, hiring and direct" value={d.cost} max={25} cost onChange={(v) => setD((s) => ({ ...s, cost: v }))} />
+          <Slider label="Mid office and support cost" value={d.overhead} max={25} cost onChange={(v) => setD((s) => ({ ...s, overhead: v }))} />
         </CardBody>
       </Card>
 
-      {/* Per-vertical before → after */}
       <Card>
-        <CardHeader title="Vertical impact" tag={{ label: `${rows.length} verticals`, tone: "navy" }} />
-        <CardBody className="p-0">
-          <div className="overflow-x-auto">
-            <table className="fm-table">
-              <thead>
-                <tr>
-                  <th>Vertical</th>
-                  <th className="r">Committed (base)</th>
-                  <th className="r" style={{ background: "var(--deep-2)", color: "#fff" }}>Committed (scenario)</th>
-                  <th className="r">Estimated Profit (base)</th>
-                  <th className="r" style={{ background: "var(--deep-2)", color: "#fff" }}>Estimated Profit (scenario)</th>
-                  <th className="r">Δ Profit</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const b = scenarioRow(r, ZERO);
-                  const s = scenarioRow(r, d);
-                  const delta = s.estimated - b.estimated;
-                  return (
-                    <tr key={r.code}>
-                      <td className="font-semibold whitespace-nowrap"><span className="pill pill-navy">{r.code}</span> {r.name}</td>
-                      <td className="r font-mono text-ink-subtle">{L(b.committed)}</td>
-                      <td className="r font-mono font-semibold text-navy" style={{ background: "rgb(var(--navy-rgb, 90 120 220) / 0.10)" }}>{L(s.committed)}</td>
-                      <td className="r font-mono text-ink-subtle">{L(b.estimated)}</td>
-                      <td className={`r font-mono font-semibold ${s.estimated >= 0 ? "text-navy" : "text-edred"}`} style={{ background: "rgb(var(--navy-rgb, 90 120 220) / 0.10)" }}>{L(s.estimated)}</td>
-                      <td className={`r font-mono font-bold ${delta >= 0 ? "text-edgreen" : "text-edred"}`}>{delta >= 0 ? "+" : ""}{L(delta)}</td>
-                    </tr>
-                  );
-                })}
-                {rows.length === 0 && (
-                  <tr><td colSpan={6} className="text-center text-ink-subtle py-6">No AOP data is available. Please complete the vertical plans first.</td></tr>
-                )}
-              </tbody>
-              {rows.length > 0 && (
-                <tfoot>
-                  <tr className="font-bold border-t-2 border-[var(--border)]">
-                    <td>Company Total</td>
-                    <td className="r font-mono text-ink-muted">{L(base.committed)}</td>
-                    <td className="r font-mono text-navy">{L(scen.committed)}</td>
-                    <td className="r font-mono text-ink-muted">{L(base.estimated)}</td>
-                    <td className={`r font-mono ${scen.estimated >= 0 ? "text-navy" : "text-edred"}`}>{L(scen.estimated)}</td>
-                    <td className={`r font-mono ${profitDelta >= 0 ? "text-edgreen" : "text-edred"}`}>{profitDelta >= 0 ? "+" : ""}{L(profitDelta)}</td>
+        <CardHeader title="Effect on each vertical" tag={{ label: `${rows.length} ${rows.length === 1 ? "vertical" : "verticals"}`, tone: "navy" }} />
+        <CardBody className="overflow-x-auto p-0">
+          <table className="fm-table" style={{ minWidth: 820 }}>
+            <thead>
+              <tr>
+                <th>Vertical</th>
+                <th className="r">Brokerage, plan</th><th className="r" style={TINT}>Brokerage, scenario</th>
+                <th className="r">EBITDA, plan</th><th className="r" style={TINT}>EBITDA, scenario</th>
+                <th className="r">Change in EBITDA</th>
+              </tr>
+            </thead>
+            <tbody>
+              {scen.rows.map((s, i) => {
+                const p = plan.rows[i], by = s.ebitda - p.ebitda;
+                return (
+                  <tr key={s.id}>
+                    <td className="whitespace-nowrap font-semibold text-ink">{s.name}<span className="ml-1.5 text-[11.5px] font-normal text-ink-subtle">{s.code}</span></td>
+                    <td className="r text-ink-muted"><Money v={p.revenue} /></td><td className="r font-semibold text-navy" style={TINT}><Money v={s.revenue} /></td>
+                    <td className="r text-ink-muted"><Money v={p.ebitda} /></td><td className="r font-semibold text-navy" style={TINT}><Money v={s.ebitda} /></td>
+                    <td className={cn("r font-semibold", better(by))}>{nil(by) ? "—" : <Money v={by} plus />}</td>
                   </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-[var(--border)] font-bold">
+                <td>Company</td>
+                <td className="r text-ink-muted"><Money v={plan.total.revenue} /></td><td className="r text-navy" style={TINT}><Money v={scen.total.revenue} /></td>
+                <td className="r text-ink-muted"><Money v={plan.total.ebitda} /></td><td className="r text-navy" style={TINT}><Money v={scen.total.ebitda} /></td>
+                <td className={cn("r", better(change))}>{nil(change) ? "—" : <Money v={change} plus />}</td>
+              </tr>
+            </tfoot>
+          </table>
         </CardBody>
       </Card>
 
-      {/* Owner focus — per-owner stance → own + company P&L */}
-      {focusRow && ownerBase && ownerScen && (
+      {one && own && (
         <Card>
-          <CardHeader
-            title="Impact by Business Owner"
-            tag={{ label: "effect on own and company P&L", tone: "purple" }}
-          />
+          <CardHeader title="Effect of one Business Owner" />
           <CardBody className="space-y-4">
             <div className="flex flex-wrap items-end gap-4">
-              <div>
-                <label className="block text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-1">
-                  Business owner
-                </label>
-                <select
-                  value={focusCode}
-                  onChange={(e) => setFocusCode(e.target.value)}
-                  className="rounded-lg border-2 border-[var(--border)] bg-card px-3 py-2 text-[13px] font-semibold text-ink min-w-[220px]"
-                >
-                  {rows.map((r) => (
-                    <option key={r.code} value={r.code}>
-                      {r.code} · {r.name}
-                    </option>
-                  ))}
+              <label className="text-[12.5px] font-semibold text-ink-muted">Business Owner
+                <select value={one.id} onChange={(e) => setOwner(e.target.value)} className="mt-1 block min-w-[220px] rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-[13px] font-semibold text-ink">
+                  {rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
+              </label>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Scenario of this owner">
+                {SCENARIOS.map((s) => (
+                  <button key={s.key} type="button" aria-pressed={choice.key === s.key} title={assumes(s.d)} onClick={() => setOwnerKey(s.key)}
+                    className={cn("rounded-lg border px-3.5 py-2 text-[12.5px] font-semibold transition", choice.key === s.key ? "text-white" : "border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy")}
+                    style={choice.key === s.key ? { background: s.tone, borderColor: s.tone } : undefined}>
+                    {s.label}
+                  </button>
+                ))}
               </div>
-              <div className="text-[12px] text-ink-subtle">
-                Plan growth vs {basisFy}:{" "}
-                {ownerGrowth === null ? (
-                  <span className="font-semibold text-ink">new vertical — no prior year</span>
-                ) : (
-                  <span className="font-mono font-bold" style={{ color: ownerNatural.c }}>
-                    {signed(ownerGrowth)}
-                  </span>
-                )}
-                {ownerGrowth !== null && (
-                  <>
-                    {" "}
-                    · current profile{" "}
-                    <span className="font-bold" style={{ color: ownerNatural.c }}>
-                      {ownerNatural.label}
-                    </span>
-                  </>
-                )}
-              </div>
+              <p className="pb-2 text-[12.5px] text-ink-muted">
+                {one.growth === null ? `There is no ${basisFy} Latest Estimate to measure growth on.` : <>The plan grows <b className="font-mono text-ink">{signed(one.growth)}</b> on the {basisFy} Latest Estimate: {GROWTH_PROFILE[stanceFromGrowth(one.growth)].label.toLowerCase()}.</>}
+              </p>
             </div>
 
-            {/* Stance chips for this owner */}
-            <div className="flex gap-2 flex-wrap">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.key}
-                  onClick={() => setFocusKey(p.key)}
-                  className={`px-3.5 py-1.5 rounded-lg text-[12px] font-bold border-2 transition ${
-                    focusKey === p.key ? "text-white" : "bg-card text-ink-subtle hover:text-ink"
-                  }`}
-                  style={
-                    focusKey === p.key
-                      ? { background: p.c, borderColor: p.c }
-                      : { borderColor: "var(--border)" }
-                  }
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Owner's own P&L */}
-              <div className="rounded-xl border-2 border-[var(--border)] p-4">
-                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-3">
-                  {focusRow.name}: own P&amp;L
-                </div>
-                <FocusLine label="Committed brokerage" base={ownerBase.committed} scen={ownerScen.committed} />
-                <FocusLine label="Own cost (hiring and direct)" base={ownerBase.ownCost} scen={ownerScen.ownCost} invert />
-                <FocusLine label="Mid Office and Support overhead" base={ownerBase.overhead} scen={ownerScen.overhead} invert />
-                <div className="mt-2 pt-2 border-t border-[var(--border)]">
-                  <FocusLine label="Estimated profit" base={ownerBase.estimated} scen={ownerScen.estimated} strong />
-                </div>
-                <div className={`mt-2 text-[12px] font-bold ${ownerProfitDelta >= 0 ? "text-edgreen" : "text-edred"}`}>
-                  {ownerProfitDelta >= 0 ? "+" : ""}
-                  {L(ownerProfitDelta)} vs this owner&apos;s base plan
-                </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="rounded-xl border border-[var(--border)] p-4">
+                <h4 className="mb-2 text-[13.5px] font-semibold text-ink">P&amp;L of {one.name}</h4>
+                <Line label="Committed brokerage" plan={own.plan.revenue} now={own.scen.revenue} />
+                <Line label="Own cost" plan={own.plan.ownCost} now={own.scen.ownCost} cost />
+                <Line label="Contribution Margin 1" plan={own.plan.cm1} now={own.scen.cm1} strong />
+                <Line label="Mid office and support" plan={own.plan.overhead} now={own.scen.overhead} cost />
+                <div className="mt-1 border-t border-[var(--border)] pt-1"><Line label="EBITDA" plan={own.plan.ebitda} now={own.scen.ebitda} strong /></div>
               </div>
-
-              {/* Company P&L with only this owner moved */}
-              <div className="rounded-xl border-2 border-navy/20 bg-navy/5 p-4">
-                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-3">
-                  Company P&amp;L with only {focusRow.name} on {PRESETS.find((p) => p.key === focusKey)?.label}
-                </div>
-                <FocusLine label="Company estimated profit (base)" base={base.estimated} scen={base.estimated} muted />
-                <FocusLine label="Company estimated profit (scenario)" base={base.estimated} scen={companyFocusEstimated} strong />
-                <div className="mt-3">
-                  <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Impact on company</div>
-                  <div className={`font-mono text-[26px] font-bold leading-none mt-1 ${companyFocusDelta >= 0 ? "text-edgreen" : "text-edred"}`}>
-                    {companyFocusDelta >= 0 ? "+" : ""}
-                    {Lc(companyFocusDelta)}
-                  </div>
-                  <div className="text-[11px] text-ink-subtle mt-1">
-                    {base.estimated !== 0 ? signed((companyFocusDelta / Math.abs(base.estimated)) * 100) : "+0.0%"} of
-                    company profit · {L(companyFocusDelta)}
-                  </div>
-                </div>
+              <div className="rounded-xl border border-[var(--border)] p-4">
+                <h4 className="mb-2 text-[13.5px] font-semibold text-ink">Company, with only {one.name} on {choice.key === "base" ? "the base plan" : `the ${choice.label.toLowerCase()} scenario`}</h4>
+                <Line label="EBITDA, plan" plan={plan.total.ebitda} now={plan.total.ebitda} />
+                <Line label="EBITDA, scenario" plan={plan.total.ebitda} now={plan.total.ebitda + ownChange} strong />
+                <p className="mt-3 text-[12.5px] text-ink-muted">
+                  {Math.abs(ownChange) < 1 ? "The company EBITDA does not change." : plan.total.ebitda ? `${signed((ownChange / Math.abs(plan.total.ebitda)) * 100)} of the company's EBITDA. Every other owner stays on the plan.` : "Every other owner stays on the plan."}
+                </p>
               </div>
             </div>
-            <p className="text-[11px] text-ink-muted">
-              Moves <span className="font-semibold text-ink">{focusRow.name}</span> to the selected profile while all other owners remain on the base plan, showing the effect of one owner on the company P&amp;L.
-              The company-wide sliders above are independent of this focus.
-            </p>
           </CardBody>
         </Card>
       )}
 
-      <p className="text-[11px] text-ink-muted">
-        Scenario analysis for the AOP review. A change to any driver recalculates every vertical and the company profit.
-        Base plan = the saved AOP ({planFy}); margins are on committed brokerage. Scenarios are not saved; this view is for discussion by Finance and the CFO.
+      <p className="text-[12.5px] text-ink-subtle">
+        The base plan is the saved {planFy} AOP, as on Board Review. Scenarios are for discussion and are not saved. The same four scenarios are used in the Scenario Presentation and the Board Presentation.
       </p>
     </div>
   );
 }
 
-function rollup(rows: PlaybookRow[], d: Drivers) {
-  return rows.reduce(
-    (t, r) => {
-      const s = scenarioRow(r, d);
-      return {
-        committed: t.committed + s.committed,
-        ownCost: t.ownCost + s.ownCost,
-        overhead: t.overhead + s.overhead,
-        operating: t.operating + s.operating,
-        estimated: t.estimated + s.estimated,
-      };
-    },
-    { committed: 0, ownCost: 0, overhead: 0, operating: 0, estimated: 0 }
+function Slider({ label, value, max, step = 1, cost, onChange }: { label: string; value: number; max: number; step?: number; cost?: boolean; onChange: (v: number) => void }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 flex items-center justify-between">
+        <span className="text-[13px] font-semibold text-ink">{label}</span>
+        <span className={cn("font-mono text-[14px] font-bold", value === 0 ? "text-ink-subtle" : better(cost ? -value : value))}>{signed(value)}</span>
+      </span>
+      <Range label={label} min={-max} max={max} step={step} value={value} onChange={onChange} />
+      <span className="mt-0.5 flex justify-between text-[11.5px] text-ink-subtle"><span>−{max}%</span><span>0</span><span>+{max}%</span></span>
+    </label>
   );
 }
 
-function sameDrivers(a: Drivers, b: Drivers) {
-  return a.rev === b.rev && a.irdai === b.irdai && a.cost === b.cost && a.overhead === b.overhead;
-}
-
-function Slider({
-  label,
-  value,
-  min,
-  max,
-  step = 1,
-  onChange,
-  tone,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  onChange: (v: number) => void;
-  tone: string;
-}) {
+function Line({ label, plan, now, cost, strong }: { label: string; plan: number; now: number; cost?: boolean; strong?: boolean }) {
+  const by = now - plan;
   return (
-    <div>
-      <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[12px] font-semibold text-ink">{label}</span>
-        <span className="font-mono text-[14px] font-bold" style={{ color: value === 0 ? "var(--text-3)" : tone }}>{signed(value)}</span>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-navy"
-        style={{ accentColor: tone }}
-      />
-      <div className="flex justify-between text-[11px] text-ink-subtle mt-0.5">
-        <span>{min}%</span>
-        <span>0</span>
-        <span>+{max}%</span>
-      </div>
-    </div>
-  );
-}
-
-function FocusLine({
-  label,
-  base,
-  scen,
-  invert,
-  strong,
-  muted,
-}: {
-  label: string;
-  base: number;
-  scen: number;
-  invert?: boolean;
-  strong?: boolean;
-  muted?: boolean;
-}) {
-  const delta = scen - base;
-  const favorable = invert ? delta <= 0 : delta >= 0;
-  return (
-    <div className="flex items-center justify-between py-1">
-      <span className={`text-[12px] ${strong ? "font-bold text-ink" : "text-ink-subtle"}`}>{label}</span>
-      <span className="flex items-center gap-2">
-        <span className={`font-mono text-[13px] ${strong ? "font-bold text-navy" : muted ? "text-ink-muted" : "text-ink"}`}>
-          {L(scen)}
-        </span>
-        {delta !== 0 && !muted && (
-          <span className={`font-mono text-[11px] font-semibold ${favorable ? "text-edgreen" : "text-edred"}`}>
-            ({delta >= 0 ? "+" : ""}
-            {L(delta)})
-          </span>
-        )}
+    <div className="flex items-center justify-between gap-3 py-1">
+      <span className={cn("text-[13px]", strong ? "font-semibold text-ink" : "text-ink-muted")}>{label}</span>
+      <span className="flex items-baseline gap-2 font-mono text-[13px]">
+        {Math.abs(by) >= 1 && <span className={cn("text-[12px]", better(cost ? -by : by))}><Money v={by} plus /></span>}
+        <span className={strong ? "font-bold text-navy" : "text-ink"}><Money v={now} /></span>
       </span>
     </div>
   );
 }
 
-function MiniKpi({ label, base, scen, invert }: { label: string; base: number; scen: number; invert?: boolean }) {
-  const delta = scen - base;
-  const favorable = invert ? delta <= 0 : delta >= 0;
+function Mini({ label, plan, now, cost }: { label: string; plan: number; now: number; cost?: boolean }) {
+  const by = now - plan;
   return (
     <div>
-      <div className="text-[11px] uppercase tracking-wider font-bold text-white/40">{label}</div>
-      <div className="font-mono text-[16px] font-bold text-white mt-0.5">{Lc(scen)}</div>
-      <div className={`text-[11px] font-semibold ${delta === 0 ? "text-white/40" : favorable ? "text-edgreen" : "text-edred"}`}>
-        {delta >= 0 ? "+" : ""}{(delta / 1e7).toFixed(2)} Cr
-      </div>
+      <dt className="text-[12.5px] font-semibold text-white/70">{label}</dt>
+      <dd className="mt-0.5 font-mono text-[16px] font-bold text-white"><Money v={now} /></dd>
+      <dd className="font-mono text-[12px]" style={{ color: Math.abs(by) < 1 ? "rgb(255 255 255 / .6)" : (cost ? by > 0 : by < 0) ? "var(--loss-deep)" : "var(--on-deep)" }}>{Math.abs(by) < 1 ? "As planned" : <Money v={by} plus />}</dd>
     </div>
   );
 }

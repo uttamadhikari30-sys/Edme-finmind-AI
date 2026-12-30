@@ -8,11 +8,10 @@ import { ChevronRight, Star, X } from "lucide-react";
 import NavIcon from "@/components/shell/nav-icon";
 import { HOME, locate, navFor } from "@/lib/nav";
 import { useOrg } from "@/components/shell/org-context";
+import { ROLE_LABEL } from "@/lib/roles";
 import type { Task } from "@/lib/tasks";
 import { useMyPages } from "@/lib/ui/my-pages";
 import { cn } from "@/lib/utils";
-
-const ROLE: Record<string, string> = { owner: "Owner", cfo: "CFO", ceo: "CEO", finance: "Finance", bh: "Business Head", viewer: "Viewer" };
 
 export default function Sidebar({ userName, userRole, tasks }: { userName: string; userRole: string; tasks: Task[] }) {
   const pathname = usePathname();
@@ -105,7 +104,7 @@ export default function Sidebar({ userName, userRole, tasks }: { userName: strin
           <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-white/15 text-[12.5px] font-bold text-white" aria-hidden>{initials}</div>
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-[13px] font-semibold text-white">{userName || "User"}</div>
-            <div className="text-[12px] text-white/60">{ROLE[userRole] ?? "Member"}</div>
+            <div className="text-[12px] text-white/60">{ROLE_LABEL[userRole] ?? "Member"}</div>
           </div>
         </div>
       </aside>

@@ -1,4 +1,4 @@
-// AOP Financials engine — turns the frozen AOP (revenue + cost) plus an opening
+// AOP Financials engine — turns the AOP (revenue + cost) plus an opening
 // balance sheet and a set of supporting schedules (commission, VPB, lease,
 // deferred tax, dividend) into a full Ind-AS P&L, Balance Sheet and Cash Flow,
 // phased month-on-month. Double-entry consistent: the balance check ties to the
@@ -39,8 +39,9 @@ export type Opening = {
   mgmt_exception_annual: number; // annual exceptional items (expense)
 };
 
-/** `dept`: cost that departments charged directly to verticals. */
-export type AopInputs = { revenue: number; bhCost: number; overhead: number; dept?: number };
+/** `hiring` is people cost. `direct` is the other cost of the verticals, with what departments
+ *  charged to them, and `overhead` is mid office cost and support expenses. */
+export type AopInputs = { revenue: number; hiring: number; direct: number; overhead: number };
 
 export const DEFAULT_OPENING: Opening = {
   cash: 0, receivables: 0, other_current_assets: 0, fixed_assets_net: 0,
@@ -60,7 +61,7 @@ export type PL = {
   ebitda: number; depreciation: number; financeCost: number; ebit: number; exceptional: number; pbt: number;
   currentTax: number; deferredTax: number; totalTax: number; pat: number;
   ebitdaMargin: number; patMargin: number;
-  bhCost: number; overhead: number; vpb: number;
+  vpb: number;
 };
 
 export type BS = {
@@ -84,9 +85,42 @@ export type MonthRow = {
   revenue: number; commission: number; employee: number; other: number; totalExpenses: number;
   ebitda: number; depreciation: number; financeCost: number; exceptional: number; pbt: number;
   currentTax: number; deferredTax: number; pat: number; cumPat: number; cash: number;
+  /** Reserves at the end of the month. */ reserves: number;
 };
 
 export type Financials = { pl: PL; bs: BS; cf: CF; monthly: MonthRow[]; openingImbalance: number };
+
+export type SummaryLine = { label: string; v: number; strong?: boolean };
+/** The year's three statements in a few rows each, for the Board Presentation. Every group adds up
+ *  to its total; a row without an amount is left out. */
+export function summaryLines({ pl, bs, cf }: Financials): { pl: SummaryLine[]; assets: SummaryLine[]; funding: SummaryLine[]; cash: SummaryLine[] } {
+  const row = (label: string, v: number): SummaryLine[] => (Math.abs(v) >= 1 ? [{ label, v }] : []), total = (label: string, v: number): SummaryLine => ({ label, v, strong: true });
+  return {
+    pl: [
+      total("Revenue", pl.revenue),
+      ...row("Fees and commission", -pl.commission), ...row("Employee benefits expenses", -pl.employee), ...row("Other expenses", -pl.other),
+      total("EBITDA", pl.ebitda),
+      ...row("Depreciation", -pl.depreciation), ...row("Finance cost", -pl.financeCost), ...row("Exceptional items", -pl.exceptional),
+      total("Profit before tax", pl.pbt),
+      ...row("Tax", -pl.totalTax),
+      total("Profit after tax", pl.pat),
+    ],
+    assets: [
+      ...row("Fixed assets", bs.fixedAssets), ...row("Other non-current assets", bs.financialAssetsNC + bs.goodwill + bs.deferredTaxAsset),
+      ...row("Receivables", bs.receivables), ...row("Cash and bank", bs.cash), ...row("Other current assets", bs.investments + bs.otherCA),
+      total("Total assets", bs.totalAssets),
+    ],
+    funding: [
+      ...row("Share capital and reserves", bs.totalEquity), ...row("Lease liabilities", bs.leaseNonCurrent + bs.leaseCurrent), ...row("Payables", bs.payables),
+      ...row("Other liabilities and provisions", bs.acquisitionPayable + bs.longTermProvision + bs.otherFinancialLiabilityNC + bs.otherCL + bs.vpbProvision),
+      total("Total equity and liabilities", bs.totalEquityLiab),
+    ],
+    cash: [
+      ...row("Opening cash", cf.openingCash), ...row("Operating activities", cf.operatingCF), ...row("Investing activities", cf.investingCF), ...row("Financing activities", cf.financingCF),
+      total("Closing cash", cf.closingCash),
+    ],
+  };
+}
 
 const FY_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 
@@ -97,17 +131,19 @@ function normalizeWeights(weights?: number[]): number[] {
   return weights.map((x) => (x || 0) / sum);
 }
 
-export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[], year = 2027): Financials {
-  const w = normalizeWeights(weights);
+/** `fy` is the plan year, as in "FY 2027-28". `weights` phase the plan over its months, April first. */
+export function computeFinancials(aop: AopInputs, o: Opening, fy: string, weights?: number[]): Financials {
+  const w = normalizeWeights(weights), year = Number(fy.slice(3, 7));
   const revenue = aop.revenue;
   const commission = (revenue * o.commission_pct) / 100;
   const vpb = (revenue * o.vpb_pct) / 100;
-  const employee = aop.bhCost + vpb; // hiring/direct + variable pay
-  const other = aop.overhead + (aop.dept ?? 0);
+  const employee = aop.hiring + vpb; // people cost and variable pay
+  const other = aop.direct + aop.overhead;
   const totalExpenses = commission + employee + other;
   const ebitda = revenue - totalExpenses;
   const depreciation = o.depreciation_annual;
   const financeCost = (o.lease_liability_opening * o.lease_interest_rate) / 100;
+  const leaseRepayment = Math.min(o.lease_repayment_annual, o.lease_liability_opening + financeCost); // never more than is owed
   const ebit = ebitda - depreciation - financeCost; // profit before exceptional items & tax
   const exceptional = o.mgmt_exception_annual; // exceptional charge (cash)
   const pbt = ebit - exceptional; // profit before tax
@@ -122,14 +158,14 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
     currentTax, deferredTax, totalTax, pat,
     ebitdaMargin: revenue > 0 ? (ebitda / revenue) * 100 : 0,
     patMargin: revenue > 0 ? (pat / revenue) * 100 : 0,
-    bhCost: aop.bhCost, overhead: aop.overhead, vpb,
+    vpb,
   };
 
   // Closing balance sheet
   const receivablesCl = (revenue * o.receivable_days) / 365;
   const payablesCl = (totalExpenses * o.payable_days) / 365;
   const fixedCl = o.fixed_assets_net + o.capex_annual - depreciation;
-  const leaseClosing = o.lease_liability_opening + financeCost - o.lease_repayment_annual;
+  const leaseClosing = o.lease_liability_opening + financeCost - leaseRepayment;
   const leaseCurrent = Math.max(0, Math.min(o.lease_repayment_annual, leaseClosing));
   const leaseNonCurrent = Math.max(0, leaseClosing - leaseCurrent);
   const vpbProvision = vpb; // accrued, unpaid
@@ -142,7 +178,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
   const deltaVpb = vpbProvision - 0;
   const operatingCF = pbt + depreciation + financeCost - deltaReceivables + deltaPayables + deltaVpb - currentTax;
   const investingCF = -o.capex_annual;
-  const financingCF = -o.lease_repayment_annual - dividend;
+  const financingCF = -leaseRepayment - dividend;
   const netCash = operatingCF + investingCF + financingCF;
   const closingCash = o.cash + netCash;
 
@@ -166,7 +202,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
 
   const cf: CF = {
     pbt, depreciation, financeCost, deltaReceivables, deltaPayables, deltaVpb,
-    operatingCF, currentTax, investingCF, leaseRepayment: o.lease_repayment_annual, dividend, financingCF,
+    operatingCF, currentTax, investingCF, leaseRepayment, dividend, financingCF,
     netCash, openingCash: o.cash, closingCash,
   };
 
@@ -181,7 +217,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
     const rev = revenue * w[i];
     const comm = commission * w[i];
     const vpbM = vpb * w[i];
-    const emp = aop.bhCost * w[i] + vpbM;
+    const emp = aop.hiring * w[i] + vpbM;
     const oth = other * w[i];
     const texp = comm + emp + oth;
     const eb = rev - texp;
@@ -202,7 +238,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
     const dRecv = recvM - prevRecv, dPay = payM - prevPay, dVpbM = vpbProvM - prevVpbProv;
     const opCF = pbtM + dep + fc - dRecv + dPay + dVpbM - ctax;
     const invCF = -o.capex_annual / 12;
-    const finCF = -o.lease_repayment_annual / 12 - dividend / 12;
+    const finCF = -leaseRepayment / 12 - dividend / 12;
     runCash += opCF + invCF + finCF;
     prevRecv = recvM; prevPay = payM; prevVpbProv = vpbProvM;
     const yr = i >= 9 ? year + 1 : year;
@@ -211,6 +247,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, weights?: number[]
       revenue: rev, commission: comm, employee: emp, other: oth, totalExpenses: texp,
       ebitda: eb, depreciation: dep, financeCost: fc, exceptional: excM, pbt: pbtM,
       currentTax: ctax, deferredTax: dtax, pat: patM, cumPat, cash: runCash,
+      reserves: o.reserves + cumPat - (dividend * (i + 1)) / 12, // follows the profit of each month, so the balance sheet ties
     };
   });
 

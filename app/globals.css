@@ -135,6 +135,8 @@ html, body {
 .pill-red { background: var(--red-3); color: var(--red); }
 .pill-gold { background: var(--gold-2); color: var(--gold); }
 .pill-navy { background: var(--navy-4); color: var(--ink-text); }
+.pill-purple { background: rgb(var(--edpurple-50-rgb)); color: var(--purple); }
+.pill-plain { background: rgb(var(--text-3-rgb) / 0.12); color: var(--text-2); }
 
 /* Scrollbar styling for sidebar */
 .fm-sidebar nav::-webkit-scrollbar { display: none; }
@@ -197,6 +199,17 @@ html, body {
   outline-offset: 2px;
   border-radius: 8px;
 }
+
+/* Sliders (components/ui/range.tsx). --from and --to, 0 to 1, bound the filled part. */
+.fm-range {
+  --rail: rgb(var(--text-3-rgb) / 0.3);
+  --fill: linear-gradient(to right, var(--rail) calc(9px + (100% - 18px) * var(--from, 0)), var(--navy-3) 0 calc(9px + (100% - 18px) * var(--to, 0)), var(--rail) 0);
+  -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 20px; background: transparent; cursor: pointer;
+}
+.fm-range::-webkit-slider-runnable-track { height: 5px; border-radius: 99px; background: var(--fill); }
+.fm-range::-moz-range-track { height: 5px; border-radius: 99px; background: var(--fill); }
+.fm-range::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: 18px; height: 18px; margin-top: -6.5px; border: 4px solid var(--navy-3); border-radius: 99px; background: rgb(var(--surface-rgb)); }
+.fm-range::-moz-range-thumb { box-sizing: border-box; width: 18px; height: 18px; border: 4px solid var(--navy-3); border-radius: 99px; background: rgb(var(--surface-rgb)); }
 
 /* Brand-tinted text selection */
 ::selection { background: rgb(var(--navy-3-rgb) / 0.22); }

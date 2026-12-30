@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import PageHeader from "@/components/ui/page-header";
 import EmptyState from "@/components/ui/empty-state";
-import { formatINR } from "@/lib/utils";
+import Money from "@/components/ui/money";
 
 const SIZE = 100;
 
@@ -13,7 +14,7 @@ export default async function JournalEntriesPage({ searchParams }: { searchParam
   await requireUser();
   const supabase = createClient();
 
-  const { data: entries, count } = await supabase
+  const { data: entries, count, error } = await supabase
     .from("journal_entries")
     .select(`
       id, entry_number, entry_date, description, status, posted_at,
@@ -24,6 +25,8 @@ export default async function JournalEntriesPage({ searchParams }: { searchParam
     .order("entry_date", { ascending: false })
     .order("entry_number", { ascending: false })
     .range((page - 1) * SIZE, page * SIZE - 1);
+  if (error?.code === "PGRST103") redirect("/journal-entries"); // a page after the last one
+  if (error) throw error;
 
   const rows = (entries ?? []).map((e: any) => ({
     id: e.id,
@@ -68,10 +71,10 @@ export default async function JournalEntriesPage({ searchParams }: { searchParam
               <table className="fm-table">
                 <thead>
                   <tr>
-                    <th>Entry #</th>
+                    <th>Entry</th>
                     <th>Date</th>
                     <th>Period</th>
-                    <th>BU</th>
+                    <th>Vertical</th>
                     <th>Description</th>
                     <th>Status</th>
                     <th className="r">Total</th>
@@ -91,14 +94,14 @@ export default async function JournalEntriesPage({ searchParams }: { searchParam
                       <td className="max-w-[300px] truncate">{r.description}</td>
                       <td>
                         <span
-                          className={`pill ${
+                          className={`pill capitalize ${
                             r.status === "posted" ? "pill-green" : r.status === "draft" ? "pill-gold" : "pill-red"
                           }`}
                         >
                           {r.status}
                         </span>
                       </td>
-                      <td className="r">{formatINR(r.total, { compact: true })}</td>
+                      <td className="r"><Money v={r.total} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -107,9 +110,9 @@ export default async function JournalEntriesPage({ searchParams }: { searchParam
           )}
           {(count ?? 0) > SIZE && (
             <div className="flex items-center justify-between px-5 py-3 text-[12px] text-ink-muted">
-              {page > 1 ? <Link href={`/journal-entries?page=${page - 1}`} className="font-semibold text-navy hover:underline">← Newer</Link> : <span />}
+              {page > 1 ? <Link href={`/journal-entries?page=${page - 1}`} className="font-semibold text-navy hover:underline">Newer</Link> : <span />}
               <span>Page {page} of {Math.ceil((count ?? 0) / SIZE)}</span>
-              {page * SIZE < (count ?? 0) ? <Link href={`/journal-entries?page=${page + 1}`} className="font-semibold text-navy hover:underline">Older →</Link> : <span />}
+              {page * SIZE < (count ?? 0) ? <Link href={`/journal-entries?page=${page + 1}`} className="font-semibold text-navy hover:underline">Older</Link> : <span />}
             </div>
           )}
         </CardBody>

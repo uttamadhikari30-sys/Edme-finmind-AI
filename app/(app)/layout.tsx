@@ -10,6 +10,7 @@ import { OrgProvider } from "@/components/shell/org-context";
 import { teamOf } from "@/lib/aop/managing-directors";
 import { loadTasks } from "@/lib/tasks";
 import UnsavedGuard from "@/components/shell/unsaved-guard";
+import AskBox from "@/components/ui/ask-box";
 
 export const dynamic = "force-dynamic";
 
@@ -20,16 +21,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: membership } = await supabase
+  const { data: membership, error: unread } = await supabase
     .from("org_members")
     .select("org_id, role, full_name, organizations(id, name, slug, currency)")
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
+  if (unread) throw unread; // never mistaken for a new account
 
   if (!membership) {
     // Department logins are not company members; they get their own small shell.
-    const { data: d } = await supabase.from("dept_users").select("department, approver, full_name, email, is_active").eq("user_id", user.id).maybeSingle();
+    const { data: d, error } = await supabase.from("dept_users").select("department, approver, full_name, email, is_active").eq("user_id", user.id).maybeSingle();
+    if (error) throw error;
     if (d) return <DeptShell user={d as any}>{(d as any).is_active ? children : null}</DeptShell>;
     redirect("/onboarding");
   }
@@ -58,6 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </main>
       <UnsavedGuard />
+      <AskBox />
       <CommandPalette />
       <FinmindCopilot />
     </OrgProvider>

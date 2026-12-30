@@ -1,27 +1,17 @@
 "use client";
 
-import { Card, CardBody } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import Stat, { type StatTone } from "@/components/ui/stat";
 import { useCountUp } from "@/lib/ui/use-count-up";
 
 export type Kpi = {
   label: string;
   value: string;
   sub?: string;
-  delta?: number; // e.g. YoY %; omit to hide
-  deltaSuffix?: string;
-  goodUp?: boolean; // whether an up move is favourable (default true)
-  tone?: "navy" | "green" | "gold" | "red" | "purple";
-  /** Optional: animate a number count-up instead of the static value string. */
+  /** Change in per cent, shown with its sign before `sub`. */
+  delta?: number;
+  tone?: StatTone;
+  /** A number that counts up, in place of `value`. */
   count?: { to: number; format: (n: number) => string };
-};
-
-const TONE: Record<NonNullable<Kpi["tone"]>, string> = {
-  navy: "text-navy",
-  green: "text-edgreen",
-  gold: "text-gold",
-  red: "text-edred",
-  purple: "text-edpurple",
 };
 
 function CountValue({ c }: { c: NonNullable<Kpi["count"]> }) {
@@ -29,33 +19,23 @@ function CountValue({ c }: { c: NonNullable<Kpi["count"]> }) {
   return <>{c.format(v)}</>;
 }
 
-export function KpiCard({ label, value, sub, delta, deltaSuffix = "%", goodUp = true, tone = "navy", count }: Kpi) {
-  const hasDelta = typeof delta === "number" && isFinite(delta);
-  const up = (delta ?? 0) >= 0;
-  const favorable = up === goodUp;
-  return (
-    <Card className="relative fm-glass-hover">
-      <CardBody className="py-3 px-4">
-        <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold truncate">{label}</div>
-        <div className={cn("font-mono text-[18px] font-bold mt-1 tabular whitespace-nowrap", TONE[tone])}>
-          {count ? <CountValue c={count} /> : value}
-        </div>
-        <div className="flex items-center gap-2 mt-0.5">
-          {hasDelta && (
-            <span className={cn("text-[11px] font-semibold", favorable ? "text-edgreen" : "text-edred")}>
-              {up ? "▲" : "▼"} {Math.abs(delta!).toFixed(1)}
-              {deltaSuffix}
-            </span>
-          )}
-          {sub && <span className="text-[11px] text-ink-subtle truncate">{sub}</span>}
-        </div>
-      </CardBody>
-    </Card>
-  );
-}
+/** Columns that divide the number of tiles, so that no row ends with one on its own. */
+const COLUMNS: Record<number, string> = {
+  3: "grid-cols-1 sm:grid-cols-3",
+  5: "grid-cols-2 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1",
+  6: "grid-cols-2 md:grid-cols-3 2xl:grid-cols-6",
+  12: "grid-cols-2 md:grid-cols-4 2xl:grid-cols-6",
+};
 
-export function KpiStrip({ items, cols = 4 }: { items: Kpi[]; cols?: number }) {
-  // Columns shrink no further than a full ₹ figure needs, so values never clip.
-  const min = `max(190px, calc((100% - ${(cols - 1) * 12}px) / ${cols}))`;
-  return <div className="grid gap-3 fm-stagger" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${min}, 1fr))` }}>{items.map((k) => <KpiCard key={k.label} {...k} />)}</div>;
+export function KpiStrip({ items }: { items: Kpi[] }) {
+  return (
+    <div className={`fm-stagger grid gap-3 ${COLUMNS[items.length] ?? "grid-cols-2 lg:grid-cols-4"}`}>
+      {items.map(({ label, value, sub, delta, tone, count }) => (
+        <Stat
+          key={label} label={label} tone={tone} value={count ? <CountValue c={count} /> : value}
+          sub={typeof delta === "number" && isFinite(delta) ? <><span className={`font-semibold ${delta >= 0 ? "text-edgreen" : "text-edred"}`}>{delta >= 0 ? "+" : ""}{delta.toFixed(1)}%</span> {sub}</> : sub}
+        />
+      ))}
+    </div>
+  );
 }

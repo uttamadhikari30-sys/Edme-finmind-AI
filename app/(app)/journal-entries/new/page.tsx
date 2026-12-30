@@ -2,22 +2,25 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import JournalEntryForm from "@/components/journal/journal-entry-form";
 import PageHeader from "@/components/ui/page-header";
+import { monthChoices } from "@/lib/month-list";
+import { rowsOf } from "@/lib/supabase/rows";
 
 export default async function NewJournalEntryPage() {
   const user = await requireUser();
   const supabase = createClient();
 
-  const { data: membership } = await supabase
+  const { data: membership, error } = await supabase
     .from("org_members")
     .select("org_id")
     .eq("user_id", user.id)
     .limit(1)
-    .single();
+    .maybeSingle();
+  if (error) throw error;
   if (!membership) return null;
 
   const orgId = membership.org_id;
 
-  const [{ data: accounts }, { data: periods }, { data: bus }] = await Promise.all([
+  const [accountsQ, periodsQ, unitsQ] = await Promise.all([
     supabase
       .from("chart_of_accounts")
       .select("id, account_code, account_name, account_type")
@@ -44,9 +47,9 @@ export default async function NewJournalEntryPage() {
       />
       <JournalEntryForm
         orgId={orgId}
-        accounts={accounts ?? []}
-        periods={periods ?? []}
-        businessUnits={bus ?? []}
+        accounts={rowsOf(accountsQ)}
+        periods={monthChoices(rowsOf(periodsQ))}
+        businessUnits={rowsOf(unitsQ)}
       />
     </>
   );

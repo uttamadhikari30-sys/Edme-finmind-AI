@@ -1,9 +1,11 @@
 "use client";
 
+import { ask } from "@/lib/ui/ask";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
+import { dbMessage } from "@/lib/supabase/message";
 import { APPROVERS, approverLabel, DEPARTMENTS, deptLabel } from "@/lib/dept-costs/model";
 
 export type DeptLogin = { user_id: string; department: string | null; approver: string | null; full_name: string | null; email: string; is_active: boolean };
@@ -17,15 +19,15 @@ export default function DeptLogins({ users }: { users: DeptLogin[] }) {
   const noHead = APPROVERS.filter((a) => !users.some((u) => u.approver === a.id && u.is_active)).map((a) => a.label);
 
   async function toggle(u: DeptLogin) {
-    if (u.is_active && !confirm(`Deactivate the login for ${u.email}? Costs already entered are retained.`)) return;
+    if (u.is_active && !(await ask({ title: "Deactivate this login?", text: `${u.email} will no longer be able to sign in. Costs already entered are kept.`, action: "Deactivate", danger: true }))) return;
     setBusy(u.user_id); setMsg(null);
     const { error } = await createClient().rpc("fn_dept_user_active", { p_user: u.user_id, p_active: !u.is_active });
-    setMsg(error ? { ok: false, text: error.message } : null);
+    setMsg(error ? { ok: false, text: dbMessage(error, "The login was not changed. Please try again.") } : null);
     setBusy(null);
     router.refresh();
   }
   async function reset(u: DeptLogin) {
-    if (!confirm(`Create a new password for ${u.email}? The current password will stop working immediately.`)) return;
+    if (!(await ask({ title: "Create a new password?", text: `The current password of ${u.email} will stop working immediately.`, action: "Create password" }))) return;
     setBusy(u.user_id); setMsg(null);
     const r = await fetch("/api/admin/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_id: u.user_id }) });
     const j = await r.json().catch(() => ({}));

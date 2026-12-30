@@ -3,7 +3,7 @@
 import ExcelJS from "exceljs";
 
 export type RevUnit = { id: string; code: string; name: string };
-export type RevMonth = { id: string; label: string; end: string; open: boolean };
+export type RevMonth = { id: string; label: string; end: string; /** Started, and not closed. */ open: boolean; closed?: boolean };
 /** One month as read from the file. blank = verticals left empty in a month that has figures. */
 export type RevRead = { month: RevMonth; rows: { unit: RevUnit; amount: number }[]; total: number; blank: string[] };
 
@@ -58,7 +58,8 @@ const plain = (v: any): string => {
   return String(v).trim();
 };
 
-export async function readRevenueFile(buf: ArrayBuffer, units: RevUnit[], months: RevMonth[]): Promise<{ months: RevRead[] } | { error: string }> {
+/** `have`, as in buildRevenueFile: a closed month may stand in the file as it was handed out, and is left as it is. */
+export async function readRevenueFile(buf: ArrayBuffer, units: RevUnit[], months: RevMonth[], have = new Map<string, number>()): Promise<{ months: RevRead[] } | { error: string }> {
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as any); } catch { return { error: "This file could not be read as Excel (.xlsx)." }; }
   let ws: ExcelJS.Worksheet | undefined, at = 0, code = 0, cols: { month: RevMonth; c: number }[] = [];
@@ -98,9 +99,14 @@ export async function readRevenueFile(buf: ArrayBuffer, units: RevUnit[], months
   for (let i = 0; i < cols.length; i++) {
     const { month } = cols[i], g = got[i];
     if (![...g.values()].some((v) => v !== 0)) continue; // an empty month is one not entered yet
-    if (!month.open) return { error: `${month.label} has figures, but the month is closed or has not started.` };
+    if (month.closed) {
+      const other = units.find((u) => Math.abs((g.get(u.id) ?? 0) - (have.get(`${u.id}|${month.id}`) ?? 0)) >= 0.01);
+      if (other) return { error: `${month.label} is closed, and the revenue of ${other.name} differs from what is recorded. Leave the month empty, or reopen it in Month Close first.` };
+      continue;
+    }
+    if (!month.open) return { error: `${month.label} has figures, but the month has not started.` };
     const rows = units.filter((u) => g.get(u.id)).map((unit) => ({ unit, amount: g.get(unit.id)! }));
     out.push({ month, rows, total: rows.reduce((t, r) => t + r.amount, 0), blank: units.filter((u) => !g.has(u.id)).map((u) => u.name) });
   }
-  return out.length ? { months: out } : { error: "The file does not contain any revenue." };
+  return out.length ? { months: out } : { error: months.some((m) => m.closed) ? "The file does not contain any revenue for a month that is still open." : "The file does not contain any revenue." };
 }

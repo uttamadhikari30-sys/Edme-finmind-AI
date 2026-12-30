@@ -5,33 +5,37 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import ReconBridge, { type BridgeRow } from "@/components/recon/recon-bridge";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
+import NoMonthYet from "@/components/ui/no-month-yet";
 import Stat from "@/components/ui/stat";
-import { fyFor } from "@/lib/dept-costs/model";
-import { loadPerformance } from "@/lib/performance";
+import { loadPerformance, type Perf } from "@/lib/performance";
+import { rowsOf } from "@/lib/supabase/rows";
+import { unassigned, UNASSIGNED } from "@/lib/unassigned";
 
 export const dynamic = "force-dynamic";
-const CY_FY = fyFor(0);
 const L = (v: number | string) => <Money v={v} />;
 
 export default async function RevenueReconBridgePage() {
   await requireUser();
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: membership } = (await supabase
-    .from("org_members").select("org_id").eq("user_id", user?.id ?? "").limit(1).single()) as
-    { data: { org_id: string } | null };
+  const { data: membership, error } = (await supabase
+    .from("org_members").select("org_id").eq("user_id", user?.id ?? "").limit(1).maybeSingle()) as
+    { data: { org_id: string } | null; error: any };
+  if (error) throw error;
   if (!membership) return null;
   const orgId = membership.org_id;
 
-  const [perf, { data: bus }] = await Promise.all([
+  const [perf, unitsQ] = await Promise.all([
     loadPerformance(supabase, orgId),
     supabase.from("business_units").select("id, name").eq("org_id", orgId),
   ]);
 
+  if (!perf.months) return <NoMonthYet title="Revenue Bridge" subtitle={`From AOP to actual by revenue stream, ${perf.fy}`} body="The bridge compares revenue with the AOP for the months that have their revenue and cost posted." />;
+
   const streams: BridgeRow[] = perf.accounts.filter((a) => a.type === "revenue").map((a) => ({ label: a.name, aop: a.aop, actual: a.actual }));
-  const vertMovers = (bus ?? [])
-    .map((b: any) => { const v = perf.of(b.id); return { name: b.name as string, aop: v.revAOP, actual: v.revenue, variance: v.revenue - v.revAOP }; })
-    .filter((v) => v.aop || v.actual)
+  const units = rowsOf(unitsQ), rest = unassigned(perf, units.map((b) => b.id)), mover = (name: string, v: Perf) => ({ name, aop: v.revAOP, actual: v.revenue, variance: v.revenue - v.revAOP });
+  const vertMovers = [...units.map((b) => mover(b.name, perf.of(b.id))), ...(rest ? [mover(UNASSIGNED, rest)] : [])]
+    .filter((v) => Math.abs(v.aop) >= 1 || Math.abs(v.actual) >= 1)
     .sort((a, b) => Math.abs(b.variance) - Math.abs(a.variance))
     .slice(0, 6);
 
@@ -41,17 +45,17 @@ export default async function RevenueReconBridgePage() {
 
   return (
     <>
-      <PageHeader title="Revenue Bridge" subtitle={`From AOP to actual by revenue stream · ${perf.label}`} />
+      <PageHeader title="Revenue Bridge" subtitle={`From AOP to actual by revenue stream, ${perf.label}`} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <Stat label="AOP Revenue" value={L(opening)} tone="gold" />
         <Stat label="Actual Revenue" value={L(closing)} tone="navy" />
         <Stat label="Net Variance" value={<Money v={net} plus />} tone={net >= 0 ? "green" : "red"} sub={net >= 0 ? "favourable" : "adverse"} />
-        <Stat label="Achievement" value={`${opening > 0 ? ((closing / opening) * 100).toFixed(0) : 0}%`} tone="green" sub="actual ÷ AOP" />
+        <Stat label="Achievement" value={`${opening > 0 ? `${((closing / opening) * 100).toFixed(0)}%` : "—"}`} tone={closing >= opening ? "green" : "red"} sub="actual ÷ AOP" />
       </div>
 
       <ReconBridge
-        title="AOP → Actual Revenue Bridge"
+        title="AOP to Actual Revenue Bridge"
         tag={{ label: "by revenue stream", tone: "navy" }}
         openingLabel="AOP Revenue"
         closingLabel="Actual Revenue"
@@ -72,7 +76,7 @@ export default async function RevenueReconBridgePage() {
                   <td className="font-semibold">{v.name}</td>
                   <td className="r text-ink-subtle">{L(v.aop)}</td>
                   <td className="r">{L(v.actual)}</td>
-                  <td className={`r font-semibold ${v.variance >= 0 ? "text-edgreen" : "text-edred"}`}>{v.variance >= 0 ? "+" : ""}{L(v.variance)}</td>
+                  <td className={`r font-semibold ${v.variance >= 0 ? "text-edgreen" : "text-edred"}`}><Money v={v.variance} plus /></td>
                 </tr>
               ))}
             </tbody>
@@ -84,11 +88,10 @@ export default async function RevenueReconBridgePage() {
         <AIInsightsCard
           page="variance"
           density="wide"
-          title="FINMIND Revenue Bridge Advisor"
           context={{
             org: "Edme Insurance Brokers Limited",
-            view: "revenue reconciliation bridge (AOP → actual)",
-            fy: CY_FY,
+            view: "revenue reconciliation bridge (AOP to actual)",
+            fy: perf.fy,
             period: `${perf.label}, AOP and actual for the same months`,
             aop_revenue_lakh: +(opening / 1e5).toFixed(1),
             actual_revenue_lakh: +(closing / 1e5).toFixed(1),

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { rowsOf } from "@/lib/supabase/rows";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import Cockpit from "@/components/dashboard/cockpit";
@@ -18,7 +19,8 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage({ searchParams }: { searchParams: { bu?: string } }) {
   const user = await requireUser();
   const supabase = createClient();
-  const { data: member } = (await supabase.from("org_members").select("org_id, role, full_name, organizations(name)").eq("user_id", user.id).limit(1).single()) as { data: any };
+  const { data: member, error: unread } = (await supabase.from("org_members").select("org_id, role, full_name, organizations(name)").eq("user_id", user.id).limit(1).maybeSingle()) as { data: any; error: any };
+  if (unread) throw unread;
   if (!member) return null;
   const orgId = member.org_id as string, role = member.role as string;
 
@@ -30,7 +32,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   }
 
   const april = Number(fyFor(0).slice(3, 7));
-  const [{ data: verticals }, { data: companies }, year, book, tasks, seeded, due, { data: people }] = await Promise.all([
+  const [unitsQ, companiesQ, year, book, tasks, seeded, due, { data: people }] = await Promise.all([
     supabase.from("business_units").select("id, code, name, company_id, manager_user_id").eq("org_id", orgId).eq("is_active", true).order("code"),
     supabase.from("companies").select("id, name, short_code").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
     loadYear(supabase, orgId, own?.id),
@@ -42,7 +44,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     supabase.from("org_members").select("user_id, full_name").eq("org_id", orgId),
   ]);
   const named = new Map(((people as any[]) ?? []).map((p) => [p.user_id, p.full_name as string | null]));
-  const list = ((verticals as any[]) ?? []).filter((v) => !own || v.id === own.id).map(({ manager_user_id, ...v }) => ({ ...v, head: named.get(manager_user_id) ?? null }));
+  const list = rowsOf(unitsQ).filter((v) => !own || v.id === own.id).map(({ manager_user_id, ...v }) => ({ ...v, head: named.get(manager_user_id) ?? null }));
   const person = member.full_name || (user.user_metadata?.full_name as string | undefined) || user.email?.split("@")[0] || "there";
 
   // What the Business Head is told on arrival: the months that have ended.
@@ -52,15 +54,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   return (
     <>
       {row && <BhTargetPopup row={row} name={own!.name} period={done > 1 ? `${year.months[0].label.split(" ")[0]} to ${year.months[done - 1].label}` : year.months[0].label} />}
-      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book} verticals={list} companies={(companies as any[]) ?? []} locked={!!own} person={person} sampleBook={!!seeded.count} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} renewals={due.renewals.filter((r) => r.status !== "renewed")} today={istDate()} />
+      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book.rows} bookLabel={book.label} verticals={list} companies={rowsOf(companiesQ)} locked={!!own} person={person} sampleBook={!!seeded.count} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} renewals={due.renewals.filter((r) => r.status !== "renewed")} today={istDate()} />
     </>
   );
 }
 
 /** The policy book, added up by vertical, month, line of business and state. */
-async function loadBook(supabase: ReturnType<typeof createClient>, orgId: string, only?: string): Promise<Book> {
+async function loadBook(supabase: ReturnType<typeof createClient>, orgId: string, only?: string): Promise<{ rows: Book; label: string }> {
   try {
-    const { rows, productLines } = await loadSalesData(supabase, orgId);
+    const { rows, productLines, label } = await loadSalesData(supabase, orgId);
     const name = new Map(productLines.map((p) => [p.id, p.name])), by = new Map<string, Book[number]>(), april = Number(fyFor(0).slice(3, 7));
     for (const r of rows) {
       if (r.window !== "current" || !r.business_unit_id || (only && r.business_unit_id !== only)) continue;
@@ -69,8 +71,9 @@ async function loadBook(supabase: ReturnType<typeof createClient>, orgId: string
       if (!by.has(k)) by.set(k, b);
       by.get(k)!.revenue += r.brokerage;
     }
-    return [...by.values()].map((b) => ({ ...b, revenue: Math.round(b.revenue) }));
-  } catch {
-    return []; // the policy book is optional
+    return { rows: [...by.values()].map((b) => ({ ...b, revenue: Math.round(b.revenue) })), label };
+  } catch (e) {
+    console.error("dashboard policies", e);
+    return { rows: [], label: "the last 12 months" }; // the policy book is optional
   }
 }

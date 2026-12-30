@@ -1,449 +1,176 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/client";
 import EmptyState from "@/components/ui/empty-state";
+import { PercentInput } from "@/components/ui/amount-input";
+import { createClient } from "@/lib/supabase/client";
+import { ask, tell } from "@/lib/ui/ask";
+import { askToLeave, useUnsaved } from "@/lib/ui/unsaved";
+import { cn } from "@/lib/utils";
 
 type Purpose = "mis" | "aop";
-
-type Rule = {
-  id: string;
-  org_id: string;
-  name: string;
-  source_account: string | null;
-  source_type: "expense" | "revenue";
-  method: "direct" | "percent" | "headcount" | "revenue";
-  is_active: boolean;
-  priority: number;
-  notes: string | null;
-  purpose: Purpose;
-};
+type Method = "direct" | "percent" | "headcount" | "revenue";
+type Rule = { id: string; org_id: string; name: string; source_account: string | null; source_type: "expense" | "revenue"; method: Method; is_active: boolean; priority: number; notes: string | null; purpose: Purpose; created_at?: string };
 type Target = { id: string; rule_id: string; business_unit_id: string; weight: number };
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
 type BU = { id: string; code: string; name: string };
 
-const METHODS = [
-  { id: "direct",    label: "Direct (single BU)",   desc: "All to one vertical" },
-  { id: "percent",   label: "Percentage split",     desc: "Custom % per vertical (must total 100%)" },
-];
+const BOOK: Record<Purpose, string> = { mis: "MIS", aop: "AOP" }, other = (p: Purpose): Purpose => (p === "mis" ? "aop" : "mis");
+const METHOD: Record<Method, string> = { percent: "Fixed percentages", direct: "One vertical", headcount: "Head count", revenue: "Revenue" };
+const START = { name: "", account: "", method: "percent" as "percent" | "direct", to: "", notes: "" };
+const NOT_SAVED = "The rule was not saved. Please try again. If this continues, check with your administrator that your access allows changes to allocation rules.";
+const inp = "mt-1 w-full rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-[13px] font-normal text-ink outline-none focus:border-navy";
+const quiet = "text-[12.5px] font-semibold text-navy underline-offset-2 hover:underline disabled:opacity-60";
 
-const PURPOSE_INFO: Record<Purpose, { label: string; desc: string; tone: "navy" | "gold" }> = {
-  mis: {
-    label: "MIS (Actuals)",
-    desc: "Used for this year's approved department costs.",
-    tone: "navy",
-  },
-  aop: {
-    label: "Budget / AOP (Planning)",
-    desc: "Used for next year's approved department costs.",
-    tone: "gold",
-  },
-};
+/** Fixed percentage rules. The first active one of a book shares approved common cost; a rule
+ *  kept for one ledger account shares that account in the expense listings. */
+export default function AllocationRulesClient({ orgId, rules, targets, accounts, bus, canEdit = true }: { orgId: string; rules: Rule[]; targets: Target[]; accounts: Account[]; bus: BU[]; canEdit?: boolean }) {
+  const router = useRouter(), supabase = createClient();
+  const [purpose, setPurpose] = useState<Purpose>("mis"), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const [form, setForm] = useState(START), [weights, setWeights] = useState<Record<string, number>>({}), [problem, setProblem] = useState("");
+  const total = Object.values(weights).reduce((t, v) => t + (v || 0), 0), started = open && (!!form.name || !!form.to || total > 0);
+  useUnsaved(started);
 
-export default function AllocationRulesClient({
-  orgId,
-  rules,
-  targets,
-  accounts,
-  bus,
-}: {
-  orgId: string;
-  rules: Rule[];
-  targets: Target[];
-  accounts: Account[];
-  bus: BU[];
-}) {
-  const router = useRouter();
-  const supabase = createClient();
-  const [purpose, setPurpose] = useState<Purpose>("mis");
-  const [showForm, setShowForm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    name: "",
-    source_account: "",
-    source_type: "expense" as "expense" | "revenue",
-    method: "percent" as Rule["method"],
-    notes: "",
-  });
-  const [weights, setWeights] = useState<Record<string, number>>({});
+  const sorted = useMemo(() => [...rules].sort((a, b) => a.priority - b.priority || (a.created_at ?? "").localeCompare(b.created_at ?? "")), [rules]);
+  const book = sorted.filter((r) => r.purpose === purpose), account = (id: string | null) => accounts.find((a) => a.id === id), unit = (id: string) => bus.find((b) => b.id === id);
+  const next = (p: Purpose) => Math.max(0, ...rules.filter((r) => r.purpose === p).map((r) => r.priority)) + 1;
 
-  function setWeight(buId: string, val: number) {
-    setWeights({ ...weights, [buId]: val });
+  /** Whether a rule has an effect, and why not. */
+  function standing(r: Rule): { label: string; pill: string; why?: string } {
+    const before = book.slice(0, book.indexOf(r)).some((x) => x.is_active && x.source_account === r.source_account);
+    if (!r.is_active) return { label: "Paused", pill: "pill-plain" };
+    if (r.source_type === "revenue") return { label: "Not used", pill: "pill-gold", why: "Revenue is posted to its own vertical" };
+    if (r.source_account && purpose === "aop") return { label: "Not used", pill: "pill-gold", why: "The AOP has no ledger accounts" };
+    if (before) return { label: "Not used", pill: "pill-gold", why: "An earlier rule applies" };
+    if (!r.source_account && (r.method === "headcount" || r.method === "revenue")) return purpose === "aop" ? { label: "Not used", pill: "pill-gold", why: "Use the Support cost pools instead" } : { label: "In use", pill: "pill-green", why: "In the expense listings only" };
+    return { label: "In use", pill: "pill-green" };
   }
 
-  const totalWeight = Object.values(weights).reduce((s, v) => s + (v || 0), 0);
-  const filteredRules = rules.filter((r) => r.purpose === purpose);
-  const misCount = rules.filter((r) => r.purpose === "mis").length;
-  const aopCount = rules.filter((r) => r.purpose === "aop").length;
+  /** The rule goes in paused and is switched on once its percentages are saved, so it never applies half done. */
+  async function add(rule: { name: string; source_account: string | null; method: Method; notes: string | null; purpose: Purpose }, to: { business_unit_id: string; weight: number }[]): Promise<boolean> {
+    const made = await supabase.from("allocation_rules").insert({ org_id: orgId, source_type: "expense", is_active: false, priority: next(rule.purpose), ...rule }).select("id").maybeSingle();
+    if (made.error || !made.data) return false;
+    const id = (made.data as { id: string }).id;
+    if (to.length) {
+      const saved = await supabase.from("allocation_rule_targets").insert(to.map((t) => ({ rule_id: id, ...t }))).select("id");
+      if (saved.error || saved.data?.length !== to.length) { await supabase.from("allocation_rules").delete().eq("id", id); return false; }
+    }
+    const on = await supabase.from("allocation_rules").update({ is_active: true }).eq("id", id).select("id");
+    if (!on.error && on.data?.length) return true;
+    await supabase.from("allocation_rules").delete().eq("id", id);
+    return false;
+  }
 
-  async function createRule(e: React.FormEvent) {
-    e.preventDefault();
+  async function run(work: () => Promise<boolean>, failed: string) {
     setBusy(true);
-    setErr(null);
-
-    if (!form.name) {
-      setErr("Enter a rule name");
-      setBusy(false);
-      return;
-    }
-    if (form.method === "percent" && Math.abs(totalWeight - 100) > 0.01) {
-      setErr(`Percentages must total 100%. Currently ${totalWeight.toFixed(1)}%`);
-      setBusy(false);
-      return;
-    }
-
-    const { data: rule, error: ruleErr } = await supabase
-      .from("allocation_rules")
-      .insert({
-        org_id: orgId,
-        name: form.name,
-        source_account: form.source_account || null,
-        source_type: form.source_type,
-        method: form.method,
-        notes: form.notes || null,
-        is_active: true,
-        priority: filteredRules.length + 1,
-        purpose,
-      })
-      .select()
-      .single();
-
-    if (ruleErr || !rule) {
-      setErr(ruleErr?.message ?? "Could not create rule");
-      setBusy(false);
-      return;
-    }
-
-    const targetRows = Object.entries(weights)
-      .filter(([_, w]) => w && w > 0)
-      .map(([buId, w]) => ({
-        rule_id: rule.id,
-        business_unit_id: buId,
-        weight: w,
-      }));
-    if (targetRows.length > 0) {
-      await supabase.from("allocation_rule_targets").insert(targetRows);
-    }
-
-    setForm({ name: "", source_account: "", source_type: "expense", method: "percent", notes: "" });
-    setWeights({});
-    setShowForm(false);
+    const ok = await work().catch(() => false);
     setBusy(false);
     router.refresh();
+    if (!ok) await tell("No change was made", failed);
+    return ok;
   }
 
-  async function toggleRule(rule: Rule) {
-    await supabase
-      .from("allocation_rules")
-      .update({ is_active: !rule.is_active })
-      .eq("id", rule.id);
-    router.refresh();
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    const name = form.name.trim(), to = form.method === "direct" ? (form.to ? [{ business_unit_id: form.to, weight: 100 }] : []) : Object.entries(weights).filter(([, w]) => w > 0).map(([business_unit_id, weight]) => ({ business_unit_id, weight }));
+    if (!name) return setProblem("Enter a name for the rule.");
+    if (form.method === "direct" && !to.length) return setProblem("Select the vertical that takes the cost.");
+    if (form.method === "percent" && Math.abs(total - 100) > 0.01) return setProblem(`The percentages add up to ${+total.toFixed(2)}%. They must total 100%.`);
+    setProblem("");
+    if (await run(() => add({ name, source_account: purpose === "mis" ? form.account || null : null, method: form.method, notes: form.notes.trim() || null, purpose }, to), NOT_SAVED)) { setForm(START); setWeights({}); setOpen(false); }
   }
-
-  async function deleteRule(rule: Rule) {
-    if (!confirm(`Delete rule "${rule.name}"?`)) return;
-    await supabase.from("allocation_rules").delete().eq("id", rule.id);
-    router.refresh();
+  const toggle = (r: Rule) => run(async () => { const q = await supabase.from("allocation_rules").update({ is_active: !r.is_active }).eq("id", r.id).select("id"); return !q.error && !!q.data?.length; }, `${r.name} was not changed. Please try again.`);
+  async function remove(r: Rule) {
+    if (!(await ask({ title: "Delete this allocation rule?", text: `${r.name}. The cost it shared then follows the next rule, or the Support cost pools.`, action: "Delete", danger: true }))) return;
+    await run(async () => { const q = await supabase.from("allocation_rules").delete().eq("id", r.id).select("id"); return !q.error && !!q.data?.length; }, `${r.name} was not deleted. Please try again.`);
   }
-
-  async function copyToOtherPurpose(rule: Rule) {
-    const otherPurpose: Purpose = rule.purpose === "mis" ? "aop" : "mis";
-    const { data: copy } = await supabase
-      .from("allocation_rules")
-      .insert({
-        org_id: orgId,
-        name: `${rule.name} (copied to ${otherPurpose.toUpperCase()})`,
-        source_account: rule.source_account,
-        source_type: rule.source_type,
-        method: rule.method,
-        notes: rule.notes,
-        is_active: true,
-        priority: 100,
-        purpose: otherPurpose,
-      })
-      .select()
-      .single();
-    if (copy) {
-      const ruleTargets = targets.filter((t) => t.rule_id === rule.id);
-      if (ruleTargets.length) {
-        await supabase.from("allocation_rule_targets").insert(
-          ruleTargets.map((t) => ({
-            rule_id: copy.id,
-            business_unit_id: t.business_unit_id,
-            weight: t.weight,
-          }))
-        );
-      }
-    }
-    router.refresh();
+  async function copy(r: Rule) {
+    const p = other(r.purpose);
+    if (!(await ask({ title: `Copy this rule to the ${BOOK[p]} book?`, text: `${r.name}. It is added after the rules already there.`, action: "Copy" }))) return;
+    await run(() => add({ name: r.name, source_account: r.source_account, method: r.method, notes: r.notes, purpose: p }, targets.filter((t) => t.rule_id === r.id).map((t) => ({ business_unit_id: t.business_unit_id, weight: Number(t.weight) }))), `${r.name} was not copied. Please try again.`);
+  }
+  async function show(p: Purpose) {
+    if (p === purpose || (started && !(await askToLeave()))) return;
+    setPurpose(p); setOpen(false); setForm(START); setWeights({}); setProblem("");
   }
 
   return (
     <div className="space-y-4">
-      {/* Purpose tab toggle */}
-      <Card>
-        <CardBody className="py-4 flex items-center gap-3 flex-wrap">
-          <span className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
-            Rule Book
-          </span>
-          {(["mis", "aop"] as Purpose[]).map((p) => {
-            const info = PURPOSE_INFO[p];
-            const count = p === "mis" ? misCount : aopCount;
-            return (
-              <button
-                key={p}
-                onClick={() => setPurpose(p)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 transition ${
-                  purpose === p
-                    ? `border-${info.tone === "gold" ? "gold" : "navy"} bg-card shadow-soft`
-                    : "border-[var(--border)] bg-bg-alt hover:border-navy/40"
-                }`}
-              >
-                <span className="text-[14px] font-bold text-navy">{info.label}</span>
-                <span className={`pill ${info.tone === "gold" ? "pill-gold" : "pill-navy"}`}>
-                  {count} rules
-                </span>
-              </button>
-            );
-          })}
-          <div className="flex-1" />
-          <p className="text-[11.5px] text-ink-muted max-w-md">{PURPOSE_INFO[purpose].desc}</p>
-        </CardBody>
-      </Card>
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Rule book of the fixed percentages" className="inline-flex rounded-lg border border-[var(--border)] bg-card p-1">
+          {(["mis", "aop"] as Purpose[]).map((p) => (
+            <button key={p} type="button" aria-pressed={purpose === p} onClick={() => show(p)} className={cn("rounded-md px-4 py-2 text-[13px] font-semibold", purpose === p ? "bg-navy text-white" : "text-ink-muted hover:text-navy")}>{BOOK[p]} ({rules.filter((r) => r.purpose === p).length})</button>
+          ))}
+        </div>
+        <p className="min-w-[260px] flex-1 text-[12.5px] text-ink-muted">
+          The first active rule shares {purpose === "mis" ? "this year's" : "next year's"} approved department cost marked Common Cost: Support. Without a rule, that cost follows the Support cost pools above.
+          {purpose === "mis" && " A rule kept for one ledger account shares only that account, in Administrative Expenses and Payroll Cost."}
+        </p>
+      </div>
 
-      {/* How it works */}
       <Card>
-        <CardHeader title="How allocation works" tag={{ label: "Logic", tone: "purple" }} />
-        <CardBody>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {METHODS.map((m) => (
-              <div key={m.id} className="rounded-lg border border-[var(--border)] p-3 bg-bg-alt">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-navy">{m.label}</div>
-                <div className="text-[11.5px] text-ink-muted mt-1.5 leading-relaxed">{m.desc}</div>
-              </div>
-            ))}
-          </div>
-          <p className="mt-4 text-[12px] text-ink-muted leading-relaxed">
-            The first active expense rule in each book shares the approved department costs marked Common Cost: Support by
-            fixed percentages. Without one, they follow the Support cost pools above.
-          </p>
-        </CardBody>
-      </Card>
-
-      {/* Add rule */}
-      <Card>
-        <CardHeader
-          title={`${PURPOSE_INFO[purpose].label} Rules`}
-          tag={{ label: `${filteredRules.length} rules`, tone: PURPOSE_INFO[purpose].tone === "gold" ? "gold" : "navy" }}
-          right={
-            <button
-              onClick={() => setShowForm((v) => !v)}
-              className={`px-3 py-1.5 rounded-lg ${
-                purpose === "mis" ? "bg-navy hover:bg-navy-800" : "bg-gold hover:brightness-110"
-              } text-white text-xs font-semibold`}
-            >
-              {showForm ? "Cancel" : `+ New ${purpose.toUpperCase()} rule`}
-            </button>
-          }
-        />
-        {showForm && (
+        <CardHeader title={`${BOOK[purpose]} rules`} tag={{ label: `${book.length} ${book.length === 1 ? "rule" : "rules"}`, tone: "navy" }}
+          right={canEdit && <button type="button" onClick={() => setOpen((v) => !v)} className={cn("rounded-lg px-3 py-1.5 text-[12.5px] font-semibold", open ? "border border-[var(--border)] bg-card text-navy" : "bg-navy text-white")}>{open ? "Cancel" : "New rule"}</button>} />
+        {open && canEdit && (
           <CardBody className="border-b border-[var(--border-2)]">
-            <form onSubmit={createRule} className="space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <Field label="Rule Name">
-                  <input
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="e.g. Allocate office rent across verticals"
-                    className={inpCls}
-                    required
-                  />
-                </Field>
-                <Field label="Source Account">
-                  <select
-                    value={form.source_account}
-                    onChange={(e) => setForm({ ...form, source_account: e.target.value })}
-                    className={inpCls}
-                  >
-                    <option value="">Any account of this type</option>
-                    {accounts
-                      .filter((a) => a.account_type === form.source_type)
-                      .map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.account_code} · {a.account_name}
-                        </option>
-                      ))}
-                  </select>
-                </Field>
-                <Field label="Source Type">
-                  <select
-                    value={form.source_type}
-                    onChange={(e) =>
-                      setForm({ ...form, source_type: e.target.value as "expense" | "revenue" })
-                    }
-                    className={inpCls}
-                  >
-                    <option value="expense">Expense</option>
-                    <option value="revenue">Revenue</option>
-                  </select>
-                </Field>
-                <Field label="Method">
-                  <select
-                    value={form.method}
-                    onChange={(e) => setForm({ ...form, method: e.target.value as Rule["method"] })}
-                    className={inpCls}
-                  >
-                    {METHODS.map((m) => (
-                      <option key={m.id} value={m.id}>{m.label}</option>
-                    ))}
-                  </select>
-                </Field>
+            <form onSubmit={create} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <label className="text-[12.5px] font-semibold text-ink-muted">Rule name<input value={form.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Office rent by floor area" className={inp} /></label>
+                {purpose === "mis" && (
+                  <label className="text-[12.5px] font-semibold text-ink-muted">Applies to
+                    <select value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })} className={inp}>
+                      <option value="">Department cost, and accounts without a rule</option>
+                      {accounts.filter((a) => a.account_type === "expense").map((a) => <option key={a.id} value={a.id}>{a.account_code} · {a.account_name} only</option>)}
+                    </select>
+                  </label>
+                )}
+                <label className="text-[12.5px] font-semibold text-ink-muted">Shared by
+                  <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value as typeof form.method })} className={inp}><option value="percent">{METHOD.percent}</option><option value="direct">{METHOD.direct}</option></select>
+                </label>
+                {form.method === "direct" && (
+                  <label className="text-[12.5px] font-semibold text-ink-muted">Vertical
+                    <select value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} className={inp}><option value="">Select a vertical</option>{bus.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+                  </label>
+                )}
               </div>
-
-              {(form.method === "percent" || form.method === "direct") && (
-                <div>
-                  <div className="flex items-center mb-1.5">
-                    <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
-                      Weights per Vertical {form.method === "percent" ? "(must total 100%)" : "(pick exactly one)"}
-                    </label>
-                    {form.method === "percent" && (
-                      <span
-                        className={`ml-auto text-[11px] font-bold ${
-                          Math.abs(totalWeight - 100) < 0.01 ? "text-edgreen" : "text-edred"
-                        }`}
-                      >
-                        Total: {totalWeight.toFixed(1)}%
-                      </span>
-                    )}
+              {form.method === "percent" && (
+                <fieldset>
+                  <legend className="mb-1.5 flex w-full items-center text-[12.5px] font-semibold text-ink-muted">Share of each vertical<span className={cn("ml-auto font-mono", Math.abs(total - 100) < 0.01 ? "text-edgreen" : "text-gold")}>Total {+total.toFixed(2)}% of 100%</span></legend>
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {bus.map((b) => <label key={b.id} className="flex items-center justify-between gap-3 text-[13px] text-ink"><span className="truncate" title={b.name}>{b.name}</span><span className="whitespace-nowrap"><PercentInput label={`${b.name}, percent`} value={weights[b.id] ?? 0} onChange={(v) => setWeights((w) => ({ ...w, [b.id]: v }))} /> %</span></label>)}
                   </div>
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-                    {bus.map((b) => (
-                      <div key={b.id} className="rounded-lg border border-[var(--border)] p-2 bg-bg-alt">
-                        <div className="text-[11px] font-bold text-navy">{b.code}</div>
-                        <div className="text-[11px] text-ink-subtle truncate" title={b.name}>{b.name}</div>
-                        <input
-                          type="number"
-                          min={0}
-                          max={form.method === "percent" ? 100 : undefined}
-                          step="0.1"
-                          value={weights[b.id] ?? ""}
-                          onChange={(e) => setWeight(b.id, parseFloat(e.target.value))}
-                          placeholder={form.method === "percent" ? "%" : "value"}
-                          className="mt-1 w-full rounded border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                </fieldset>
               )}
-              {(form.method === "headcount" || form.method === "revenue") && (
-                <div className="rounded-lg bg-navy-50/40 border border-navy/15 p-3 text-[11.5px] text-ink-muted">
-                  {form.method === "headcount"
-                    ? "Weights are calculated from members assigned to each vertical."
-                    : "Weights are calculated from each vertical's revenue share in the period."}
-                </div>
-              )}
-
-              <Field label="Notes">
-                <input
-                  value={form.notes}
-                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  placeholder="Optional description of this rule"
-                  className={inpCls}
-                />
-              </Field>
-
-              {err && (
-                <div className="text-[11.5px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
-                  {err}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={busy}
-                className={`px-4 py-2 rounded-lg text-white font-semibold text-sm disabled:opacity-60 ${
-                  purpose === "mis" ? "bg-navy hover:bg-navy-800" : "bg-gold hover:brightness-110"
-                }`}
-              >
-                {busy ? "Saving…" : `Save ${purpose.toUpperCase()} rule`}
-              </button>
+              <label className="block text-[12.5px] font-semibold text-ink-muted">Notes<input value={form.notes} maxLength={300} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Optional" className={inp} /></label>
+              {problem && <p role="status" className="text-[13px] font-semibold text-edred">{problem}</p>}
+              <button type="submit" disabled={busy} className="rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-60">{busy ? "Saving…" : "Save rule"}</button>
             </form>
           </CardBody>
         )}
-        <CardBody className="p-0">
-          {filteredRules.length === 0 ? (
-            <EmptyState
-              title={`No ${purpose.toUpperCase()} allocation rules yet`}
-              body={
-                purpose === "mis"
-                  ? "Create rules to distribute Mid Office and Support cost and shared revenue across verticals in the MIS."
-                  : "Create rules for the AOP. They do not affect actual figures."
-              }
-            />
-          ) : (
-            <table className="fm-table">
-              <thead>
-                <tr>
-                  <th>Priority</th>
-                  <th>Rule</th>
-                  <th>Source</th>
-                  <th>Method</th>
-                  <th>Targets</th>
-                  <th>Status</th>
-                  <th colSpan={2}>Actions</th>
-                </tr>
-              </thead>
+        <CardBody className="overflow-x-auto p-0">
+          {book.length === 0 ? <EmptyState title={`No fixed percentages in the ${BOOK[purpose]} book`} body="Common cost follows the Support cost pools above." /> : (
+            <table className="fm-table" style={{ minWidth: 860 }}>
+              <thead><tr><th>Order</th><th>Rule</th><th>Applies to</th><th>Shared by</th><th>Verticals</th><th>Status</th>{canEdit && <th>Action</th>}</tr></thead>
               <tbody>
-                {filteredRules.map((r) => {
-                  const t = targets.filter((tr) => tr.rule_id === r.id);
-                  const sourceAcc = accounts.find((a) => a.id === r.source_account);
+                {book.map((r, i) => {
+                  const t = targets.filter((x) => x.rule_id === r.id).sort((a, b) => Number(b.weight) - Number(a.weight)), a = account(r.source_account), s = standing(r);
                   return (
                     <tr key={r.id}>
-                      <td><span className="pill pill-navy">#{r.priority}</span></td>
-                      <td className="font-semibold">{r.name}</td>
-                      <td className="text-ink-muted">
-                        {sourceAcc ? `${sourceAcc.account_code} · ${sourceAcc.account_name}` : `Any ${r.source_type}`}
-                      </td>
-                      <td><span className="pill pill-gold">{r.method}</span></td>
-                      <td className="text-[11px] text-ink-muted">
-                        {t.length > 0
-                          ? t
-                              .map((tt) => {
-                                const bu = bus.find((b) => b.id === tt.business_unit_id);
-                                return `${bu?.code ?? "?"} ${tt.weight}${r.method === "percent" ? "%" : ""}`;
-                              })
-                              .join(" · ")
-                          : "—"}
-                      </td>
-                      <td>
-                        <button
-                          onClick={() => toggleRule(r)}
-                          className={`pill ${r.is_active ? "pill-green" : "pill-red"} cursor-pointer`}
-                        >
-                          {r.is_active ? "Active" : "Paused"}
-                        </button>
-                      </td>
-                      <td>
-                        <button
-                          onClick={() => copyToOtherPurpose(r)}
-                          className="text-[11px] text-navy font-semibold hover:underline"
-                          title={`Duplicate to ${r.purpose === "mis" ? "AOP" : "MIS"} rule book`}
-                        >
-                          → {r.purpose === "mis" ? "AOP" : "MIS"}
-                        </button>
-                      </td>
-                      <td>
-                        <button
-                          onClick={() => deleteRule(r)}
-                          className="text-[11px] text-edred font-semibold hover:underline"
-                        >
-                          Delete
-                        </button>
-                      </td>
+                      <td className="font-mono">{i + 1}</td>
+                      <td className="font-semibold text-ink">{r.name}{r.notes && <span className="block max-w-[260px] text-[11.5px] font-normal text-ink-subtle">{r.notes}</span>}</td>
+                      <td className="text-ink-muted">{a ? `${a.account_code} · ${a.account_name}` : r.source_account ? "One ledger account" : purpose === "mis" ? "Department cost, and accounts without a rule" : "Department cost"}</td>
+                      <td>{METHOD[r.method] ?? r.method}</td>
+                      <td className="max-w-[300px] text-[12px] text-ink-muted">{!t.length ? "—" : r.method === "direct" ? unit(t[0].business_unit_id)?.name ?? "—" : t.map((x) => `${unit(x.business_unit_id)?.code ?? "Inactive"} ${+Number(x.weight).toFixed(2)}%`).join(", ")}</td>
+                      <td><span className={cn("pill", s.pill)}>{s.label}</span>{s.why && <span className="mt-0.5 block text-[11.5px] text-ink-subtle">{s.why}</span>}</td>
+                      {canEdit && (
+                        <td><div className="flex flex-wrap gap-x-3 gap-y-1">
+                          <button type="button" disabled={busy} onClick={() => toggle(r)} className={quiet}>{r.is_active ? "Pause" : "Activate"}</button>
+                          {!r.source_account && <button type="button" disabled={busy} onClick={() => copy(r)} className={quiet}>Copy to {BOOK[other(r.purpose)]}</button>}
+                          <button type="button" disabled={busy} onClick={() => remove(r)} className={cn(quiet, "text-edred")}>Delete</button>
+                        </div></td>
+                      )}
                     </tr>
                   );
                 })}
@@ -452,17 +179,6 @@ export default function AllocationRulesClient({
           )}
         </CardBody>
       </Card>
-    </div>
-  );
-}
-
-const inpCls = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm focus:border-navy focus:bg-card outline-none";
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
-      <div className="mt-1">{children}</div>
     </div>
   );
 }

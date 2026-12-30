@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
   if (!rows.length) return NextResponse.json({ error: "No valid rows found in the template." }, { status: 400 });
 
   const { error } = await supabase.from("cost_config").upsert(rows, { onConflict: "org_id,profile,leaf_code" });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) { console.error("cost_config.upload", error.message); return NextResponse.json({ error: "The cost percentages were not saved. Please try again." }, { status: 500 }); }
 
   const heads = new Set([...Object.keys(read.actual), ...Object.keys(read.plan)]);
   await logAudit(supabase, {

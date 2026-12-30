@@ -14,17 +14,18 @@ import PeriodPicker from "@/components/dashboard/period-picker";
 import Decisions from "@/components/dashboard/decisions";
 import StatesMap from "@/components/dashboard/states-map";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
-import { addUp, byMonth, inPeriod, ebitda, expected, headline, outlook, mixOf, planEbitda, profitLine, share, toReachAop, whatIf, type Book, type Span, type Totals, type Year } from "@/lib/dashboard-year";
+import { addUp, byMonth, enteredMonths, inPeriod, ebitda, expected, headline, outlook, mixOf, planEbitda, profitLine, share, toReachAop, whatIf, type Book, type Span, type Totals, type Year } from "@/lib/dashboard-year";
 import { axisTick, gridStroke, tooltipStyle } from "@/lib/ui/chart-theme";
 import { causes, decide, type Cause } from "@/lib/dashboard-decisions";
 import type { Renewal } from "@/lib/path-to-aop";
 import type { Task } from "@/lib/tasks";
+import { SETUP_028 } from "@/lib/setup";
 import { cn } from "@/lib/utils";
 
 /** The dashboard. The period list and the dial pick the months, the other lists pick the part of the business,
  *  and every figure on the page follows. Nothing is fetched again. */
-export default function Cockpit({ year, book, verticals, companies, locked, person, org, tasks, renewals, today, open = "", sampleBook }: {
-  year: Year; book: Book; verticals: (FilterVertical & { /** Vertical head. */ head?: string | null })[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[]; /** This year's, less those renewed. */ renewals: Renewal[]; today: string; /** A vertical to start on, from a link. */ open?: string;
+export default function Cockpit({ year, book, bookLabel, verticals, companies, locked, person, org, tasks, renewals, today, open = "", sampleBook }: {
+  year: Year; book: Book; /** The months the policies cover. */ bookLabel: string; verticals: (FilterVertical & { /** Vertical head. */ head?: string | null })[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[]; /** This year's, less those renewed. */ renewals: Renewal[]; today: string; /** A vertical to start on, from a link. */ open?: string;
   /** The policy list is still the sample one. */ sampleBook?: boolean;
 }) {
   const cur = useCurrency();
@@ -50,22 +51,23 @@ export default function Cockpit({ year, book, verticals, companies, locked, pers
   const units = year.units.filter((u) => inScope(u.id));
   const months = byMonth(units, year.months.length);
   const { at, mode, label: period, waiting } = inPeriod(year.months, span);
+  const due = year.months.filter((m) => m.state === "due").map((m) => m.label).join(" and ");
   const now = addUp(at.map((i) => months[i])), ahead = mode === "plan", running = mode === "running";
   const scope = unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "" : org.split(" ")[0];
   const chosen = unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.name ?? "" : "";
   const empty = !!company && !units.some((u) => addUp(byMonth([u], months.length)).planRev || u.rev.some(Boolean) || u.exp.some(Boolean));
-  const end = outlook(months, done);
+  const end = outlook(units, done);
   // Before the months commence there is no revenue to split, so the mix is that of the last year.
-  const mix = ahead ? book.filter((b) => inScope(b.unit)) : mixOf(book, units, at), mixTime = ahead ? "last 12 months" : period;
+  const mix = ahead ? book.filter((b) => inScope(b.unit)) : mixOf(book, units, at), mixTime = ahead ? bookLabel : period;
   const sample = { rev: at.some((i) => year.sample.rev[i]), exp: at.some((i) => year.sample.exp[i]) };
   const compared = mode === "actual" && now.planRev > 0, open3 = (l: Look) => (compared ? { open: look === l, onOpen: () => setLook(look === l ? null : l) } : {});
 
   if (!year.months.length) return <Card><CardBody className="py-14 text-center text-[14px] text-ink-muted">The fiscal periods for this year have not been set up.</CardBody></Card>;
 
-  const base = expected(months, done), tried = trial && whatIf(base, done, trial, moves), goal = end ? toReachAop(base, done) : {};
+  const base = expected(units, done), entered = enteredMonths(units, done).entered, tried = trial && whatIf(base, done, trial, moves), goal = end ? toReachAop(base, done) : {};
   const behind = unit ? at.map((i) => ({ id: String(i), name: year.months[i].label, ...months[i] })) : year.units.filter((u) => inScope(u.id)).map((u) => ({ id: u.id ?? "", name: u.id ? names.get(u.id) ?? "Closed vertical" : "Not assigned", ...addUp(at.map((i) => byMonth([u], months.length)[i])) }));
   const ids = new Set(units.flatMap((u) => (u.id ? [u.id] : []))), why = (by: "client" | "product") => causes(renewals, ids, at, year.fy, today, by);
-  // Each closed month above or below its AOP.
+  // Each completed month above or below its AOP.
   const gaps = (f: (m: Totals) => number) => (compared ? months.slice(0, done).map(f) : undefined);
   const explain = (l: Look) => { setLook(l); toTop(); };
 
@@ -112,17 +114,17 @@ export default function Cockpit({ year, book, verticals, companies, locked, pers
             {tried && <Trial tried={tried} base={base} labels={year.months.map((m) => m.label)} done={done} changed={trial!} money={money} moves={moves} setMoves={setMoves} reach={() => setTrial(goal)} reset={() => setTrial({})} close={() => setTrial(null)} />}
           </div>
           <div className="lg:order-1 lg:col-span-7">
-            <Hello person={person} chosen={locked ? "" : chosen} note={ahead ? "" : sample.rev ? "Sample data" : sample.exp ? "Sample cost data" : ""} />
+            <Hello person={person} chosen={locked ? "" : chosen} note={ahead ? "" : sample.rev ? "Sample data" : sample.exp ? "Sample cost data" : SETUP_028 && mode === "actual" ? (at.every((i) => year.months[i].final) ? "Final" : "Provisional") : ""} />
             <h1 className="mt-4 max-w-[46ch] font-serif text-[20px] font-semibold leading-[1.25] sm:text-[24px]" style={{ textWrap: "balance" } as React.CSSProperties}>
-              {ahead ? <>AOP revenue of <span className="whitespace-nowrap">{money(now.planRev)}</span> for {period}</> : compared ? headline(now, behind, unit ? "month" : "vertical") : <>Revenue earned <span className="whitespace-nowrap">{money(now.rev)}</span>, with {ebitda(now) < 0 ? "an EBITDA loss" : "EBITDA"} of <span className="whitespace-nowrap" style={{ color: ebitda(now) < 0 ? "#ffab9c" : "var(--earn)" }}>{money(Math.abs(ebitda(now)))}</span></>}
+              {ahead ? <>AOP revenue of <span className="whitespace-nowrap">{money(now.planRev)}</span> for {period}</> : compared ? headline(now, behind, unit ? "month" : "vertical") : <>Revenue earned <span className="whitespace-nowrap">{money(now.rev)}</span>, with {ebitda(now) < 0 ? "an EBITDA loss" : "EBITDA"} of <span className="whitespace-nowrap" style={{ color: ebitda(now) < 0 ? "var(--loss-deep)" : "var(--earn)" }}>{money(Math.abs(ebitda(now)))}</span></>}
             </h1>
-            <p className="mt-2 text-[14.5px] text-white/80">{ahead ? `${at.length > 1 ? "These months have" : "This month has"} not commenced; the figures shown are the AOP.` : running ? `${period} to date. The month is in progress, so it is not compared with the full-month AOP.` : `${period}. ${compared ? profitLine(now) : "No AOP is available for this period."}`}{waiting && ` ${waiting} ${/ to /.test(waiting) ? "have" : "has"} not closed and ${/ to /.test(waiting) ? "are" : "is"} excluded.`}{compared && look !== "rev" && <> <button type="button" onClick={() => setLook("rev")} className="font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white">See the reasons</button></>}</p>
+            <p className="mt-2 text-[14.5px] text-white/80">{ahead ? `${at.length > 1 ? "These months have" : "This month has"} not commenced; the figures shown are the AOP.` : running ? (at.some((i) => year.months[i].state === "due") ? `${period}. Its books are not complete, so it is not compared with the AOP.` : `${period} to date. The month is in progress, so it is not compared with the full-month AOP.`) : `${period}. ${compared ? profitLine(now) : "No AOP is available for this period."}`}{waiting && ` ${waiting} ${/ to /.test(waiting) ? "have" : "has"} not closed and ${/ to /.test(waiting) ? "are" : "is"} excluded.`}{!span && due && ` ${due} will be included once revenue and cost are posted.`}{compared && look !== "rev" && <> <button type="button" onClick={() => setLook("rev")} className="font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white">See the reasons</button></>}</p>
             <dl className="mt-6 grid grid-cols-2 border-t border-white/20 sm:grid-cols-3">
               <Kpi label={ahead ? "AOP revenue" : "Actual revenue"} {...open3("rev")} of={money(now.planRev)} note={ahead ? "Not commenced" : now.planRev <= 0 ? "No AOP for this period" : undefined} value={money(ahead ? now.planRev : now.rev)} now={now.rev} plan={now.planRev} quiet={ahead || running} money={money} series={gaps((m) => m.rev - m.planRev)} at={at} />
               <Kpi label={ahead ? "AOP cost" : "Cost"} {...open3("exp")} value={money(ahead ? now.planExp : now.exp)} now={now.exp} plan={now.planExp} quiet={ahead || running} lowerIsGood money={money} series={gaps((m) => m.exp - m.planExp)} at={at} />
               <Kpi label={ahead ? "AOP EBITDA" : "EBITDA"} {...open3("ebitda")} value={money(ahead ? planEbitda(now) : ebitda(now))} now={ebitda(now)} plan={planEbitda(now)} quiet={ahead || running} money={money} series={gaps((m) => ebitda(m) - planEbitda(m))} at={at} />
               <Kpi label={ahead ? "AOP EBITDA margin" : "EBITDA margin"} value={`${share(ahead ? planEbitda(now) : ebitda(now), ahead ? now.planRev : now.rev).toFixed(1)}%`} now={share(ebitda(now), now.rev)} plan={share(planEbitda(now), now.planRev)} quiet={ahead || running} points money={money} series={gaps((m) => share(ebitda(m), m.rev) - share(planEbitda(m), m.planRev))} at={at} />
-              <Kpi wide label="Year-end outlook" value={end ? money(end.rev) : "—"} note={end ? `${money(Math.abs(end.rev - end.planRev))} ${end.rev < end.planRev ? "below" : "above"} the full-year AOP, at the current run rate` : "Available once a month has closed"} money={money} />
+              <Kpi wide label="Latest Estimate, full year" value={end ? money(end.rev) : "—"} note={end ? `${money(Math.abs(end.rev - end.planRev))} ${end.rev < end.planRev ? "below" : "above"} the full-year AOP${entered ? `, including ${entered} monthly ${entered > 1 ? "estimates" : "estimate"} from Business Heads` : ""}` : "Available once a month has closed"} money={money} />
             </dl>
           </div>
         </div>
@@ -150,7 +152,7 @@ export default function Cockpit({ year, book, verticals, companies, locked, pers
       {!ahead && now.rev > 0 && <Rupees revenue={now.rev} spend={spend} period={period ?? ""} money={money} />}
 
       <div className={cn("grid items-start gap-5", !locked && "lg:grid-cols-2")}>
-        <Road months={months} labels={year.months.map((m) => m.label)} done={done} end={end} money={money} />
+        <Road months={months} base={base} labels={year.months.map((m) => m.label)} done={done} end={end} money={money} />
         {!locked && <States book={mix} time={mixTime} money={money} sample={sampleBook} />}
       </div>
 
@@ -192,7 +194,7 @@ function Hello({ person, note, chosen }: { person: string; /** The vertical or c
 
 function Kpi({ wide, of, label, open, onOpen, value, now, plan, quiet, lowerIsGood, points, note, money, series, at }: {
   wide?: boolean; /** The AOP amount, where it is worth naming. */ of?: string; label: string; /** Shows what is behind the difference. */ open?: boolean; onOpen?: () => void; value: string; now?: number; plan?: number; quiet?: boolean; lowerIsGood?: boolean; points?: boolean; note?: string;
-  money: (v: number) => string; /** Above or below AOP, by closed month. */ series?: number[]; at?: number[];
+  money: (v: number) => string; /** Above or below AOP, by completed month. */ series?: number[]; at?: number[];
 }) {
   const gap = now !== undefined && plan !== undefined ? now - plan : 0, up = gap >= 0, good = up !== !!lowerIsGood;
   const top = Math.max(1e-9, ...(series ?? []).map(Math.abs));
@@ -239,7 +241,7 @@ function Trial({ tried, base, labels, done, changed, money, moves, setMoves, rea
   const a = addUp(tried), b = addUp(base), more = (v: number) => `${v >= 0 ? "+" : "−"}${money(Math.abs(v))}`, any = Object.keys(changed).length > 0;
   return (
     <div className="mt-3 rounded-xl border border-white/20 p-4 text-[13px]">
-      <p className="text-white/80" aria-live="polite">{any ? <>Against the outlook: revenue <b className="font-mono font-semibold text-white">{more(a.rev - b.rev)}</b>, EBITDA <b className="font-mono font-semibold text-white">{more(ebitda(a) - ebitda(b))}</b>.</> : "Drag the white handle of an open month, or select it and use the arrow keys."}</p>
+      <p className="text-white/80" aria-live="polite">{any ? <>Against the Latest Estimate: revenue <b className="font-mono font-semibold text-white">{more(a.rev - b.rev)}</b>, EBITDA <b className="font-mono font-semibold text-white">{more(ebitda(a) - ebitda(b))}</b>.</> : "Drag the white handle of an open month, or select it and use the arrow keys."}</p>
       <dl className="mt-2.5 grid gap-x-4 gap-y-1" style={{ gridTemplateColumns: "auto 1fr 1fr" }}>
         <dt className="text-white/80">Open month</dt><dd className="text-right text-white/80">What-if</dd><dd className="text-right text-white/80">AOP</dd>
         {tried.slice(done).map((m, j) => <div key={labels[done + j]} className="contents"><dt>{labels[done + j]}</dt><dd className="text-right font-mono font-semibold">{money(m.rev)}</dd><dd className="text-right font-mono text-white/80">{money(m.planRev)}</dd></div>)}
@@ -369,10 +371,10 @@ function Ladder({ rows, unit, pick }: { rows: ({ id: string; name: string } & To
   );
 }
 
-/** Revenue adding up over the year, against the AOP, and where it ends at this pace. */
-function Road({ months, labels, done, end, money }: { months: Totals[]; labels: string[]; done: number; end: Totals | null; money: (v: number) => string }) {
+/** Revenue adding up over the year, against the AOP, and where the Latest Estimate takes it. */
+function Road({ months, base, labels, done, end, money }: { months: Totals[]; /** With the Latest Estimate in the open months. */ base: Totals[]; labels: string[]; done: number; end: Totals | null; money: (v: number) => string }) {
   let a = 0, p = 0;
-  const next = end ? expected(months, done) : months;
+  const next = end ? base : months;
   const data = months.map((m, i) => {
     p += m.planRev; a += next[i].rev;
     return { month: labels[i].split(" ")[0], label: labels[i], aop: p, actual: i < done ? a : null, pace: end && i >= done - 1 ? a : null };
@@ -384,7 +386,7 @@ function Road({ months, labels, done, end, money }: { months: Totals[]; labels: 
       <CardBody className="pb-3 pt-4">
         <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ink-muted">
           <Key swatch={<i className="h-[3px] w-4 rounded" style={{ background: "var(--navy-3)" }} />}>Actual revenue</Key>
-          {end && <Key swatch={<i className="w-4 border-t-2 border-dotted" style={{ borderColor: "var(--navy-3)" }} />}>Projected at the current run rate</Key>}
+          {end && <Key swatch={<i className="w-4 border-t-2 border-dotted" style={{ borderColor: "var(--navy-3)" }} />}>Latest Estimate</Key>}
           <Key swatch={<i className="w-4 border-t-2 border-dashed" style={{ borderColor: "var(--text-3)" }} />}>AOP</Key>
         </div>
         <div className="h-[210px]">
@@ -395,7 +397,7 @@ function Road({ months, labels, done, end, money }: { months: Totals[]; labels: 
               <YAxis tick={axisTick} tickLine={false} axisLine={false} width={78} tickFormatter={(v) => money(v).replace(/\.\d+/, "")} />
               <Tooltip contentStyle={tooltipStyle} labelFormatter={(_l, x) => x?.[0]?.payload?.label ?? ""} formatter={(v: number) => money(v)} />
               <Area dataKey="actual" name="Actual revenue" stroke="var(--navy-3)" strokeWidth={2.5} fill="var(--navy-3)" fillOpacity={0.12} isAnimationActive={false} />
-              <Line dataKey="pace" name="Projected" stroke="var(--navy-3)" strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" dot={false} isAnimationActive={false} />
+              <Line dataKey="pace" name="Latest Estimate" stroke="var(--navy-3)" strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" dot={false} isAnimationActive={false} />
               <Line dataKey="aop" name="AOP" stroke="var(--text-3)" strokeWidth={1.5} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
@@ -445,7 +447,7 @@ function Against({ t, mode, period, money, explain }: { /** Opens the reasons fo
           </tbody>
         </table>
       </div>
-      {!compare && planned && <p className="px-5 py-2.5 text-[12.5px] text-ink-subtle">{mode === "plan" ? "The period has not commenced; only the AOP is shown." : "The month is in progress, so it is not compared with its full AOP."}</p>}
+      {!compare && planned && <p className="px-5 py-2.5 text-[12.5px] text-ink-subtle">{mode === "plan" ? "The period has not commenced; only the AOP is shown." : "The month is not complete, so it is not compared with its full AOP."}</p>}
     </Card>
   );
 }
@@ -516,6 +518,7 @@ function MonthTable({ months, year, span, pick }: { months: Totals[]; year: Year
     { label: "EBITDA", of: (t) => <Money v={ebitda(t)} />, strong: true },
     { label: "EBITDA margin", of: (t) => (t.rev > 0 ? `${share(ebitda(t), t.rev).toFixed(1)}%` : "—") },
   ];
+  const partial = year.months.filter((m) => m.state === "running" || m.state === "due");
   const later = (i: number) => year.months[i].state === "ahead", on = (i: number) => !!span && i >= span[0] && i <= span[1];
   return (
     <Card>
@@ -534,7 +537,7 @@ function MonthTable({ months, year, span, pick }: { months: Totals[]; year: Year
           </tbody>
         </table>
       </div>
-      {year.months.some((m) => m.state === "running") && <p className="px-5 py-2.5 text-[12.5px] text-ink-subtle">{year.months.find((m) => m.state === "running")!.label} is in progress. The Year column includes it for revenue and cost, and all twelve months for the AOP.</p>}
+      {partial.length > 0 && <p className="px-5 py-2.5 text-[12.5px] text-ink-subtle">{partial.map((m) => m.label).join(" and ")} {partial.length > 1 ? "are" : "is"} not complete. The Year column includes {partial.length > 1 ? "them" : "it"} for revenue and cost, and all twelve months for the AOP.</p>}
     </Card>
   );
 }

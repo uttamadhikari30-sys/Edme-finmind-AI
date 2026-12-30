@@ -1,260 +1,141 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import MoMTrendChart from "@/components/mom/mom-trend-chart";
 import MoMDetailedPL from "@/components/mom/mom-detailed-pl";
-import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
-import { istDate } from "@/lib/dept-costs/timeline";
-import { useRouter } from "next/navigation";
+import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
+import { spanLabel, type UnitYear, type YearMonth } from "@/lib/dashboard-year";
+import { doneMonths, payOver, type MomAccount } from "@/lib/mom";
+import { POOL_PCT, type Tier } from "@/lib/vpb/tiers";
+import { cn } from "@/lib/utils";
 
-type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
-type Monthly = {
-  period_id: string;
-  period_label: string;
-  revenue: number;
-  expense: number;
-  net_income: number;
-};
-type BU = { id: string; code: string; name: string; company_id?: string | null };
-type Bucket = Record<string, Record<string, number>>;
+/** What to say of a month that does not count to date. */
+const MONTH_NOTE: Record<YearMonth["state"], string> = { done: "", running: "In progress", due: "Not posted yet", ahead: "Upcoming" };
+const pct = (v: number | null) => (v === null ? "—" : `${v.toFixed(1)}%`);
+const rate = (a: number, b: number) => (b > 0 ? (a / b) * 100 : null);
 
-const VPB_POOL_PCT = 4.2 / 100; // 4.2% of revenue → VPB pool
-
-function tierFromAchievement(pct: number): { label: string; vpb: number; tone: "red" | "gold" | "green" | "purple" } {
-  if (pct >= 110) return { label: "Stretch 125%", vpb: 125, tone: "purple" };
-  if (pct >= 100) return { label: "Above Target 100%", vpb: 100, tone: "green" };
-  if (pct >= 90)  return { label: "On Target 75%", vpb: 75, tone: "gold" };
-  if (pct >= 80)  return { label: "Threshold 50%", vpb: 50, tone: "gold" };
-  return { label: "Below Threshold", vpb: 0, tone: "red" };
-}
-
-export default function MoMTrackerClient({
-  periods,
-  monthly,
-  monthlyBudget,
-  bus,
-  companies = [],
-  revenueByAccount,
-  expenseByAccount,
-  aopByAccount,
-  vertical = "",
-  lockVertical = false,
-}: {
-  periods: Period[];
-  monthly: Monthly[];
-  monthlyBudget: Record<string, number>;
-  bus: BU[];
-  companies?: FilterCompany[];
-  revenueByAccount: Bucket;
-  expenseByAccount: Bucket;
-  aopByAccount: Bucket;
-  /** The vertical this page is showing, "" for the whole company. */
-  vertical?: string;
-  lockVertical?: boolean;
+export default function MoMTrackerClient({ months, accounts, units, tiers, bus, companies, vertical, company, lockVertical }: {
+  months: YearMonth[];
+  /** The accounts and the verticals of the scope chosen below. */
+  accounts: MomAccount[]; units: UnitYear[];
+  tiers: Tier[];
+  bus: FilterVertical[]; companies: FilterCompany[];
+  /** "" when there is none: every vertical, every company. */
+  vertical: string; company: string;
+  lockVertical: boolean;
 }) {
-  const currency = useCurrency();
-  const today = istDate();
-  const [selectedMonth, setSelectedMonth] = useState<string | "all">("all");
-  const router = useRouter();
-  const [company, setCompany] = useState<string>(bus.find((b) => b.id === vertical)?.company_id ?? "");
+  const currency = useCurrency(), money = (v: number) => formatCurrencyLakhs(v, currency), router = useRouter();
+  const [picked, setPicked] = useState<number | null>(null);
+  const wanted = useRef(company);
+  const go = (c: string, v: string) => {
+    wanted.current = c;
+    const q = new URLSearchParams([["company", c], ...(v ? [["bu", v]] : [])]);
+    router.push(`/mom?${q}`, { scroll: false });
+  };
 
-  const monthlyByPeriod = new Map<string, Monthly>();
-  monthly.forEach((m) => monthlyByPeriod.set(m.period_id, m));
+  const short = (i: number) => months[i].label.split(" ")[0], done = doneMonths(months), begun = months.flatMap((m, i) => (m.state === "ahead" ? [] : [i]));
+  const sum = (type: MomAccount["type"], side: "actual" | "aop", i: number) => accounts.filter((a) => a.type === type).reduce((t, a) => t + a[side][i], 0);
+  const points = (type: MomAccount["type"]) => months.map((m, i) => ({ month: short(i), actual: m.state === "ahead" ? null : sum(type, "actual", i), aop: sum(type, "aop", i) || null }));
 
-  // Build per-month rows
-  const rows = periods.map((p) => {
-    const data = monthlyByPeriod.get(p.id);
-    const isFuture = p.start_date > today;
-    const isCurrent = p.start_date <= today && p.end_date >= today;
-    const revenue = isFuture ? 0 : Number(data?.revenue ?? 0);
-    const expense = isFuture ? 0 : Number(data?.expense ?? 0);
-    const ended = p.end_date < today;
-    const ebitda = revenue - expense;
-    const aop = monthlyBudget[p.id] ?? 0;
-    const revPct = aop > 0 ? (revenue / aop) * 100 : 0;
-    const margin = revenue > 0 ? (ebitda / revenue) * 100 : 0;
-    const tier = tierFromAchievement(revPct);
-    const pool = revenue * VPB_POOL_PCT;
-    const earned = pool * (tier.vpb / 100);
-
-    return {
-      period_id: p.id,
-      label: p.period_label,
-      shortLabel: p.period_label.split(" ")[0]!,
-      isCurrent,
-      isFuture,
-      ended,
-      revenue,
-      aop,
-      revPct,
-      ebitda,
-      margin,
-      tier,
-      pool,
-      earned,
-    };
-  });
-
-  // Expense accounts start with 5, as in the P&L above.
-  const expenseAop = (id: string) => Object.entries(aopByAccount).reduce((t, [code, by]) => t + (code.startsWith("5") ? by[id] ?? 0 : 0), 0);
-  const filteredRows = selectedMonth === "all" ? rows : rows.filter((r) => r.period_id === selectedMonth);
-
-  const totalEarned = rows.filter((r) => r.ended).reduce((s, r) => s + r.earned, 0);
-  const totalPool = rows.filter((r) => r.ended).reduce((s, r) => s + r.pool, 0);
+  const rows = (picked === null ? begun : [picked]).map((i) => ({ name: short(i), note: MONTH_NOTE[months[i].state], pay: months[i].state === "done" ? payOver(units, [i], tiers) : null }));
+  const toDate = picked === null && done.length > 0 ? { name: `Year to date, ${spanLabel(months, [done[0], done[done.length - 1]])}`, note: "", pay: payOver(units, done, tiers) } : null;
 
   return (
     <div className="space-y-4">
-      {/* Vertical selector */}
       <Card>
-        <CardBody className="py-3 flex items-center gap-3 flex-wrap">
+        <CardBody className="py-3">
           <CompanyVerticalFilter
             companies={companies}
             verticals={bus}
             value={vertical}
             company={company}
-            onChange={(id) => router.push(id ? `/mom?bu=${id}` : "/mom", { scroll: false })}
-            onCompanyChange={setCompany}
+            onChange={(v) => go(wanted.current, v)}
+            onCompanyChange={(c) => go(c, bus.some((b) => b.id === vertical && (!c || b.company_id === c)) ? vertical : "")}
             consolidatedLabel="Consolidated"
             disabled={lockVertical}
           />
         </CardBody>
       </Card>
 
-      {/* Month-on-Month Detailed P&L */}
-      <MoMDetailedPL
-        periods={periods}
-        revenueByAccount={revenueByAccount}
-        expenseByAccount={expenseByAccount}
-        aopByAccount={aopByAccount}
-      />
+      <MoMDetailedPL months={months} accounts={accounts} />
 
-      <MoMTrendChart
-        revenue={rows.map((r) => ({ month: r.shortLabel, actual: r.isFuture ? null : r.revenue, aop: r.aop || null }))}
-        expense={rows.map((r) => ({ month: r.shortLabel, actual: r.isFuture ? null : r.revenue - r.ebitda, aop: expenseAop(r.period_id) || null }))}
-      />
+      <MoMTrendChart revenue={points("revenue")} expense={points("expense")} />
 
       {/* Variable pay: the months chosen here apply to the table below them */}
       <Card>
         <CardBody className="py-3 flex items-center gap-2 flex-wrap">
-          <span className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle mr-1">
-            Select Month:
-          </span>
-          {rows.map((r) => (
+          <span className="text-[12px] font-semibold text-ink-subtle mr-1">Variable pay for</span>
+          {[null, ...begun].map((i) => (
             <button
-              key={r.period_id}
-              onClick={() => setSelectedMonth(r.period_id)}
-              className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold border-2 transition ${
-                selectedMonth === r.period_id
-                  ? "bg-navy text-white border-navy"
-                  : r.isFuture
-                  ? "bg-edgreen-50 text-edgreen border-edgreen/30 hover:border-edgreen"
-                  : r.isCurrent
-                  ? "bg-navy text-white border-navy"
-                  : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"
-              }`}
+              key={i ?? "all"}
+              type="button"
+              aria-pressed={picked === i}
+              onClick={() => setPicked(i)}
+              className={cn("px-3.5 py-1.5 rounded-full text-[12px] font-semibold border-2 transition", picked === i ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy")}
             >
-              {r.shortLabel}
-              {r.isCurrent && selectedMonth !== r.period_id && <span className="ml-1 text-[11px]">●</span>}
+              {i === null ? "All months" : short(i)}
             </button>
           ))}
-          <button
-            onClick={() => setSelectedMonth("all")}
-            className={`ml-auto px-4 py-1.5 rounded-full text-[12px] font-semibold border-2 transition ${
-              selectedMonth === "all"
-                ? "bg-navy text-white border-navy"
-                : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"
-            }`}
-          >
-            All Months
-          </button>
         </CardBody>
       </Card>
 
-      {/* VPB Tracker */}
       <Card>
-        <CardHeader
-          title="Variable Pay (VPB), month by month"
-        />
+        <CardHeader title="Variable Pay (VPB), month by month" />
         <CardBody className="p-0">
           <div className="overflow-x-auto">
             <table className="fm-table">
               <thead>
                 <tr>
-                  <th>MONTH</th>
-                  <th className="r">REVENUE</th>
-                  <th className="r">AOP</th>
-                  <th className="r">REV%</th>
+                  <th>Month</th>
+                  <th className="r">Revenue</th>
+                  <th className="r">Revenue AOP</th>
+                  <th className="r">Revenue %</th>
                   <th className="r">EBITDA</th>
-                  <th className="r">EBITDA%</th>
-                  <th>VPB TIER</th>
-                  <th className="r">VPB%</th>
-                  <th className="r">POOL</th>
-                  <th className="r">EARNED VPB</th>
+                  <th className="r">EBITDA AOP</th>
+                  <th className="r">EBITDA %</th>
+                  <th className="r">Avg %</th>
+                  <th>Tier</th>
+                  <th className="r">VPB %</th>
+                  <th className="r">Pool</th>
+                  <th className="r">Earned</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredRows.map((r) => (
-                  <tr key={r.period_id}>
-                    <td className={`font-semibold ${r.isCurrent ? "text-navy" : "text-ink-muted"}`}>
-                      {r.shortLabel}
-                      {r.isCurrent && <span className="ml-1 text-[11px] text-edgreen">●</span>}
-                    </td>
-                    <td className="r font-mono font-bold text-navy">
-                      {r.revenue ? formatCurrencyLakhs(r.revenue, currency) : "—"}
-                    </td>
-                    <td className="r font-mono text-ink-subtle">
-                      {r.aop ? formatCurrencyLakhs(r.aop, currency) : "—"}
-                    </td>
-                    <td className={`r font-mono font-bold ${r.aop ? (r.revPct >= 100 ? "text-edgreen" : "text-edred") : "text-ink-subtle"}`}>
-                      {r.aop && !r.isFuture ? `${r.revPct.toFixed(1)}%` : "—"}
-                    </td>
-                    <td className={`r font-mono font-bold ${r.ebitda >= 0 ? "text-edgreen" : "text-edred"}`}>
-                      {r.revenue ? formatCurrencyLakhs(r.ebitda, currency) : "—"}
-                    </td>
-                    <td className="r font-mono text-ink-muted">
-                      {r.revenue > 0 ? `${r.margin.toFixed(1)}%` : "—"}
-                    </td>
-                    <td>
-                      {r.isFuture ? (
-                        <span className="text-ink-subtle text-[11px]">Upcoming</span>
-                      ) : r.aop ? (
-                        <span className={`pill pill-${r.tier.tone === "purple" ? "navy" : r.tier.tone}`}>
-                          {r.tier.label}
-                        </span>
-                      ) : (
-                        <span className="text-ink-subtle text-[11px]">No AOP</span>
-                      )}
-                    </td>
-                    <td className={`r font-mono font-bold ${r.tier.vpb >= 75 ? "text-edpurple" : "text-ink-muted"}`}>
-                      {r.aop && !r.isFuture ? `${r.tier.vpb}%` : "—"}
-                    </td>
-                    <td className="r font-mono">{formatCurrencyLakhs(r.pool, currency)}</td>
-                    <td className="r font-mono font-bold text-gold">
-                      {formatCurrencyLakhs(r.earned, currency)}
-                    </td>
-                  </tr>
-                ))}
-                {/* Totals row */}
-                {selectedMonth === "all" && (
-                  <tr className="bg-navy-50/60 border-t-2 border-navy/30 font-bold">
-                    <td className="text-navy uppercase text-[11px]">Total, months ended</td>
-                    <td colSpan={7} />
-                    <td className="r font-mono text-navy">{formatCurrencyLakhs(totalPool, currency)}</td>
-                    <td className="r font-mono text-gold">{formatCurrencyLakhs(totalEarned, currency)}</td>
-                  </tr>
-                )}
+                {!rows.length && <tr><td colSpan={12} className="py-8 text-center text-[13px] text-ink-muted">The year has not begun.</td></tr>}
+                {[...rows, ...(toDate ? [toDate] : [])].map((r) => {
+                  const p = r.pay, total = r === toDate;
+                  if (!p) return <tr key={r.name}><td className="font-semibold text-ink-muted">{r.name}</td><td colSpan={11} className="text-[12px] text-ink-subtle">{r.note}</td></tr>;
+                  const revPct = rate(p.revenue, p.revAOP), ebitdaAOP = p.revAOP - p.expAOP, ebitdaPct = rate(p.revenue - p.expense, ebitdaAOP);
+                  return (
+                    <tr key={r.name} className={total ? "bg-navy-50/60 border-t-2 border-navy/30 font-bold" : undefined}>
+                      <td className={cn("font-semibold", total && "text-navy")}>{r.name}</td>
+                      <td className="r font-mono font-bold text-navy">{money(p.revenue)}</td>
+                      <td className="r font-mono text-ink-subtle">{p.revAOP > 0 ? money(p.revAOP) : "—"}</td>
+                      <td className={cn("r font-mono font-bold", revPct === null ? "text-ink-subtle" : revPct >= 100 ? "text-edgreen" : "text-edred")}>{pct(revPct)}</td>
+                      <td className="r font-mono font-bold text-ink">{money(p.revenue - p.expense)}</td>
+                      <td className="r font-mono text-ink-subtle">{ebitdaAOP > 0 ? money(ebitdaAOP) : "—"}</td>
+                      <td className={cn("r font-mono font-bold", ebitdaPct === null ? "text-ink-subtle" : ebitdaPct >= 100 ? "text-edgreen" : "text-edred")}>{pct(ebitdaPct)}</td>
+                      <td className="r font-mono">{p.one && p.revAOP > 0 ? pct(p.one.avgPct) : "—"}</td>
+                      <td>{p.one ? <span className={`pill pill-${p.one.tier.tone}`}>{p.one.tier.label}</span> : <span className="whitespace-nowrap text-[12px] text-ink-muted">{p.earning} of {p.of} verticals earn</span>}</td>
+                      <td className="r font-mono font-bold text-ink-muted">{p.pool > 0 ? `${((p.earned / p.pool) * 100).toFixed(0)}%` : "—"}</td>
+                      <td className="r font-mono">{money(p.pool)}</td>
+                      <td className="r font-mono font-bold text-gold">{money(p.earned)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </CardBody>
       </Card>
 
-      <div className="text-[11px] text-ink-subtle italic px-2">
-        VPB pool = 4.2% of revenue. Tier ladder: Stretch ≥110% · Above Target ≥100% · On Target ≥90% · Threshold ≥80%.
-        Earned VPB = Pool × Tier %. Set up the AOP in{" "}
-        <a href="/aop-builder" className="text-navy font-semibold hover:underline">Budget / AOP</a> to complete the AOP and revenue % columns.
+      <div className="text-[11px] text-ink-subtle px-2">
+        The pool is {POOL_PCT}% of the revenue of each vertical. A vertical&apos;s tier follows the average of its revenue and EBITDA achievement, by the tiers set under{" "}
+        {lockVertical ? "Variable Pay" : <a href="/vpb" className="text-navy font-semibold hover:underline">Variable Pay</a>}
+        {vertical ? "" : ", and the total is its verticals added together"}. The year to date is measured as a whole, as on the Variable Pay page, so the months do not add up to it.
       </div>
     </div>
   );

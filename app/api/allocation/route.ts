@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     const problem = poolProblem(b.pools as PoolInput[]);
     if (problem) return bad(`${problem}.`);
     const { error } = await m.supabase.rpc("fn_allocation_pools_save", { p_purpose: b.purpose, p_category: b.category, p_active: b.active, p_pools: b.pools });
-    if (error) return bad(error.code === "P0001" ? error.message : "The cost pools could not be saved. Try again.");
+    if (error) return bad(error.code === "P0001" ? error.message : "The cost pools could not be saved. Please try again.");
     summary = `${book} ${CATEGORY_LABEL[b.category]} allocation saved: ${b.pools.length} pools, ${b.active ? "in use" : "not in use"}`;
   } else {
     const error = await saveVolumes(m.supabase, m.orgId, m.user.id, fyOf(b.purpose), b.rows as Omit<VolumeRow, "fiscal_year">[]);

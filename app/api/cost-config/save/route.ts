@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
   if (!rows.length) return NextResponse.json({ error: "There are no valid expense heads to save." }, { status: 400 });
 
   const { error } = await supabase.from("cost_config").upsert(rows, { onConflict: "org_id,profile,leaf_code" });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) { console.error("cost_config.save", error.message); return NextResponse.json({ error: "The cost percentages were not saved. Please try again." }, { status: 500 }); }
 
   await logAudit(supabase, {
     orgId,

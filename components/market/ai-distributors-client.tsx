@@ -15,13 +15,13 @@ import type { SegEcon } from "@/lib/sales/geo";
 
 type Tab = "opportunities" | "geo" | "value" | "target" | "model" | "financials";
 
-const TABS: { key: Tab; label: string; icon: string }[] = [
-  { key: "opportunities", label: "Market opportunities", icon: "🗺️" },
-  { key: "geo", label: "Geography", icon: "📍" },
-  { key: "value", label: "Why these markets", icon: "🧭" },
-  { key: "target", label: "Target market", icon: "🎯" },
-  { key: "model", label: "Business model", icon: "✨" },
-  { key: "financials", label: "Financials", icon: "📈" },
+const TABS: { key: Tab; label: string }[] = [
+  { key: "opportunities", label: "Market opportunities" },
+  { key: "geo", label: "Geography" },
+  { key: "value", label: "Why these markets" },
+  { key: "target", label: "Target market" },
+  { key: "model", label: "Business model" },
+  { key: "financials", label: "Financials" },
 ];
 
 /* --------------------------------------------------- entities & attribution */
@@ -161,7 +161,6 @@ export default function AiDistributorsClient() {
         {/* Scope banner — the Edme Platform umbrella + current entity */}
         <div className="rounded-xl border border-navy/25 bg-gradient-to-r from-navy/[0.06] via-card to-edgreen/[0.06] px-4 py-3 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex items-center gap-2.5">
-            <span className="text-[22px] leading-none">🏢</span>
             <div>
               <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Showing</div>
               <div className="text-[16px] font-extrabold text-navy leading-tight">{scopeName}</div>
@@ -222,7 +221,7 @@ export default function AiDistributorsClient() {
             return (
               <button key={t.key} onClick={() => setTab(t.key)}
                 className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition inline-flex items-center gap-1.5 ${on ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy"}`}>
-                <span>{t.icon}</span>{t.label}
+                {t.label}
               </button>
             );
           })}
@@ -447,30 +446,30 @@ const MOTIONS: { key: "embedded" | "aggregator" | "programme"; name: string; not
 
 // The operating model behind every new line.
 const DRS = [
-  { icon: "✏️", t: "Design", body: "Write the cover with a reinsurer around what the customer wants fixed." },
-  { icon: "🛒", t: "Run", body: "Issue at the point of need, inside a brand&apos;s own journey." },
-  { icon: "🔧", t: "Service", body: "Repair, replace or pay out with AI-led claims. No claim form." },
+  { t: "Design", body: "Write the cover with a reinsurer around what the customer wants fixed." },
+  { t: "Run", body: "Issue at the point of need, inside a brand's own journey." },
+  { t: "Service", body: "Repair, replace or pay out with AI-led claims. No claim form." },
 ];
 
 // The new businesses Edme is building — premium, outcome-sold products.
-type NewBiz = { icon: string; t: string; body: string; co: CompanyKey };
+type NewBiz = { t: string; body: string; co: CompanyKey };
 const NB_FEATURED: NewBiz[] = [
-  { icon: "🏍️", t: "Two-wheeler accidental damage", body: "Fixed-price, cashless repair in place of own-damage cover. Sold with the vehicle.", co: "EIBL" },
-  { icon: "✈️", t: "Trip & shipment protection", body: "Built into the booking. Pays automatically on delay, cancellation or loss.", co: "EGCL" },
+  { t: "Two-wheeler accidental damage", body: "Fixed-price, cashless repair in place of own-damage cover. Sold with the vehicle.", co: "EIBL" },
+  { t: "Trip & shipment protection", body: "Built into the booking. Pays automatically on delay, cancellation or loss.", co: "EGCL" },
 ];
 const NB_GRID: NewBiz[] = [
-  { icon: "🔆", t: "Rooftop solar", body: "Damage and output shortfall", co: "EIBL" },
-  { icon: "🔋", t: "EV batteries", body: "After the maker&apos;s warranty", co: "EIBL" },
-  { icon: "🏠", t: "Home contents", body: "Monthly, with the lease", co: "EIBL" },
-  { icon: "🐾", t: "Pet care", body: "Vet bills in a subscription", co: "EIBL" },
-  { icon: "🎥", t: "Creator equipment", body: "Through the membership", co: "EIBL" },
-  { icon: "🛵", t: "Gig workers", body: "Cover per day worked", co: "ESPL" },
-  { icon: "🧑‍🌾", t: "Parametric agri", body: "Rainfall & yield auto-payout", co: "ESPL" },
-  { icon: "👵", t: "Elder & home care", body: "OPD-led, subscription wrap", co: "ESPL" },
-  { icon: "🛰️", t: "Space & NewSpace", body: "Launch, in-orbit & payload", co: "EGCL" },
-  { icon: "💧", t: "Green hydrogen & BESS", body: "Build & business-interruption", co: "EGCL" },
-  { icon: "🚁", t: "Drone & UAV", body: "Hull, payload & liability", co: "EGCL" },
-  { icon: "🏭", t: "Semiconductor fabs", body: "Equipment-breakdown & BI", co: "EGCL" },
+  { t: "Rooftop solar", body: "Damage and output shortfall", co: "EIBL" },
+  { t: "EV batteries", body: "After the maker's warranty", co: "EIBL" },
+  { t: "Home contents", body: "Monthly, with the lease", co: "EIBL" },
+  { t: "Pet care", body: "Vet bills in a subscription", co: "EIBL" },
+  { t: "Creator equipment", body: "Through the membership", co: "EIBL" },
+  { t: "Gig workers", body: "Cover per day worked", co: "ESPL" },
+  { t: "Parametric agri", body: "Rainfall & yield auto-payout", co: "ESPL" },
+  { t: "Elder & home care", body: "OPD-led, subscription wrap", co: "ESPL" },
+  { t: "Space & NewSpace", body: "Launch, in-orbit & payload", co: "EGCL" },
+  { t: "Green hydrogen & BESS", body: "Build & business-interruption", co: "EGCL" },
+  { t: "Drone & UAV", body: "Hull, payload & liability", co: "EGCL" },
+  { t: "Semiconductor fabs", body: "Equipment-breakdown & BI", co: "EGCL" },
 ];
 
 function ModelTab({ segs, share, scenarioLabel }: TabProps) {
@@ -492,7 +491,6 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
         {DRS.map((d, i) => (
           <div key={d.t} className="relative rounded-2xl border border-navy/20 p-4 bg-gradient-to-br from-navy/[0.05] to-transparent overflow-hidden">
             <span className="absolute -right-2 -top-3 text-[64px] font-black text-navy/[0.06] leading-none select-none">{i + 1}</span>
-            <div className="text-[22px] leading-none">{d.icon}</div>
             <div className="text-[14px] font-extrabold text-navy mt-1.5">{d.t}</div>
             <div className="text-[11px] text-ink-muted leading-snug mt-1" dangerouslySetInnerHTML={{ __html: d.body }} />
           </div>
@@ -550,7 +548,6 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
               {featured.map((p) => (
                 <div key={p.t} className="rounded-2xl p-4 text-white relative overflow-hidden" style={{ background: "var(--hero-grad)" }}>
                   <span className="absolute right-3 top-3 text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/15">{p.co}</span>
-                  <div className="text-[20px]">{p.icon}</div>
                   <div className="text-[13px] font-extrabold mt-1">{p.t}</div>
                   <div className="text-[11px] text-white/85 mt-0.5 leading-snug" dangerouslySetInnerHTML={{ __html: p.body }} />
                 </div>
@@ -560,10 +557,7 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
             {grid.map((p) => (
               <div key={p.t} className="rounded-xl border border-[var(--border)] p-2.5 hover:border-navy hover:shadow-sm transition bg-card">
-                <div className="flex items-center justify-between">
-                  <span className="text-[15px]">{p.icon}</span>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink-subtle">{p.co}</span>
-                </div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-ink-subtle">{p.co}</div>
                 <div className="text-[11px] font-bold text-navy mt-1 leading-tight">{p.t}</div>
                 <div className="text-[11px] text-ink-muted mt-0.5 leading-snug" dangerouslySetInnerHTML={{ __html: p.body }} />
               </div>
@@ -708,7 +702,7 @@ function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
 
       <div className="rounded-xl border border-[var(--border)] p-3.5 mb-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted mb-3">
-          <span className="text-[12.5px] font-bold text-navy mr-1">Income → cost &amp; profit</span>
+          <span className="text-[12.5px] font-bold text-navy mr-1">Income, cost and profit</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edred/80" />Cost-to-serve</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-edgreen" />Operating profit</span>
           <span className="ml-auto text-ink-subtle">top 10 markets · bars scale to the largest&apos;s income</span>

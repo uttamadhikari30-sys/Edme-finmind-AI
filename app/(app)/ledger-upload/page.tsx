@@ -2,7 +2,12 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import ActualRevenue from "@/components/ledger/actual-revenue";
+import AopFile from "@/components/ledger/aop-file";
 import LedgerUploadClient from "@/components/ledger/ledger-upload-client";
+import { fyFor } from "@/lib/dept-costs/model";
+import { monthChoices } from "@/lib/month-list";
+import { SETUP_028 } from "@/lib/setup";
+import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
 
@@ -10,16 +15,17 @@ export default async function LedgerUploadPage() {
   const user = await requireUser();
   const supabase = createClient();
 
-  const { data: membership } = (await supabase
+  const { data: membership, error: unread } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user.id)
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (unread) throw unread;
   if (!membership) return null;
   const orgId = membership.org_id;
 
-  const [{ data: accounts }, { data: periods }, { data: history }, { data: bus }] = await Promise.all([
+  const [accountsQ, periodsQ, historyQ, unitsQ] = await Promise.all([
     supabase
       .from("chart_of_accounts")
       .select("id, account_code, account_name, account_type")
@@ -49,13 +55,18 @@ export default async function LedgerUploadPage() {
         title="Ledger Upload"
         subtitle="Import actual figures from Infor SunSystem or the revenue system. All reports update once the entries are posted."
       />
-      {["owner", "cfo", "finance"].includes(membership.role) && <div className="mb-4"><ActualRevenue /></div>}
+      {["owner", "cfo", "finance"].includes(membership.role) && (
+        <div className="mb-4 space-y-4">
+          <ActualRevenue />
+          {SETUP_028 && <AopFile fy={fyFor(0)} />}
+        </div>
+      )}
       <LedgerUploadClient
         orgId={orgId}
-        accounts={accounts ?? []}
-        periods={periods ?? []}
-        history={history ?? []}
-        bus={bus ?? []}
+        accounts={rowsOf(accountsQ)}
+        periods={monthChoices(rowsOf(periodsQ))}
+        history={rowsOf(historyQ)}
+        bus={rowsOf(unitsQ)}
       />
     </>
   );

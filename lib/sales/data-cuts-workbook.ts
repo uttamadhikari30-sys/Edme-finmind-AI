@@ -1,7 +1,7 @@
 /** Branded MIS & AOP data-cuts workbook. One interactive sheet: pick a level in
  *  the dropdown and every KPI and table follows, driven by a hidden _data sheet. */
 import ExcelJS from "exceljs";
-import { buildScopes, cut, DIM_LABEL, growth, layerRows, measure, BASIS_LABEL, type CutDim, type DataCuts, type Filters, type Measures } from "@/lib/sales/data-cuts";
+import { buildScopes, cut, DIM_LABEL, growth, layerRows, measure, type CutDim, type DataCuts, type Filters, type Measured, type Measures } from "@/lib/sales/data-cuts";
 
 const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63", GOLD = "FFB07A1E", BAND = "FFEFF3FC", FIELD = "FFE8ECF8";
 const CR = 1e7;
@@ -38,27 +38,27 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
   const ws = wb.addWorksheet("Data Cuts", { views: [{ showGridLines: false, state: "frozen", ySplit: 5 }] });
   const data = wb.addWorksheet("_data", { state: "veryHidden" });
 
-  // ---- hidden data: key | mis rev, prem, brok, reward | aop rev, prem, brok, reward
+  // ---- hidden data: key | mis rev, prem, brok, reward | aop rev, prem, brok, reward | mis yield, aop yield | Latest Estimate rev
   const store = new Map<string, (number | string)[]>();
   const put = (key: string, vals: (number | string)[]) => { store.set(key, vals); data.addRow([key, ...vals]); };
   const amounts = (m: Measures) => [m.revenue / CR, m.premium / CR, m.brokerage / CR, m.reward / CR];
   const labels = Object.fromEntries(DIMS.map((d) => [d, cut(dc, d, dc.dims.heads.map((_, i) => i), opts.filters).map((r) => r.label)])) as Record<CutDim, string[]>;
   for (const s of scopes) {
-    const m = measure(dc, "mis", s.heads, opts.filters), a = measure(dc, "aop", s.heads, opts.filters);
-    for (const k of KPIS) put(`${s.label}|KPI|${k.name}`, [k.get(m) ?? "—", k.get(a) ?? "—"]);
-    for (const d of DIMS) for (const r of cut(dc, d, s.heads, opts.filters)) put(`${s.label}|${d}|${r.label}`, [...amounts(r.mis), ...amounts(r.aop)]);
+    const m = measure(dc, "mis", s.heads, opts.filters), le = measure(dc, "le", s.heads, opts.filters), a = measure(dc, "aop", s.heads, opts.filters);
+    for (const k of KPIS) put(`${s.label}|KPI|${k.name}`, [k.get(m) ?? "—", k.get(le) ?? "—", k.get(a) ?? "—"]);
+    for (const d of DIMS) for (const r of cut(dc, d, s.heads, opts.filters)) put(`${s.label}|${d}|${r.label}`, [...amounts(r.mis), ...amounts(r.aop), r.mis.yieldPct ?? "—", r.aop.yieldPct ?? "—", r.le.revenue / CR]);
   }
   const last = data.rowCount;
-  const look = (sec: string, row: number, col: string, missing: string) =>
-    `IFERROR(INDEX(_data!$${col}$1:$${col}$${last},MATCH($B$4&"|${sec}|"&$A${row},_data!$A$1:$A$${last},0)),${missing})`;
+  const look = (sec: string, row: number, col: string, missing: string, name = `$A${row}`) =>
+    `IFERROR(INDEX(_data!$${col}$1:$${col}$${last},MATCH($B$4&"|${sec}|"&${name},_data!$A$1:$A$${last},0)),${missing})`;
 
   // ---- heading and selector
   if (logoId !== undefined) ws.addImage(logoId, { tl: { col: 0.1, row: 0.2 } as any, ext: { width: 150, height: 36 }, editAs: "oneCell" });
-  ws.mergeCells("B1:N1");
+  ws.mergeCells("B1:O1");
   ws.getCell("B1").value = { formula: `"FINMIND AI   ·   MIS & AOP Data Cuts — "&$B$4`, result: `FINMIND AI   ·   MIS & AOP Data Cuts — ${start.label}` };
   ws.getCell("B1").font = { bold: true, size: 14, color: { argb: NAVY } };
-  ws.mergeCells("B2:N2");
-  ws.getCell("B2").value = `${BASIS_LABEL.mis} vs ${BASIS_LABEL.aop}   ·   figures in ₹ Cr${filterText ? `   ·   ${filterText}` : ""}${demoText}`;
+  ws.mergeCells("B2:O2");
+  ws.getCell("B2").value = `${dc.labels.mis}   ·   ${dc.labels.le}   ·   ${dc.labels.aop}   ·   figures in ₹ Cr${filterText ? `   ·   ${filterText}` : ""}${demoText}`;
   ws.getCell("B2").font = { size: 10, color: { argb: GREY } };
   ws.getRow(1).height = 28;
   ws.getCell("A4").value = "REPORTING LEVEL";
@@ -106,76 +106,80 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
   // ---- KPIs
   let r = 6;
   section(r++, "Key performance indicators");
-  band(r++, [[1, "KPI"], [2, "MIS ACTUAL"], [3, "AOP"], [4, "CHANGE %"]]);
+  band(r++, [[1, "KPI"], [2, "MIS ACTUAL"], [3, "LATEST EST."], [4, "AOP"], [5, "AOP ON LE"]]);
   for (const k of KPIS) {
-    const m = got("KPI", k.name, 0, "—"), a = got("KPI", k.name, 1, "—");
+    const m = got("KPI", k.name, 0, "—"), le = got("KPI", k.name, 1, "—"), a = got("KPI", k.name, 2, "—");
     const strong = k.name === "Premium" ? NAVY : k.name === "Yield" ? GOLD : undefined;
     label(r, k.name);
     num(r, 2, look("KPI", r, "B", '"—"'), m, k.fmt, { bold: !!strong, color: strong });
-    num(r, 3, look("KPI", r, "C", '"—"'), a, k.fmt, { bold: !!strong, color: strong });
-    num(r, 4, `IFERROR((C${r}-B${r})/B${r}*100,"—")`, typeof m === "number" && typeof a === "number" && m ? ((a - m) / m) * 100 : "—", F_GROWTH);
+    num(r, 3, look("KPI", r, "C", '"—"'), le, k.fmt, { bold: !!strong, color: strong });
+    num(r, 4, look("KPI", r, "D", '"—"'), a, k.fmt, { bold: !!strong, color: strong });
+    num(r, 5, `IFERROR((D${r}-C${r})/C${r}*100,"—")`, typeof le === "number" && typeof a === "number" && le ? ((a - le) / le) * 100 : "—", F_GROWTH);
     r++;
   }
 
-  // ---- one block per cut: MIS in B-G, AOP in H-M, growth in N
+  // ---- one block per cut: MIS in B-G, AOP in H-M, Latest Estimate in N, growth of the AOP on it in O
   const heads6 = ["REVENUE", "PREMIUM", "BROKERAGE", "REWARD", "YIELD", "MIX"];
   for (const d of DIMS) {
     r++;
     section(r, `Revenue by ${DIM_LABEL[d]}`);
     [[2, "MIS ACTUAL"], [8, "AOP"]].forEach(([c, t]) => { const x = ws.getCell(r, c as number); x.value = t as string; x.font = { bold: true, size: 10, color: { argb: GREY } }; x.alignment = { horizontal: "right" }; });
     r++;
-    band(r++, [[1, DIM_LABEL[d].toUpperCase()], ...heads6.map((h, i) => [2 + i, h] as [number, string]), ...heads6.map((h, i) => [8 + i, h] as [number, string]), [14, "GROWTH"]]);
+    band(r++, [[1, DIM_LABEL[d].toUpperCase()], ...heads6.map((h, i) => [2 + i, h] as [number, string]), ...heads6.map((h, i) => [8 + i, h] as [number, string]), [14, "LATEST EST."], [15, "AOP ON LE"]]);
     const first = r, tot = first + labels[d].length;
-    const sums = Array.from({ length: 8 }, (_, i) => labels[d].reduce((s, n) => s + Number(got(d, n, i, 0)), 0));
-    const line = (row: number, name: string, vals: number[], total: boolean) => {
+    /** The amounts among the stored columns: MIS and AOP, then the Latest Estimate. */
+    const AMOUNTS = [0, 1, 2, 3, 4, 5, 6, 7, 10], col = (i: number) => String.fromCharCode(66 + i);
+    const sums = Array.from({ length: 11 }, (_, i) => (AMOUNTS.includes(i) ? labels[d].reduce((s, n) => s + Number(got(d, n, i, 0)), 0) : got("KPI", "Yield", i === 8 ? 0 : 2, "—")));
+    const line = (row: number, name: string, vals: (number | string)[], total: boolean) => {
       label(row, name, total);
       const o = { bold: total, total };
       [0, 1].forEach((side) => {
         const base = side ? 8 : 2, off = side * 4;
         const L = (c: number) => ws.getColumn(base + c).letter;
         for (let i = 0; i < 4; i++)
-          num(row, base + i, total ? `SUM(${L(i)}${first}:${L(i)}${tot - 1})` : look(d, row, String.fromCharCode(66 + off + i), "0"), vals[off + i], F_CR, o);
-        num(row, base + 4, `IFERROR(${L(0)}${row}/${L(1)}${row}*100,0)`, vals[off + 1] ? (vals[off] / vals[off + 1]) * 100 : 0, F_PCT, { ...o, color: GOLD });
-        num(row, base + 5, `IFERROR(${L(0)}${row}/${L(0)}$${tot}*100,0)`, sums[off] ? (vals[off] / sums[off]) * 100 : 0, F_PCT, o);
+          num(row, base + i, total ? `SUM(${L(i)}${first}:${L(i)}${tot - 1})` : look(d, row, col(off + i), "0"), vals[off + i], F_CR, o);
+        num(row, base + 4, total ? look("KPI", row, side ? "D" : "B", '"—"', '"Yield"') : look(d, row, col(8 + side), '"—"'), vals[8 + side], F_PCT, { ...o, color: GOLD });
+        num(row, base + 5, `IFERROR(${L(0)}${row}/${L(0)}$${tot}*100,0)`, sums[off] ? (Number(vals[off]) / Number(sums[off])) * 100 : 0, F_PCT, o);
       });
-      num(row, 14, `IFERROR((H${row}-B${row})/B${row}*100,"—")`, growth(vals[4], vals[0]) ?? "—", F_GROWTH, o);
+      num(row, 14, total ? `SUM(N${first}:N${tot - 1})` : look(d, row, col(10), "0"), vals[10], F_CR, o);
+      num(row, 15, `IFERROR((H${row}-N${row})/N${row}*100,"—")`, growth(Number(vals[4]), Number(vals[10])) ?? "—", F_GROWTH, o);
     };
-    labels[d].forEach((n) => { line(r, n, Array.from({ length: 8 }, (_, i) => Number(got(d, n, i, 0))), false); r++; });
+    labels[d].forEach((n) => { line(r, n, Array.from({ length: 11 }, (_, i) => (AMOUNTS.includes(i) ? Number(got(d, n, i, 0)) : got(d, n, i, "—"))), false); r++; });
     line(r++, "Total", sums, true);
   }
   ws.getColumn(1).width = 32;
-  for (let c = 2; c <= 14; c++) ws.getColumn(c).width = 14;
+  for (let c = 2; c <= 15; c++) ws.getColumn(c).width = 14;
 
   // ---- reporting layers
   const ls = wb.addWorksheet("Reporting Layers", { views: [{ showGridLines: false, state: "frozen", ySplit: 5 }] });
   if (logoId !== undefined) ls.addImage(logoId, { tl: { col: 0.1, row: 0.2 } as any, ext: { width: 150, height: 36 }, editAs: "oneCell" });
-  ls.mergeCells("B1:K1");
+  ls.mergeCells("B1:L1");
   ls.getCell("B1").value = "FINMIND AI   ·   Reporting Layers — Corporate, Reinsurance, Retail";
   ls.getCell("B1").font = { bold: true, size: 14, color: { argb: NAVY } };
-  ls.mergeCells("B2:K2");
+  ls.mergeCells("B2:L2");
   ls.getCell("B2").value = ws.getCell("B2").value;
   ls.getCell("B2").font = { size: 10, color: { argb: GREY } };
   ls.getRow(1).height = 28;
-  const cols: [string, string, (m: Measures, a: Measures) => number | null][] = [
-    ["MIS REVENUE", F_CR, (m) => m.revenue / CR], ["AOP REVENUE", F_CR, (_, a) => a.revenue / CR], ["GROWTH", F_GROWTH, (m, a) => growth(a.revenue, m.revenue)],
-    ["MIS PREMIUM", F_CR, (m) => m.premium / CR], ["AOP PREMIUM", F_CR, (_, a) => a.premium / CR], ["MIS YIELD", F_PCT, (m) => m.yieldPct],
-    ["RMS", F_INT, (m) => m.rms], ["AVG CTC", F_L, (m) => (m.avgCtc === null ? null : m.avgCtc / 1e5)], ["REVENUE / RM", F_CR, (m) => (m.revPerRm === null ? null : m.revPerRm / CR)], ["REVENUE / CTC", F_X, (m) => m.revPerCtc],
+  const cols: [string, string, (x: Record<Measured, Measures>) => number | null][] = [
+    ["MIS REVENUE", F_CR, (x) => x.mis.revenue / CR], ["LATEST EST.", F_CR, (x) => x.le.revenue / CR], ["AOP REVENUE", F_CR, (x) => x.aop.revenue / CR], ["AOP ON LE", F_GROWTH, (x) => growth(x.aop.revenue, x.le.revenue)],
+    ["MIS PREMIUM", F_CR, (x) => x.mis.premium / CR], ["AOP PREMIUM", F_CR, (x) => x.aop.premium / CR], ["MIS YIELD", F_PCT, (x) => x.mis.yieldPct],
+    ["RMS", F_INT, (x) => x.mis.rms], ["AVG CTC", F_L, (x) => (x.mis.avgCtc === null ? null : x.mis.avgCtc / 1e5)], ["REVENUE / RM (YEAR)", F_CR, (x) => (x.mis.revPerRm === null ? null : x.mis.revPerRm / CR)], ["REVENUE / CTC (YEAR)", F_X, (x) => x.mis.revPerCtc],
   ];
   ["LAYER / TEAM / SALES HEAD", ...cols.map((c) => c[0])].forEach((h, i) => {
     const c = ls.getCell(5, i + 1);
     c.value = h; c.fill = fill(NAVY); c.font = { bold: true, size: 10, color: { argb: WHITE } }; c.alignment = { horizontal: i ? "right" : "left" };
   });
   const all = scopes[0].heads;
-  const tm = measure(dc, "mis", all, opts.filters), ta = measure(dc, "aop", all, opts.filters);
-  [{ label: "Edme Platform", level: 0 as const, mis: tm, aop: ta }, ...layerRows(dc, all, opts.filters)].forEach((x, i) => {
+  const [tm, tl, ta] = (["mis", "le", "aop"] as const).map((b) => measure(dc, b, all, opts.filters));
+  [{ label: "Edme Platform", level: 0 as const, mis: tm, le: tl, aop: ta }, ...layerRows(dc, all, opts.filters)].forEach((x, i) => {
     const row = 6 + i;
     const style = (c: ExcelJS.Cell) => { c.font = { bold: x.level < 2, color: { argb: x.level === 0 ? NAVY : INK } }; c.border = hair; if (x.level === 0) c.fill = fill(BAND); };
     const n = ls.getCell(row, 1);
     n.value = x.label; n.alignment = { indent: x.level * 2 }; style(n);
-    cols.forEach(([, fmt, get], j) => { const c = ls.getCell(row, j + 2); c.value = get(x.mis, x.aop) ?? "—"; c.numFmt = fmt; c.alignment = { horizontal: "right" }; style(c); });
+    cols.forEach(([, fmt, get], j) => { const c = ls.getCell(row, j + 2); c.value = get(x) ?? "—"; c.numFmt = fmt; c.alignment = { horizontal: "right" }; style(c); });
   });
   ls.getColumn(1).width = 36;
-  for (let c = 2; c <= 11; c++) ls.getColumn(c).width = 15;
+  for (let c = 2; c <= 12; c++) ls.getColumn(c).width = c > 10 ? 22 : 15;
   return wb;
 }
 

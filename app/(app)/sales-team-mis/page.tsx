@@ -5,15 +5,16 @@ import PageHeader from "@/components/ui/page-header";
 import SalesTeamMisClient from "@/components/sales/sales-team-mis-client";
 import { withUnassigned } from "@/lib/pl/teams";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
 
 async function loadTeamContext(supabase: ReturnType<typeof createClient>, orgId: string) {
-  const [{ data: bus }, { data: teams }] = await Promise.all([
+  const [busQ, teamsQ] = await Promise.all([
     supabase.from("business_units").select("id, name, team_id:reporting_unit_id").eq("org_id", orgId).order("code"),
     supabase.from("reporting_units").select("id, name, code").eq("org_id", orgId).order("sort_order"),
   ]);
-  return { bus: bus ?? [], teams: teams ?? [] };
+  return { bus: rowsOf(busQ), teams: rowsOf(teamsQ) };
 }
 
 export default async function SalesTeamMisPage() {
@@ -22,12 +23,13 @@ export default async function SalesTeamMisPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: member } = (await supabase
+  const { data: member, error } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user?.id ?? "")
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (error) throw error;
   if (!member) return null;
   if ((member.role || "").toLowerCase() === "bh") redirect("/dashboard");
   const orgId = member.org_id;
@@ -37,8 +39,8 @@ export default async function SalesTeamMisPage() {
 
   return (
     <>
-      <PageHeader title="Sales Team MIS" subtitle="Contribution-margin P&L by sales team: Actual, AOP, Prior Year and Latest Estimate" />
-      <SalesTeamMisClient {...withUnassigned((teams as any) ?? [], (bus as any) ?? [])} cost={cost} />
+      <PageHeader title="Sales Team MIS" subtitle="Contribution-margin P&L by sales team: Actual, AOP and Latest Estimate" />
+      <SalesTeamMisClient {...withUnassigned(teams, bus)} cost={cost} />
     </>
   );
 }

@@ -9,28 +9,39 @@
  *   mis_actual: posted to the ledger this year
  *   mis_aop:    this year's AOP
  *   mis_py:     last year's ledger, where there is one
- *   mis_le:     Latest Estimate: closed months as posted, the rest at the AOP times the
- *               achievement so far (the same rule as the dashboard's year-end outlook)
- *   aop_plan:   next year: the approved AOP, or until then the Latest Estimate plus growth
+ *   mis_le:     Latest Estimate: ended months as posted, the rest by lib/estimate.ts
+ *   aop_plan:   next year: each vertical's saved plan (lib/aop/phasing.ts), and until the AOP is
+ *               approved the Latest Estimate plus growth for what has not been entered
  */
 
 import { LEAF_CODES, COST_LEAVES, costBucket, type Vals } from "./head-structure";
-import { KINDS, sumOf, type Amounts, type Books, type Kind, type UnitBook } from "./books";
+import { sumOf, type Amounts, type Books, type Kind, type UnitBook } from "./books";
 import type { Splits } from "@/lib/allocation/model";
+import { atPace, paceOf } from "@/lib/estimate";
+import { SETUP_028 } from "@/lib/setup";
 
 export type Dataset = "mis_actual" | "mis_aop" | "mis_py" | "mis_le" | "aop_plan";
 
 /** Cost settings are kept for this year ("actual") and for next year's AOP ("plan"). */
 export type CostProfile = "actual" | "plan";
 
-/** Growth over the Latest Estimate, for next year until its AOP is approved. */
+/** Growth over the Latest Estimate, for next year where nothing has been planned yet. */
 export const PLAN_GROWTH = 1.15;
 
 /**
  * What the figures depend on. `actual` and `plan` hold each cost head as a percentage of
  * revenue; `plan` lists only the heads Finance has set for next year.
  */
-export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> & { dept?: DeptCosts; splits?: Splits; books?: Books };
+export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> & {
+  dept?: DeptCosts; splits?: Splits; books?: Books;
+  /** The books behind the AOP in hand, once its year has begun (lib/aop/plan-year.ts). Until then `books` has both. */
+  ahead?: Books;
+  /** For a Business Head whose cost drivers are switched on: the vertical's Mid Office and Support cost by
+   *  month, shared from the whole company on the server. */
+  allocated?: Partial<Record<Dataset, Record<string, number[]>>>;
+};
+/** The books a dataset is read from. */
+export const booksOf = (dataset: Dataset, cost?: CostOverride): Books | undefined => (dataset === "aop_plan" ? cost?.ahead : undefined) ?? cost?.books;
 
 /**
  * CFO-approved department costs (every department), in rupees. They are part of the cost
@@ -51,6 +62,8 @@ export const ALL_MONTHS = Array.from({ length: 12 }, (_, i) => i);
 export const closedMonths = (cost?: CostOverride) => ALL_MONTHS.slice(0, Math.max(1, cost?.books?.done ?? 0));
 /** The latest month that has ended. */
 export const latestMonth = (cost?: CostOverride) => closedMonths(cost).slice(-1);
+/** Whether actuals of these months can still change. Empty until months can be closed. */
+export const standing = (cost: CostOverride | undefined, months: number[]) => (!SETUP_028 || !cost?.books ? "" : months.every((m) => cost.books!.closed.includes(m)) ? "Final" : "Provisional");
 /** "Nov 2026" or "Apr to Nov 2026". */
 export function monthsLabel(cost: CostOverride | undefined, idx: number[]): string {
   const from = cost?.books?.months[idx[0]] ?? "", to = cost?.books?.months[idx[idx.length - 1]] ?? "", [m, y] = from.split(" ");
@@ -66,7 +79,7 @@ function deptFor(dataset: Dataset, m: number, cost?: CostOverride): DeptCost | u
   if (dataset === "mis_le" && m < (cost?.books?.done ?? 0)) return d.actual?.[m];
   const year = dataset === "aop_plan" ? d.next : d.aop;
   if (!year) return undefined;
-  const w = cost?.books?.phase[m] ?? 1 / 12;
+  const w = booksOf(dataset, cost)?.phase[m] ?? 1 / 12;
   return { ...year, direct: year.direct * w, mid: year.mid * w, common: year.common * w, directByBu: Object.fromEntries(Object.entries(year.directByBu).map(([k, v]) => [k, v * w])) };
 }
 /** Department costs a dataset carries over the given months, in rupees. */
@@ -99,15 +112,24 @@ const COST_KINDS = ["pay", "travel", "other"] as const;
 const revenueOf = (a: Amounts, m: number) => a.sales[m] + a.consult[m];
 const costOf = (a: Amounts, m: number) => a.pay[m] + a.travel[m] + a.other[m];
 
-/** The Latest Estimate of the chosen verticals: twelve months of each kind, per vertical.
- *  The achievement so far is that of the verticals together, as on the dashboard. */
-function estimate(units: UnitBook[], done: number): (u: UnitBook, k: Kind, m: number) => number {
-  const over = (f: (a: Amounts, m: number) => number, of: "actual" | "aop") => units.reduce((t, u) => t + ALL_MONTHS.slice(0, done).reduce((s, m) => s + f(u[of], m), 0), 0);
-  const planRev = over(revenueOf, "aop"), planCost = over(costOf, "aop");
-  // Months have closed but there is no AOP to go by: carry the monthly average forward.
-  if (done && planRev <= 0) return (u, k, m) => (m < done ? u.actual[k][m] : sumOf(u.actual[k].slice(0, done)) / done);
-  const rev = done ? over(revenueOf, "actual") / planRev : 1, cost = done && planCost > 0 ? over(costOf, "actual") / planCost : 1;
-  return (u, k, m) => (m < done ? u.actual[k][m] : u.aop[k][m] * (k === "sales" || k === "consult" ? rev : cost));
+const REVENUE_KINDS = ["sales", "consult"] as const;
+
+/** The Latest Estimate (lib/estimate.ts) of a vertical, for each kind of revenue and cost.
+ *  Within a month the kinds are split as its AOP is, or as the actual where it has none. */
+function estimate(done: number): (u: UnitBook, k: Kind, m: number) => number {
+  const over = (a: Amounts, f: (a: Amounts, m: number) => number, to = 12) => ALL_MONTHS.slice(0, to).reduce((t, m) => t + f(a, m), 0);
+  const paces = new Map<UnitBook, Record<"rev" | "cost", ReturnType<typeof paceOf>>>();
+  const paceFor = (u: UnitBook) => {
+    if (!paces.has(u)) paces.set(u, { rev: paceOf(over(u.actual, revenueOf, done), over(u.aop, revenueOf, done), over(u.aop, revenueOf), done), cost: paceOf(over(u.actual, costOf, done), over(u.aop, costOf, done), over(u.aop, costOf), done) });
+    return paces.get(u)!;
+  };
+  return (u, k, m) => {
+    if (m < done) return u.actual[k][m];
+    const rev = k === "sales" || k === "consult", kinds: readonly Kind[] = rev ? REVENUE_KINDS : COST_KINDS;
+    const planned = kinds.reduce((t, x) => t + u.aop[x][m], 0), total = (rev ? u.typed?.[m] : null) ?? atPace(paceFor(u)[rev ? "rev" : "cost"], planned);
+    const by = (x: Kind) => (planned > 0 ? u.aop[x][m] : sumOf(u.actual[x].slice(0, done))), all = kinds.reduce((t, x) => t + by(x), 0);
+    return all > 0 ? (total * by(k)) / all : k === kinds[0] ? total : 0;
+  };
 }
 
 /** Splits a total over heads by weight, keeping each at or above its floor. The parts
@@ -130,38 +152,44 @@ const weights = (cost: CostOverride | undefined, heads: string[], plan: boolean)
 /** Every P&L head of some verticals over some months, as booked to them. */
 function booked(dataset: Dataset, months: number[], cost: CostOverride | undefined, units: UnitBook[]): Vals {
   const out: Vals = Object.fromEntries(LEAF_CODES.map((c) => [c, 0]));
-  const books = cost?.books;
+  const books = booksOf(dataset, cost);
   if (!books) return out;
-  const plan = dataset === "aop_plan", le = dataset === "mis_le" || plan ? estimate(units, books.done) : null;
+  const plan = dataset === "aop_plan", le = dataset === "mis_le" || plan ? estimate(books.done) : null;
   for (const u of units) {
-    const approvedPlan = plan ? u.next : undefined;
+    const given = plan ? u.next : undefined;
+    if (plan && books.nextApproved && !given) continue;
     const amount = (k: Kind, m: number): number =>
       dataset === "mis_actual" ? u.actual[k][m]
       : dataset === "mis_aop" ? u.aop[k][m]
       : dataset === "mis_py" ? u.prior?.[k][m] ?? 0
-      : approvedPlan ? approvedPlan[k][m]
       : le!(u, k, m) * (plan ? PLAN_GROWTH : 1);
     for (const m of months) {
       if (m < 0 || m > 11) continue;
-      const sales = amount("sales", m), consult = amount("consult", m), dept = deptFor(dataset, m, cost);
-      out.NEW += sales * u.newShare;
-      out.RENEWAL += sales * (1 - u.newShare);
+      const sales = given ? given.revenue[m] : amount("sales", m), consult = given ? 0 : amount("consult", m), dept = deptFor(dataset, m, cost);
+      const fresh = given?.newShare ?? u.newShare, yld = given?.yield ?? u.yield;
+      out.NEW += sales * fresh;
+      out.RENEWAL += sales * (1 - fresh);
       out.CONSULT += consult;
-      out.PREMIUM += (sales + consult) / u.yield;
+      out.PREMIUM += yld > 0 ? (sales + consult) / yld : 0;
       // What departments have approved for this vertical: its own, and its share of the common.
       const floor: Record<string, number> = dept ? { [DEPT_DIRECT_LEAF]: (u.id && dept.directByBu[u.id]) || 0, [DEPT_MID_LEAF]: dept.mid * u.share, [DEPT_COMMON_LEAF]: dept.common * u.share } : {};
       const approved: Record<string, number> = dept ? { [DEPT_DIRECT_LEAF]: dept.direct, [DEPT_MID_LEAF]: dept.mid, [DEPT_COMMON_LEAF]: dept.common } : {};
       for (const k of COST_KINDS) {
-        const heads = HEADS[k], w = weights(cost, heads, plan), total = amount(k, m);
-        if (plan && !approvedPlan) {
-          // Next year is still an estimate: heads Finance has set count as set, and
-          // approved department costs replace the estimate up to their amount.
-          const parts = fit(total, w, heads.map(() => 0));
-          heads.forEach((code, i) => {
-            const set = cost?.plan?.[code], est = set == null ? parts[i] : ((sales + consult) * set) / 100;
-            out[code] += (floor[code] ?? 0) + Math.max(0, est - (approved[code] ?? 0) * u.share);
-          });
-        } else fit(total, w, heads.map((code) => floor[code] ?? 0)).forEach((v, i) => { out[heads[i]] += v; });
+        const heads = HEADS[k];
+        if (!plan) { fit(amount(k, m), weights(cost, heads, false), heads.map((code) => floor[code] ?? 0)).forEach((v, i) => { out[heads[i]] += v; }); continue; }
+        // Next year as entered: each part of the P&L is split over its own heads.
+        for (const [bucket, entered] of Object.entries(given?.cost ?? {})) {
+          const own = heads.filter((code) => costBucket(code) === bucket), pay = bucket === "direct" && k === "pay" && given!.fixed !== null;
+          fit(entered[k][m], pay ? own.map((code) => (code === "FO_PAY_FIX" ? given!.fixed! : code === "FO_PAY_VR" ? 1 - given!.fixed! : 0)) : weights(cost, own, true), own.map(() => 0)).forEach((v, i) => { out[own[i]] += v; });
+        }
+        // What nobody has entered is estimated: heads Finance has set count as set, and
+        // approved department costs replace the estimate up to their amount.
+        const parts = fit(amount(k, m), weights(cost, heads, true), heads.map(() => 0));
+        heads.forEach((code, i) => {
+          if (given?.cost[costBucket(code)!]) return;
+          const set = cost?.plan?.[code], est = set == null ? parts[i] : ((sales + consult) * set) / 100;
+          out[code] += (floor[code] ?? 0) + Math.max(0, est - (approved[code] ?? 0) * u.share);
+        });
       }
     }
   }
@@ -170,7 +198,7 @@ function booked(dataset: Dataset, months: number[], cost: CostOverride | undefin
 
 /** P&L heads of the company over the given months (0 = April). */
 export function getHeadValues(dataset: Dataset, months: number[], cost?: CostOverride): Vals {
-  return booked(dataset, months, cost, cost?.books?.units ?? []);
+  return booked(dataset, months, cost, booksOf(dataset, cost)?.units ?? []);
 }
 
 /**
@@ -179,7 +207,7 @@ export function getHeadValues(dataset: Dataset, months: number[], cost?: CostOve
  * and shared by them instead. The verticals always add back to the company.
  */
 export function scopedValues(dataset: Dataset, months: number[], cost: CostOverride | undefined, buIds?: string[]): Vals {
-  const books = cost?.books;
+  const books = booksOf(dataset, cost);
   if (!buIds || !books) return getHeadValues(dataset, months, cost);
   const units = books.units.filter((u) => u.id !== null && buIds.includes(u.id)), out = booked(dataset, months, cost, units);
   const share = units.reduce((t, u) => t + u.share, 0), mine = (split: Record<string, number>) => buIds.reduce((t, id) => t + (split[id] ?? 0), 0);
@@ -187,11 +215,12 @@ export function scopedValues(dataset: Dataset, months: number[], cost: CostOverr
   // and to last year, so a variance is a change in cost and not in method.
   const splits = cost?.splits?.[dataset === "aop_plan" ? "aop" : "mis"];
   if (splits?.mid || splits?.support) {
-    // A Business Head does not receive the company pool; it is taken from their own share of it.
-    const pool = books.whole ? getHeadValues(dataset, months, cost) : null;
+    // A Business Head does not receive the company pool, only their part of it. Without that part it is
+    // taken from what was booked to the vertical.
+    const pool = books.whole ? getHeadValues(dataset, months, cost) : null, given = books.whole ? undefined : cost?.allocated?.[dataset];
     for (const leaf of COST_LEAVES) {
       const bucket = costBucket(leaf), split = bucket === "mid" || bucket === "support" ? splits[bucket] : undefined;
-      if (split) out[leaf] = (pool ? pool[leaf] : share > 0 ? out[leaf] / share : 0) * mine(split);
+      if (split) out[leaf] = given ? months.reduce((t, m) => t + (given[leaf]?.[m] ?? 0), 0) : (pool ? pool[leaf] : share > 0 ? out[leaf] / share : 0) * mine(split);
     }
   }
   // A fixed percentage rule moves the approved common cost to the verticals it names.
@@ -211,8 +240,19 @@ export function profileRevenue(profile: CostProfile, cost?: CostOverride): numbe
   const { dataset, months } = profileBasis(profile, cost), v = getHeadValues(dataset, months, cost);
   return v.NEW + v.RENEWAL + v.CONSULT;
 }
-/** Whether next year still rests on the estimate for at least one vertical. */
-export const planIsEstimate = (cost?: CostOverride) => !cost?.books?.units.length || cost.books.units.some((u) => !u.next);
+/** Until next year's AOP is approved, what the verticals and Finance have not entered is estimated. */
+export const planIsEstimate = (cost?: CostOverride) => !booksOf("aop_plan", cost)?.nextApproved;
+/** The year of the AOP in hand, and the one it is measured against. */
+export const planYears = (cost?: CostOverride) => ({ fy: booksOf("aop_plan", cost)?.nextFy ?? "", basis: booksOf("aop_plan", cost)?.fy ?? "" });
+/** What next year's figures rest on, for the note under a title. */
+export function planSource(cost: CostOverride | undefined): string {
+  const books = booksOf("aop_plan", cost), units = books?.units.filter((u) => u.id !== null) ?? [], saved = units.filter((u) => u.next);
+  if (books?.nextApproved) return "Approved AOP";
+  const estimate = `the ${books?.fy} Latest Estimate plus ${Math.round((PLAN_GROWTH - 1) * 100)}%`;
+  if (!saved.length) return `Management estimate: ${estimate}`;
+  const who = !books!.whole ? "The saved plan" : saved.length === units.length ? "The saved plans of every vertical" : `The saved plans of ${saved.length} of ${units.length} verticals`;
+  return saved.length < units.length || saved.some((u) => !u.next!.cost.direct || !u.next!.cost.mid) ? `${who}. What has not been entered is ${estimate}` : `${who}, not yet approved`;
+}
 
 /** The percentage of revenue for every cost head, before Finance sets its own. */
 export function defaultCostPct(): Record<string, number> {

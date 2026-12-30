@@ -1,11 +1,16 @@
 "use client";
 
+import { tell } from "@/lib/ui/ask";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { formatINR } from "@/lib/utils";
+import { postEntry } from "@/components/journal/post-button";
+import { formatNumber } from "@/lib/utils";
 import { istDate } from "@/lib/dept-costs/timeline";
+import { startMonth } from "@/lib/month-list";
+import { dbMessage } from "@/lib/supabase/message";
 
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
 type Period = { id: string; period_label: string; start_date: string; end_date: string; status: string };
@@ -41,13 +46,10 @@ export default function JournalEntryForm({
   const router = useRouter();
   const supabase = createClient();
 
-  const today = istDate();
-  const defaultPeriod = periods.find(
-    (p) => p.start_date <= today && p.end_date >= today && p.status === "open"
-  )?.id || periods[0]?.id || "";
-
-  const [entryDate, setEntryDate] = useState(today);
-  const [periodId, setPeriodId] = useState(defaultPeriod);
+  // Opens on the latest open month: dated today, or its last day once it is over.
+  const today = istDate(), start = startMonth(periods, today);
+  const [entryDate, setEntryDate] = useState(start && start.end_date < today ? start.end_date : today);
+  const [periodId, setPeriodId] = useState(start?.id ?? "");
   const [businessUnitId, setBusinessUnitId] = useState<string>("");
   const [description, setDescription] = useState("");
   const [lines, setLines] = useState<Line[]>([
@@ -76,13 +78,14 @@ export default function JournalEntryForm({
 
   async function save(post: boolean) {
     setError(null);
-    if (!periodId) return setError("Select a fiscal period");
-    if (lines.some((l) => !l.account_id)) return setError("Each line must have an account");
+    if (!periodId) return setError("Select the period of the entry.");
+    if (lines.some((l) => !l.account_id)) return setError("Select an account on every line.");
     if (lines.some((l) => Number(l.debit_amount) > 0 && Number(l.credit_amount) > 0))
-      return setError("A line cannot have both a debit and a credit");
+      return setError("A line can have a debit or a credit, not both.");
     const period = periods.find((p) => p.id === periodId);
+    if (period?.status === "closed") return setError(`${period.period_label} is closed. Select an open period.`);
     if (period && (entryDate < period.start_date || entryDate > period.end_date)) return setError(`The date is not in ${period.period_label}. Change the date or the period.`);
-    if (post && !totals.balanced) return setError("Debits and credits must balance to post");
+    if (post && !totals.balanced) return setError("Debits and credits must be equal before the entry can be posted.");
 
     setSubmitting(true);
     const ts = new Date();
@@ -103,7 +106,7 @@ export default function JournalEntryForm({
       .single();
     if (jeErr || !created) {
       setSubmitting(false);
-      return setError(jeErr?.message ?? "The entry could not be saved");
+      return setError(dbMessage(jeErr ?? {}, "The entry was not saved. Its period may be closed, or your role may not have permission to record entries."));
     }
 
     const linesRows = lines.map((l, i) => ({
@@ -119,14 +122,14 @@ export default function JournalEntryForm({
     if (linesErr) {
       await supabase.from("journal_entries").delete().eq("id", created.id); // no empty draft left behind
       setSubmitting(false);
-      return setError(linesErr.message);
+      return setError(dbMessage(linesErr, "The lines could not be saved, so nothing was recorded. Check the accounts and amounts, then save again."));
     }
 
     if (post) {
-      const { error: postErr } = await supabase.rpc("fn_post_journal_entry", { p_je_id: created.id });
+      const postErr = await postEntry(supabase, created.id);
       if (postErr) {
         // It is saved as a draft: go to it, so pressing Post again cannot make a second one.
-        window.alert(`Saved as a draft but not posted: ${postErr.message}`);
+        await tell("Saved as a draft, not posted", postErr);
         router.push(`/journal-entries/${created.id}`);
         return;
       }
@@ -154,9 +157,9 @@ export default function JournalEntryForm({
                 ))}
               </select>
             </Field>
-            <Field label="Business Unit">
+            <Field label="Vertical">
               <select value={businessUnitId} onChange={(e) => setBusinessUnitId(e.target.value)} className={inp}>
-                <option value="">— None —</option>
+                <option value="">None</option>
                 {businessUnits.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.code} · {b.name}
@@ -177,7 +180,7 @@ export default function JournalEntryForm({
       </Card>
 
       <Card>
-        <CardHeader title="Lines" tag={{ label: totals.balanced ? "Balanced" : `Difference ${formatINR(totals.diff, { compact: true })}`, tone: totals.balanced ? "green" : "red" }} />
+        <CardHeader title="Lines" tag={{ label: totals.balanced ? "Balanced" : `Difference ${rupees(totals.diff)}`, tone: totals.balanced ? "green" : "red" }} />
         <CardBody className="p-0">
           <div className="overflow-x-auto">
             <table className="fm-table">
@@ -185,7 +188,7 @@ export default function JournalEntryForm({
                 <tr>
                   <th style={{ width: "30%" }}>Account</th>
                   <th>Description</th>
-                  <th>BU</th>
+                  <th>Vertical</th>
                   <th className="r">Debit</th>
                   <th className="r">Credit</th>
                   <th></th>
@@ -196,7 +199,7 @@ export default function JournalEntryForm({
                   <tr key={i}>
                     <td>
                       <select value={l.account_id} onChange={(e) => updateLine(i, { account_id: e.target.value })} className={inpSm}>
-                        <option value="">— Select account —</option>
+                        <option value="">Select account</option>
                         {accounts.map((a) => (
                           <option key={a.id} value={a.id}>
                             {a.account_code} · {a.account_name}
@@ -236,16 +239,16 @@ export default function JournalEntryForm({
                       />
                     </td>
                     <td>
-                      <button onClick={() => removeLine(i)} className="text-edred text-xs px-2" disabled={lines.length <= 2} title="Remove">
-                        ✕
+                      <button type="button" onClick={() => removeLine(i)} className="px-2 text-ink-subtle hover:text-edred disabled:opacity-40" disabled={lines.length <= 2} aria-label={`Remove line ${i + 1}`} title="Remove line">
+                        <X size={14} aria-hidden />
                       </button>
                     </td>
                   </tr>
                 ))}
                 <tr className="bg-navy-50/40 font-bold">
                   <td colSpan={3} className="text-right text-[11px] uppercase tracking-wider text-navy">Totals</td>
-                  <td className="r font-mono text-navy">{formatINR(totals.dr, { compact: true })}</td>
-                  <td className="r font-mono text-navy">{formatINR(totals.cr, { compact: true })}</td>
+                  <td className="r font-mono text-navy">{rupees(totals.dr)}</td>
+                  <td className="r font-mono text-navy">{rupees(totals.cr)}</td>
                   <td></td>
                 </tr>
               </tbody>
@@ -268,7 +271,7 @@ export default function JournalEntryForm({
               disabled={submitting || !totals.balanced}
               className="px-4 py-2 rounded-lg bg-navy text-white text-sm font-semibold hover:bg-navy-800 transition disabled:opacity-60"
             >
-              {submitting ? "Posting…" : "Save and post"}
+              {submitting ? "Saving…" : "Save and post"}
             </button>
           </div>
         </CardBody>
@@ -277,6 +280,8 @@ export default function JournalEntryForm({
   );
 }
 
+/** An entry has to agree to the paisa, so it is not shown in the unit chosen in the header. */
+const rupees = (n: number) => `₹${formatNumber(n, 2)}`;
 const inp = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm focus:border-navy focus:bg-card outline-none";
 const inpSm = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12px] focus:border-navy outline-none";
 

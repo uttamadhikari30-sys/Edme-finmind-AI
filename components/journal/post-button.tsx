@@ -3,6 +3,17 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { dbMessage } from "@/lib/supabase/message";
+
+/** Posts a draft. null when it is in the ledger, else the sentence to show. */
+export async function postEntry(supabase: ReturnType<typeof createClient>, id: string): Promise<string | null> {
+  const { error } = await supabase.rpc("fn_post_journal_entry", { p_je_id: id });
+  if (error) return dbMessage(error, "The entry was not posted. Check that debits equal credits and that its period is open.");
+  // The function reports success even when the person's role stopped the change.
+  const { data, error: readErr } = await supabase.from("journal_entries").select("status").eq("id", id).maybeSingle();
+  if (readErr) return "The posting could not be confirmed. Reload the page to see the status of the entry.";
+  return (data as any)?.status === "posted" ? null : "The entry was not posted. Your role may not have permission to post entries.";
+}
 
 export default function PostButton({ id }: { id: string }) {
   const router = useRouter();
@@ -13,12 +24,9 @@ export default function PostButton({ id }: { id: string }) {
   async function post() {
     setBusy(true);
     setErr(null);
-    const { error } = await supabase.rpc("fn_post_journal_entry", { p_je_id: id });
+    const problem = await postEntry(supabase, id);
     setBusy(false);
-    if (error) {
-      setErr(error.message);
-      return;
-    }
+    if (problem) return setErr(problem);
     router.refresh();
   }
 

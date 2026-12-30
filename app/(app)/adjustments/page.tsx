@@ -4,6 +4,9 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import AdjustmentsClient from "@/components/adjustments/adjustments-client";
 import { Card, CardBody } from "@/components/ui/card";
+import { monthChoices } from "@/lib/month-list";
+import { fetchAll } from "@/lib/supabase/fetch-all";
+import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +14,13 @@ export default async function AdjustmentsPage() {
   const user = await requireUser();
   const supabase = createClient();
 
-  const { data: membership } = (await supabase
+  const { data: membership, error } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user.id)
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (error) throw error;
   if (!membership) return null;
   const orgId = membership.org_id;
 
@@ -32,7 +36,7 @@ export default async function AdjustmentsPage() {
               <div className="text-[14px] font-bold text-edred mb-1">Restricted</div>
               <div className="text-[12.5px] text-ink-muted">
                 The Adjustment Sheet is only accessible to Finance, CFO, and Owner roles. Contact your administrator
-                if you need access for legitimate adjustment entries.
+                if you need access.
               </div>
             </div>
           </CardBody>
@@ -41,7 +45,7 @@ export default async function AdjustmentsPage() {
     );
   }
 
-  const [{ data: accounts }, { data: periods }, { data: bus }, { data: adjustments }] =
+  const [accountsQ, periodsQ, unitsQ, adjustments] =
     await Promise.all([
       supabase
         .from("chart_of_accounts")
@@ -50,7 +54,7 @@ export default async function AdjustmentsPage() {
         .order("account_code"),
       supabase
         .from("fiscal_periods")
-        .select("id, period_label, status")
+        .select("id, period_label, start_date, end_date, status")
         .eq("org_id", orgId)
         .order("start_date"),
       supabase
@@ -59,7 +63,7 @@ export default async function AdjustmentsPage() {
         .eq("org_id", orgId)
         .eq("is_active", true)
         .order("code"),
-      supabase
+      fetchAll<any>((from, to) => supabase
         .from("adjustment_entries")
         .select(`
           id, period_id, account_id, business_unit_id, adjustment_type,
@@ -70,22 +74,23 @@ export default async function AdjustmentsPage() {
         `)
         .eq("org_id", orgId)
         .order("created_at", { ascending: false })
-        .limit(100),
+        .order("id")
+        .range(from, to)),
     ]);
 
   return (
     <>
       <PageHeader
         title="Adjustment Sheet"
-        subtitle="Revenue and Cost adjustments · Finance / CFO only · auto-applied to P&L, MIS and reports"
+        subtitle="Revenue and cost adjustments under review. A working list for Finance, the CFO and the Owner: it does not change the reports."
       />
       <AdjustmentsClient
         orgId={orgId}
         role={membership.role}
-        accounts={(accounts as any[]) ?? []}
-        periods={(periods as any[]) ?? []}
-        bus={(bus as any[]) ?? []}
-        adjustments={(adjustments as any[]) ?? []}
+        accounts={rowsOf(accountsQ)}
+        periods={monthChoices(rowsOf(periodsQ))}
+        bus={rowsOf(unitsQ)}
+        adjustments={adjustments}
       />
     </>
   );

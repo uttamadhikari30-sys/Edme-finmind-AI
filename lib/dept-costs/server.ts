@@ -2,13 +2,13 @@
  *  a department login receives its own department, a head the ones they approve. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { rowsOf } from "@/lib/supabase/rows";
 import { actualYears, fyFor, sheetKey, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import type { Estimate } from "@/lib/dept-costs/one-sheet";
 import { actualDue, aopDue, istDate, type Deadline, type MonthDays } from "@/lib/dept-costs/timeline";
 
 export async function getActor(supabase: SupabaseClient): Promise<(Actor & { orgId: string; person: string }) | null> {
-  const { data } = await supabase.rpc("fn_dept_actor");
-  const rows = (data as any[]) ?? [];
+  const rows = rowsOf(await supabase.rpc("fn_dept_actor"));
   const a = rows[0];
   if (!a) return null;
   const departments = rows.map((r) => r.department).filter(Boolean);
@@ -16,8 +16,7 @@ export async function getActor(supabase: SupabaseClient): Promise<(Actor & { org
 }
 
 export async function loadVerticals(supabase: SupabaseClient): Promise<Vertical[]> {
-  const { data } = await supabase.rpc("fn_dept_verticals");
-  return ((data as any[]) ?? []).map((v) => ({ id: v.id, name: v.name }));
+  return rowsOf(await supabase.rpc("fn_dept_verticals")).map((v) => ({ id: v.id, name: v.name }));
 }
 
 export async function loadLines(supabase: SupabaseClient, orgId: string, years: string[]): Promise<StoredLine[]> {
@@ -56,14 +55,14 @@ const sheetKeys = () => {
 
 export async function loadDeptCosts(supabase: SupabaseClient, orgId: string) {
   const years = deptYears(), keys = sheetKeys();
-  const [lines, verticals, { data: sheets }, deadlines, estimates] = await Promise.all([
+  const [lines, verticals, sheets, deadlines, estimates] = await Promise.all([
     loadLines(supabase, orgId, keys),
     loadVerticals(supabase),
     supabase.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", keys),
     loadDeadlines(supabase, orgId),
     loadEstimates(supabase, orgId, years.next),
   ]);
-  return { lines, estimates, verticals, years, sheets: ((sheets as any[]) ?? []) as Sheet[], dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
+  return { lines, estimates, verticals, years, sheets: rowsOf<Sheet>(sheets as any), dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
 }
 
 async function loadDeadlines(supabase: SupabaseClient, orgId: string): Promise<{ deadlines: Deadline[]; monthDays?: MonthDays }> {

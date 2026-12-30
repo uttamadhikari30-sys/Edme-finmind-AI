@@ -1,9 +1,12 @@
 "use client";
 
+import { ask, tell } from "@/lib/ui/ask";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { ROLE_LABEL } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
+import { dbMessage } from "@/lib/supabase/message";
 import Stat from "@/components/ui/stat";
 
 type Vertical = {
@@ -29,6 +32,8 @@ type Company = {
   short_code: string | null;
   is_active: boolean;
 };
+
+const notSaved = (e: { code?: string; message?: string }) => (e.code === "23505" ? "Another vertical already uses this code or name." : dbMessage(e, "The vertical was not saved. Please try again."));
 
 export default function BusinessUnitsClient({
   orgId,
@@ -114,13 +119,13 @@ export default function BusinessUnitsClient({
         .update(payload)
         .eq("id", editing.id);
       setBusy(false);
-      if (error) return setErr(error.message);
+      if (error) return setErr(notSaved(error));
     } else {
       const { error } = await supabase
         .from("business_units")
         .insert({ ...payload, org_id: orgId });
       setBusy(false);
-      if (error) return setErr(error.message);
+      if (error) return setErr(notSaved(error));
     }
     setShowForm(false);
     setEditing(null);
@@ -136,16 +141,10 @@ export default function BusinessUnitsClient({
   }
 
   async function remove(v: Vertical) {
-    if (
-      !confirm(
-        `Delete vertical "${v.code} · ${v.name}"? Existing journal entries tagged to it will become unallocated.`
-      )
-    )
-      return;
+    if (!(await ask({ title: `Delete ${v.code} · ${v.name}?`, text: "Journal entries tagged to this vertical will become unallocated. To keep its history, deactivate it instead.", action: "Delete", danger: true }))) return;
     const { error } = await supabase.from("business_units").delete().eq("id", v.id);
     if (error) {
-      alert(error.message);
-      return;
+      return void tell("The vertical was not deleted", "It still has entries or a plan linked to it. Deactivate it instead.");
     }
     router.refresh();
   }
@@ -214,7 +213,7 @@ export default function BusinessUnitsClient({
                   <option value="">— Unassigned —</option>
                   {members.map((m) => (
                     <option key={m.user_id} value={m.user_id}>
-                      {m.full_name ?? m.email} · {m.role}
+                      {m.full_name ?? m.email} · {ROLE_LABEL[m.role] ?? m.role}
                     </option>
                   ))}
                 </select>

@@ -25,8 +25,9 @@ export function CardHeader({
     purple: "pill-navy",
   } as const;
   return (
-    <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)]">
-      <h3 className="font-serif text-[17px] font-semibold text-ink flex-1">{title}</h3>
+    <div className="px-5 py-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-[var(--border-2)]">
+      {/* Where there is no room for both, the controls go under the title. */}
+      <h3 className="font-serif text-[17px] font-semibold text-ink flex-1 min-w-[11rem]">{title}</h3>
       {tag && <span className={cn("pill", toneCls[tag.tone || "navy"])}>{tag.label}</span>}
       {right}
     </div>

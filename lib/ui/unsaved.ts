@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useSyncExternalStore } from "react";
+import { ask } from "@/lib/ui/ask";
 
 /** Forms on screen that hold changes nobody has saved yet. */
 const open = new Set<string>();
@@ -21,4 +22,11 @@ export function useUnsaved(dirty: boolean) {
 export const useAnyUnsaved = () =>
   useSyncExternalStore((cb) => { listeners.add(cb); return () => void listeners.delete(cb); }, () => open.size > 0, () => false);
 
-export const okToLeave = () => open.size === 0 || window.confirm("You have unsaved changes. Do you want to leave without saving?");
+/** True when nothing is unsaved, or when the person agrees to lose it. */
+export async function okToLeave(): Promise<boolean> {
+  if (!open.size) return true;
+  if (!(await askToLeave())) return false;
+  open.clear(); tell();
+  return true;
+}
+export const askToLeave = async () => !!(await ask({ title: "Leave without saving?", text: "Your changes on this page have not been saved. They will be lost if you leave now.", action: "Leave without saving", danger: true }));

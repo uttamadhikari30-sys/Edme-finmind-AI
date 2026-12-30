@@ -10,12 +10,13 @@ export default async function UsersPage() {
   const me = await requireUser();
   const supabase = createClient();
 
-  const { data: membership } = (await supabase
+  const { data: membership, error: unread } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", me.id)
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (unread) throw unread;
 
   if (!membership) return null;
   const isAdmin = ["owner", "cfo"].includes(membership.role);

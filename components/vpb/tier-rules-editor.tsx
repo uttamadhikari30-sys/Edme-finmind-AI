@@ -1,20 +1,11 @@
 "use client";
 
+import { ask, tell } from "@/lib/ui/ask";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
-
-export type Tier = {
-  id: string;
-  label: string;
-  min_pct: number;
-  max_pct: number;
-  vpb_pct: number;
-  tone: string;
-  priority: number;
-  is_active: boolean;
-};
+import { POOL_PCT, STANDARD_TIERS, type Tier } from "@/lib/vpb/tiers";
 
 const TONES = ["navy", "green", "gold", "red", "purple"] as const;
 
@@ -58,8 +49,13 @@ export default function TierRulesEditor({
     setForm({ label: "", min_pct: 0, max_pct: 100, vpb_pct: 0, tone: "navy", priority: tiers.length + 1, is_active: true });
   }
 
+  /** null when it was saved; otherwise what to tell the person. */
+  const problem = ({ data, error }: { data: any[] | null; error: any }) =>
+    error ? "The change could not be saved. Please try again in a moment." : data?.length ? null : "The change was not saved: only the CFO or Owner can amend the tiers.";
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (!(Number(form.max_pct) > Number(form.min_pct))) return setErr("The maximum must be above the minimum.");
     setBusy(true);
     setErr(null);
     const payload = {
@@ -71,27 +67,25 @@ export default function TierRulesEditor({
       priority: Number(form.priority),
       is_active: form.is_active,
     };
-    if (editing) {
-      const { error } = await supabase.from("vpb_tiers").update(payload).eq("id", editing.id);
-      if (error) { setErr(error.message); setBusy(false); return; }
-    } else {
-      const { error } = await supabase.from("vpb_tiers").insert({ ...payload, org_id: orgId });
-      if (error) { setErr(error.message); setBusy(false); return; }
-    }
+    const table = supabase.from("vpb_tiers");
+    const wrong = problem(await (editing ? table.update(payload).eq("id", editing.id).select("id") : table.insert({ ...payload, org_id: orgId }).select("id")));
     setBusy(false);
+    if (wrong) return setErr(wrong);
     setEditing(null);
     setShowNew(false);
     router.refresh();
   }
 
   async function remove(t: Tier) {
-    if (!confirm(`Delete tier "${t.label}"?`)) return;
-    await supabase.from("vpb_tiers").delete().eq("id", t.id);
+    if (!(await ask({ title: `Delete the ${t.label} tier?`, text: "Variable pay will no longer use it.", action: "Delete", danger: true }))) return;
+    const wrong = problem(await supabase.from("vpb_tiers").delete().eq("id", t.id).select("id"));
+    if (wrong) await tell(`The ${t.label} tier was not deleted`, wrong);
     router.refresh();
   }
 
   async function toggle(t: Tier) {
-    await supabase.from("vpb_tiers").update({ is_active: !t.is_active }).eq("id", t.id);
+    const wrong = problem(await supabase.from("vpb_tiers").update({ is_active: !t.is_active }).eq("id", t.id).select("id"));
+    if (wrong) await tell(`The ${t.label} tier was not changed`, wrong);
     router.refresh();
   }
 
@@ -128,9 +122,9 @@ export default function TierRulesEditor({
             <Field label="VPB %">
               <input type="number" step="0.1" value={form.vpb_pct} onChange={(e) => setForm({ ...form, vpb_pct: parseFloat(e.target.value) })} required className={inp} />
             </Field>
-            <Field label="Tone">
+            <Field label="Colour">
               <select value={form.tone} onChange={(e) => setForm({ ...form, tone: e.target.value })} className={inp}>
-                {TONES.map((t) => <option key={t} value={t}>{t}</option>)}
+                {TONES.map((t) => <option key={t} value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}
               </select>
             </Field>
             <Field label="Priority">
@@ -158,7 +152,7 @@ export default function TierRulesEditor({
           <tbody>
             {sorted.map((t) => (
               <tr key={t.id}>
-                <td><span className="pill pill-navy">#{t.priority}</span></td>
+                <td><span className="pill pill-navy">{t.priority}</span></td>
                 <td className="font-semibold">{t.label}</td>
                 <td className="r font-mono text-ink-muted">
                   {t.min_pct === 0 ? `< ${t.max_pct}%` : t.max_pct >= 9999 ? `≥ ${t.min_pct}%` : `${t.min_pct}% – ${t.max_pct}%`}
@@ -181,7 +175,9 @@ export default function TierRulesEditor({
           </tbody>
         </table>
         <div className="px-5 py-3 text-[11.5px] text-ink-muted border-t border-[var(--border-2)]">
-          <b>Method:</b> Each Business Head&apos;s achievement % places them in a tier; the tier determines what % of their VPB pool they earn. Pool = 4.2% of revenue achieved. {canEdit ? "Tiers can be amended for FY 2025-26 onward." : "Only the CFO or Owner can amend the tiers."}
+          <b>Method:</b> The average of a Business Head&apos;s revenue and EBITDA achievement places them in a tier, the highest active one reached; the tier determines what share of their pool they earn. The pool is {POOL_PCT}% of revenue achieved.
+          {!tiers.length && ` No tiers have been saved, so the standard ones apply: ${STANDARD_TIERS.map((t) => `${t.label} from ${t.min_pct}%`).join(", ")}.`}
+          {canEdit ? " A change applies at once to Variable Pay, Vertical Performance and Month-on-Month." : " Only the CFO or Owner can amend the tiers."}
         </div>
       </CardBody>
     </Card>

@@ -44,7 +44,7 @@ export default function YearDial({ months, totals, span, onChoose, title: name, 
         const t = totals[i], a = i * (360 / months.length), open = !!trial && m.state !== "done", on = trial ? open : peek !== null ? peek === i : span ? inside(i) : m.state === "done";
         const cost = len(Math.min(t.exp, t.rev)), rev = len(t.rev), over = len(t.exp) - rev, p = len(t.planRev);
         const rad = ((a - 90) * Math.PI) / 180, lx = Math.round(C + 229 * Math.cos(rad)), ly = Math.round(C + 229 * Math.sin(rad)); // whole numbers: server and browser differ in the last digit
-        const say = m.state === "ahead" ? `${m.label}, AOP ${money(t.planRev)}` : `${m.label}${m.state === "running" ? ", still running" : ""}, revenue ${money(t.rev)}, AOP ${money(t.planRev)}, EBITDA ${money(ebitda(t))}`;
+        const say = m.state === "ahead" ? `${m.label}, AOP ${money(t.planRev)}` : `${m.label}${m.state === "running" ? ", still running" : m.state === "due" ? ", not posted yet" : ""}, revenue ${money(t.rev)}, AOP ${money(t.planRev)}, EBITDA ${money(ebitda(t))}`;
         return (
           <g key={m.label} className={cn("fm-dial-month outline-none", open ? "cursor-grab active:cursor-grabbing" : !trial && "cursor-pointer")} style={open ? { touchAction: "none" } : undefined}
             {...(open ? {
@@ -68,7 +68,7 @@ export default function YearDial({ months, totals, span, onChoose, title: name, 
                 <>
                   <rect x={C - 12} y={C - R0 - cost} width={24} height={cost} fill="var(--cost-deep)" rx={rev > cost ? 0 : 3} className="fm-dial-bar" />
                   {rev - cost > 2 && <rect x={C - 12} y={C - R0 - rev} width={24} height={rev - cost - 2} fill="var(--earn)" rx={3} className="fm-dial-bar" />}
-                  {over > 1 && <rect x={C - 11} y={C - R0 - rev - over} width={22} height={over} fill="none" stroke="#ffab9c" strokeWidth={1.5} rx={3} />}
+                  {over > 1 && <rect x={C - 11} y={C - R0 - rev - over} width={22} height={over} fill="none" stroke="var(--loss-deep)" strokeWidth={1.5} rx={3} />}
                 </>
               )}
               {/* Thick beside the bar, a hairline across it, so it never hides the EBITDA tip. */}
@@ -85,13 +85,13 @@ export default function YearDial({ months, totals, span, onChoose, title: name, 
         <text x={C} y={C - 46} fill="#fff" opacity={0.78} style={{ fontSize: 15, fontWeight: 500 }}>{title}</text>
         <text x={C} y={C - 9} fill="#fff" style={{ fontSize: size(money(plan ? show.planRev : show.rev)), fontWeight: 650, fontFamily: "var(--font-cormorant)", ...(rest && { fontSize: 42 }) }}>{rest ? `${share(sum.rev, sum.planRev).toFixed(1)}%` : money(plan ? show.planRev : show.rev)}</text>
         {rest && <text x={C} y={C + 21} fill="#fff" opacity={0.78} style={{ fontSize: 14.5 }}>of AOP revenue</text>}
-        {rest && !span && <text x={C} y={C + 45} fill="#fff" opacity={0.78} style={{ fontSize: 14 }}>{closed} of {months.length} months closed</text>}
+        {rest && !span && <text x={C} y={C + 45} fill="#fff" opacity={0.78} style={{ fontSize: 14 }}>{closed} of {months.length} months completed</text>}
         {!rest && <>
         {!plan && show.planRev > 0 && <text x={C} y={C + 15} fill="#fff" opacity={0.78} style={{ fontSize: 14.5 }}>AOP {money(show.planRev)}</text>}
-        <text x={C} y={C + 39} fill={plan ? "#fff" : profit < 0 ? "#ffab9c" : "var(--earn)"} style={{ fontSize: 16, fontWeight: 600, fontFamily: "var(--font-cormorant)" }}>
+        <text x={C} y={C + 39} fill={plan ? "#fff" : profit < 0 ? "var(--loss-deep)" : "var(--earn)"} style={{ fontSize: 16, fontWeight: 600, fontFamily: "var(--font-cormorant)" }}>
           {plan ? "AOP, upcoming" : `EBITDA ${profit < 0 ? "loss " : ""}${money(Math.abs(profit))}`}
         </text>
-        {!plan && <text x={C} y={C + 60} fill="#fff" opacity={0.78} style={{ fontSize: 14 }}>{state === "running" ? "Month in progress" : `${share(profit, show.rev).toFixed(1)}% margin`}</text>}
+        {!plan && <text x={C} y={C + 60} fill="#fff" opacity={0.78} style={{ fontSize: 14 }}>{state === "running" || state === "due" ? "Month not complete" : `${share(profit, show.rev).toFixed(1)}% margin`}</text>}
         </>}
       </g>
     </svg>

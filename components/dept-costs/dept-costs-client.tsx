@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
+import PageHeader from "@/components/ui/page-header";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
+import { askToLeave } from "@/lib/ui/unsaved";
 import { DEPARTMENTS, headOf, isHidden, parseSheet, totals, type Actor, type DeptId, type Sheet, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import { headings, sumYear, thisYear, type Estimate } from "@/lib/dept-costs/one-sheet";
 import CostSheet, { Increase } from "@/components/dept-costs/cost-sheet";
@@ -19,8 +21,8 @@ export const statusOf = (s: Status, d: DeptId, loaded?: boolean): { label: strin
   approved: { label: loaded ? "Imported from Excel" : "Approved and frozen", pill: "pill-green" },
 }[s]);
 
-export default function DeptCostsClient({ actor, years, lines, estimates, sheets, verticals, dates }: {
-  actor: Actor; years: Years; lines: StoredLine[]; estimates: Estimate[]; sheets: Sheet[]; verticals: Vertical[]; dates: Dates;
+export default function DeptCostsClient({ title, subtitle, actor, years, lines, estimates, sheets, verticals, dates }: {
+  title: string; subtitle: string; actor: Actor; years: Years; lines: StoredLine[]; estimates: Estimate[]; sheets: Sheet[]; verticals: Vertical[]; dates: Dates;
 }) {
   const [dept, setDept] = useState<DeptId | null>(actor.department);
   const [dirty, setDirty] = useState(false);
@@ -33,8 +35,8 @@ export default function DeptCostsClient({ actor, years, lines, estimates, sheets
     if (el && on) el.scrollLeft += on.getBoundingClientRect().left - el.getBoundingClientRect().left - 16;
   }, [dept]);
 
-  const leave = (go: () => void) => {
-    if (dirty && !confirm("You have unsaved changes. Do you want to leave without saving?")) return;
+  const leave = async (go: () => void) => {
+    if (dirty && !(await askToLeave())) return;
     setDirty(false); go();
   };
   const cur = useCurrency();
@@ -57,9 +59,18 @@ export default function DeptCostsClient({ actor, years, lines, estimates, sheets
 
   return (
     <div className="space-y-4">
-      <div className="flex items-end gap-3 flex-wrap border-b border-[var(--border)]">
-        {depts.length > 1 && (
-          <div ref={deptStrip} role="group" aria-label="Department" className="flex min-w-0 max-w-full flex-1 gap-0.5 overflow-x-auto overflow-y-hidden">
+      <PageHeader
+        title={title}
+        subtitle={subtitle}
+        right={
+          <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2">
+            {canLoad && !loading && <button onClick={() => setLoading(true)} className={button}>Import from Excel</button>}
+            <a href={`/api/export/dept-costs-xlsx${dept ? `?dept=${dept}` : ""}`} download className={button}>Download Excel</a>
+          </div>
+        }
+      />
+      {depts.length > 1 && (
+          <div ref={deptStrip} role="group" aria-label="Department" className="flex max-w-full gap-0.5 overflow-x-auto overflow-y-hidden border-b border-[var(--border)]">
             {[{ id: null, label: "All departments" }, ...depts].map((d) => {
               const v = planOf(d.id as DeptId | null);
               return (
@@ -71,12 +82,7 @@ export default function DeptCostsClient({ actor, years, lines, estimates, sheets
               );
             })}
           </div>
-        )}
-        <div className="ml-auto flex items-center gap-2 pb-2">
-          {canLoad && !loading && <button onClick={() => setLoading(true)} className={button}>Import from Excel</button>}
-          <a href={`/api/export/dept-costs-xlsx${dept ? `?dept=${dept}` : ""}`} download className={button}>Download Excel</a>
-        </div>
-      </div>
+      )}
 
       {canLoad && loading && <LoadFile fy={current} onClose={() => setLoading(false)} />}
 

@@ -1,326 +1,160 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
-import { EMPTY_DETAIL, type AopDetail } from "@/lib/aop-details";
+import { AmountInput } from "@/components/ui/amount-input";
 import Money from "@/components/ui/money";
 import Stat from "@/components/ui/stat";
-import Link from "next/link";
-import { CLEARED } from "@/lib/aop/status";
-import { dayLabel } from "@/lib/dept-costs/timeline";
+import { EMPTY_DETAIL, type AopDetail } from "@/lib/aop-details";
+import { growthOn } from "@/lib/aop/base";
+import { stanceFromGrowth } from "@/lib/aop/economics";
+import { CLEARED, GROWTH_PROFILE, planStatus } from "@/lib/aop/status";
+import { shortOf } from "@/lib/aop/targets";
+import type { PlanRow } from "@/lib/aop/summary";
+import { formatCurrencyLakhs } from "@/lib/currency";
+import { dayLabel, istDate, leftLabel } from "@/lib/dept-costs/timeline";
+import { ask } from "@/lib/ui/ask";
+import { cn } from "@/lib/utils";
 
-export type ApprovalStatus =
-  | "not_submitted"
-  | "draft"
-  | "md_review"
-  | "submitted"
-  | "finance_updated"
-  | "approved"
-  | "changes_requested";
+/** Figures are worked out from the saved plan and cost, as on every other AOP page. */
+export type ApprovalRow = PlanRow & { /** Mid office and support cost has its own lines in the Cost Planner. */ planner: boolean; /** What was asked to change. */ note: string | null };
 
-export type ApprovalRow = {
-  bu_id: string;
-  code: string;
-  name: string;
-  status: ApprovalStatus;
-  stance: string | null;
-  committed_brokerage: number;
-  own_cost: number;
-  operating_profit: number;
-  overhead_cost: number;
-  estimated_profit: number;
-  growth_pct: number;
-  /** Mid & support cost already in the Cost Planner, and whether it has its own lines there. */
-  planned_overhead: number;
-  overhead_from_planner: boolean;
-  submitted_at: string | null;
-};
+const ACT = "whitespace-nowrap rounded-md px-2.5 py-1 text-[12px] font-semibold disabled:opacity-60", LINE = `${ACT} border border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy`;
+const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
-const L = (v: number | string) => <Money v={v} />;
-
-export const STATUS_PILL: Record<ApprovalStatus, { label: string; cls: string }> = {
-  not_submitted: { label: "Not submitted", cls: "bg-ink-subtle/10 text-ink-subtle" },
-  draft: { label: "Draft", cls: "bg-ink-subtle/10 text-ink-subtle" },
-  md_review: { label: "With Managing Director", cls: "bg-edpurple/10 text-edpurple" },
-  submitted: { label: "With Finance", cls: "bg-gold/15 text-gold" },
-  finance_updated: { label: "With CEO / CFO", cls: "bg-navy/10 text-navy" },
-  approved: { label: "Approved", cls: "bg-edgreen/15 text-edgreen" },
-  changes_requested: { label: "Revision requested", cls: "bg-edred/10 text-edred" },
-};
-
-const STANCE_PILL: Record<string, string> = {
-  conservative: "bg-navy/10 text-navy",
-  moderate: "bg-edgreen/15 text-edgreen",
-  aggressive: "bg-edred/10 text-edred",
-};
-
-export type Cycle = { opensOn: string; dueOn: string; daysLeft: number; daysPending: number };
-
-export default function AopApprovalsClient({
-  fiscalYear,
-  rows,
-  details = {},
-  isFinance,
-  isBoard,
-  cycle,
-}: {
-  fiscalYear: string;
-  rows: ApprovalRow[];
-  details?: Record<string, AopDetail>;
-  isFinance: boolean;
-  isBoard: boolean;
-  cycle: Cycle | null;
+export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, rows, details, isFinance, isBoard, locked, cycle }: {
+  fiscalYear: string; basisYear: string; /** The year to plan next, once this one has begun. */ nextYear: string | null; rows: ApprovalRow[]; details: Record<string, AopDetail>; isFinance: boolean; isBoard: boolean;
+  /** The whole AOP is frozen or approved. */ locked: boolean; cycle: { opensOn: string; dueOn: string } | null;
 }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [okMsg, setOkMsg] = useState<string | null>(null);
-  const [ohDraft, setOhDraft] = useState<Record<string, number>>({});
-  const [openId, setOpenId] = useState<string | null>(null);
-  const openRow = rows.find((r) => r.bu_id === openId) ?? null;
+  const router = useRouter(), [busy, setBusy] = useState(""), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [typed, setTyped] = useState<Record<string, number>>({}), [openId, setOpenId] = useState<string | null>(null), [dueOn, setDueOn] = useState(cycle?.dueOn ?? ""), [nextDue, setNextDue] = useState("");
+  const opened = rows.find((r) => r.id === openId) ?? null;
 
-  const totals = useMemo(() => {
-    const t = { committed: 0, overhead: 0, estimated: 0, operating: 0 };
-    let approved = 0, submittedPlus = 0;
-    rows.forEach((r) => {
-      const inPlay = CLEARED.includes(r.status);
-      if (inPlay) {
-        t.committed += r.committed_brokerage;
-        t.overhead += r.overhead_cost;
-        t.operating += r.operating_profit;
-        t.estimated += r.estimated_profit;
-        submittedPlus++;
-      }
-      if (r.status === "approved") approved++;
-    });
-    return { ...t, approved, submittedPlus };
-  }, [rows]);
+  const sent = rows.filter((r) => CLEARED.includes(r.status)), costed = sent.filter((r) => r.status !== "submitted"), approved = rows.filter((r) => r.status === "approved").length;
+  const sum = (list: ApprovalRow[], f: (r: ApprovalRow) => number) => list.reduce((t, r) => t + f(r), 0), growth = growthOn(sum(sent, (r) => r.revenue), sum(sent, (r) => r.base));
 
-  async function post(url: string, body: any, key: string, okText?: string) {
-    setBusy(key);
-    setMsg(null);
-    setOkMsg(null);
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-    setBusy(null);
-    if (!res.ok) { setMsg(`${data.error}`); return; }
-    if (okText) setOkMsg(data.note ? `✓ ${data.note}` : `✓ ${okText}`);
-    router.refresh();
+  async function post(url: string, body: object, key: string, done: string) {
+    setBusy(key); setMsg(null);
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fiscal_year: fiscalYear, ...body }) }).catch(() => null);
+    const out = res ? await res.json().catch(() => null) : null;
+    setBusy("");
+    setMsg(res?.ok ? { ok: true, text: out?.note ?? done } : { ok: false, text: out?.error ?? "The server did not respond. Please try again." });
+    if (res?.ok || res?.status === 409) router.refresh();
+  }
+  const setCycle = (action: "open" | "close") => post("/api/aop/cycle", { action, due_on: dueOn }, "cycle", action === "open" ? `Plans are due on ${dayLabel(dueOn)}.` : "The submission cycle is closed. Reminders have stopped.");
+  async function startNext() {
+    if (await ask({ title: `Start planning ${nextYear}?`, text: `The AOP pages then show ${nextYear}, and each Business Head is asked to submit a plan by ${dayLabel(nextDue)}.${locked ? "" : ` The ${fiscalYear} AOP is not approved yet, and these pages will no longer show it.`}`, action: "Open the cycle", danger: !locked })) await post("/api/aop/cycle", { fiscal_year: nextYear, action: "open", due_on: nextDue }, "cycle", `Plans for ${nextYear} are due on ${dayLabel(nextDue)}.`);
+  }
+  const remind = (r: ApprovalRow) => post("/api/aop/send-reminder", { business_unit_id: r.id }, r.id, `A reminder was sent for ${r.name}.`);
+  const costOf = (r: ApprovalRow) => (r.planner ? r.overhead : typed[r.id] ?? r.overhead);
+
+  async function addCost(r: ApprovalRow) {
+    const cost = costOf(r);
+    if (!cost && !(await ask({ title: `No mid office and support cost for ${r.name}?`, text: "The plan goes to the CEO / CFO with nil cost. You can change it until it is approved.", action: "Continue with nil" }))) return;
+    await post("/api/aop/finance-update", { business_unit_id: r.id, overhead_cost: cost }, r.id, `Mid office and support cost is added to ${r.name}. It is ready for approval.`);
+  }
+  async function approve(r: ApprovalRow) {
+    if (!(await ask({ title: `Approve the ${fiscalYear} AOP of ${r.name}?`, text: `Committed brokerage ${formatCurrencyLakhs(r.revenue)}${shortOf(r.target, r.revenue) ? `, ${formatCurrencyLakhs(shortOf(r.target, r.revenue))} below the target,` : ""} and EBITDA ${formatCurrencyLakhs(r.profit)}. The plan is locked once it is approved.`, action: "Approve" }))) return;
+    await post("/api/aop/approve", { business_unit_id: r.id, action: "approve", profit: r.profit }, r.id, `The AOP of ${r.name} is approved.`);
+  }
+  async function giveBack(r: ApprovalRow) {
+    const answer = await ask({ title: `Return the ${fiscalYear} AOP of ${r.name}?`, text: r.status === "approved" ? "Its approval is taken back, and the Business Head can change the plan and submit it again." : "The Business Head can change the plan and submit it again.", action: "Return for revision", note: { label: "Changes required", required: true } });
+    if (answer) await post("/api/aop/approve", { business_unit_id: r.id, action: "request_changes", note: answer.note }, r.id, `The AOP of ${r.name} was returned for revision.`);
   }
 
-  const [dueOn, setDueOn] = useState(cycle?.dueOn ?? "");
-  function startCycle() {
-    post("/api/aop/cycle", { fiscal_year: fiscalYear, action: "open", due_on: dueOn }, "cycle", `Plans are due on ${dayLabel(dueOn)}.`);
-  }
-  function closeCycle() {
-    post("/api/aop/cycle", { fiscal_year: fiscalYear, action: "close" }, "cycle", "AOP cycle closed.");
-  }
-  function remind(r: ApprovalRow) {
-    post("/api/aop/send-reminder", { fiscal_year: fiscalYear, business_unit_id: r.bu_id }, `rem-${r.bu_id}`, "Reminder queued.");
-  }
-
-  function financePost(r: ApprovalRow) {
-    const overhead = r.overhead_from_planner ? r.planned_overhead : ohDraft[r.bu_id] ?? r.planned_overhead;
-    if (!overhead && !window.confirm(`Confirm nil Mid Office and Support cost for ${r.name}?`)) return;
-    post("/api/aop/finance-update", { fiscal_year: fiscalYear, business_unit_id: r.bu_id, overhead_cost: overhead }, `fin-${r.bu_id}`);
-  }
-  function decide(r: ApprovalRow, action: "approve" | "request_changes") {
-    let note: string | null = null;
-    if (action === "request_changes") {
-      note = window.prompt("Note to the Business Head (optional):");
-      if (note === null) return; // cancelled
-    }
-    post("/api/aop/approve", { fiscal_year: fiscalYear, business_unit_id: r.bu_id, action, note }, `dec-${r.bu_id}`);
-  }
-
-  const totalVerticals = rows.length;
-  const pendingCount = rows.filter((r) => ["not_submitted", "draft", "changes_requested"].includes(r.status)).length;
-
-  const overdue = !!cycle && cycle.daysLeft < 0;
-  const cycleTone = !cycle ? "var(--text-3)" : overdue ? "var(--red)" : cycle.daysLeft <= 3 ? "var(--gold)" : "var(--green)";
+  const left = cycle ? Math.round((Date.parse(cycle.dueOn) - Date.parse(istDate())) / 864e5) : 0, pending = rows.filter((r) => ["not_submitted", "draft", "changes_requested"].includes(r.status)).length;
+  const none = <span className="text-ink-subtle">—</span>, withTarget = rows.some((r) => r.target !== null);
 
   return (
     <div className="space-y-4">
-      {/* Submission cycle / reminder control */}
-      <div className="rounded-2xl border p-4 flex items-center gap-3 flex-wrap" style={{ background: `color-mix(in srgb, ${cycleTone} 6%, transparent)`, borderColor: `color-mix(in srgb, ${cycleTone} 20%, transparent)` }}>
-        <div className="flex-1 min-w-[220px]">
-          {cycle ? (
-            <>
-              <div className="text-[13px] font-bold" style={{ color: cycleTone }}>
-                {overdue
-                  ? `AOP window closed ${Math.abs(cycle.daysLeft)} days ago, ${pendingCount} verticals pending`
-                  : `${cycle.daysLeft === 0 ? "Due today" : `${cycle.daysLeft} days left`}, ${pendingCount} of ${totalVerticals} verticals pending`}
-              </div>
-              <div className="text-[11px] text-ink-muted mt-0.5">
-                Opened {dayLabel(cycle.opensOn)}, due {dayLabel(cycle.dueOn)}. Reminders go every morning to the Business Head and reporting manager, with Finance and the CFO copied. The CEO is copied from 3 days before the due date, and the Owner from the due date.
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="text-[13px] font-bold text-ink">No AOP submission cycle is open.</div>
-              <div className="text-[11px] text-ink-muted mt-0.5">Set a due date to begin daily reminders.</div>
-            </>
-          )}
+      <section aria-label="Submission cycle" className="fm-glass flex flex-wrap items-center gap-3 rounded-[10px] px-5 py-4">
+        <div className="min-w-[240px] flex-1">
+          <p className={cn("text-[14px] font-semibold", cycle && left < 0 && pending ? "text-edred" : "text-ink")}>
+            {!cycle ? "No submission cycle is open" : `Due ${dayLabel(cycle.dueOn)}, ${leftLabel(left)}`}{cycle && `. ${pending ? `${pending} of ${rows.length} verticals are pending` : "Every vertical has submitted"}`}
+          </p>
+          <p className="mt-0.5 max-w-[95ch] text-[12.5px] text-ink-muted">
+            {cycle ? "A reminder goes every morning to the Business Head and the reporting manager, with Finance and the CFO copied. The CEO is copied from 3 days before the due date, and the Owner from the day after it." : "Set a due date to open the cycle and start daily reminders."}
+          </p>
         </div>
-        {isFinance && (
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="text-[12px] font-semibold text-ink-muted">Due date
-              <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="ml-2 rounded-lg border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-ink" />
+        {isFinance && nextYear && (
+          <div className="order-last flex w-full flex-wrap items-center gap-2 border-t border-[var(--border-2)] pt-3 text-[12.5px]">
+            <label className="mr-auto font-semibold text-ink-muted">{fiscalYear} has begun. To start planning {nextYear}, choose its due date
+              <input type="date" min={istDate()} value={nextDue} onChange={(e) => setNextDue(e.target.value)} className="ml-2 rounded-lg border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-ink" />
             </label>
-            {dueOn && dueOn !== cycle?.dueOn && (
-              <button onClick={startCycle} disabled={busy === "cycle"} className="rounded-lg bg-navy px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-60">{cycle ? "Change date" : "Open the cycle"}</button>
-            )}
-            {cycle && (
-              <button onClick={closeCycle} disabled={busy === "cycle"} className="rounded-lg border border-[var(--border)] bg-card px-3.5 py-2 text-[12px] font-semibold text-ink-muted hover:border-edred hover:text-edred disabled:opacity-60">Close cycle</button>
-            )}
+            {nextDue && <button type="button" onClick={startNext} disabled={!!busy} className="rounded-lg bg-navy px-3.5 py-2 text-[12.5px] font-semibold text-white disabled:opacity-60">Open the {nextYear} cycle</button>}
           </div>
         )}
-      </div>
+        {isFinance && !locked && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-[12.5px] font-semibold text-ink-muted">Due date
+              <input type="date" min={istDate()} value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="ml-2 rounded-lg border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-ink" />
+            </label>
+            {dueOn && dueOn !== cycle?.dueOn && <button type="button" onClick={() => setCycle("open")} disabled={!!busy} className="rounded-lg bg-navy px-3.5 py-2 text-[12.5px] font-semibold text-white disabled:opacity-60">{cycle ? "Change date" : "Open the cycle"}</button>}
+            {cycle && <button type="button" onClick={() => setCycle("close")} disabled={!!busy} className="rounded-lg border border-[var(--border)] bg-card px-3.5 py-2 text-[12.5px] font-semibold text-ink-muted hover:border-navy disabled:opacity-60">Close the cycle</button>}
+          </div>
+        )}
+      </section>
 
-      {okMsg && <div className="text-[12.5px] font-semibold rounded-lg px-4 py-2.5 bg-edgreen-50 text-edgreen border border-edgreen/20">{okMsg}</div>}
+      {msg && <p role="status" className={cn("rounded-lg border px-4 py-2.5 text-[13px] font-semibold", msg.ok ? "border-edgreen/20 bg-edgreen-50 text-edgreen" : "border-edred/20 bg-edred-50 text-edred")}>{msg.text}</p>}
 
-      {/* Company rollup */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="In review / approved" value={`${totals.submittedPlus} / ${totalVerticals}`} sub="verticals submitted" tone="navy" />
-        <Stat label="Committed Brokerage" value={L(totals.committed)} sub="submitted verticals" tone="green" />
-        <Stat label="Mid Office & Support (posted)" value={L(totals.overhead)} sub="by Finance" tone="gold" />
-        <Stat label="Estimated Profit" value={L(totals.estimated)} sub={`${totals.approved} approved`} tone={totals.estimated >= 0 ? "navy" : "red"} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Plans submitted" value={`${sent.length} of ${rows.length}`} sub={`${approved} approved`} />
+        <Stat label="Committed brokerage" value={<Money v={sum(sent, (r) => r.revenue)} />} tone="green" sub={growth === null ? "Submitted verticals" : `${signed(growth)} on the ${basisYear} Latest Estimate`} />
+        <Stat label="Mid office and support" value={<Money v={sum(costed, (r) => r.overhead)} />} tone="gold" sub="Added by Finance" />
+        <Stat label="EBITDA" value={<Money v={sum(costed, (r) => r.profit)} />} sub={`${costed.length} ${costed.length === 1 ? "vertical" : "verticals"} with all costs`} />
       </div>
 
       <Card>
-        <CardHeader
-          title="Vertical sign-off"
-          tag={{ label: `${totalVerticals} verticals`, tone: "navy" }}
-        />
-        <CardBody className="p-0">
-          <div className="overflow-x-auto">
-            <table className="fm-table">
-              <thead>
-                <tr>
-                  <th>Vertical</th>
-                  <th>Status</th>
-                  <th>Growth Profile</th>
-                  <th className="r">Committed</th>
-                  <th className="r">Operating Profit</th>
-                  <th className="r">Mid &amp; Support</th>
-                  <th className="r">Estimated Profit</th>
-                  <th className="r">Growth</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const pill = STATUS_PILL[r.status];
-                  const canFinance = isFinance && (r.status === "submitted" || r.status === "finance_updated");
-                  const canApprove = isBoard && r.status === "finance_updated";
-                  const canSendBack = isBoard && (r.status === "submitted" || r.status === "finance_updated");
-                  const waiting = r.status === "not_submitted" || r.status === "draft" || r.status === "changes_requested";
-                  return (
-                    <tr key={r.bu_id}>
-                      <td className="font-semibold whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setOpenId(r.bu_id)}
-                          className="inline-flex items-center gap-1.5 text-left hover:underline underline-offset-2"
-                          title="View customer, cost & P&L detail"
-                        >
-                          <span className="pill pill-navy">{r.code}</span>
-                          <span className="text-navy">{r.name}</span>
-                        </button>
-                      </td>
-                      <td><span className={`pill ${pill.cls}`}>{pill.label}</span></td>
-                      <td>
-                        {r.stance ? <span className={`pill ${STANCE_PILL[r.stance] ?? ""}`}>{r.stance === "aggressive" ? "ambitious" : r.stance}</span> : <span className="text-ink-subtle">—</span>}
-                      </td>
-                      <td className="r font-mono text-edgreen font-semibold">{r.committed_brokerage ? L(r.committed_brokerage) : "—"}</td>
-                      <td className="r font-mono">{r.status === "not_submitted" ? "—" : L(r.operating_profit)}</td>
-                      <td className="r font-mono">
-                        {canFinance && r.overhead_from_planner ? (
-                          <Link href="/aop-costs" title="From the Cost Planner. Open it to change the amount" className="underline decoration-dotted underline-offset-2">{L(r.planned_overhead)}</Link>
-                        ) : canFinance ? (
-                          <input
-                            type="number"
-                            className="num-plain w-24 rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] text-right font-mono focus:border-navy outline-none"
-                            value={ohDraft[r.bu_id] ?? r.planned_overhead}
-                            onChange={(e) => setOhDraft((d) => ({ ...d, [r.bu_id]: Number(e.target.value) }))}
-                          />
-                        ) : r.overhead_cost ? (
-                          L(r.overhead_cost)
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className={`r font-mono font-semibold ${r.estimated_profit >= 0 ? "text-navy" : "text-edred"}`}>
-                        {["not_submitted", "md_review", "submitted"].includes(r.status) ? "—" : L(r.estimated_profit)}
-                      </td>
-                      <td className={`r font-mono ${r.growth_pct >= 0 ? "text-edgreen" : "text-edred"}`}>
-                        {r.status === "not_submitted" ? "—" : `${r.growth_pct >= 0 ? "+" : ""}${r.growth_pct.toFixed(1)}%`}
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {canFinance && (
-                            <button onClick={() => financePost(r)} disabled={busy === `fin-${r.bu_id}`}
-                              className="px-2.5 py-1 rounded-md bg-navy text-white text-[11px] font-semibold hover:opacity-90 disabled:opacity-60">
-                              {busy === `fin-${r.bu_id}` ? "…" : r.status === "finance_updated" ? "Update cost" : "Post cost"}
-                            </button>
-                          )}
-                          {canApprove && (
-                            <button onClick={() => decide(r, "approve")} disabled={busy === `dec-${r.bu_id}`}
-                              className="px-2.5 py-1 rounded-md bg-edgreen text-white text-[11px] font-semibold hover:brightness-110 disabled:opacity-60">
-                              {busy === `dec-${r.bu_id}` ? "…" : "Approve"}
-                            </button>
-                          )}
-                          {canSendBack && (
-                            <button onClick={() => decide(r, "request_changes")} disabled={busy === `dec-${r.bu_id}`}
-                              className="px-2.5 py-1 rounded-md border border-edred/40 text-edred text-[11px] font-semibold hover:bg-edred-50">
-                              Request revision
-                            </button>
-                          )}
-                          {r.status === "approved" && <span className="text-[11px] text-edgreen font-semibold">✓ Approved</span>}
-                          {r.status === "md_review" && <Link href="/md-review" className="text-[12px] font-semibold text-navy hover:underline">With the Managing Director</Link>}
-                          {waiting && isFinance && (
-                            <button onClick={() => remind(r)} disabled={busy === `rem-${r.bu_id}`}
-                              className="px-2.5 py-1 rounded-md border border-navy/30 text-navy text-[11px] font-semibold hover:bg-navy/5 disabled:opacity-60">
-                              {busy === `rem-${r.bu_id}` ? "…" : "Remind"}
-                            </button>
-                          )}
-                          {waiting && !isFinance && <span className="text-[11px] text-ink-subtle">With Business Head</span>}
+        <CardHeader title="Vertical plans" tag={{ label: `${rows.length} verticals`, tone: "navy" }} right={locked ? <span className="pill pill-plain">Locked</span> : undefined} />
+        <CardBody className="overflow-x-auto p-0">
+          <table className="fm-table fm-sheet">
+            <thead><tr><th className="pin">Vertical</th><th>Status</th><th className="r">Committed brokerage</th>{withTarget && <th className="r">Target</th>}<th className="r">Growth</th><th className="r">Own cost</th><th className="r">Contribution Margin 1</th><th className="r">Mid office and support</th><th className="r">EBITDA</th><th>Action</th></tr></thead>
+            <tbody>
+              {rows.map((r) => {
+                const st = planStatus(r.status), plan = r.clientCount > 0, mine = busy === r.id, inFinance = r.status === "submitted" || r.status === "finance_updated", withCost = r.status === "finance_updated" || r.status === "approved";
+                const waiting = ["not_submitted", "draft", "changes_requested"].includes(r.status), canCost = isFinance && inFinance && !locked;
+                return (
+                  <tr key={r.id} className={cn(waiting && "text-ink-muted")}>
+                    <td className="pin whitespace-nowrap"><button type="button" onClick={() => setOpenId(r.id)} title="Clients, cost and P&L of this vertical" className="text-left font-semibold text-navy underline-offset-2 hover:underline">{r.name}</button><span className="block text-[11.5px] text-ink-subtle">{r.code}</span></td>
+                    <td><span className={`pill ${st.pill}`}>{st.label}</span>{r.note && <span className="mt-1 block max-w-[220px] text-[11.5px] text-ink-subtle">{r.note}</span>}{r.gapNote && !waiting && <span className="mt-1 block max-w-[220px] text-[11.5px] text-ink-subtle"><b>Below target:</b> {r.gapNote}</span>}</td>
+                    <td className="r font-semibold">{plan ? <Money v={r.revenue} /> : none}</td>
+                    {withTarget && <td className="r">{r.target === null ? none : <><Money v={r.target} />{plan && <span className={cn("block whitespace-nowrap font-sans text-[11.5px] font-semibold", shortOf(r.target, r.revenue) ? "text-edred" : "text-edgreen")}>{shortOf(r.target, r.revenue) ? <><Money v={shortOf(r.target, r.revenue)} /> below</> : r.revenue > r.target * 1.001 ? <><Money v={r.revenue - r.target} /> above</> : "On target"}</span>}</>}</td>}
+                    <td className="r">{r.growth === null ? none : <>{signed(r.growth)}<span className="block font-sans text-[11.5px] text-ink-subtle">{GROWTH_PROFILE[stanceFromGrowth(r.growth)].label}</span></>}</td>
+                    <td className="r">{r.ownCost ? <Money v={r.ownCost} /> : none}</td>
+                    <td className="r">{plan ? <Money v={r.revenue - r.ownCost} /> : none}</td>
+                    <td className="r">
+                      {canCost && r.planner ? <Link href="/aop-costs" title="From the Cost Planner. Open it to change the amount" className="underline decoration-dotted underline-offset-2"><Money v={r.overhead} /></Link>
+                        : canCost ? <AmountInput label={`Mid office and support cost, ${r.name}`} value={costOf(r)} onChange={(v) => setTyped((t) => ({ ...t, [r.id]: v }))} />
+                        : withCost ? <Money v={r.overhead} /> : none}
+                    </td>
+                    <td className="r font-semibold">{withCost ? <Money v={r.profit} /> : none}</td>
+                    <td>
+                      {locked ? <span className="text-[12px] text-ink-subtle">—</span> : (
+                        <div className="flex items-center gap-1.5">
+                          {canCost && (r.status === "submitted" || costOf(r) !== r.overhead) && <button type="button" onClick={() => addCost(r)} disabled={!!busy} className={`${ACT} bg-navy text-white`}>{mine ? "Saving…" : r.status === "submitted" ? "Add cost" : "Update cost"}</button>}
+                          {isBoard && r.status === "finance_updated" && costOf(r) === r.overhead && <button type="button" onClick={() => approve(r)} disabled={!!busy} className={`${ACT} bg-edgreen text-white`}>{mine ? "Saving…" : "Approve"}</button>}
+                          {isBoard && (inFinance || r.status === "approved") && <button type="button" onClick={() => giveBack(r)} disabled={!!busy} title="Return for revision" className={LINE}>Return</button>}
+                          {r.status === "md_review" && <Link href="/md-review" title="Managing Director P&L" className={LINE}>Open review</Link>}
+                          {waiting && (isFinance ? <button type="button" onClick={() => remind(r)} disabled={!!busy} className={LINE}>{mine ? "Sending…" : "Send reminder"}</button> : <span className="text-[12px] text-ink-subtle">With the Business Head</span>)}
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {rows.length === 0 && (
-                  <tr><td colSpan={9} className="text-center text-ink-subtle py-6">No verticals to display.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {rows.length === 0 && <tr><td colSpan={10} className="py-6 text-center text-ink-subtle">No verticals have been added yet.</td></tr>}
+            </tbody>
+          </table>
         </CardBody>
+        <p className="px-5 py-3 text-[12.5px] text-ink-subtle">
+          {locked ? `The ${fiscalYear} AOP is locked. Reopen it in Board Review to change a plan.` : "The Business Head submits, the Managing Director approves, Finance adds mid office and support cost, and the CEO or CFO approves. A plan that is returned opens again for the Business Head."} Growth is measured on the {basisYear} Latest Estimate.
+        </p>
       </Card>
 
-      {msg && <div className="text-[12.5px] font-semibold rounded-lg px-4 py-2.5 bg-edred-50 text-edred border border-edred/20">{msg}</div>}
-      <p className="text-[11px] text-ink-muted">
-        Flow per vertical: the Business Head <b>submits</b> → their <b>Managing Director</b> approves → Finance posts <b>mid &amp; support</b> cost (Estimated Profit updates) →
-        CEO/CFO <b>approve</b> or <b>request changes</b> (which reopens the AOP for the Business Head). Approval requires Finance's cost to be posted.
-        Select any vertical name for its customer, cost &amp; P&amp;L detail.
-      </p>
-
-      <AopVerticalDetail
-        title={openRow ? `${openRow.code} · ${openRow.name}` : ""}
-        subtitle={`AOP Approvals · ${fiscalYear}`}
-        detail={openId ? details[openId] ?? EMPTY : null}
-        onClose={() => setOpenId(null)}
-      />
+      <AopVerticalDetail title={opened?.name ?? ""} subtitle={`${fiscalYear} AOP`} detail={opened ? details[opened.id] ?? EMPTY_DETAIL : null} onClose={() => setOpenId(null)} />
     </div>
   );
 }
-
-export const EMPTY = EMPTY_DETAIL;
-

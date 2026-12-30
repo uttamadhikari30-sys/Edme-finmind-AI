@@ -1,16 +1,12 @@
 "use client";
 
+import type { Insight } from "@/lib/ai/guidance";
 import { ASSISTANT } from "@/lib/ui/assistant";
-import { AlertTriangle, BarChart3, ShieldCheck, Target, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import { AlertTriangle, BarChart3, RefreshCw, ShieldCheck, Target, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 
-type Insight = {
-  tone: "good" | "warn" | "info" | "opportunity" | "protective" | "cash";
-  title: string;
-  body: string;
-};
-
-type Source = "claude" | "rule-based" | "rule-based-fallback";
+type Source = "claude" | "guidance";
 
 export default function AIInsightsCard({
   page,
@@ -41,10 +37,11 @@ export default function AIInsightsCard({
       });
       const data = await res.json();
       if (mine !== latest.current) return;
+      if (!res.ok) return setErr(data.error ?? "The insights could not be loaded. Please try again.");
       setInsights(data.insights ?? []);
-      setSource(data.source ?? "rule-based");
-    } catch (e: any) {
-      if (mine === latest.current) setErr(e?.message ?? "Could not load insights");
+      setSource(data.source ?? "guidance");
+    } catch {
+      if (mine === latest.current) setErr("The insights could not be loaded. Please check your connection and try again.");
     } finally {
       if (mine === latest.current) setLoading(false);
     }
@@ -59,16 +56,11 @@ export default function AIInsightsCard({
     <div className="bg-card rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)] bg-gradient-to-r from-edpurple-50/60 to-card">
         <span className="font-serif text-[15.5px] font-bold text-navy flex-1">{title}</span>
-        <span className="pill" style={{ background: "rgb(var(--purple-rgb))", color: "#fff" }}>AI</span>
+        <span className="pill pill-purple">AI</span>
         {source === "claude" && <span className="pill pill-green">Live</span>}
         {source && source !== "claude" && <span className="pill pill-gold">General guidance</span>}
-        <button
-          onClick={load}
-          title="Regenerate insights"
-          className="text-[11px] text-navy font-semibold hover:underline"
-          disabled={loading}
-        >
-          {loading ? "…" : "↻"}
+        <button type="button" onClick={load} title="Refresh the insights" aria-label="Refresh the insights" className="rounded p-1 text-navy hover:bg-navy/[0.08] disabled:opacity-60" disabled={loading}>
+          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} aria-hidden />
         </button>
       </div>
       <div className="p-4">
@@ -87,7 +79,7 @@ export default function AIInsightsCard({
             ))}
           </div>
         )}
-        {!loading && (!insights || insights.length === 0) && (
+        {!loading && !err && (!insights || insights.length === 0) && (
           <div className="text-[12px] text-ink-subtle italic">No insights are available for this data.</div>
         )}
       </div>

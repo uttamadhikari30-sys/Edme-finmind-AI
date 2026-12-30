@@ -19,7 +19,7 @@ export const PAPER_CAPS: Record<string, Cap> = {
   ENGG: { renewal: 7.5, fresh: 7.5, note: "Sum insured up to ₹500 Cr. Above that the cap is 6.25%, then 5%" },
 };
 
-type Line = { product: string; basis: string; planned_premium: number; brokerage_pct: number; irdai_pct?: number };
+type Line = { product: string; basis: string; planned_premium: number; brokerage_pct: number; irdai_pct?: number; /** null: many clients on one line. */ client_id?: string | null };
 
 /** The change in a line's brokerage rate that brings it down to the paper's cap, in
  *  percent of the rate (15% down to 10% is −33.33). A rate within the cap stays. */
@@ -27,7 +27,8 @@ export function paperPct(l: Line): number {
   const cap = PAPER_CAPS[l.product?.toUpperCase()], rate = Number(l.brokerage_pct) || 0, premium = Number(l.planned_premium) || 0;
   if (!cap || rate <= 0) return 0;
   let most = l.basis === "new" ? cap.fresh : cap.renewal;
-  if (cap.limit && premium > 0) most = Math.min(most, (cap.limit / premium) * 100);
+  // The limit in rupees is for one policy, so it says nothing about many clients together.
+  if (cap.limit && premium > 0 && l.client_id !== null) most = Math.min(most, (cap.limit / premium) * 100);
   return most >= rate ? 0 : Math.round((most / rate - 1) * 10000) / 100;
 }
 

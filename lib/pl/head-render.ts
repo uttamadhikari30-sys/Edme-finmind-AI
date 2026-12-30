@@ -3,8 +3,9 @@
  * the branded Excel export so both render identical numbers.
  */
 
-import type { HeadRow, Vals } from "./head-structure";
-import { ALL_MONTHS, closedMonths, monthsLabel, type CostOverride } from "./head-data";
+import { computeHead, type HeadRow, type Vals } from "./head-structure";
+import { monthNames } from "@/lib/aop/plan-year";
+import { ALL_MONTHS, closedMonths, monthsLabel, planYears, scopedValues, type CostOverride, type Dataset } from "./head-data";
 
 export type HeadCol =
   | { type: "value"; key: string; label: string; vals: Vals }
@@ -20,12 +21,19 @@ export type HeadCell = {
   neutral?: boolean; // variance cell rendered grey (no good/bad)
 };
 
-/** One column per month and the year to date, which holds the months that have ended. */
-export function monthColumns(of: (idx: number[]) => Vals, cost?: CostOverride): HeadCol[] {
-  const ytd = closedMonths(cost), running = cost?.books?.running;
+/** The figures the monthly P&L can show, the AOP in hand first. */
+export const MONTHLY = (cost?: CostOverride): { id: Dataset; label: string }[] => {
+  const fy = cost?.books?.fy ?? "", plan = planYears(cost).fy;
+  return [{ id: "aop_plan", label: `${plan} AOP` }, { id: "mis_actual", label: `${fy} Actual` }, ...(plan === fy ? [] : [{ id: "mis_aop" as const, label: `${fy} AOP` }]), { id: "mis_le", label: `${fy} Latest Estimate` }];
+};
+/** One column per month and their total. An actual ends in the year to date, which holds the months that
+ *  have ended and are posted; the other figures in the full year. */
+export function monthColumns(of: (idx: number[]) => Vals, cost?: CostOverride, dataset: Dataset = "mis_actual"): HeadCol[] {
+  const ytd = closedMonths(cost), done = cost?.books?.done ?? 0, partial = cost?.books?.partial ?? [], names = dataset === "aop_plan" ? monthNames(planYears(cost).fy) : cost?.books?.months ?? [];
+  const note = (m: number) => (dataset === "mis_actual" && partial.includes(m) ? " (not complete)" : dataset === "mis_le" && m >= done ? " (estimate)" : "");
   return [
-    ...ALL_MONTHS.map((m): HeadCol => ({ type: "value", key: `m${m}`, label: `${monthsLabel(cost, [m])}${m === running ? " (in progress)" : ""}`, vals: of([m]) })),
-    { type: "value", key: "fy", label: `YTD ${monthsLabel(cost, ytd)}`, vals: of(ytd) },
+    ...ALL_MONTHS.map((m): HeadCol => ({ type: "value", key: `m${m}`, label: `${names[m] ?? ""}${note(m)}`, vals: of([m]) })),
+    dataset === "mis_actual" ? { type: "value", key: "fy", label: `YTD ${monthsLabel(cost, ytd)}`, vals: of(ytd) } : { type: "value", key: "fy", label: "Full Year", vals: of(ALL_MONTHS) },
   ];
 }
 
@@ -34,7 +42,7 @@ export function monthColumns(of: (idx: number[]) => Vals, cost?: CostOverride): 
 export function aopColumns(v: { before: Vals; after: Vals; basis: Vals; basisAop: Vals }, paper: boolean, planFy: string, basisFy: string): HeadCol[] {
   const plan = paper ? v.after : v.before;
   return [
-    { type: "value", key: "plan", label: paper ? `${planFy} Normal P&L` : `${planFy} Plan`, vals: v.before },
+    { type: "value", key: "plan", label: paper ? `${planFy} Normal P&L` : `${planFy} AOP`, vals: v.before },
     ...(paper
       ? ([
           { type: "varAmt", key: "impact", label: "Consultation Paper Impact", a: v.after, b: v.before, neutral: true },
@@ -50,6 +58,13 @@ export function aopColumns(v: { before: Vals; after: Vals; basis: Vals; basisAop
 /** Nothing was posted or planned, such as a month still to come or a year without a ledger. */
 const empty = (v: Vals) => !Object.values(v).some(Boolean);
 
+/** Whether last year's ledger is there to compare with. A statement without it leaves out the two columns. */
+export const hasPrior = (cost?: CostOverride) => !empty(computeHead(scopedValues("mis_py", ALL_MONTHS, cost)));
+export const priorColumns = (a: Vals, py: Vals): HeadCol[] => [
+  { type: "value", key: "py", label: "Prior Year", vals: py },
+  { type: "varPct", key: "yoy", label: "YoY %", a, b: py },
+];
+
 /** Compute one cell (a column × a row). Where there is nothing to show, num is null. */
 export function headCell(col: HeadCol, row: HeadRow): HeadCell {
   const isPct = row.kind === "pct";
@@ -62,6 +77,7 @@ export function headCell(col: HeadCol, row: HeadRow): HeadCell {
 
   const a = col.a[row.code] ?? 0;
   const b = col.b[row.code] ?? 0;
+  if (!a && !b) return { num: null, kind: "blank" }; // nothing on this line, in either
   const diff = a - b;
   const favorable = row.cost ? diff <= 0 : diff >= 0;
 

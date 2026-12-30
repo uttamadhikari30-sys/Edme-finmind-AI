@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { rowsOf } from "@/lib/supabase/rows";
 import { requireUser } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import PageHeader from "@/components/ui/page-header";
@@ -11,25 +12,26 @@ const ADMIN_ROLES = ["owner", "cfo", "ceo"];
 export default async function AuditPage() {
   const user = await requireUser();
   const supabase = createClient();
-  const { data: membership } = await supabase
+  const { data: membership, error: unread } = await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user.id)
     .limit(1)
-    .single();
+    .maybeSingle();
+  if (unread) throw unread;
 
   const role = (membership?.role as string | undefined)?.toLowerCase();
   const isAdmin = !!role && ADMIN_ROLES.includes(role);
 
   let auditRows: AuditRow[] = [];
   if (isAdmin && membership?.org_id) {
-    const { data } = await supabase
+    const log = await supabase
       .from("audit_log")
       .select("id, created_at, actor_email, actor_name, actor_role, action, entity, summary, metadata")
       .eq("org_id", membership.org_id)
       .order("created_at", { ascending: false })
       .limit(500);
-    auditRows = (data as AuditRow[]) ?? [];
+    auditRows = rowsOf<AuditRow>(log as any);
   }
 
   return (

@@ -23,7 +23,9 @@ export default async function AOPPLPage() {
         paper={d.paper}
         initialOpening={d.opening}
         weights={d.weights}
+        uncosted={d.uncosted}
         canEdit={d.canEdit}
+        version={d.version}
         view="pl"
       />
     </>

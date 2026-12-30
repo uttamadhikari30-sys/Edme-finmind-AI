@@ -238,7 +238,7 @@ export default function AcceptInviteClient() {
       {stage === "set-password" && (
         <form onSubmit={submitSetPassword} className="mt-6 space-y-4">
           <div className="rounded-lg bg-edgreen-50 border border-edgreen/30 px-3 py-2 text-[11.5px] text-edgreen font-semibold">
-            ✓ Email verified · {emailKnown}
+            Email verified: {emailKnown}
           </div>
           <p className="text-[12px] text-ink-muted">
             Set a password for direct sign-in. Sign-in by email link remains available.

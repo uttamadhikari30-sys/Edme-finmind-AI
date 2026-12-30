@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import SalesMapClient from "@/components/geo/sales-map-client";
+import { NOT_TAGGED } from "@/lib/sales/data-cuts";
 import { loadSalesData, rollup, totals, type Rollup } from "@/lib/sales/policy-rollups";
 
 export const dynamic = "force-dynamic";
@@ -13,12 +14,13 @@ export default async function SalesMapPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: member } = (await supabase
+  const { data: member, error } = (await supabase
     .from("org_members")
     .select("org_id, role")
     .eq("user_id", user?.id ?? "")
     .limit(1)
-    .single()) as { data: { org_id: string; role: string } | null };
+    .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
+  if (error) throw error;
   if (!member) return null;
   if ((member.role || "").toLowerCase() === "bh") redirect("/dashboard");
   const orgId = member.org_id;
@@ -32,7 +34,7 @@ export default async function SalesMapPage() {
 
   const drill: Record<string, { branches: Rollup[]; industries: Rollup[]; verticals: Rollup[] }> = {};
   for (const s of byState) {
-    const rs = data.rows.filter((r) => r.state === s.key);
+    const rs = data.rows.filter((r) => (r.state || NOT_TAGGED) === s.key);
     drill[s.key] = {
       branches: rollup(rs, (r) => r.branch_id, (id) => branchName[id] ?? "—"),
       industries: rollup(rs, (r) => r.industry, (x) => x),
@@ -43,10 +45,10 @@ export default async function SalesMapPage() {
   return (
     <>
       <PageHeader
-        title="Sales Map — India"
-        subtitle="Revenue (brokerage) by state · Select a state to view its branches, industries and sales heads"
+        title="Sales Map"
+        subtitle={`Revenue (brokerage) by state, ${data.label} · Select a state to view its branches, industries and sales heads`}
       />
-      <SalesMapClient byState={byState} drill={drill} total={tot.revenue} totals={tot} />
+      <SalesMapClient byState={byState} drill={drill} total={tot.revenue} totals={tot} period={data.label} />
     </>
   );
 }

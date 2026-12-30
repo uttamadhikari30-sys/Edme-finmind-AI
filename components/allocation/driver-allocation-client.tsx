@@ -1,7 +1,10 @@
 "use client";
 
+import { ask } from "@/lib/ui/ask";
+import { askToLeave } from "@/lib/ui/unsaved";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import { Card, CardBody } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
@@ -50,8 +53,8 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
   }, [shares, units, cost, dataset, months]);
   const sum = (k: "mid" | "support" | "now" | "was") => result.reduce((t, r) => t + r[k], 0);
 
-  function choose(p: Purpose) {
-    if (p === purpose || (unsaved && !confirm("You have unsaved changes. Do you want to discard them?"))) return;
+  async function choose(p: Purpose) {
+    if (p === purpose || (unsaved && !(await askToLeave()))) return;
     setDirty({});
     setPurpose(p);
   }
@@ -133,7 +136,9 @@ function PoolCard({ purpose, category, stored, shares, period, amount, fmt, canE
         <span className={cn("pill", active ? "pill-green" : "pill-navy")}>{active ? "In use" : "Not in use"}</span>
         {canEdit && <>
           <Btn disabled={busy || !dirty || !!problem} main={dirty} onClick={() => save(active)}>{busy ? "Saving…" : "Save"}</Btn>
-          <Btn disabled={busy || !!problem} onClick={() => { if (confirm(active ? `Deactivate these drivers? ${CATEGORY_LABEL[category]} cost will show as booked to each vertical.` : `Apply these drivers to the ${purpose === "mis" ? "MIS" : "AOP"} P&L? Each vertical's ${CATEGORY_LABEL[category]} cost will change. The company total stays the same.`)) save(!active); }}>{active ? "Deactivate" : "Apply to P&L"}</Btn>
+          <Btn disabled={busy || !!problem} onClick={async () => { if (await ask(active
+            ? { title: "Deactivate these drivers?", text: `${CATEGORY_LABEL[category]} cost will show as booked to each vertical.`, action: "Deactivate" }
+            : { title: `Apply these drivers to the ${purpose === "mis" ? "MIS" : "AOP"} P&L?`, text: `Each vertical's ${CATEGORY_LABEL[category]} cost will change. The company total stays the same.`, action: "Apply to P&L" })) save(!active); }}>{active ? "Deactivate" : "Apply to P&L"}</Btn>
         </>}
       </Head>
       <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 980 }}>
@@ -159,7 +164,7 @@ function PoolCard({ purpose, category, stored, shares, period, amount, fmt, canE
                     </div>
                   </td>
                   <td>{b && !dirty ? <span className={cn("pill", BASIS[b].pill)}>{BASIS[b].label}</span> : <span className="text-[12.5px] text-ink-subtle">Save to validate</span>}</td>
-                  {canEdit && <td><button aria-label={`Remove ${p.name || "pool"}`} title="Remove" onClick={() => { setRows((r) => r.filter((_, n) => n !== i)); setDirty(true); clear(); }} className="px-2 py-1 text-[15px] text-ink-subtle hover:text-edred">×</button></td>}
+                  {canEdit && <td><button aria-label={`Remove ${p.name || "pool"}`} title="Remove" onClick={() => { setRows((r) => r.filter((_, n) => n !== i)); setDirty(true); clear(); }} className="rounded p-1 text-ink-subtle hover:text-edred"><X size={14} aria-hidden /></button></td>}
                 </tr>
                 {[p.driver, p.driver2].includes("claims_count") && (
                   <tr><td className="text-[12.5px] text-ink-subtle">Effort weight per claim</td><td colSpan={canEdit ? 5 : 4}>
@@ -171,7 +176,7 @@ function PoolCard({ purpose, category, stored, shares, period, amount, fmt, canE
               </Fragment>
             );
           })}
-          <tr className="font-bold"><td className="text-navy">Total</td><td className={cn("r", Math.abs(total - 100) > 0.01 && "text-edred")}>{+total.toFixed(2)}%</td><td className="r whitespace-nowrap">{fmt((amount * total) / 100)}</td><td colSpan={canEdit ? 3 : 2} /></tr>
+          <tr className="font-bold"><td className="text-navy">Total</td><td className={cn("r", rows.length > 0 && Math.abs(total - 100) > 0.01 && "text-edred")}>{+total.toFixed(2)}%</td><td className="r whitespace-nowrap">{fmt((amount * total) / 100)}</td><td colSpan={canEdit ? 3 : 2} /></tr>
         </tbody>
       </table></div>
       <div className="flex items-center gap-3 flex-wrap px-5 py-3.5">

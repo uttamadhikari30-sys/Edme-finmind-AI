@@ -5,97 +5,91 @@ import { CardBody, CardHeader, Card } from "@/components/ui/card";
 import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
 import { EMPTY_DETAIL, type AopDetail } from "@/lib/aop-details";
 import Money from "@/components/ui/money";
-import { fyFor } from "@/lib/dept-costs/model";
+import { awaitsCost, beforeCost, planStatus } from "@/lib/aop/status";
+import { shortOf } from "@/lib/aop/targets";
+import type { AopSummary, PlanRow } from "@/lib/aop/summary";
 
 const L = (v: number | string) => <Money v={v} />;
+const Growth = ({ v }: { v: number | null }) => (v == null ? <span className="text-ink-subtle">—</span> : <span className={v >= 0 ? "text-edgreen" : "text-edred"}>{v >= 0 ? "+" : ""}{v.toFixed(1)}%</span>);
 
-export type BoardRow = { id: string; name: string; cb: number; pc: number; dc: number; profit: number; growth: number; margin: number };
-
-export default function AopBoardTable({
-  rows,
-  details,
-  basisFy,
-}: {
-  rows: BoardRow[];
-  details: Record<string, AopDetail>;
-  basisFy: string;
-}) {
+export default function AopBoardTable({ fiscalYear, basisYear, rows, details, total }: { fiscalYear: string; basisYear: string; rows: PlanRow[]; details: Record<string, AopDetail>; total: AopSummary["total"] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const openRow = rows.find((r) => r.id === openId) ?? null;
-
-  const tot = rows.reduce(
-    (t, r) => ({ cb: t.cb + r.cb, pc: t.pc + r.pc, dc: t.dc + r.dc, profit: t.profit + r.profit }),
-    { cb: 0, pc: 0, dc: 0, profit: 0 }
-  );
-  const totMargin = tot.cb > 0 ? (tot.profit / tot.cb) * 100 : 0;
+  const withTarget = rows.some((r) => r.target !== null), asked = rows.reduce((t, r) => t + (r.target ?? 0), 0);
+  const Target = ({ t, plan }: { t: number | null; plan: number }) => (t === null ? <>—</> : <>{L(t)}{plan > 0 && shortOf(t, plan) > 0 && <span className="block whitespace-nowrap font-sans text-[11.5px] font-semibold text-edred">{L(shortOf(t, plan))} below</span>}</>);
+  const margin = (r: PlanRow) => (r.revenue > 0 ? `${((r.profit / r.revenue) * 100).toFixed(1)}%` : "—");
 
   return (
     <Card>
       <CardHeader
         title="AOP by Vertical"
         tag={{ label: `${rows.length} verticals`, tone: "navy" }}
-        right={<span className="text-[11px] text-ink-subtle">select a vertical for customer, cost &amp; P&amp;L detail</span>}
+        right={<span className="text-[11px] text-ink-subtle">Select a vertical for its clients, costs and P&amp;L</span>}
       />
       <CardBody className="p-0">
-        <table className="fm-table">
-          <thead>
-            <tr>
-              <th>Vertical</th>
-              <th className="r">Committed Brokerage</th>
-              <th className="r">Own Cost</th>
-              <th className="r">Overhead</th>
-              <th className="r">AOP Profit</th>
-              <th className="r">Margin</th>
-              <th className="r">Growth vs {basisFy}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr
-                key={r.id}
-                onClick={() => setOpenId(r.id)}
-                className="cursor-pointer hover:bg-navy/[0.04] transition"
-                title="View customer, cost & P&L detail"
-              >
-                <td className="font-semibold text-navy underline-offset-2 hover:underline">{r.name}</td>
-                <td className="r font-semibold text-edgreen">{L(r.cb)}</td>
-                <td className="r text-ink-subtle">{L(r.pc)}</td>
-                <td className="r text-ink-subtle">{L(r.dc)}</td>
-                <td className={`r font-semibold ${r.profit >= 0 ? "text-navy" : "text-edred"}`}>{L(r.profit)}</td>
-                <td className="r">{r.margin.toFixed(1)}%</td>
-                <td className={`r font-semibold ${r.growth >= 0 ? "text-edgreen" : "text-edred"}`}>
-                  {r.growth >= 0 ? "+" : ""}{r.growth.toFixed(1)}%
-                </td>
+        <div className="overflow-x-auto">
+          <table className="fm-table fm-sheet">
+            <thead>
+              <tr>
+                <th className="pin">Vertical</th>
+                <th>Status</th>
+                <th className="r">Committed Brokerage</th>
+                {withTarget && <th className="r">Target</th>}
+                <th className="r">Own Cost</th>
+                <th className="r">Mid Office and Support</th>
+                <th className="r">EBITDA</th>
+                <th className="r">EBITDA Margin</th>
+                <th className="r">{basisYear} Latest Estimate</th>
+                <th className="r">Growth</th>
               </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr><td colSpan={7} className="text-center text-ink-subtle py-6">No AOP data is available.</td></tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} onClick={() => setOpenId(r.id)} className="cursor-pointer hover:bg-navy/[0.04] transition">
+                  <td className="pin whitespace-nowrap font-semibold"><button className="text-left text-navy underline-offset-2 hover:underline">{r.name}</button><span className="block text-[11.5px] font-normal text-ink-subtle">{r.code}</span></td>
+                  <td><span className={`pill ${planStatus(r.status).pill}`}>{planStatus(r.status).label}</span></td>
+                  <td className="r font-semibold text-edgreen">{r.revenue ? L(r.revenue) : "—"}</td>
+                  {withTarget && <td className="r"><Target t={r.target} plan={r.revenue} /></td>}
+                  <td className="r text-ink-subtle">{r.ownCost ? L(r.ownCost) : "—"}</td>
+                  <td className="r text-ink-subtle">{r.overhead ? L(r.overhead) : awaitsCost({ brokerage: r.revenue, overhead: r.overhead }) ? <span className="font-sans text-[12px]">Pending</span> : "—"}</td>
+                  <td className="r font-semibold text-navy">{r.profit ? L(r.profit) : "—"}</td>
+                  <td className="r">{margin(r)}</td>
+                  <td className="r text-ink-subtle">{r.base ? L(r.base) : "—"}</td>
+                  <td className="r font-semibold"><Growth v={r.growth} /></td>
+                </tr>
+              ))}
+              {rows.length === 0 && <tr><td colSpan={10} className="text-center text-ink-subtle py-6">No active verticals are set up.</td></tr>}
+            </tbody>
+            {rows.length > 0 && (
+              <tfoot>
+                <tr className="font-bold border-t-2 border-[var(--border)]">
+                  <td className="pin">Company Total</td>
+                  <td />
+                  <td className="r text-edgreen">{L(total.revenue)}</td>
+                  {withTarget && <td className="r"><Target t={asked} plan={total.revenue} /></td>}
+                  <td className="r">{L(total.ownCost)}</td>
+                  <td className="r">{L(total.overhead)}</td>
+                  <td className="r text-navy">{L(total.profit)}</td>
+                  <td className="r">{total.revenue > 0 ? `${total.margin.toFixed(1)}%` : "—"}</td>
+                  <td className="r">{L(rows.reduce((t, r) => t + r.base, 0))}</td>
+                  <td className="r"><Growth v={total.growth} /></td>
+                </tr>
+              </tfoot>
             )}
-          </tbody>
-          {rows.length > 0 && (
-            <tfoot>
-              <tr className="font-bold border-t-2 border-[var(--border)]">
-                <td>Company Total</td>
-                <td className="r text-edgreen">{L(tot.cb)}</td>
-                <td className="r">{L(tot.pc)}</td>
-                <td className="r">{L(tot.dc)}</td>
-                <td className={`r ${tot.profit >= 0 ? "text-navy" : "text-edred"}`}>{L(tot.profit)}</td>
-                <td className="r">{totMargin.toFixed(1)}%</td>
-                <td className="r"></td>
-              </tr>
-            </tfoot>
-          )}
-        </table>
+          </table>
+        </div>
+        {total.planned < rows.length && total.planned > 0 && (
+          <p className="px-4 py-2.5 text-[11px] text-ink-muted">Company growth covers the {total.planned} of {rows.length} verticals that have a plan so far.</p>
+        )}
+        {total.uncosted > 0 && <p className="px-4 py-2.5 text-[12px] text-ink-muted">EBITDA is {beforeCost(total.uncosted).toLowerCase()}, which Finance adds after submission.</p>}
       </CardBody>
 
       <AopVerticalDetail
-        title={openRow?.name ?? ""}
-        subtitle={`Board Review · ${fyFor(1)}`}
-        detail={openId ? details[openId] ?? EMPTY : null}
+        title={openRow ? `${openRow.code} · ${openRow.name}` : ""}
+        subtitle={`Board Review · ${fiscalYear}`}
+        detail={openId ? details[openId] ?? EMPTY_DETAIL : null}
         onClose={() => setOpenId(null)}
       />
     </Card>
   );
 }
-
-const EMPTY = EMPTY_DETAIL;

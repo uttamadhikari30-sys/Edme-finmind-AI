@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
+import { fyFor } from "@/lib/dept-costs/model";
 import { istDate } from "@/lib/dept-costs/timeline";
 
 export const runtime = "nodejs";
@@ -29,16 +30,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Only Finance, the CFO or the CEO can manage the AOP cycle." }, { status: 403 });
   }
 
-  const body = (await req.json()) as { fiscal_year?: string; action?: string; due_on?: string };
+  const body = (await req.json().catch(() => ({}))) as { fiscal_year?: string; action?: string; due_on?: string };
   const fy = body.fiscal_year?.trim();
   const action = body.action;
-  if (!fy) return NextResponse.json({ error: "fiscal_year required" }, { status: 400 });
+  if (!fy || ![fyFor(0), fyFor(1)].includes(fy)) return NextResponse.json({ error: "The request could not be read. Please refresh the page and try again." }, { status: 400 });
 
   if (action === "close") {
     const { error } = await supabase
       .from("aop_cycles").update({ active: false })
       .eq("org_id", orgId).eq("fiscal_year", fy);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: "The submission cycle was not changed. Please try again." }, { status: 500 });
     await logAudit(supabase, { orgId, user, role, action: "aop.cycle_close", entity: "aop_cycles", summary: `Closed AOP cycle ${fy}`, metadata: { fiscal_year: fy } });
     return NextResponse.json({ ok: true, active: false });
   }
@@ -60,7 +61,10 @@ export async function POST(req: NextRequest) {
   };
   const { error } = await supabase
     .from("aop_cycles").upsert(row, { onConflict: "org_id,fiscal_year" });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "The submission cycle was not changed. Please try again." }, { status: 500 });
+  // One AOP is in hand at a time (lib/aop/plan-year.ts): reminders for an earlier year stop.
+  const { error: still } = await supabase.from("aop_cycles").update({ active: false }).eq("org_id", orgId).lt("fiscal_year", fy).eq("active", true);
+  if (still) console.error("aop.cycle_open", still.message);
 
   await logAudit(supabase, { orgId, user, role, action: "aop.cycle_open", entity: "aop_cycles", summary: `AOP cycle ${fy}: due ${due}`, metadata: { fiscal_year: fy, due_on: due } });
   return NextResponse.json({ ok: true, active: true, opens_on: row.opens_on, due_on: row.due_on });
