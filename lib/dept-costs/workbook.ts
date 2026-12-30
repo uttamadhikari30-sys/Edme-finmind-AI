@@ -51,7 +51,7 @@ function addSummary(wb: ExcelJS.Workbook, o: Opts) {
   ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 }
 
-const note = (h: Heads) => `Amounts in rupees. ${h.rest} is an estimate${h.notes.rest.includes("AOP") ? " from the AOP" : " at the average monthly actual"}.`;
+const note = (h: Heads) => `Amounts in rupees. ${h.rest} is the department's figure where entered, otherwise an estimate${h.notes.rest.includes("AOP") ? " from the AOP" : " at the average monthly actual"}.`;
 
 function banner(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, title: string, sub: string, logo?: Buffer) {
   if (logo) ws.addImage(wb.addImage({ buffer: logo as any, extension: "png" }), { tl: { col: 0.1, row: 0.2 } as any, ext: { width: 130, height: 31 }, editAs: "oneCell" });
@@ -90,7 +90,7 @@ function addSheet(wb: ExcelJS.Workbook, { department, rows }: Dept, o: Opts) {
   const h = o.heads, changed = rows.some(vendorBefore);
   const heads = ["Vendor Name", "Expenses Head", "Charged To", "Nature of Expenses", h.aop, h.ytd, h.rest, h.total, h.next, h.up, ...(changed ? [`Vendor in ${h.total.slice(6)}`] : [])];
   heads.forEach((_, i) => (ws.getColumn(i + 1).width = [36, 28, 28, 34, 18, 18, 18, 18, 18, 18, 32][i]));
-  banner(wb, ws, `${label} Costs · ${o.next} AOP`, o.fill ? `Enter ${h.next} for each vendor. Names can be changed and new vendors added in the blank lines. Then select Upload Excel.` : note(h), o.logo);
+  banner(wb, ws, `${label} Costs · ${o.next} AOP`, o.fill ? `Enter ${h.next} for each vendor. ${h.rest} is an estimate and can be replaced with your own figure. Names can be changed and new vendors added in the blank lines. Then select Upload Excel.` : note(h), o.logo);
   if (o.summary) { ws.getCell("A2").value = { text: "Back to Summary", hyperlink: "#'Summary'!A1" }; ws.getCell("A2").font = { size: 10, underline: true, color: { argb: NAVY } }; }
   headRow(ws, heads, 5, 9);
   const name = new Map(o.verticals.map((v) => [v.id, v.name])), ref = heads.length + 1, foot = 5 + rows.length + (o.fill ? ROOM : 0);

@@ -11,11 +11,17 @@ import { useUnsaved } from "@/lib/ui/unsaved";
 import UploadSheet from "@/components/dept-costs/upload-sheet";
 import type { FileRow } from "@/lib/dept-costs/read-sheet";
 
-/** `amount_inr` is what is typed. `open` = the vendor name is being changed. */
-type Row = Omit<SheetRow, "amount_inr"> & { amount_inr: string; open: boolean; id: number };
+/** `amount_inr` is what is typed, `rest` what is typed for the months left (empty = the estimate). `open` = the vendor name is being changed. */
+type Row = Omit<SheetRow, "amount_inr"> & { amount_inr: string; rest: string; open: boolean; id: number };
 let seq = 0;
-const toRow = ({ amount_inr, ...l }: SheetRow): Row => ({ ...l, amount_inr: amount_inr === null ? "" : String(amount_inr), open: false, id: ++seq });
-const blank = (): Row => ({ vendor_name: "", expense_head: "", amount_inr: "", allocation: "common", business_unit_id: null, remarks: null, base: null, first: false, open: false, id: ++seq });
+const toRow = ({ amount_inr, left, ...l }: SheetRow): Row => ({ ...l, amount_inr: amount_inr === null ? "" : String(amount_inr), rest: l.first && l.base?.entered != null ? String(l.base.entered) : "", open: false, id: ++seq });
+const blank = (): Row => ({ vendor_name: "", expense_head: "", amount_inr: "", rest: "", allocation: "common", business_unit_id: null, remarks: null, base: null, first: false, open: false, id: ++seq });
+/** This year's figures of a row, with what is typed for the months left. */
+const thisYearOf = (r: Row): YearRow | null => {
+  if (!r.first || !r.base) return null;
+  const rest = r.rest.trim() === "" ? r.base.auto : Number(r.rest) || 0;
+  return { ...r.base, rest, total: r.base.ytd + rest };
+};
 const isBlank = (r: Row) => r.amount_inr.trim() === "";
 const edited = (r: Row) => !r.base || (["vendor_name", "expense_head", "allocation", "business_unit_id", "remarks"] as const).some((k) => (r[k] ?? "").toString().trim() !== (r.base![k] ?? "").toString().trim());
 /** A line of this year left without an AOP is not carried into next year; every other line has to be complete. */
@@ -56,7 +62,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
   useUnsaved(dirty);
 
   const [find, setFind] = useState("");
-  const h = headings(current, fy, year.last), was = useMemo(() => sumYear(year.rows), [year]);
+  const h = headings(current, fy, year.last), was = useMemo(() => sumYear(rows.map(thisYearOf).filter((r): r is YearRow => !!r)), [rows]);
   const filled = rows.filter((r) => !isBlank(r)), empty = rows.length - filled.length;
   const t = totals(filled.map((r) => ({ ...r, amount_inr: Number(r.amount_inr) || 0 })));
   const [uplift, setUplift] = useState("0");
@@ -66,17 +72,23 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
 
   const edit = (id: number, patch: Partial<Row>) => { setRows((r) => r.map((x) => (x.id === id ? { ...x, ...patch } : x))); setDirty(true); setDone(null); };
   const add = (r: Row[]) => { setRows((x) => [...x, ...r]); setDirty(true); setDone(null); };
-  const from = (r: Row) => (r.first && r.base ? r.base.total : 0); // nothing spent this year: the department decides
+  const from = (r: Row) => thisYearOf(r)?.total ?? 0; // nothing spent this year: the department decides
   const fillable = rows.filter((r) => isBlank(r) && from(r) > 0).length;
   function fillRest() {
     const by = 1 + (Number(uplift) || 0) / 100;
     setRows((x) => x.map((r) => (isBlank(r) && from(r) > 0 ? { ...r, amount_inr: String(Math.round(from(r) * by)) } : r)));
     setDirty(true); setDone(null);
   }
-  function fromFile(list: FileRow[], note: string) {
+  function fromFile(list: FileRow[], note: string, leftHead: string | null) {
     // Lines that continue one of this year's stay on its row, whatever they are called now.
-    setRows(sheetRows(year.rows, list.map(({ amounts, ...l }) => ({ ...l, amount_inr: amounts[0] }))).map(toRow));
-    setFind(""); setDirty(true); setDone(note); setTried(false); setErr(null);
+    // The file also carries our estimates: only a figure that differs is the department's own.
+    const typed = new Map(rows.filter((r) => r.first && r.base).map((r) => [r.base!.key, r.rest])), same = leftHead === h.rest.toLowerCase();
+    setRows(sheetRows(year.rows, list.map(({ amounts, ...l }) => ({ ...l, amount_inr: amounts[0] }))).map((s) => {
+      const r = toRow(s), b = s.first ? s.base : null;
+      if (b) r.rest = !same || s.left === undefined ? typed.get(b.key) ?? "" : s.left === null || Math.abs(s.left - b.auto) < 1 ? "" : String(s.left);
+      return r;
+    }));
+    setFind(""); setDirty(true); setDone(leftHead && !same && year.last < 12 ? `${note} Its ${leftHead === "jfm" ? "JFM" : leftHead.replace(/\b[a-z]{3}\b/g, (m) => m[0].toUpperCase() + m.slice(1))} column was not used, because this sheet needs ${h.rest}.` : note); setTried(false); setErr(null);
   }
 
   async function call(body: object): Promise<{ version: number } | null> {
@@ -94,7 +106,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
     setTried(true); setErr(null);
     const bad = rows.findIndex((r) => problemOf(r));
     if (bad >= 0) { setFind(""); setErr(`Line ${bad + 1}: ${problemOf(rows[bad])!.toLowerCase()}.`); return null; }
-    const res = await call({ action: "save", version, lines: filled.map(({ id: _id, base: _b, first: _f, open: _o, ...r }) => ({ ...r, amount_inr: Number(r.amount_inr), business_unit_id: r.allocation === "vertical" ? r.business_unit_id : null })) });
+    const res = await call({ action: "save", version, estimates: rows.filter((r) => r.first && r.base && r.rest.trim() !== "").map((r) => ({ key: r.base!.key, from_month: year.last + 1, amount_inr: Number(r.rest) || 0 })), lines: filled.map(({ id: _id, base: _b, first: _f, open: _o, rest: _r, ...r }) => ({ ...r, amount_inr: Number(r.amount_inr), business_unit_id: r.allocation === "vertical" ? r.business_unit_id : null })) });
     if (!res) return null;
     setDirty(false);
     setVersion(res.version);
@@ -207,16 +219,16 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
           </div>
         ) : (
           <div className="max-h-[72vh] overflow-auto">
-            <table className="fm-table fm-sheet" style={{ minWidth: canEdit ? 1290 : 1120 }}>
+            <table className="fm-table fm-sheet" style={{ minWidth: canEdit ? 1270 : 1120 }}>
               <thead><tr>
-                {[["Vendor Name"], ["Expenses Head"], ["Charged To"], ["Nature of Expenses"]].map(([x], i) => <th key={x} className={i ? undefined : "pin"} style={{ minWidth: [205, 150, 150, 135][i] }}>{x}</th>)}
-                <th className="r">{h.aop}<Sub>Full year</Sub></th><th className="r">{h.ytd}<Sub>{h.notes.ytd}</Sub></th><th className="r">{h.rest}<Sub>{h.notes.rest}</Sub></th><th className="r">{h.total}<Sub>{h.notes.total}</Sub></th>
-                <th className="r plan" style={{ minWidth: 135 }}>{h.next}<Sub>{h.notes.next}</Sub></th><th className="r" style={{ minWidth: 118 }}>{h.up}<Sub>{h.notes.up}</Sub></th>{canEdit && <th style={{ width: 28 }} />}
+                {[["Vendor Name"], ["Expenses Head"], ["Charged To"], ["Nature of Expenses"]].map(([x], i) => <th key={x} className={i ? undefined : "pin"} style={{ minWidth: [190, 135, 140, 120][i] }}>{x}</th>)}
+                <th className="r">{h.aop}<Sub>Full year</Sub></th><th className="r">{h.ytd}<Sub>{h.notes.ytd}</Sub></th><th className="r" style={canEdit && year.last < 12 ? { minWidth: 110 } : undefined}>{h.rest}<Sub>{canEdit && year.last < 12 ? "Your figure, or the estimate" : h.notes.rest}</Sub></th><th className="r">{h.total}<Sub>{h.notes.total}</Sub></th>
+                <th className="r plan" style={{ minWidth: 125 }}>{h.next}<Sub>{h.notes.next}</Sub></th><th className="r" style={{ minWidth: 118 }}>{h.up}<Sub>{h.notes.up}</Sub></th>{canEdit && <th style={{ width: 28 }} />}
               </tr></thead>
               <tbody>
                 {shown.map(({ r, i }) => {
                   const need = tried && canEdit ? problemOf(r) : null, mark = (on: boolean) => (need && on ? "border-edred" : "");
-                  const before = vendorBefore(r), b = r.first ? r.base : null, typing = canEdit && (!r.base || !!before || r.open);
+                  const before = vendorBefore(r), b = thisYearOf(r), typing = canEdit && (!r.base || !!before || r.open);
                   return (
                     <tr key={r.id}>
                       <td className="pin">
@@ -242,7 +254,9 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
                       ) : (
                         <><td className="text-[13px] text-ink-muted">{r.expense_head}</td><td className="text-[13px] text-ink-muted">{r.allocation === "vertical" ? vName(r.business_unit_id) : ALLOCATED_LABEL[r.allocation]}</td><td className="text-[12.5px] text-ink-muted">{r.remarks}</td></>
                       )}
-                      <td className="r text-ink-muted">{b?.aop != null ? n0(b.aop) : "—"}</td><td className="r text-ink-muted">{b ? n0(b.ytd) : "—"}</td><td className="r text-ink-subtle">{b ? n0(b.rest) : "—"}</td><td className="r font-semibold text-ink">{b ? n0(b.total) : "—"}</td>
+                      <td className="r text-ink-muted">{b?.aop != null ? n0(b.aop) : "—"}</td><td className="r text-ink-muted">{b ? n0(b.ytd) : "—"}</td><td className="r text-ink-subtle">{!b ? "—" : canEdit && year.last < 12
+                        ? <input aria-label={`${h.rest}, line ${i + 1}`} inputMode="decimal" placeholder={n0(b.auto)} title={r.rest ? `Estimate: ${n0(b.auto)}. Clear to use it.` : "Estimate. Enter your own figure to replace it."} value={r.rest === "" || r.rest.endsWith(".") ? r.rest : grouped(r.rest)} onChange={(e) => { const v = typed(e.target.value); if (v !== null) edit(r.id, { rest: v }); }} className={cn(field, "px-2 py-1.5 text-right font-mono")} />
+                        : <>{r.rest ? <span className="text-ink">{n0(b.rest)}</span> : n0(b.rest)}{r.rest && <Sub>Entered</Sub>}</>}</td><td className="r font-semibold text-ink">{b ? n0(b.total) : "—"}</td>
                       <td className="r plan">{canEdit
                         ? <input aria-label={`${h.next}, line ${i + 1}`} inputMode="decimal" placeholder="0" value={r.amount_inr === "" || r.amount_inr.endsWith(".") ? r.amount_inr : grouped(r.amount_inr)} onChange={(e) => { const v = typed(e.target.value); if (v !== null) edit(r.id, { amount_inr: v }); }} className={cn(field, "px-2 py-1.5 text-right font-mono", mark(isBlank(r)))} />
                         : <b className="text-navy">{isBlank(r) ? "—" : n0(Number(r.amount_inr))}</b>}</td>

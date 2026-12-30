@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { actualYears, fyFor, sheetKey, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import type { Estimate } from "@/lib/dept-costs/one-sheet";
 import { actualDue, aopDue, istDate, type Deadline, type MonthDays } from "@/lib/dept-costs/timeline";
 
 export async function getActor(supabase: SupabaseClient): Promise<(Actor & { orgId: string; person: string }) | null> {
@@ -37,6 +38,14 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, years: 
   }));
 }
 
+/** What departments typed for the months left of this year, kept with next year's AOP. */
+export async function loadEstimates(supabase: SupabaseClient, orgId: string, fy: string): Promise<Estimate[]> {
+  const rows = await fetchAll((from, to) =>
+    supabase.from("dept_cost_estimates").select("department, line_key, from_month, amount_inr").eq("org_id", orgId).eq("fiscal_year", fy).order("department").order("line_key").range(from, to)
+  );
+  return ((rows as any[]) ?? []).map((r) => ({ department: r.department, line_key: r.line_key, from_month: Number(r.from_month), amount_inr: Number(r.amount_inr) }));
+}
+
 /** The three sheets' years. `actual` has last year too until its books close. */
 export const deptYears = () => ({ current: fyFor(0), next: fyFor(1), actual: actualYears(istDate()) });
 /** Every sheet on screen: both AOPs and each started month, with the AOP it is compared to. */
@@ -47,13 +56,14 @@ const sheetKeys = () => {
 
 export async function loadDeptCosts(supabase: SupabaseClient, orgId: string) {
   const years = deptYears(), keys = sheetKeys();
-  const [lines, verticals, { data: sheets }, deadlines] = await Promise.all([
+  const [lines, verticals, { data: sheets }, deadlines, estimates] = await Promise.all([
     loadLines(supabase, orgId, keys),
     loadVerticals(supabase),
     supabase.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", keys),
     loadDeadlines(supabase, orgId),
+    loadEstimates(supabase, orgId, years.next),
   ]);
-  return { lines, verticals, years, sheets: ((sheets as any[]) ?? []) as Sheet[], dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
+  return { lines, estimates, verticals, years, sheets: ((sheets as any[]) ?? []) as Sheet[], dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
 }
 
 async function loadDeadlines(supabase: SupabaseClient, orgId: string): Promise<{ deadlines: Deadline[]; monthDays?: MonthDays }> {

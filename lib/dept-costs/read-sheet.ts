@@ -2,12 +2,13 @@
  *  list with the headings Vendor Name, Expense Head and Cost. Nothing is stored. */
 import ExcelJS from "exceljs";
 import { deptLabel, keyed, monthLabel, monthName, type DeptId, type Line, type Vertical } from "@/lib/dept-costs/model";
+import { REST_HEAD } from "@/lib/dept-costs/one-sheet";
 import { chargeOf, DEPT, paise, plain, text } from "@/lib/dept-costs/import-file";
 
 /** One row of the file, with an amount per month asked for (one for an AOP). null = left blank. */
-export type FileRow = Omit<Line, "amount_inr"> & { amounts: (number | null)[] };
+export type FileRow = Omit<Line, "amount_inr"> & { amounts: (number | null)[]; /** The months left of this year. */ left: number | null };
 
-export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; fy: string; months: number[]; verticals: Vertical[] }): Promise<{ rows: FileRow[]; ignored: number } | { error: string }> {
+export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; fy: string; months: number[]; verticals: Vertical[] }): Promise<{ rows: FileRow[]; ignored: number; /** Heading of the months-left column, such as "jfm". */ leftHead: string | null } | { error: string }> {
   const { department, fy, months, verticals } = o, actual = months[0] > 0;
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as any); } catch { return { error: "This file could not be read as Excel (.xlsx)." }; }
@@ -26,7 +27,7 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; f
   }
   const find = (...res: RegExp[]) => { for (const re of res) { const i = heads.findIndex((h) => re.test(h)); if (i >= 0) return i + 1; } return 0; };
   const dep = find(/^department$/), vendor = find(/^vendor( name)?$/), nature = find(/^nature of expenses?$/, /^remarks?$/);
-  const head = find(/^expenses? head$/, /^category of expenses?$/) || nature, charge = find(/^charge(d)? to$/, /^vertical$/, /^cost cent(re|er)$/), ref = find(/^line ref$/);
+  const head = find(/^expenses? head$/, /^category of expenses?$/) || nature, charge = find(/^charge(d)? to$/, /^vertical$/, /^cost cent(re|er)$/), ref = find(/^line ref$/), left = actual ? 0 : find(REST_HEAD);
   const f = fy.toLowerCase();
   const money = months.map((m) => (m
     ? find(new RegExp(`^${monthLabel(fy, m).toLowerCase()}$`), new RegExp(`^${monthName(m).toLowerCase()}$`))
@@ -50,7 +51,7 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; f
       ignored++; continue;
     }
     const amounts: (number | null)[] = [];
-    for (const c of money) {
+    for (const c of [...money, left]) {
       const raw = cell(c).replace(/[,₹\s]/g, "");
       const a = raw === "" || raw === "-" ? null : Number(raw);
       if (a !== null && (!Number.isFinite(a) || a < 0 || a > 1e12)) return { error: `Row ${n}: "${cell(c)}" is not a valid cost.` };
@@ -58,9 +59,9 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; f
     }
     const to = chargeOf(cell(charge), verticals);
     if (!to) return { error: `Row ${n}: "${cell(charge)}" is not a vertical or a common cost in the system.` };
-    rows.push({ vendor_name: v.slice(0, 200), expense_head: h.slice(0, 200), ...to, remarks: (nature && nature !== head ? cell(nature).slice(0, 500) : "") || null, source_key: cell(ref) || null, amounts });
+    rows.push({ vendor_name: v.slice(0, 200), expense_head: h.slice(0, 200), ...to, remarks: (nature && nature !== head ? cell(nature).slice(0, 500) : "") || null, source_key: cell(ref) || null, left: amounts.pop() ?? null, amounts });
   }
   if (rows.length > 2000) return { error: "A sheet can hold up to 2,000 lines." };
   if (!rows.length) return { error: ignored ? `The file has no lines for ${deptLabel(department)}.` : "No cost lines were found under the headings." };
-  return { rows, ignored };
+  return { rows, ignored, leftHead: left ? heads[left - 1] : null };
 }

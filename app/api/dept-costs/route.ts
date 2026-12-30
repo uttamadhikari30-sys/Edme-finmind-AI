@@ -29,7 +29,7 @@ const Monthly = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["submit", "hod_approve", "approve", "return", "reopen"]), ...Actual, months: Months, note: Note }),
 ]);
 const Body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("save"), ...Base, lines: z.array(Line).max(2000) }),
+  z.object({ action: z.literal("save"), ...Base, lines: z.array(Line).max(2000), estimates: z.array(z.object({ key: z.string().min(1).max(600), from_month: z.number().int().min(1).max(12), amount_inr: z.number().finite().min(0).max(1e12) })).max(2000) }),
   z.object({ action: z.literal("submit"), ...Base }),
   z.object({ action: z.enum(["hod_approve", "approve", "return", "reopen"]), ...Base, note: Note }),
 ]);
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   const b = parsed.data;
   const key = { p_department: b.department, p_fy: b.fy, p_version: b.version };
   const { data, error } =
-    b.action === "save" ? await supabase.rpc("fn_dept_cost_save", { ...key, p_lines: b.lines })
+    b.action === "save" ? await supabase.rpc("fn_dept_cost_save_sheet", { ...key, p_lines: b.lines, p_estimates: b.estimates })
     : b.action === "submit" ? await supabase.rpc("fn_dept_cost_submit", key)
     : await supabase.rpc("fn_dept_cost_review", { ...key, p_action: b.action, p_note: (b as { note?: string }).note ?? null });
   if (error) return NextResponse.json({ error: plainError(error) }, { status: 400 });

@@ -5,7 +5,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { DEPARTMENTS, headOf, isHidden, parseSheet, totals, type Actor, type DeptId, type Sheet, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
-import { headings, sumYear, thisYear } from "@/lib/dept-costs/one-sheet";
+import { headings, sumYear, thisYear, type Estimate } from "@/lib/dept-costs/one-sheet";
 import CostSheet, { Increase } from "@/components/dept-costs/cost-sheet";
 import LoadFile from "@/components/dept-costs/load-file";
 import Timeline, { DueLine, type Dates } from "@/components/dept-costs/timeline";
@@ -19,8 +19,8 @@ export const statusOf = (s: Status, d: DeptId, loaded?: boolean): { label: strin
   approved: { label: loaded ? "Imported from Excel" : "Approved and frozen", pill: "pill-green" },
 }[s]);
 
-export default function DeptCostsClient({ actor, years, lines, sheets, verticals, dates }: {
-  actor: Actor; years: Years; lines: StoredLine[]; sheets: Sheet[]; verticals: Vertical[]; dates: Dates;
+export default function DeptCostsClient({ actor, years, lines, estimates, sheets, verticals, dates }: {
+  actor: Actor; years: Years; lines: StoredLine[]; estimates: Estimate[]; sheets: Sheet[]; verticals: Vertical[]; dates: Dates;
 }) {
   const [dept, setDept] = useState<DeptId | null>(actor.department);
   const [dirty, setDirty] = useState(false);
@@ -43,8 +43,8 @@ export default function DeptCostsClient({ actor, years, lines, sheets, verticals
   /** This year of each department, and what it has entered for next year. */
   const by = useMemo(() => new Map(DEPARTMENTS.map((d) => {
     const own = lines.filter((l) => l.department === d.id);
-    return [d.id as DeptId, { year: thisYear(own.filter((l) => l.fiscal_year === current), own.filter((l) => parseSheet(l.fiscal_year).month > 0 && parseSheet(l.fiscal_year).fy === current), over), plan: own.filter((l) => l.fiscal_year === next) }];
-  })), [lines, current, next, over]);
+    return [d.id as DeptId, { year: thisYear(own.filter((l) => l.fiscal_year === current), own.filter((l) => parseSheet(l.fiscal_year).month > 0 && parseSheet(l.fiscal_year).fy === current), over, estimates.filter((e) => e.department === d.id)), plan: own.filter((l) => l.fiscal_year === next) }];
+  })), [lines, estimates, current, next, over]);
   const sheetOf = (d: DeptId) => sheets.find((s) => s.department === d && s.fiscal_year === next);
   const planOf = (d: DeptId | null) => totals(depts.filter((x) => !d || x.id === d).flatMap((x) => by.get(x.id)!.plan)).total;
   // The step this person decides: a department's head first, then the CFO.
@@ -153,7 +153,7 @@ function Overview({ due, actor, depts, waits, years, by, sheetOf, verticals, ope
           </tr></tfoot>
         </table>
       </CardBody></Card>
-      <p className="text-[12px] text-ink-subtle">{h.rest}: {last ? `estimated at each line's average monthly actual, ${h.notes.ytd}` : "the AOP is used until an actual is recorded"}. The increase compares {h.next} with {h.total}.</p>
+      <p className="text-[12px] text-ink-subtle">{h.rest}: the department&apos;s own figure where entered, otherwise {last ? `estimated at each line's average monthly actual, ${h.notes.ytd}` : "the AOP until an actual is recorded"}. The increase compares {h.next} with {h.total}.</p>
 
       {actor.kind !== "hod" && <Card><CardBody className="p-0 overflow-x-auto">
         <div className="px-5 py-3.5">
