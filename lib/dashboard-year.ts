@@ -139,8 +139,40 @@ export const addUp = (list: Totals[]): Totals => list.reduce((t, m) => ({ rev: t
 /** Year end, if the months still to come achieve their AOP at the rate seen so far.
  *  null until a month has ended, or when there is no AOP to go by. */
 export function outlook(months: Totals[], done: number): Totals | null {
-  const d = addUp(months.slice(0, done)), rest = addUp(months.slice(done));
-  if (!done || d.planRev <= 0) return null;
-  const all = addUp(months);
-  return { ...all, rev: d.rev + rest.planRev * (d.rev / d.planRev), exp: d.exp + rest.planExp * (d.planExp > 0 ? d.exp / d.planExp : 1) };
+  if (!done || addUp(months.slice(0, done)).planRev <= 0) return null;
+  return addUp(expected(months, done));
+}
+
+/** The months still to come as the outlook sees them, the running month included, as in the latest estimate of the P&L. The year-end what-if starts here. */
+export function expected(months: Totals[], done: number): Totals[] {
+  const d = addUp(months.slice(0, done)), rev = share(d.rev, d.planRev) / 100, exp = d.planExp > 0 ? d.exp / d.planExp : 1;
+  return months.map((m, i) => (i < done ? m : { ...m, rev: m.planRev * rev, exp: m.planExp * exp }));
+}
+/** The year with other revenue in the open months. Cost either stays as expected, or moves
+ *  with revenue at the cost ratio of those months. */
+export function whatIf(base: Totals[], done: number, rev: Record<number, number>, moves: boolean): Totals[] {
+  const open = addUp(base.slice(done)), ratio = moves && open.rev > 0 ? open.exp / open.rev : 0;
+  return base.map((m, i) => (i < done || rev[i] === undefined ? m : { ...m, rev: rev[i], exp: Math.max(0, m.exp + (rev[i] - m.rev) * ratio) }));
+}
+/** The revenue each open month needs for the year to end on its AOP. */
+export function toReachAop(base: Totals[], done: number): Record<number, number> {
+  const all = addUp(base), open = addUp(base.slice(done)), need = open.rev + all.planRev - all.rev, k = base.length - done;
+  return Object.fromEntries(base.slice(done).map((m, j) => [done + j, Math.max(0, open.rev > 0 ? (m.rev * need) / open.rev : need / k)]));
+}
+
+const pair = (list: string[]) => list.slice(0, 2).join(" and ");
+/** The period in a sentence: how far revenue is from its AOP and where that comes from. */
+export function headline(t: Totals, rows: ({ name: string } & Totals)[], by: "vertical" | "month"): string {
+  const gap = t.rev - t.planRev, pct = Math.abs((gap / t.planRev) * 100);
+  if (pct < 0.05) return "Revenue earned is in line with AOP";
+  const from = rows.map((r) => ({ name: r.name, v: r.rev - r.planRev })).filter((r) => (gap < 0 ? r.v < 0 : r.v > 0)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).map((r) => r.name);
+  const why = rows.length > 1 && from.length ? (by === "month" ? `, mainly in ${pair(from)}` : gap < 0 ? `, mainly in ${pair(from)}` : `, led by ${pair(from)}`) : "";
+  return `Revenue earned is ${pct.toFixed(1)}% ${gap < 0 ? "below" : "above"} AOP${why}`;
+}
+/** What revenue and cost together did to EBITDA. */
+export function profitLine(t: Totals): string {
+  const r = t.rev - t.planRev, c = t.exp - t.planExp;
+  if (Math.abs(r - c) < 1) return "EBITDA is in line with AOP.";
+  if (r >= c) return r >= 0 ? (c <= 0 ? "EBITDA is above AOP, on higher revenue and lower cost." : "EBITDA is above AOP, because the added revenue exceeds the added cost.") : "EBITDA is still above AOP, because the saving in cost is larger than the revenue shortfall.";
+  return r < 0 ? (c >= 0 ? "EBITDA is below AOP, on lower revenue and higher cost." : "EBITDA is below AOP, because the saving in cost is smaller than the revenue shortfall.") : "EBITDA is below AOP, because the added cost exceeds the added revenue.";
 }

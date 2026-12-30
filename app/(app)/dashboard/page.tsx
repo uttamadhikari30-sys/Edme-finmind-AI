@@ -9,6 +9,8 @@ import { teamOf } from "@/lib/aop/managing-directors";
 import { ownVertical } from "@/lib/own-vertical";
 import { loadSalesData } from "@/lib/sales/policy-rollups";
 import { loadTasks } from "@/lib/tasks";
+import { loadRenewals } from "@/lib/path-to-aop";
+import { istDate } from "@/lib/dept-costs/timeline";
 import { fyFor } from "@/lib/dept-costs/model";
 
 export const dynamic = "force-dynamic";
@@ -27,15 +29,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     return <NoVertical />;
   }
 
-  const [{ data: verticals }, { data: companies }, year, book, tasks, seeded] = await Promise.all([
-    supabase.from("business_units").select("id, code, name, company_id").eq("org_id", orgId).eq("is_active", true).order("code"),
+  const april = Number(fyFor(0).slice(3, 7));
+  const [{ data: verticals }, { data: companies }, year, book, tasks, seeded, due, { data: people }] = await Promise.all([
+    supabase.from("business_units").select("id, code, name, company_id, manager_user_id").eq("org_id", orgId).eq("is_active", true).order("code"),
     supabase.from("companies").select("id, name, short_code").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
     loadYear(supabase, orgId, own?.id),
     loadBook(supabase, orgId, own?.id),
     loadTasks(supabase, { orgId, role, userId: user.id }),
     supabase.from("policy_register").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("is_sample", true),
+    // The page stands without the policy register.
+    loadRenewals(supabase, orgId, { from: `${april}-04-01`, to: `${april + 1}-03-31` }, own?.id).catch((e) => { console.error("dashboard renewals", e); return { renewals: [], sample: false }; }),
+    supabase.from("org_members").select("user_id, full_name").eq("org_id", orgId),
   ]);
-  const list = ((verticals as any[]) ?? []).filter((v) => !own || v.id === own.id);
+  const named = new Map(((people as any[]) ?? []).map((p) => [p.user_id, p.full_name as string | null]));
+  const list = ((verticals as any[]) ?? []).filter((v) => !own || v.id === own.id).map(({ manager_user_id, ...v }) => ({ ...v, head: named.get(manager_user_id) ?? null }));
   const person = member.full_name || (user.user_metadata?.full_name as string | undefined) || user.email?.split("@")[0] || "there";
 
   // What the Business Head is told on arrival: the months that have ended.
@@ -45,7 +52,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   return (
     <>
       {row && <BhTargetPopup row={row} name={own!.name} period={done > 1 ? `${year.months[0].label.split(" ")[0]} to ${year.months[done - 1].label}` : year.months[0].label} />}
-      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book} verticals={list} companies={(companies as any[]) ?? []} locked={!!own} person={person} sampleBook={!!seeded.count} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} />
+      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book} verticals={list} companies={(companies as any[]) ?? []} locked={!!own} person={person} sampleBook={!!seeded.count} org={(own?.name ?? member.organizations?.name ?? "The company") as string} tasks={tasks} renewals={due.renewals.filter((r) => r.status !== "renewed")} today={istDate()} />
     </>
   );
 }

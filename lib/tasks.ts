@@ -5,10 +5,11 @@ import { teamOf } from "@/lib/aop/managing-directors";
 import { countLate } from "@/lib/dept-costs/server";
 import { fyFor } from "@/lib/dept-costs/model";
 import { dayLabel, istDate, leftLabel } from "@/lib/dept-costs/timeline";
-import { loadVariance, pendingFor } from "@/lib/variance";
+import { gapOf, loadVariance, pendingFor, type VarianceUnit } from "@/lib/variance";
 
-export type Task = { id: string; menu: string; title: string; detail?: string; href: string; count: number; urgent: boolean };
+export type Task = { id: string; menu: string; title: string; detail?: string; href: string; count: number; urgent: boolean; /** In rupees, and what it is. */ amount?: number; what?: string; /** Who must act, when it is not this person. */ owner?: string };
 
+const gaps = (list: VarianceUnit[]) => ({ amount: list.reduce((t, u) => t + Math.max(0, gapOf(u)), 0), what: "below AOP" });
 const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
 
 export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; role: string; userId: string }): Promise<Task[]> {
@@ -32,11 +33,11 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
     const { explain, asMd, asCfo, open } = pendingFor(variance), due = dueText(variance.month.due), href = "/market-to-target#shortfalls", menu = "targets";
     for (const u of explain) {
       const back = u.state === "returned" ? variance.responses.find((r) => r.id === u.response_id)?.note : null;
-      out.push({ id: `var-${u.id}`, menu, title: u.state === "returned" ? `Your ${variance.month.label} shortfall explanation was returned` : `Explain the ${variance.month.label} shortfall against AOP`, detail: back || due.text, href, count: 1, urgent: u.state === "returned" || due.late });
+      out.push({ id: `var-${u.id}`, menu, title: u.state === "returned" ? `Your ${variance.month.label} shortfall explanation was returned` : `Explain the ${variance.month.label} shortfall against AOP`, detail: back || due.text, href, count: 1, urgent: u.state === "returned" || due.late, ...gaps([u]) });
     }
-    if (asMd.length) out.push({ id: "var-md", menu, title: `${n(asMd.length, "shortfall explanation needs", "shortfall explanations need")} your review`, href, count: asMd.length, urgent: false });
-    if (asCfo.length) out.push({ id: "var-cfo", menu, title: `${n(asCfo.length, "shortfall explanation needs", "shortfall explanations need")} your approval`, href, count: asCfo.length, urgent: false });
-    if (open.length && role !== "viewer") out.push({ id: "var-open", menu, title: `${n(open.length, "vertical must", "verticals must")} explain a shortfall against AOP`, detail: due.text, href, count: open.length, urgent: due.late });
+    if (asMd.length) out.push({ id: "var-md", menu, title: `${n(asMd.length, "shortfall explanation needs", "shortfall explanations need")} your review`, href, count: asMd.length, urgent: false, ...gaps(asMd) });
+    if (asCfo.length) out.push({ id: "var-cfo", menu, title: `${n(asCfo.length, "shortfall explanation needs", "shortfall explanations need")} your approval`, href, count: asCfo.length, urgent: false, ...gaps(asCfo) });
+    if (open.length && role !== "viewer") out.push({ id: "var-open", menu, title: `${n(open.length, "vertical must", "verticals must")} explain a shortfall against AOP`, detail: due.text, href, count: open.length, urgent: due.late, owner: open.length === 1 ? `Head of ${open[0].name}` : "Vertical heads", ...gaps(open) });
   }
 
   if (role === "bh") {
@@ -59,17 +60,18 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
   if (!["owner", "cfo", "ceo", "finance"].includes(role)) return out;
   const approver = role === "owner" || role === "cfo", board = role !== "finance";
   const [costs, late, subs] = await Promise.all([
-    supabase.from("dept_cost_sheets").select("department", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "hod_approved"),
+    supabase.from("dept_cost_sheets").select("submitted_inr", { count: "exact" }).eq("org_id", orgId).eq("status", "hod_approved"),
     countLate(supabase, orgId),
-    supabase.from("aop_submissions").select("status").eq("org_id", orgId).eq("fiscal_year", planFy).in("status", ["md_review", "submitted", "finance_updated"]),
+    supabase.from("aop_submissions").select("status, committed_brokerage").eq("org_id", orgId).eq("fiscal_year", planFy).in("status", ["md_review", "submitted", "finance_updated"]),
   ]);
   if (costs.count && role !== "ceo") {
-    out.push({ id: "dept-review", menu: "department-costs", title: approver ? `${n(costs.count, "department cost needs", "department costs need")} your approval` : `${n(costs.count, "department cost is", "department costs are")} with the CFO`, detail: approver ? undefined : "You may still edit or return it", href: "/department-costs", count: costs.count, urgent: false });
+    out.push({ id: "dept-review", menu: "department-costs", title: approver ? `${n(costs.count, "department cost needs", "department costs need")} your approval` : `${n(costs.count, "department cost is", "department costs are")} with the CFO`, detail: approver ? undefined : "You may still edit or return it", href: "/department-costs", count: costs.count, urgent: false, amount: ((costs.data as any[]) ?? []).reduce((t, s) => t + (Number(s.submitted_inr) || 0), 0) || undefined, what: "submitted cost", owner: approver ? undefined : "CFO" });
   }
-  if (late) out.push({ id: "dept-late", menu: "department-costs", title: `${n(late, "department cost is", "department costs are")} past the due date`, href: "/department-costs", count: late, urgent: true });
+  if (late) out.push({ id: "dept-late", menu: "department-costs", title: `${n(late, "department cost is", "department costs are")} past the due date`, href: "/department-costs", count: late, urgent: true, owner: "Department heads" });
+  const planned = (s: string) => ({ amount: ((subs.data as any[]) ?? []).reduce((t, x) => (x.status === s ? t + (Number(x.committed_brokerage) || 0) : t), 0) || undefined, what: "planned revenue" });
   const st = ((subs.data as any[]) ?? []).map((s) => s.status), forFinance = st.filter((s) => s === "submitted").length, forBoard = st.filter((s) => s === "finance_updated").length, forMd = st.filter((s) => s === "md_review").length;
-  if (forMd && role === "owner" && !team?.length) out.push({ id: "aop-md-wait", menu: "aop-approve", title: `${n(forMd, "AOP plan is", "AOP plans are")} with a Managing Director`, href: "/md-review", count: forMd, urgent: false });
-  if (forFinance && role !== "ceo") out.push({ id: "aop-finance", menu: "aop-approve", title: `${n(forFinance, "AOP plan needs", "AOP plans need")} mid office and support cost`, href: "/aop-approvals", count: forFinance, urgent: false });
-  if (forBoard && board) out.push({ id: "aop-board", menu: "aop-approve", title: `${n(forBoard, "AOP plan is", "AOP plans are")} ready for approval`, href: "/aop-approvals", count: forBoard, urgent: false });
+  if (forMd && role === "owner" && !team?.length) out.push({ id: "aop-md-wait", menu: "aop-approve", title: `${n(forMd, "AOP plan is", "AOP plans are")} with a Managing Director`, href: "/md-review", count: forMd, urgent: false, owner: "Managing Director", ...planned("md_review") });
+  if (forFinance && role !== "ceo") out.push({ id: "aop-finance", menu: "aop-approve", title: `${n(forFinance, "AOP plan needs", "AOP plans need")} mid office and support cost`, href: "/aop-approvals", count: forFinance, urgent: false, ...planned("submitted") });
+  if (forBoard && board) out.push({ id: "aop-board", menu: "aop-approve", title: `${n(forBoard, "AOP plan is", "AOP plans are")} ready for approval`, href: "/aop-approvals", count: forBoard, urgent: false, ...planned("finance_updated") });
   return out;
 }
