@@ -5,9 +5,9 @@ import type { FileRow } from "@/lib/dept-costs/read-sheet";
 import type { DeptId } from "@/lib/dept-costs/model";
 import { Btn } from "@/components/dept-costs/cost-sheet";
 
-/** Fills the open sheet from the department's Excel. Nothing is saved until they save. */
-export default function UploadSheet({ department, sheet, fy, onRows, onError }: {
-  department: DeptId; sheet: "aop" | "next" | "actual"; fy: string; onRows: (rows: FileRow[], note: string) => void; onError: (m: string | null) => void;
+/** Fills next year's AOP from the department's Excel. Nothing is saved until they save. */
+export default function UploadSheet({ department, onRows, onError }: {
+  department: DeptId; onRows: (rows: FileRow[], note: string) => void; onError: (m: string | null) => void;
 }) {
   const pick = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -15,7 +15,7 @@ export default function UploadSheet({ department, sheet, fy, onRows, onError }: 
     setBusy(true); onError(null);
     try {
       const fd = new FormData();
-      for (const [k, v] of Object.entries({ file, department, sheet, fy })) fd.append(k, v);
+      for (const [k, v] of Object.entries({ file, department })) fd.append(k, v);
       const r = await fetch("/api/dept-costs/read", { method: "POST", body: fd });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) onError(j.error || "The file could not be uploaded. Please try again.");

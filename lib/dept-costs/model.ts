@@ -116,41 +116,6 @@ export function keyed<T extends Named>(lines: T[]): (T & { key: string })[] {
   });
 }
 
-/** Next year's AOP, line by line on this year's. `carried` marks a line nobody has
- *  filled in yet: it is shown to be filled, and never stored or counted. */
-export type Carried = Omit<Line, "amount_inr"> & { amount_inr: number | null; was: number | null; carried: boolean };
-export function carryForward(previous: Line[], saved: Line[], fill: boolean): Carried[] {
-  const prev = keyed(previous), byKey = new Map(prev.map((l) => [l.key, l])), taken = new Map<string, Carried[]>(), added: Carried[] = [], all: Carried[] = [];
-  for (const { key: own, ...l } of keyed(saved)) {
-    // Lines saved before the source was recorded are matched by name.
-    const src = l.source_key && byKey.has(l.source_key) ? l.source_key : !l.source_key && byKey.has(own) ? own : null;
-    // Only the first line from a source is compared with it, so nothing is counted twice.
-    const row: Carried = { ...l, source_key: src ?? l.source_key ?? null, was: src && !taken.has(src) ? byKey.get(src)!.amount_inr : null, carried: false };
-    all.push(row);
-    if (src) taken.set(src, [...(taken.get(src) ?? []), row]); else added.push(row);
-  }
-  if (!fill) return all;
-  return [...prev.flatMap(({ key: k, amount_inr, source_key: _s, ...l }) => taken.get(k) ?? [{ ...l, source_key: k, amount_inr: null, was: amount_inr, carried: true }]), ...added];
-}
-
-/** Lines of several sheets as one row per vendor, with an amount for each of `months`
- *  (null = nothing entered). A vendor listed twice in a month stays as two rows. */
-export type GridRow = Omit<Line, "amount_inr"> & { department: DeptId; amounts: (number | null)[] };
-export function toGrid(lines: StoredLine[], months: number[]): GridRow[] {
-  const rows = new Map<string, GridRow>(), seen = new Map<string, number>();
-  for (const l of lines) {
-    const at = months.indexOf(parseSheet(l.fiscal_year).month);
-    if (at < 0) continue;
-    const id = [l.department, lineKey(l), l.allocation, l.business_unit_id, l.remarks ?? ""].join("|");
-    const n = (seen.get(`${at}|${id}`) ?? 0) + 1;
-    seen.set(`${at}|${id}`, n);
-    const row = rows.get(`${n}|${id}`) ?? { department: l.department, vendor_name: l.vendor_name, expense_head: l.expense_head, allocation: l.allocation, business_unit_id: l.business_unit_id, remarks: l.remarks, amounts: months.map(() => null) };
-    row.amounts[at] = l.amount_inr;
-    rows.set(`${n}|${id}`, row);
-  }
-  return [...rows.values()];
-}
-
 export function totals(lines: Pick<Line, "amount_inr" | "allocation" | "business_unit_id">[]) {
   const t = { total: 0, common: 0, vertical: 0, byVertical: {} as Record<string, number> };
   for (const l of lines) {

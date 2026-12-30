@@ -26,12 +26,12 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; f
   }
   const find = (...res: RegExp[]) => { for (const re of res) { const i = heads.findIndex((h) => re.test(h)); if (i >= 0) return i + 1; } return 0; };
   const dep = find(/^department$/), vendor = find(/^vendor( name)?$/), nature = find(/^nature of expenses?$/, /^remarks?$/);
-  const head = find(/^expense head$/, /^category of expenses?$/) || nature, charge = find(/^charge(d)? to$/, /^vertical$/, /^cost cent(re|er)$/), ref = find(/^line ref$/);
+  const head = find(/^expenses? head$/, /^category of expenses?$/) || nature, charge = find(/^charge(d)? to$/, /^vertical$/, /^cost cent(re|er)$/), ref = find(/^line ref$/);
   const f = fy.toLowerCase();
   const money = months.map((m) => (m
     ? find(new RegExp(`^${monthLabel(fy, m).toLowerCase()}$`), new RegExp(`^${monthName(m).toLowerCase()}$`))
-    : find(new RegExp(`^${f} aop( total)?( \\(₹\\))?$`), /^(cost|amount)( \((₹|inr|rs\.?)\))?$/)));
-  const missing = [!head && "Expense Head", !money.some(Boolean) && (actual ? `a month, such as ${monthLabel(fy, 1)}` : "Cost (₹)")].filter(Boolean);
+    : find(new RegExp(`^${f} aop( total)?( \\(₹\\))?$`), new RegExp(`^aop ${f}$`), /^(cost|amount)( \((₹|inr|rs\.?)\))?$/)));
+  const missing = [!head && "Expenses Head", !money.some(Boolean) && (actual ? `a month, such as ${monthLabel(fy, 1)}` : `AOP ${fy}`)].filter(Boolean);
   if (missing.length) return { error: `The file needs a column for ${missing.join(" and ")}.` };
 
   const rows: FileRow[] = [];

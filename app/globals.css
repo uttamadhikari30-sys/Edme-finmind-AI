@@ -111,6 +111,24 @@ html, body {
 .fm-table td { padding: 8px 12px; vertical-align: middle; }
 .fm-table td.r { text-align: right; font-family: var(--font-jetbrains), ui-monospace, monospace; font-size: 12.5px; }
 
+/* A wide sheet: the first column and the totals stay in view, and the column being
+   planned (.plan) has a colour of its own. */
+.fm-sheet .pin { position: sticky; left: 0; z-index: 2; background: rgb(var(--surface-rgb)); border-right: 1px solid var(--border-2); }
+.fm-table.fm-sheet thead th.pin { z-index: 5; background: rgb(var(--surface-2-rgb)); }
+.fm-sheet td.plan { background: color-mix(in srgb, rgb(var(--gold-rgb)) 12%, rgb(var(--surface-rgb))); }
+.fm-table.fm-sheet thead th { white-space: normal; vertical-align: bottom; }
+.fm-sheet th, .fm-sheet td { padding-left: 8px; padding-right: 8px; }
+.fm-table.fm-sheet thead th.plan { background: color-mix(in srgb, rgb(var(--gold-rgb)) 26%, rgb(var(--surface-2-rgb))); border-bottom-color: var(--gold); }
+.fm-sheet tfoot td { position: sticky; bottom: 0; z-index: 2; background: rgb(var(--surface-2-rgb)); border-top: 1.5px solid var(--navy-3); font-weight: 700; }
+.fm-sheet tfoot td.pin { z-index: 4; background: rgb(var(--surface-2-rgb)); }
+.fm-sheet tfoot td.plan { background: color-mix(in srgb, rgb(var(--gold-rgb)) 26%, rgb(var(--surface-2-rgb))); }
+@media (min-width: 900px) {
+  /* The column being filled never scrolls out of view. */
+  .fm-sheet td.plan { position: sticky; right: 0; z-index: 2; }
+  .fm-table.fm-sheet thead th.plan { right: 0; z-index: 5; }
+  .fm-sheet tfoot td.plan { z-index: 4; }
+}
+
 /* Pills */
 .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .pill-green { background: var(--green-2); color: var(--green); }

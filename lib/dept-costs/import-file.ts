@@ -51,10 +51,13 @@ export async function readCostSheet(buf: ArrayBuffer, verticals: Vertical[], fy:
   }
   if (!ws) return { error: "No row with the headings Department and Vendor name was found." };
   const find = (re: RegExp) => Object.entries(col).find(([h]) => re.test(h));
-  const aopCol = find(/^fy \d{4}-\d{2} aop total$/), ytd = find(/^ytd [a-z]{3}/), category = find(/^category of expenses$/)?.[1], nature = find(/^nature of expenses$/)?.[1], vertical = col.vertical;
+  // "FY 2026-27 AOP Total" or "AOP FY 26-27"; a file with both years is read for the current one.
+  const yearOf = (h: string) => { const m = /(\d{2,4})-(\d{2})/.exec(h)!; return `FY ${m[1].slice(-2).padStart(4, "20")}-${m[2]}`; };
+  const aopCols = Object.entries(col).filter(([h]) => /^(fy \d{4}-\d{2} aop total|aop fy \d{2,4}-\d{2})$/.test(h)), aopCol = aopCols.find(([h]) => yearOf(h) === fy) ?? aopCols[0];
+  const ytd = find(/^ytd [a-z]{3}/), category = find(/^(category of expenses|expenses? head)$/)?.[1], nature = find(/^nature of expenses$/)?.[1], vertical = col.vertical ?? find(/^charged? to$/)?.[1];
   const missing = [!category && "Category of expenses", !vertical && "Vertical", !aopCol && "FY … AOP Total", !ytd && "YTD (month)"].filter(Boolean);
   if (missing.length) return { error: `These columns are missing: ${missing.join(", ")}.` };
-  const fileFy = aopCol![0].slice(0, 10).toUpperCase();
+  const fileFy = yearOf(aopCol![0]);
   if (fileFy !== fy) return { error: `The file is for ${fileFy}. Only the current year, ${fy}, can be imported.` };
   const upTo = MONTHS.indexOf(ytd![0].slice(4, 7)) + 1;
   if (!upTo) return { error: `"${ytd![0]}" does not name a month.` };

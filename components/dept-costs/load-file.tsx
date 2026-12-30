@@ -40,14 +40,14 @@ export default function LoadFile({ fy, onClose }: { fy: string; onClose: () => v
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-[240px] flex-1">
           <h3 className="font-serif text-[16px] font-bold text-navy">Import the {fy} cost sheet from Excel</h3>
-          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Updates the Current Year AOP and Actual of every department. Imported costs are included in the P&amp;L immediately, without approval. Totals are displayed for review before saving.</p>
+          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Updates the {fy} AOP and actual of every department. Imported costs are included in the P&amp;L immediately, without approval. Totals are displayed for review before saving.</p>
         </div>
         {!done && <Btn main={!sum} busy={busy} onClick={() => pick.current?.click()}>{busy && !sum ? "Reading…" : sum ? "Choose another file" : "Choose file"}</Btn>}
         <Btn onClick={onClose}>Close</Btn>
         <input ref={pick} type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setSum(null); send(f, false); } }} />
       </div>
       {err && <div className="mt-3"><Notice ok={false}>{err}</Notice></div>}
-      {done && sum && <div className="mt-3"><Notice ok>Import complete. AOP {rs(add(sum.departments, "aop"))} and actual {rs(add(sum.departments, "actual"))} {final ? "are included in the P&L. Departments can prepare the Next Year AOP from the same lines." : "are pending with the CFO."}</Notice></div>}
+      {done && sum && <div className="mt-3"><Notice ok>Import complete. AOP {rs(add(sum.departments, "aop"))} and actual {rs(add(sum.departments, "actual"))} {final ? "are included in the P&L. Departments can prepare the next AOP on the same lines." : "are pending with the CFO."}</Notice></div>}
       {sum && !done && (
         <div className="mt-4 space-y-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
