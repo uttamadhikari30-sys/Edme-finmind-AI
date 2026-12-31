@@ -11,6 +11,7 @@ import { planSource, planYears, scopedValues, type CostOverride, type Dataset } 
 import { MONTHLY, monthColumns, type HeadCol } from "@/lib/pl/head-render";
 import { frozenNote } from "@/lib/pl/month-cost";
 import { scopeIds, scopeName } from "@/lib/scope";
+import { useGroupings } from "@/components/shell/org-context";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 
@@ -34,12 +35,12 @@ export default function MomHeadClient({
   const [company, setCompany] = useState<string>("");
   const [dataset, setDataset] = useState<Dataset>("aop_plan");
 
-  const scopeLabel = scopeName(bus, companies, company, vertical), choices = MONTHLY(cost), title = choices.find((c) => c.id === dataset)!.label;
+  const groupings = useGroupings(), scopeLabel = scopeName(bus, companies, company, vertical, groupings), choices = MONTHLY(cost), title = choices.find((c) => c.id === dataset)!.label;
 
   const columns = useMemo<HeadCol[]>(() => {
-    const ids = scopeIds(bus, company, vertical);
+    const ids = scopeIds(bus, company, vertical, groupings);
     return monthColumns((idx) => computeHead(scopedValues(dataset, idx, cost, ids)), cost, dataset);
-  }, [bus, company, vertical, cost, dataset]);
+  }, [bus, company, vertical, groupings, cost, dataset]);
 
   return (
     <div className="space-y-4">

@@ -2,7 +2,7 @@
 
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { HEAD_ROWS, type HeadRow } from "@/lib/pl/head-structure";
-import { headCell, type HeadCol, type HeadCell } from "@/lib/pl/head-render";
+import { headCell, type HeadBand, type HeadCol, type HeadCell } from "@/lib/pl/head-render";
 
 /**
  * Renders the insurance-broker P&L Head hierarchy beautifully, driven by a list
@@ -13,20 +13,29 @@ import { headCell, type HeadCol, type HeadCell } from "@/lib/pl/head-render";
 export default function PLHeadStatement({
   columns,
   currency,
+  bands,
 }: {
   columns: HeadCol[];
   currency: ReturnType<typeof useCurrency>;
+  /** Names over the columns, each over `span` of them. */
+  bands?: HeadBand[];
 }) {
   return (
     <div className="max-h-[76vh] overflow-auto">
       <table className="fm-table">
         <thead>
+          {bands && (
+            <tr>
+              <th rowSpan={2} className="left-0 min-w-[150px] align-bottom sm:min-w-[236px]" style={{ zIndex: 6 }}>P&amp;L HEAD</th>
+              {bands.map((b) => <BandHead key={b.key} band={b} />)}
+            </tr>
+          )}
           <tr>
-            <th className="left-0 min-w-[150px] sm:min-w-[236px]" style={{ width: "34%", zIndex: 5 }}>P&amp;L HEAD</th>
+            {!bands && <th className="left-0 min-w-[150px] sm:min-w-[236px]" style={{ width: "34%", zIndex: 5 }}>P&amp;L HEAD</th>}
             {columns.map((c) => {
               const [name, note] = c.label.split(" ("); // "Dec 2026 (not complete)" takes two lines, and a narrow column
               return (
-                <th key={c.key} className="r">
+                <th key={c.key} className={`r ${bands ? "min-w-[96px] max-w-[150px]" : ""} ${c.edge ? "border-l border-[var(--border)]" : ""}`} style={bands ? { top: BAND_H, whiteSpace: "normal" } : undefined}>
                   {name.toUpperCase()}
                   {note && <span className="block text-[10.5px] font-normal text-ink-subtle">{note.replace(/\)$/, "")}</span>}
                 </th>
@@ -42,6 +51,37 @@ export default function PLHeadStatement({
       </table>
     </div>
   );
+}
+
+/** The first of two rows of headings has a fixed height, so the second stays right below it. */
+export const BAND_H = 50;
+/** A name with its note, in a file. */
+export const fileName = (b: { name: string; note?: string }) => (b.note ? `${b.name} (${b.note})` : b.name);
+export function BandHead({ band: b }: { band: HeadBand }) {
+  const text = <><span className="block truncate text-[12.5px]">{b.name}</span>{b.note && <span className="block truncate text-[10.5px] font-normal text-ink-subtle">{b.note}</span>}</>;
+  return (
+    <th colSpan={b.span} data-text={fileName(b)} className={`border-l border-[var(--border)] ${b.sum ? "text-navy" : ""}`} style={{ height: BAND_H, textAlign: "center", paddingTop: 4, paddingBottom: 4 }}>
+      {b.toggle ? (
+        <button type="button" onClick={b.toggle} aria-expanded={!!b.open} title={b.open ? `Show ${b.name.replace(/ Total$/, "")} in one column` : `Show the verticals of ${b.name}`} className="mx-auto flex max-w-full items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-navy-50">
+          <span aria-hidden className="font-mono text-[13px] font-bold leading-none text-navy">{b.open ? "−" : "+"}</span><span className="min-w-0">{text}</span>
+        </button>
+      ) : text}
+    </th>
+  );
+}
+
+/** What a cell says: "—" where there is nothing to show. */
+export function cellText(cell: HeadCell, currency: ReturnType<typeof useCurrency>): string {
+  if (cell.num == null || cell.kind === "blank") return "—";
+  if (cell.kind === "pct") return `${cell.num >= 0 ? (cell.favorable === undefined ? "" : "+") : ""}${cell.num.toFixed(1)}%`;
+  if (cell.kind === "pp") return `${cell.num >= 0 ? "+" : ""}${cell.num.toFixed(1)} pp`;
+  return `${cell.favorable !== undefined && cell.num >= 0 ? "+" : ""}${formatCurrencyLakhs(cell.num, currency)}`;
+}
+/** `plain` is the colour of a figure that is not a variance. */
+export function cellColor(cell: HeadCell, plain: string): string {
+  if (cell.favorable === undefined) return plain;
+  if (cell.neutral) return "text-ink-muted";
+  return cell.favorable ? "text-edgreen" : "text-edred";
 }
 
 function HeadLine({
@@ -101,21 +141,6 @@ function HeadLine({
     valCls = "text-ink-muted";
   }
 
-  const fmt = (cell: HeadCell): string => {
-    if (cell.num == null || cell.kind === "blank") return "—";
-    if (cell.kind === "pct") return `${cell.num >= 0 ? (cell.favorable === undefined ? "" : "+") : ""}${cell.num.toFixed(1)}%`;
-    if (cell.kind === "pp") return `${cell.num >= 0 ? "+" : ""}${cell.num.toFixed(1)} pp`;
-    // currency
-    const isVar = cell.favorable !== undefined;
-    return `${isVar && cell.num >= 0 ? "+" : ""}${formatCurrencyLakhs(cell.num, currency)}`;
-  };
-
-  const cellColor = (cell: HeadCell): string => {
-    if (cell.favorable === undefined) return valCls; // plain value column
-    if (cell.neutral) return "text-ink-muted";
-    return cell.favorable ? "text-edgreen" : "text-edred";
-  };
-
   return (
     <tr className={rowCls}>
       <td className={`sticky left-0 z-[2] border-r border-[var(--border-2)] bg-card ${indent} ${labelCls}`} style={tint ? { background: `color-mix(in srgb, rgb(${tint}, rgb(var(--surface-rgb)))` } : undefined}>{row.label}</td>
@@ -123,8 +148,8 @@ function HeadLine({
         const cell = headCell(c, row);
         const isVar = cell.favorable !== undefined;
         return (
-          <td key={c.key} className={`r font-mono ${isVar ? "" : valCls} ${cellColor(cell)}`}>
-            {fmt(cell)}
+          <td key={c.key} className={`r font-mono ${isVar ? "" : valCls} ${cellColor(cell, valCls)} ${c.edge ? "border-l border-[var(--border)]" : ""} ${c.sum ? "bg-navy-50/40" : ""}`}>
+            {cellText(cell, currency)}
           </td>
         );
       })}

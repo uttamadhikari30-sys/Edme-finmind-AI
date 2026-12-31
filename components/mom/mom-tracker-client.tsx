@@ -6,10 +6,12 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import MoMTrendChart from "@/components/mom/mom-trend-chart";
 import MoMDetailedPL from "@/components/mom/mom-detailed-pl";
+import { useGroupings } from "@/components/shell/org-context";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
 import { spanLabel, type UnitYear, type YearMonth } from "@/lib/dashboard-year";
 import { doneMonths, payOver, type MomAccount } from "@/lib/mom";
 import { POOL_PCT, type Tier } from "@/lib/vpb/tiers";
+import { scopeIds } from "@/lib/scope";
 import { cn } from "@/lib/utils";
 
 /** What to say of a month that does not count to date. */
@@ -24,13 +26,13 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
   /** Where the non payroll cost comes from, once Finance has frozen a month. */ note: string;
   tiers: Tier[];
   bus: FilterVertical[]; companies: FilterCompany[];
-  /** "" when there is none: every vertical, every company. */
+  /** "" when there is none: every vertical, every company. `vertical` may also be a group of them. */
   vertical: string; company: string;
   lockVertical: boolean;
 }) {
   const currency = useCurrency(), money = (v: number) => formatCurrencyLakhs(v, currency), router = useRouter();
   const [picked, setPicked] = useState<number | null>(null);
-  const wanted = useRef(company);
+  const wanted = useRef(company), groupings = useGroupings();
   const go = (c: string, v: string) => {
     wanted.current = c;
     const q = new URLSearchParams([["company", c], ...(v ? [["bu", v]] : [])]);
@@ -54,7 +56,7 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
             value={vertical}
             company={company}
             onChange={(v) => go(wanted.current, v)}
-            onCompanyChange={(c) => go(c, bus.some((b) => b.id === vertical && (!c || b.company_id === c)) ? vertical : "")}
+            onCompanyChange={(c) => { const ids = vertical ? scopeIds(bus, c, vertical, groupings) ?? [] : []; go(c, bus.some((b) => ids.includes(b.id) && (!c || b.company_id === c)) ? vertical : ""); }}
             consolidatedLabel="Consolidated"
             disabled={lockVertical}
           />

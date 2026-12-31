@@ -114,7 +114,7 @@ export async function GET(req: NextRequest) {
     for (const b of pending as any[]) {
       const bh = b.manager_user_id ? userMap.get(b.manager_user_id) : null;
       const mgr = b.reporting_manager_user_id ? userMap.get(b.reporting_manager_user_id) : null;
-      const to = [bh?.email, mgr?.email].filter(Boolean) as string[];
+      const to = [...new Set([bh?.email, mgr?.email].filter(Boolean) as string[])]; // one mail to a Managing Director who heads the vertical
       const { subject, html, text } = individualReminder({
         bhName: bh?.name ?? "Business Head",
         verticalName: `${b.code} · ${b.name}`,

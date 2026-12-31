@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { useGroupings } from "@/components/shell/org-context";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
 import ExportButtons from "@/components/ui/export-buttons";
 import Stat from "@/components/ui/stat";
@@ -10,6 +11,8 @@ import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
 import { accuracyOf, addUp, costLines, ebitda, enteredMonths, expected, planEbitda, share, spanLabel, type Totals, type UnitYear, type Year } from "@/lib/dashboard-year";
 import { axisTick, gridStroke, tooltipCursor, tooltipStyle } from "@/lib/ui/chart-theme";
+import { groupAt } from "@/lib/groups";
+import { scopeIds, scopeName } from "@/lib/scope";
 import { cn } from "@/lib/utils";
 
 /** The full year, month by month: actual for the months that are posted, the Latest Estimate
@@ -19,15 +22,15 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
   /** Where a Business Head enters the months still open. */ children?: ReactNode;
 }) {
   const cur = useCurrency(), money = (v: number) => formatCurrencyLakhs(v, cur);
-  const [unit, setUnit] = useState(""), [company, setCompany] = useState("");
+  const [unit, setUnit] = useState(""), [company, setCompany] = useState(""), groupings = useGroupings();
   const monthTable = useRef<HTMLDivElement>(null), plTable = useRef<HTMLDivElement>(null);
 
   const n = year.months.length, done = year.months.filter((m) => m.state === "done").length;
   if (!n) return <Card><CardBody className="py-14 text-center text-[14px] text-ink-muted">The fiscal periods for this year have not been set up.</CardBody></Card>;
 
   const names = new Map(verticals.map((v) => [v.id, v.name]));
-  const units = year.units.filter((u) => (unit ? u.id === unit : company ? verticals.some((v) => v.id === u.id && v.company_id === company) : true));
-  const scope = unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.name ?? "" : locked ? verticals[0]?.name ?? "" : "All verticals";
+  const ids = scopeIds(verticals, company, unit, groupings), units = year.units.filter((u) => !ids || ids.includes(u.id ?? ""));
+  const scope = ids ? scopeName(verticals, companies, company, unit, groupings) : locked ? verticals[0]?.name ?? "" : "All verticals";
   const months = units.length ? expected(units, done) : year.months.map(() => addUp([])), full = addUp(months), actual = addUp(months.slice(0, done)), open = addUp(months.slice(done));
   const { entered, of } = enteredMonths(units, done), costs = costLines(year.costs, units, done);
   const actualSpan = done ? spanLabel(year.months, [0, done - 1]) : "", openSpan = done < n ? spanLabel(year.months, [done, n - 1]) : "";
@@ -43,7 +46,7 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
     .map((r) => ({ ...r, full: addUp(r.months) }))
     .filter((r) => Math.abs(r.full.rev) >= 1 || r.full.planRev >= 1)
     .sort((a, b) => b.full.rev - a.full.rev);
-  const measured = rows.some((r) => r.exact), many = !locked && !unit;
+  const measured = rows.some((r) => r.exact), group = groupAt(groupings, unit), many = !locked && (!unit || !!group);
 
   const sum = (v: number[], from: number, to: number) => v.slice(from, to).reduce((t, x) => t + x, 0);
   const lines: { name: string; actual: number; open: number; aop: number; strong?: boolean; cost?: boolean }[] = [
@@ -87,7 +90,7 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
                 </tr>
               </thead>
               <tbody>
-                <MonthRow name={many ? "All verticals" : "Revenue"} strong v={months.map((m) => m.rev)} aop={full.planRev} done={done} money={money} extra={many && measured} />
+                <MonthRow name={group ? `${group.name} Total` : many ? "All verticals" : "Revenue"} strong v={months.map((m) => m.rev)} aop={full.planRev} done={done} money={money} extra={many && measured} />
                 {many && rows.map((r) => <MonthRow key={r.u.id ?? "none"} name={r.name} v={r.months.map((m) => m.rev)} typed={r.u.typed} aop={r.full.planRev} done={done} money={money} extra={measured} exact={r.exact} />)}
                 {!many && units.length === 1 && units[0].typed?.some((v, i) => i < done && v !== null) && <Earlier u={units[0]} done={done} money={money} />}
                 <MonthRow name="AOP revenue" v={months.map((m) => m.planRev)} done={0} money={money} plain extra={many && measured} />

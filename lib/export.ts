@@ -17,7 +17,7 @@ function readTable(table: HTMLTableElement): { grid: Grid; heads: number } {
       while (inner.childNodes.length === 1 && inner.children.length === 1) inner = inner.children[0];
       const across = el.colSpan || 1, down = Math.min(el.rowSpan || 1, rows.length - r), style = getComputedStyle(el), money = el.querySelectorAll<HTMLElement>("[data-inr]");
       for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) grid[r + y][c + x] = null;
-      grid[r][c] = cellOf(el.innerText.trim().replace(/\s+/g, " "), {
+      grid[r][c] = cellOf((el.dataset.text ?? el.innerText).trim().replace(/\s+/g, " "), { // a cell with a button or a note says how it reads in a file
         across, down, right: /right|end/.test(style.textAlign), strong: Number(getComputedStyle(inner).fontWeight) >= 600,
         rupees: money.length === 1 ? Number(money[0].dataset.inr) : undefined,
       });

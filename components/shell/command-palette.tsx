@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { setAppearance, THEMES } from "@/lib/ui/appearance";
 import { useMyPages } from "@/lib/ui/my-pages";
 import { ASSISTANT } from "@/lib/ui/assistant";
+import { plAskedFor } from "@/lib/pl/ask";
 import { useSignOut } from "@/components/shell/sign-out";
 import { okToLeave } from "@/lib/ui/unsaved";
 
@@ -37,7 +38,7 @@ type Item = { id: string; label: string; sub?: string; group: string; run: () =>
 export default function CommandPalette() {
   const router = useRouter();
   const mine = useMyPages();
-  const { orgId, role, isMd } = useOrg();
+  const { orgId, role, isMd, structure } = useOrg();
   const isBH = (role || "").toLowerCase() === "bh";
 
   const [open, setOpen] = useState(false);
@@ -160,9 +161,12 @@ export default function CommandPalette() {
       .sort((a, b) => a.s - b.s || a.i - b.i)
       .map((x) => x.it);
     const ask: Item = { id: "ask", label: `Ask ${ASSISTANT}: ${query.trim()}`, sub: "Answer from your MIS and AOP figures", group: ASSISTANT, run: () => { window.dispatchEvent(new CustomEvent("fm:assistant", { detail: query.trim() })); close(); } };
+    // A P&L in words opens as that P&L.
+    const href = plAskedFor(query, structure), pl: Item[] = href ? [{ id: "pl", label: `P&L: ${query.trim()}`, sub: "Open in P&L Builder", group: "P&L Builder", run: async () => { close(); if (await okToLeave()) router.push(href); } }] : [];
     // A question goes to the assistant first; a page name goes to the page.
-    return words.length > 3 || q.endsWith("?") ? [ask, ...hits] : [...hits, ask];
-  }, [items, query, close]);
+    return words.length > 3 || q.endsWith("?") ? [...pl, ask, ...hits] : [...hits, ...pl, ask];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, query, close, structure]);
 
   // Keep active index in range + scroll it into view.
   useEffect(() => {

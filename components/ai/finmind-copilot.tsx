@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { SendHorizontal, Sparkles, X } from "lucide-react";
 import { ASSISTANT } from "@/lib/ui/assistant";
+import { useOrg } from "@/components/shell/org-context";
+import { plAskedFor } from "@/lib/pl/ask";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -20,6 +23,7 @@ export default function FinmindCopilot() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const { structure } = useOrg(), [pl, setPl] = useState<string | null>(null); // the P&L the last question asked for
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,6 +45,7 @@ export default function FinmindCopilot() {
     const content = (text ?? input).trim();
     if (!content || busy) return;
     setErr(null);
+    setPl(plAskedFor(content, structure));
     // A question without an answer returns to the box, to be changed or sent again.
     const unanswered = (why: string) => {
       setMessages(messages);
@@ -95,7 +100,7 @@ export default function FinmindCopilot() {
                 <div className="text-[11px] text-white/70 mt-1">Based on your current MIS and AOP data</div>
               </div>
               {messages.length > 0 && !busy && (
-                <button type="button" onClick={() => { setMessages([]); setErr(null); }} className="text-white/60 hover:text-white text-[11px] px-2 py-1 rounded border border-white/15">
+                <button type="button" onClick={() => { setMessages([]); setErr(null); setPl(null); }} className="text-white/60 hover:text-white text-[11px] px-2 py-1 rounded border border-white/15">
                   New chat
                 </button>
               )}
@@ -147,6 +152,8 @@ export default function FinmindCopilot() {
                   <span className="ml-1">Analysing the figures…</span>
                 </div>
               )}
+
+              {pl && !busy && <Link href={pl} onClick={() => setOpen(false)} className="inline-block rounded-lg border border-navy/40 px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:bg-navy-50">Open this P&amp;L in P&amp;L Builder</Link>}
 
               {err && (
                 <div className="text-[12px] text-edred bg-edred/[0.06] border border-edred/20 rounded-lg px-3 py-2">{err}</div>

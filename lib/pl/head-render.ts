@@ -7,10 +7,13 @@ import { computeHead, type HeadRow, type Vals } from "./head-structure";
 import { monthNames } from "@/lib/aop/plan-year";
 import { ALL_MONTHS, closedMonths, monthsLabel, planYears, scopedValues, type CostOverride, type Dataset } from "./head-data";
 
-export type HeadCol =
+export type HeadCol = (
   | { type: "value"; key: string; label: string; vals: Vals }
   | { type: "varAmt"; key: string; label: string; a: Vals; b: Vals; neutral?: boolean }
-  | { type: "varPct"; key: string; label: string; a: Vals; b: Vals; neutral?: boolean };
+  | { type: "varPct"; key: string; label: string; a: Vals; b: Vals; neutral?: boolean }
+) & { /** The first column of a set, which has a line before it. */ edge?: boolean; /** A column of a total. */ sum?: boolean };
+/** A set of columns under one name, such as a business. */
+export type HeadBand = { key: string; name: string; note?: string; span: number; sum?: boolean; /** Shows or hides its verticals. */ toggle?: () => void; open?: boolean };
 
 export type CellKind = "currency" | "pct" | "pp" | "blank";
 

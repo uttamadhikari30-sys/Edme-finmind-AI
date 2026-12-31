@@ -44,6 +44,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "P&L",
         pages: [
           { href: "/pl", label: "P&L Statement", kw: "pnl profit loss ftm ytd" },
+          { href: "/pl-builder", label: "P&L Builder", kw: "ask create any p&l retail reinsurance corporate asset new teams managing director group what-if structure" },
           { href: "/mom", label: "Month on Month", kw: "mom p&l trend" },
           { href: "/cash-flow", label: "Cash Flow", kw: "cash movement" },
         ],
@@ -195,7 +196,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Business Verticals",
         pages: [
           { href: "/business-units", label: "Business Verticals", kw: "bu setup" },
-          { href: "/reporting-structure", label: "Reporting Structure", kw: "managing director md branch mapping reports to" },
+          { href: "/reporting-structure", label: "Reporting Structure", kw: "managing director md branch mapping reports to main business grouping asset new teams" },
         ],
       },
       hide(["finance", "viewer"], one("audit", "Audit Trail", "/audit", "log history")),

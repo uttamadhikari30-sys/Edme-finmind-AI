@@ -11,6 +11,8 @@ import { momTotals, type MomAccount } from "@/lib/mom";
 import { monthIndex } from "@/lib/month-list";
 import { BUCKETS, BUCKET_LABEL } from "@/lib/pl/cost-control";
 import { accountName, ADMIN_COST, costIn, frozenNote } from "@/lib/pl/month-cost";
+import { groupAt } from "@/lib/groups";
+import { loadStructure } from "@/lib/groups-load";
 import { scopeIds } from "@/lib/scope";
 import { rowsOf } from "@/lib/supabase/rows";
 import { loadTiers } from "@/lib/vpb/tiers";
@@ -27,19 +29,21 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
   const own = membership.role === "bh" ? await ownVertical(supabase, orgId, user.id) : null;
   if (membership.role === "bh" && !own) return <NoVertical />;
 
-  const [unitsQ, companiesQ, accountsQ, book, tiers] = await Promise.all([
+  const asked = !own && searchParams?.bu?.startsWith("g:") ? searchParams.bu : "";
+  const [unitsQ, companiesQ, accountsQ, book, tiers, structure] = await Promise.all([
     supabase.from("business_units").select("id, code, name, company_id").eq("org_id", orgId).order("code"),
     supabase.from("companies").select("id, name, short_code, is_active, sort_order").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
     supabase.from("chart_of_accounts").select("account_code, account_name, account_type").eq("org_id", orgId),
     loadLines(supabase, orgId, own?.id),
     loadTiers(supabase, orgId),
+    asked ? loadStructure(supabase, orgId) : undefined,
   ]);
   const verticals = rowsOf(unitsQ).filter((b) => !own || b.id === own.id), companies = rowsOf(companiesQ);
 
-  // What the page shows: one vertical, the verticals of one company, or the whole company.
+  // What the page shows: one vertical, a group of them, the verticals of one company, or the whole company.
   const vertical = own ? verticals[0] : verticals.find((b) => b.id === searchParams?.bu);
   const company = companies.find((c) => c.id === (searchParams?.company ?? vertical?.company_id));
-  const ids = scopeIds(verticals as any[], company?.id ?? "", vertical?.id ?? "");
+  const group = groupAt(structure?.groupings ?? [], asked), ids = scopeIds(verticals as any[], company?.id ?? "", group ? asked : vertical?.id ?? "", structure?.groupings);
 
   const { year, endedIds, current, frozen } = book, grouped = frozen.length > 0, today = istDate(), none = () => year.map(() => 0);
   const months: YearMonth[] = year.map((p) => ({ label: p.period_label, state: endedIds.has(p.id) ? "done" : p.id === current?.id ? "running" : p.end_date < today ? "due" : "ahead" }));
@@ -75,7 +79,7 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
         units={[...units.values()]}
         tiers={tiers}
         bus={verticals}
-        vertical={vertical?.id ?? ""}
+        vertical={group ? asked : vertical?.id ?? ""}
         company={company?.id ?? ""}
         companies={companies}
         lockVertical={!!own}
@@ -87,7 +91,7 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
           density="wide"
           context={{
             org: "Edme Insurance Brokers Limited",
-            scope: vertical?.name ?? company?.name ?? "company-wide",
+            scope: group?.name ?? vertical?.name ?? company?.name ?? "company-wide",
             actual_months: ytd.months,
             ytd_revenue_lakh: lakh(ytd.revenue),
             ytd_expense_lakh: lakh(ytd.expense),

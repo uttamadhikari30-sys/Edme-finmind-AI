@@ -22,7 +22,7 @@ const WHITE = "FFFFFFFF";
 const GREY = "FF7888AA";
 const INK = "FF11192D";
 
-function fmtFor(kind: string): string {
+export function fmtFor(kind: string): string {
   if (kind === "pct") return '0.0"%"';
   if (kind === "pp") return '+0.0" pp";-0.0" pp"';
   if (kind === "currency") return '#,##0.00" Cr"';
@@ -31,7 +31,7 @@ function fmtFor(kind: string): string {
 const GOLD = "FFB07A1E";
 const HAIR = "FFEDF0F7"; // hairline row separator
 type Tone = { fill?: string; font: string; bold?: boolean; italic?: boolean };
-function toneFor(code: string, kind: string): Tone {
+export function toneFor(code: string, kind: string): Tone {
   if (code === "PREMIUM") return { fill: "FFEFF3FC", font: NAVY, bold: true }; // top-line volume — prominent
   if (code === "YIELD") return { fill: "FFFBF4E6", font: GOLD, bold: true }; // key ratio — gold accent
   if (kind === "margin") return code.startsWith("EBITDA") ? { fill: "FFE6F4EF", font: "FF00875A", bold: true } : { fill: "FFEEF1FB", font: NAVY, bold: true };
@@ -47,7 +47,7 @@ export function buildHeadWorkbook(opts: {
   subtitle: string;
   blocks: WbBlock[];
   kinds: BlockKinds;
-  /** The platform, its companies, then the verticals; or one vertical alone. */
+  /** The platform, its companies, the groups of verticals, then the verticals; or one vertical alone. */
   scopes: WbScope[];
   logo?: Buffer;
 }): ExcelJS.Workbook {
@@ -105,7 +105,7 @@ export function buildHeadWorkbook(opts: {
     }
 
   scopes.forEach((scope) => {
-    if (scope.kind === "company") return; // chosen on the first sheet
+    if (scope.kind === "company" || scope.kind === "group") return; // chosen on the first sheet
     const interactive = scope.kind === "platform";
     const safe = scope.name.replace(/[\\/?*[\]:]/g, " ").slice(0, 28) || "Sheet";
     const ws = wb.addWorksheet(safe, { views: [{ showGridLines: false, state: "frozen", ySplit: DATA_ROW0 - 1 }] });

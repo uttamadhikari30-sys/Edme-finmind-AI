@@ -10,7 +10,8 @@ import { loadCostConfig } from "@/lib/pl/cost-config";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { beforeAndAfter, impactByUnit } from "@/lib/pl/paper";
-import { scopeIds } from "@/lib/scope";
+import { loadStructure } from "@/lib/groups-load";
+import { PLATFORM, scopeIds } from "@/lib/scope";
 import { rowsOf } from "@/lib/supabase/rows";
 
 export const runtime = "nodejs";
@@ -75,9 +76,12 @@ export async function GET(req: NextRequest) {
     if (!mine) return new NextResponse("No vertical is assigned to you yet.", { status: 403 });
     scopeList = [scopeOf(mine)];
   } else {
+    const { groupings } = await loadStructure(supabase, orgId);
     scopeList = [
-      { kind: "platform", name: "Edme Platform", company: "Edme Platform" },
+      { kind: "platform", name: PLATFORM, company: PLATFORM },
       ...companies.map((c) => ({ kind: "company" as const, name: c.name, company: c.name, ids: scopeIds(units as any[], c.id, "") })),
+      // The groups of the filter on screen. A vertical may have the name of one, so the list says what kind it is.
+      ...groupings.filter((g) => g.id !== "company").flatMap((g) => g.groups.filter((x) => x.units.length).map((x) => ({ kind: "group" as const, name: `${x.name} (${g.name})`, company: PLATFORM, ids: x.units }))),
       ...units.map(scopeOf),
     ];
   }

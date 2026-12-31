@@ -12,6 +12,7 @@ import { aopColumns } from "@/lib/pl/head-render";
 import { beforeAndAfter, type PaperImpact } from "@/lib/pl/paper";
 import { firstView, NO_PAPER, PlViewSelect } from "@/components/aop/pl-view";
 import { scopeIds, scopeName } from "@/lib/scope";
+import { useGroupings } from "@/components/shell/org-context";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 
@@ -41,8 +42,8 @@ export default function AopHeadPLClient({
   const [vertical, setVertical] = useState<string>("");
   const [company, setCompany] = useState<string>("");
 
-  const scopeLabel = scopeName(bus, companies, company, vertical);
-  const ids = useMemo(() => scopeIds(bus, company, vertical), [bus, company, vertical]);
+  const groupings = useGroupings(), scopeLabel = scopeName(bus, companies, company, vertical, groupings);
+  const ids = useMemo(() => scopeIds(bus, company, vertical, groupings), [bus, company, vertical, groupings]);
 
   const scaled = (ds: "mis_le" | "mis_aop") => computeHead(scopedValues(ds, ALL_MONTHS, cost, ids));
 

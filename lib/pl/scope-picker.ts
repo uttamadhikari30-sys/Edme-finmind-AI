@@ -3,8 +3,9 @@ import type { CellFormulaValue, Worksheet } from "exceljs";
 import { PLATFORM } from "@/lib/scope";
 
 export const ALL_VERTICALS = "All verticals";
-/** The whole platform, one company, or one vertical and the company it belongs to. */
-export type PickScope = { kind: "platform" | "company" | "vertical"; name: string; company: string };
+/** The whole platform, one company, a group of verticals, or one vertical and the company it belongs to. A group is of
+ *  the platform, and is chosen in the list of verticals. */
+export type PickScope = { kind: "platform" | "company" | "group" | "vertical"; name: string; company: string };
 
 export function numToCol(n: number): string {
   let s = "";
@@ -19,10 +20,10 @@ export function numToCol(n: number): string {
 export const placeOf = (at: number) => `$${numToCol(at)}$1`;
 
 /** Lists for B4 (company) and B5 (vertical), from hidden helper columns that start at `at`: which scope the two
- *  choices stand for (its place among `scopes`: the platform, the companies, then the verticals), the verticals
+ *  choices stand for (its place among `scopes`: the platform, the companies, the groups, then the verticals), the verticals
  *  with their company, and for each company the list of its verticals. */
 export function addScopePicker(ws: Worksheet, at: number, scopes: PickScope[]) {
-  const companies = scopes.filter((s) => s.kind !== "vertical"), verticals = scopes.filter((s) => s.kind === "vertical");
+  const inList = (s: PickScope) => s.kind === "vertical" || s.kind === "group", companies = scopes.filter((s) => !inList(s)), verticals = scopes.filter(inList);
   const n = verticals.length, A = (c: number, r: number) => `$${numToCol(c)}$${r}`, first = at + 3, last = first + companies.length - 1;
   verticals.forEach((v, i) => { ws.getCell(1 + i, at + 1).value = v.name; ws.getCell(1 + i, at + 2).value = v.company; });
   companies.forEach((c, i) => {

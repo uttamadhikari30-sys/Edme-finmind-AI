@@ -2,14 +2,17 @@
 
 import Image from "next/image";
 import { useMemo } from "react";
+import { useGroupings } from "@/components/shell/org-context";
+import { groupAt, groupValue } from "@/lib/groups";
 
 /* ============================================================================
  * Company → Vertical filter — the shared scope bar for every report.
  * Shows the Edme logo + "Edme Platform MIS" branding and the entity in scope,
  * then two dropdowns: Company (Edme Platform / EIBL / ESPL / EGCL) and Vertical.
  * Picking a company narrows the Vertical list to that entity's verticals.
- * `value` is the selected vertical id ("" = all in scope); `onChange` fires with
- * the vertical id, matching each report's existing selector behaviour.
+ * The Vertical list also holds the groups of verticals (Retail, Asset 1, a Managing Director).
+ * `value` is the selected vertical id, or a group as lib/groups.ts writes it ("" = all in scope);
+ * `onChange` fires with it. lib/scope.ts says which verticals it stands for.
  * ========================================================================== */
 
 export type FilterCompany = { id: string; name: string; short_code: string | null };
@@ -43,6 +46,13 @@ export default function CompanyVerticalFilter({
     [verticals, company]
   );
 
+  // A group is offered when the company chosen has a vertical in it.
+  const groupings = useGroupings();
+  const shownGroups = useMemo(() => {
+    const ids = new Set(shownVerticals.map((v) => v.id));
+    return groupings.map((g) => ({ ...g, groups: g.groups.filter((x) => x.units.some((u) => ids.has(u))) })).filter((g) => g.groups.length > 0);
+  }, [groupings, shownVerticals]);
+
   const selectedCompany = companies.find((c) => c.id === company);
   const scopeLabel = selectedCompany?.name ?? "All entities";
 
@@ -50,11 +60,13 @@ export default function CompanyVerticalFilter({
     onCompanyChange(next);
     // If the currently selected vertical no longer belongs to this company, reset it.
     if (value && onChange) {
-      const stillValid = verticals.some((v) => v.id === value && (!next || v.company_id === next));
+      const group = groupAt(groupings, value);
+      const stillValid = verticals.some((v) => (group ? group.units.includes(v.id) : v.id === value) && (!next || v.company_id === next));
       if (!stillValid) onChange("");
     }
   }
 
+  const verticalOption = (v: FilterVertical) => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>;
   const sel = "text-[12px] font-semibold text-navy bg-transparent outline-none cursor-pointer max-w-[220px] disabled:cursor-not-allowed disabled:opacity-60";
 
   return (
@@ -89,11 +101,12 @@ export default function CompanyVerticalFilter({
           <span className="text-[11px] uppercase tracking-wider text-ink-subtle font-bold">Vertical</span>
           <select value={value} onChange={(e) => onChange?.(e.target.value)} disabled={disabled} className={sel}>
             <option value="">{consolidatedLabel}</option>
-            {shownVerticals.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.code} · {v.name}
-              </option>
+            {shownGroups.map((g) => (
+              <optgroup key={g.id} label={g.name}>
+                {g.groups.map((x) => <option key={x.id} value={groupValue(g.id, x.id)}>{x.name}</option>)}
+              </optgroup>
             ))}
+            {shownGroups.length ? <optgroup label="Vertical">{shownVerticals.map(verticalOption)}</optgroup> : shownVerticals.map(verticalOption)}
           </select>
         </div>
       )}

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, X } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { useGroupings } from "@/components/shell/org-context";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
 import ExportButtons from "@/components/ui/export-buttons";
 import Money from "@/components/ui/money";
@@ -18,7 +19,9 @@ import { monthsInWords } from "@/lib/month-list";
 import { addUp, byMonth, enteredMonths, inPeriod, ebitda, expected, headline, outlook, mixOf, planEbitda, profitLine, share, toReachAop, whatIf, type Book, type Span, type Totals, type Year } from "@/lib/dashboard-year";
 import { axisTick, gridStroke, tooltipStyle } from "@/lib/ui/chart-theme";
 import { causes, decide, type Cause } from "@/lib/dashboard-decisions";
+import { groupAt } from "@/lib/groups";
 import type { Renewal } from "@/lib/path-to-aop";
+import { scopeIds } from "@/lib/scope";
 import type { Task } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +33,8 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
 }) {
   const cur = useCurrency();
   const money = (v: number) => formatCurrencyLakhs(v, cur);
-  const [unit, setUnit] = useState(locked ? verticals[0]?.id ?? "" : verticals.some((v) => v.id === open) ? open : "");
+  const groupings = useGroupings();
+  const [unit, setUnit] = useState(locked ? verticals[0]?.id ?? "" : verticals.some((v) => v.id === open) || groupAt(groupings, open) ? open : "");
   const [company, setCompany] = useState("");
   const done = year.months.filter((m) => m.state === "done").length;
   // Before the first month has ended there is no year to date: open on the month itself.
@@ -47,15 +51,17 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   useEffect(() => setTrial(null), [unit, company]);
 
   const names = useMemo(() => new Map(verticals.map((v) => [v.id, v.name])), [verticals]);
-  const inScope = (id: string | null) => (unit ? id === unit : company ? verticals.some((v) => v.id === id && v.company_id === company) : true);
+  // A group of verticals is chosen in the same list; `one` is a single vertical.
+  const group = groupAt(groupings, unit), one = group ? "" : unit, picked = scopeIds(verticals, company, unit, groupings);
+  const inScope = (id: string | null) => !picked || picked.includes(id ?? "");
   const units = year.units.filter((u) => inScope(u.id));
   const months = byMonth(units, year.months.length);
   const { at, mode, label: period, waiting } = inPeriod(year.months, span);
   const due = monthsInWords(year.months.filter((m) => m.state === "due").map((m) => m.label));
   const now = addUp(at.map((i) => months[i])), ahead = mode === "plan", running = mode === "running";
-  const scope = unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "" : org.split(" ")[0];
-  const chosen = unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.name ?? "" : "";
-  const empty = !!company && !units.some((u) => addUp(byMonth([u], months.length)).planRev || u.rev.some(Boolean) || u.exp.some(Boolean));
+  const scope = group ? group.name : unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "" : org.split(" ")[0];
+  const chosen = group ? group.name : unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.name ?? "" : "";
+  const empty = (!!company || !!group) && !units.some((u) => addUp(byMonth([u], months.length)).planRev || u.rev.some(Boolean) || u.exp.some(Boolean));
   const end = outlook(units, done);
   // Before the months commence there is no revenue to split, so the mix is that of the last year.
   const mix = ahead ? book.filter((b) => inScope(b.unit)) : mixOf(book, units, at), mixTime = ahead ? bookLabel : period;
@@ -65,7 +71,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   if (!year.months.length) return <Card><CardBody className="py-14 text-center text-[14px] text-ink-muted">The fiscal periods for this year have not been set up.</CardBody></Card>;
 
   const base = expected(units, done), entered = enteredMonths(units, done).entered, tried = trial && whatIf(base, done, trial, moves), goal = end ? toReachAop(base, done) : {};
-  const behind = unit ? at.map((i) => ({ id: String(i), name: year.months[i].label, ...months[i] })) : year.units.filter((u) => inScope(u.id)).map((u) => ({ id: u.id ?? "", name: u.id ? names.get(u.id) ?? "Closed vertical" : "Not assigned", ...addUp(at.map((i) => byMonth([u], months.length)[i])) }));
+  const behind = one ? at.map((i) => ({ id: String(i), name: year.months[i].label, ...months[i] })) : year.units.filter((u) => inScope(u.id)).map((u) => ({ id: u.id ?? "", name: u.id ? names.get(u.id) ?? "Closed vertical" : "Not assigned", ...addUp(at.map((i) => byMonth([u], months.length)[i])) }));
   const ids = new Set(units.flatMap((u) => (u.id ? [u.id] : []))), why = (by: "client" | "product") => causes(renewals, ids, at, year.fy, today, by);
   // Each completed month above or below its AOP.
   const gaps = (f: (m: Totals) => number) => (compared ? months.slice(0, done).map(f) : undefined);
@@ -76,7 +82,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
 
   // One line per vertical for the chosen months.
   const ladder = year.units
-    .filter((u) => u.id && (!company || verticals.some((v) => v.id === u.id && v.company_id === company)))
+    .filter((u) => u.id && (one ? !company || verticals.some((v) => v.id === u.id && v.company_id === company) : inScope(u.id)))
     .map((u) => ({ id: u.id!, name: names.get(u.id!) ?? "Closed vertical", ...addUp(at.map((i) => byMonth([u], year.months.length)[i])) }))
     .filter((r) => r.rev || r.planRev)
     .sort((a, b) => pace(b) - pace(a));
@@ -97,7 +103,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
         {!empty && <ExportButtons reportName={`Dashboard ${scope} ${year.fy}`} containerRef={monthTable} />}
       </div>
 
-      {empty ? <Card><CardBody className="py-14 text-center"><p className="font-serif text-[22px] font-semibold text-ink">{chosen}</p><p className="mt-2 text-[14px] text-ink-muted">No revenue, cost or AOP has been entered for this company in {year.fy}.</p></CardBody></Card> : <>
+      {empty ? <Card><CardBody className="py-14 text-center"><p className="font-serif text-[22px] font-semibold text-ink">{chosen}</p><p className="mt-2 text-[14px] text-ink-muted">No revenue, cost or AOP has been entered for {group ? "these verticals" : "this company"} in {year.fy}.</p></CardBody></Card> : <>
       <section ref={hero} className="fm-engraved scroll-mt-20 overflow-hidden rounded-[14px] text-white" style={{ background: "var(--hero-grad)", ["--engrave" as string]: "rgb(255 255 255 / 0.06)" }}>
         <div className="grid items-center gap-x-6 gap-y-2 p-4 sm:p-7 lg:grid-cols-12">
           <div className="lg:order-2 lg:col-span-5">
@@ -116,7 +122,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
           <div className="lg:order-1 lg:col-span-7">
             <Hello person={person} chosen={locked ? "" : chosen} note={ahead ? "" : sample.rev ? "Sample data" : sample.exp ? "Sample cost data" : mode === "actual" ? (at.every((i) => year.months[i].final) ? "Final" : "Provisional") : ""} />
             <h1 className="mt-4 max-w-[46ch] font-serif text-[20px] font-semibold leading-[1.25] sm:text-[24px]" style={{ textWrap: "balance" } as React.CSSProperties}>
-              {ahead ? <>AOP revenue of <span className="whitespace-nowrap">{money(now.planRev)}</span> for {period}</> : compared ? headline(now, behind, unit ? "month" : "vertical") : <>Revenue earned <span className="whitespace-nowrap">{money(now.rev)}</span>, with {ebitda(now) < 0 ? "an EBITDA loss" : "EBITDA"} of <span className="whitespace-nowrap" style={{ color: ebitda(now) < 0 ? "var(--loss-deep)" : "var(--earn)" }}>{money(Math.abs(ebitda(now)))}</span></>}
+              {ahead ? <>AOP revenue of <span className="whitespace-nowrap">{money(now.planRev)}</span> for {period}</> : compared ? headline(now, behind, one ? "month" : "vertical") : <>Revenue earned <span className="whitespace-nowrap">{money(now.rev)}</span>, with {ebitda(now) < 0 ? "an EBITDA loss" : "EBITDA"} of <span className="whitespace-nowrap" style={{ color: ebitda(now) < 0 ? "var(--loss-deep)" : "var(--earn)" }}>{money(Math.abs(ebitda(now)))}</span></>}
             </h1>
             <p className="mt-2 text-[14.5px] text-white/80">{ahead ? `${at.length > 1 ? "These months have" : "This month has"} not commenced; the figures shown are the AOP.` : running ? (at.some((i) => year.months[i].state === "due") ? `${period}. Its books are not complete, so it is not compared with the AOP.` : `${period} to date. The month is in progress, so it is not compared with the full-month AOP.`) : `${period}. ${compared ? profitLine(now) : "No AOP is available for this period."}`}{waiting && ` ${waiting} ${/ to /.test(waiting) ? "have" : "has"} not closed and ${/ to /.test(waiting) ? "are" : "is"} excluded.`}{!span && due && ` ${due} will be included once revenue and cost are posted.`}{compared && look !== "rev" && <> <button type="button" onClick={() => setLook("rev")} className="font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white">See the reasons</button></>}</p>
             <dl className="mt-6 grid grid-cols-2 border-t border-white/20 sm:grid-cols-3">
@@ -129,9 +135,9 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
           </div>
         </div>
         {compared && look && (
-          <Behind look={look} money={money} by={unit ? "month" : "vertical"} close={() => setLook(null)}
+          <Behind look={look} money={money} by={one ? "month" : "vertical"} close={() => setLook(null)}
             rows={behind} why={look === "rev" ? why : undefined} period={period}
-            pick={(id) => { if (unit) pick(Number(id)); else if (id) setUnit(id); setLook(null); }} />
+            pick={(id) => { if (one) pick(Number(id)); else if (id) setUnit(id); setLook(null); }} />
         )}
       </section>
 
@@ -142,7 +148,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
         <ProductMix book={mix} time={mixTime} money={money} sample={sampleBook} />
       </div>
 
-      {!locked && !unit && mode === "actual" && ranked.length > 1 && (
+      {!locked && !one && mode === "actual" && ranked.length > 1 && (
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <Five title={`Top ${count(five)} verticals`} rows={ranked.slice(0, five)} last="Variance to AOP" of={(r) => <Money v={r.rev - r.planRev} plus />} period={period} pick={setUnit} />
           <Five title={`Bottom ${count(Math.min(five, ranked.length - five))}: improvement required`} rows={ranked.slice(five).slice(-5).reverse()} last="Required per month" of={(r) => (still(r.id) > 0 ? <Money v={still(r.id)} /> : "AOP met")} period={period} pick={setUnit} foot={done < months.length ? `Required per month: average monthly revenue needed over the remaining months to achieve the ${year.fy} AOP.` : undefined} />

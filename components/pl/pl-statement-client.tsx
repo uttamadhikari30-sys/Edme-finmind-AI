@@ -11,6 +11,7 @@ import { scopedValues, ALL_MONTHS, closedMonths, latestMonth, monthsLabel, stand
 import { hasPrior, priorColumns, type HeadCol } from "@/lib/pl/head-render";
 import { frozenNote } from "@/lib/pl/month-cost";
 import { scopeIds, scopeName } from "@/lib/scope";
+import { useGroupings } from "@/components/shell/org-context";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 type Scope = "ftm" | "ytd" | "fy";
@@ -43,10 +44,10 @@ export default function PLStatementClient({
   const [company, setCompany] = useState<string>("");
   const tableRef = useRef<HTMLDivElement>(null);
 
-  const effectiveVertical = lockedBuId ?? vertical, who = scopeName(bus, companies, company, effectiveVertical);
+  const groupings = useGroupings(), effectiveVertical = lockedBuId ?? vertical, who = scopeName(bus, companies, company, effectiveVertical, groupings);
 
   const { columns, main, aop } = useMemo(() => {
-    const ids = scopeIds(bus, company, effectiveVertical), of = (ds: Dataset, idx: number[]) => computeHead(scopedValues(ds, idx, cost, ids));
+    const ids = scopeIds(bus, company, effectiveVertical, groupings), of = (ds: Dataset, idx: number[]) => computeHead(scopedValues(ds, idx, cost, ids));
     const idx = scope === "ftm" ? ftm : scope === "ytd" ? ytd : ALL_MONTHS;
     const aop = of("mis_aop", idx), py = of("mis_py", idx), le = of("mis_le", ALL_MONTHS), aopFY = of("mis_aop", ALL_MONTHS);
     // A part-year actual is never set against a full year: the full year compares the Latest Estimate.
