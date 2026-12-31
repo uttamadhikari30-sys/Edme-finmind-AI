@@ -2,7 +2,8 @@
  * Rich grounding context for the assistant — a compact but comprehensive
  * snapshot of the live MIS & AOP picture, so the model answers from real
  * numbers. Company-wide for CFO/CEO/Finance/Admin; scoped to a single vertical
- * for Business Heads (they never see company totals or other verticals).
+ * for Business Heads and to the verticals that report to them for Managing
+ * Directors (they never see company totals or other verticals).
  */
 
 import { createClient } from "@/lib/supabase/server";
@@ -14,8 +15,9 @@ import { DATA_CUT_VIEWERS } from "@/lib/sales/data-cuts-access";
 import { loadDataCuts } from "@/lib/sales/data-cuts-loader";
 import { findings } from "@/lib/sales/data-cuts-insights";
 import { cut, layerRows, measure, type CutDim, type Measures } from "@/lib/sales/data-cuts";
-import { loadPerformance } from "@/lib/performance";
-import { ownVertical } from "@/lib/own-vertical";
+import { loadPerformance, type Perf } from "@/lib/performance";
+import { isOf } from "@/lib/supabase/rows";
+import { myVerticals } from "@/lib/own-vertical";
 
 const CR = 1e7;
 const cr = (v: number) => (v / CR).toFixed(0);
@@ -24,8 +26,8 @@ const cr1 = (v: number) => (v / CR).toFixed(1);
 export type CopilotScope = {
   role: string;
   orgName: string;
-  isBH: boolean;
-  buName: string | null;
+  /** What may be spoken of, as a rule for the assistant. Null for those who see the company. */
+  access: string | null;
 };
 
 function headSummary(label: string, v: Vals): string {
@@ -40,7 +42,7 @@ function headSummary(label: string, v: Vals): string {
 }
 
 export async function buildCopilotContext(): Promise<{ text: string; scope: CopilotScope }> {
-  const fallbackScope: CopilotScope = { role: "", orgName: "Edme Insurance Brokers Limited", isBH: false, buName: null };
+  const fallbackScope: CopilotScope = { role: "", orgName: "Edme Insurance Brokers Limited", access: null };
   try {
     const supabase = createClient();
     const {
@@ -59,40 +61,36 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
     const orgId = (membership as any).org_id as string;
     const orgName = ((membership as any).organizations as any)?.name ?? "Edme Insurance Brokers Limited";
     const role = ((membership as any).role as string) || "";
-    const isBH = role.toLowerCase() === "bh";
 
-    // Resolve BH vertical + its share of company revenue (from the ledger).
-    let buName: string | null = null;
-    let buId: string | null = null;
-    if (isBH) {
-      const bu = await ownVertical(supabase, orgId, user.id);
-      buId = bu?.id ?? null;
-      buName = bu?.name ?? null;
-      if (!buId) return { text: "No vertical is assigned to this Business Head yet, so there are no figures to share. Tell them to ask the CFO to assign one in Business Verticals.", scope: { role, orgName, isBH, buName } };
+    // A Business Head has one vertical, a Managing Director those that report to them.
+    const mine = role.toLowerCase() === "bh" ? await myVerticals(supabase, orgId, user.id) : null, names = mine?.units.map((u) => u.name).join(", ");
+    const access = !mine ? null : mine.one || !mine.md
+      ? "this user is a Business Head — only ever discuss THEIR vertical. Refuse company-wide or other-vertical questions, pointing to CFO/CEO/Admin."
+      : "this user is a Managing Director — only ever discuss THEIR verticals, which are named below, one by one or together. Refuse company-wide questions and questions about any other vertical, pointing to CFO/CEO/Admin.";
+    if (mine && !mine.ids.length) {
+      return { text: mine.md ? "The books of this Managing Director's verticals are not open to them yet, so there are no figures to share. The plans of their directors are on the page Managing Director P&L." : "No vertical is assigned to this Business Head yet, so there are no figures to share. Tell them to ask the CFO to assign one in Business Verticals.", scope: { role, orgName, access } };
     }
 
     // Per-vertical actuals from the ledger (company view).
-    type VRow = { name: string; rev: number; exp: number };
+    type VRow = { name: string; rev: number; exp: number; aop: number };
     let perf: Awaited<ReturnType<typeof loadPerformance>> | null = null;
     const vertById = new Map<string, VRow>();
     try {
       perf = await loadPerformance(supabase, orgId);
-      const { data: names } = await supabase.from("business_units").select("id, name").eq("org_id", orgId);
-      (names ?? []).forEach((b: any) => {
+      const { data: units } = await supabase.from("business_units").select("id, name").eq("org_id", orgId);
+      (units ?? []).filter((b: any) => isOf(mine?.only, b.id)).forEach((b: any) => {
         const v = perf!.of(b.id);
-        if (v.revenue || v.expense) vertById.set(b.id, { name: b.name, rev: v.revenue, exp: v.expense });
+        if (v.revenue || v.expense) vertById.set(b.id, { name: b.name, rev: v.revenue, exp: v.expense, aop: v.revAOP });
       });
     } catch {
       /* ignore ledger errors */
     }
 
-    // Contribution-margin P&L from the ledger and the AOP; a Business Head's own vertical only.
-    const cost = await loadCostConfig(supabase, orgId, isBH && buId ? buId : undefined);
+    // Contribution-margin P&L from the ledger and the AOP; of their own verticals only for whoever does not see the company.
+    const cost = await loadCostConfig(supabase, orgId, mine?.only);
     const all = ALL_MONTHS, ytdIdx = closedMonths(cost), ytd = monthsLabel(cost, ytdIdx);
-    const share = isBH ? cost.books?.units.find((u) => u.id === buId)?.share ?? 0 : 1;
-    const scaled = (ds: Dataset, idx: number[]): Vals => {
-      return computeHead(scopedValues(ds, idx, cost, isBH && buId ? [buId] : undefined));
-    };
+    const share = cost.books?.units.find((u) => u.id === mine?.ids[0])?.share ?? 0;
+    const scaled = (ds: Dataset, idx: number[]): Vals => computeHead(scopedValues(ds, idx, cost, mine?.ids));
     const leFY = scaled("mis_le", all);
     const aopFY = scaled("mis_aop", all);
     const pyYTD = scaled("mis_py", ytdIdx);
@@ -102,13 +100,15 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
 
     const lines: string[] = [];
     lines.push(
-      isBH
-        ? `ACCESS SCOPE: You are speaking to the Business Head of the "${buName}" vertical. Every figure below is for THEIR vertical only (~${(share * 100).toFixed(1)}% of the company). Never reveal company totals or other verticals; if asked, say that is visible only to CFO/CEO/Admin.`
+      mine?.one
+        ? `ACCESS SCOPE: You are speaking to the Business Head of the "${names}" vertical. Every figure below is for THEIR vertical only (~${(share * 100).toFixed(1)}% of the company). Never reveal company totals or other verticals; if asked, say that is visible only to CFO/CEO/Admin.`
+        : mine
+        ? `ACCESS SCOPE: You are speaking to the Managing Director ${mine.md}. Every figure below is for THEIR ${mine.ids.length} verticals only: ${names}. A total is of these together. Never reveal company totals or other verticals; if asked, say that is visible only to CFO/CEO/Admin.`
         : `ACCESS SCOPE: company-wide (CFO/CEO/Finance/Admin).`
     );
     lines.push(`Organization: ${orgName} — Indian insurance broker, ₹ INR, fiscal year April–March. Role: ${role}.`);
     if (perf) {
-      const v = isBH && buId ? perf.of(buId) : perf.company;
+      const v = mine ? mine.ids.map(perf.of).reduce((a, b) => Object.fromEntries(Object.entries(a).map(([k, x]) => [k, x + b[k as keyof Perf]])) as Perf) : perf.company;
       // Entries without an author were set up before launch; see lib/ledger/post-revenue.ts.
       const { count } = await supabase.from("journal_entries").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "posted").is("created_by", null);
       if (count) lines.push("CAUTION: the ledger still holds SAMPLE entries set up for demonstration, so the ledger figures below are not, or not fully, the company's real books. Say so whenever you quote an actual figure. Finance loads real revenue under Ledger Upload.");
@@ -131,14 +131,17 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
       `AOP IN HAND, ${planYears(cost).fy}. ${planSource(cost)}${planIsEstimate(cost) ? " (not an approved AOP)" : ""} (₹Cr): Revenue ${cr(planFY.REV_TOTAL)}${cost.ahead ? "" : ` (${pctv(planFY.REV_TOTAL, leFY.REV_TOTAL)} vs this year's Latest Estimate)`}, Normalised EBITDA ${cr(planFY.EBITDA)} (${planFY.EBITDA_PCT.toFixed(1)}%).`
     );
 
-    // Vertical league table (company view only).
-    if (!isBH && vertById.size) {
+    // The verticals one by one: a league table of the company, or each of a Managing Director's.
+    if (!mine?.one && vertById.size) {
       const ranked = [...vertById.values()]
         .map((v) => ({ ...v, ebitda: v.rev - v.exp, margin: v.rev > 0 ? ((v.rev - v.exp) / v.rev) * 100 : 0 }))
         .sort((a, b) => b.rev - a.rev);
       const fmtV = (v: (typeof ranked)[number]) => `${v.name} ₹${cr1(v.rev)}Cr @ ${v.margin.toFixed(1)}%`;
-      lines.push(`Verticals (${ranked.length}) by posted revenue to date — top: ${ranked.slice(0, 4).map(fmtV).join("; ")}.`);
-      lines.push(`Bottom verticals: ${ranked.slice(-3).map(fmtV).join("; ")}.`);
+      if (mine) lines.push(`Their verticals one by one, posted revenue to date: ${ranked.map((v) => `${fmtV(v)}, AOP for the same months ₹${cr1(v.aop)}Cr`).join("; ")}.`);
+      else {
+        lines.push(`Verticals (${ranked.length}) by posted revenue to date — top: ${ranked.slice(0, 4).map(fmtV).join("; ")}.`);
+        lines.push(`Bottom verticals: ${ranked.slice(-3).map(fmtV).join("; ")}.`);
+      }
     }
 
     // Data cuts + computed findings (same roles as the Data Cuts page: includes CTC).
@@ -160,7 +163,7 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
       }
     }
 
-    return { text: lines.join("\n"), scope: { role, orgName, isBH, buName } };
+    return { text: lines.join("\n"), scope: { role, orgName, access } };
   } catch {
     return { text: "", scope: fallbackScope };
   }

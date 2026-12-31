@@ -27,7 +27,7 @@ const num = (s: string) => (s.trim() === "" ? 0 : Number(s.replace(/,/g, "")));
 
 /** A Business Head's own estimate for the months still open. A month left empty stays at the
  *  achievement so far; one that is filled replaces it on the dashboard and in every P&L. */
-export default function EstimateEntry({ fiscalYear, months, saved }: { fiscalYear: string; months: OpenMonth[]; saved: Record<string, LeEntry> }) {
+export default function EstimateEntry({ fiscalYear, vertical, months, saved }: { fiscalYear: string; /** Named where the page shows others too. */ vertical?: string; months: OpenMonth[]; saved: Record<string, LeEntry> }) {
   const cur = useCurrency(), money = (v: number) => formatCurrencyLakhs(v, cur), router = useRouter();
   const start = Object.fromEntries(months.map((m) => [m.label, toText(saved[m.label])]));
   const [rows, setRows] = useState<Record<string, Text>>(start), [kept, setKept] = useState(start);
@@ -71,7 +71,7 @@ export default function EstimateEntry({ fiscalYear, months, saved }: { fiscalYea
   if (!months.length) return null;
   return (
     <Card>
-      <CardHeader title="Your estimate for the open months" right={<button type="button" onClick={save} disabled={busy || !changed} className="rounded-lg bg-navy px-4 py-1.5 text-[12.5px] font-semibold text-white hover:opacity-90 disabled:opacity-50">{busy ? "Saving…" : "Save estimate"}</button>} />
+      <CardHeader title={`Your estimate for the open months${vertical ? ` of ${vertical}` : ""}`} right={<button type="button" onClick={save} disabled={busy || !changed} className="rounded-lg bg-navy px-4 py-1.5 text-[12.5px] font-semibold text-white hover:opacity-90 disabled:opacity-50">{busy ? "Saving…" : "Save estimate"}</button>} />
       <CardBody className="p-0">
         <p className="px-5 pt-3 text-[13px] text-ink-muted">Revenue is the expected premium, and the pipeline at its conversion, at the brokerage %. A month left empty is estimated at your AOP achievement so far; enter 0 as the premium where you expect none.</p>
         {note && <p role="status" className={`mx-5 mt-2 rounded-lg px-3 py-2 text-[13px] font-semibold ${note.ok ? "bg-edgreen/10 text-edgreen" : "bg-edred/10 text-edred"}`}>{note.text}</p>}

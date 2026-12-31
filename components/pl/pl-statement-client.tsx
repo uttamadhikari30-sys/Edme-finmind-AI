@@ -11,7 +11,7 @@ import { scopedValues, ALL_MONTHS, closedMonths, latestMonth, monthsLabel, stand
 import { hasPrior, priorColumns, type HeadCol } from "@/lib/pl/head-render";
 import { frozenNote } from "@/lib/pl/month-cost";
 import { scopeIds, scopeName } from "@/lib/scope";
-import { useGroupings } from "@/components/shell/org-context";
+import { useGroupings, useTeamName } from "@/components/shell/org-context";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 type Scope = "ftm" | "ytd" | "fy";
@@ -44,7 +44,7 @@ export default function PLStatementClient({
   const [company, setCompany] = useState<string>("");
   const tableRef = useRef<HTMLDivElement>(null);
 
-  const groupings = useGroupings(), effectiveVertical = lockedBuId ?? vertical, who = scopeName(bus, companies, company, effectiveVertical, groupings);
+  const groupings = useGroupings(), team = useTeamName(), effectiveVertical = lockedBuId ?? vertical, who = scopeName(bus, companies, company, effectiveVertical, groupings, team);
 
   const { columns, main, aop } = useMemo(() => {
     const ids = scopeIds(bus, company, effectiveVertical, groupings), of = (ds: Dataset, idx: number[]) => computeHead(scopedValues(ds, idx, cost, ids));
@@ -141,7 +141,7 @@ export default function PLStatementClient({
         Numbers are in {currency.code}. Revenue, cost and AOP are from the ledger and the approved AOP, the same as the
         dashboard. New and Renewal follow the policy register; payroll, travel and other cost are split between the heads
         by the percentages in Cost Control. {frozenNote(cost?.books)} A dash means nothing is recorded.
-        {!lockedBuId && " Select a company or a vertical to view its P&L."}
+        {!lockedBuId && ` Select ${team ? "" : "a company or "}a vertical to view its P&L.`}
       </div>
     </div>
   );

@@ -33,9 +33,11 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
 
   if (variance?.month) {
     const { explain, asMd, asCfo, open } = pendingFor(variance), due = dueText(variance.month.due), href = "/market-to-target#shortfalls", menu = "targets";
+    // A Managing Director who also heads a vertical is told which one it is.
+    const others = team?.some((id) => !explain.some((u) => u.id === id));
     for (const u of explain) {
       const back = u.state === "returned" ? variance.responses.find((r) => r.id === u.response_id)?.note : null;
-      out.push({ id: `var-${u.id}`, menu, title: u.state === "returned" ? `Your ${variance.month.label} shortfall explanation was returned` : `Explain the ${variance.month.label} shortfall against AOP`, detail: back || due.text, href, count: 1, urgent: u.state === "returned" || due.late, ...gaps([u]) });
+      out.push({ id: `var-${u.id}`, menu, title: u.state === "returned" ? `Your ${variance.month.label} shortfall explanation${others ? ` for ${u.name}` : ""} was returned` : `Explain the ${variance.month.label} shortfall${others ? ` of ${u.name}` : ""} against AOP`, detail: back || due.text, href, count: 1, urgent: u.state === "returned" || due.late, ...gaps([u]) });
     }
     if (asMd.length) out.push({ id: "var-md", menu, title: `${n(asMd.length, "shortfall explanation needs", "shortfall explanations need")} your review`, href, count: asMd.length, urgent: false, ...gaps(asMd) });
     if (asCfo.length) out.push({ id: "var-cfo", menu, title: `${n(asCfo.length, "shortfall explanation needs", "shortfall explanations need")} your approval`, href, count: asCfo.length, urgent: false, ...gaps(asCfo) });

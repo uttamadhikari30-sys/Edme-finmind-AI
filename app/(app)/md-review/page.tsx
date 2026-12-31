@@ -35,7 +35,7 @@ export default async function MdReviewPage() {
     canDecide: d.id === me?.id || role === "owner", forThem: d.id !== me?.id,
     units: reporting.units.filter((u) => u.md === d.id).map((u) => {
       const s = (subs.data as any[])?.find((x) => x.business_unit_id === u.id), planned = details[u.id]?.brokerage ?? 0;
-      // A Managing Director cannot read this year's ledger of their directors: for them it is the growth saved with the submission.
+      // Without this year's figures at hand it is the growth saved with the submission.
       const growth = (planned > 0 ? growthOn(planned, base.of(u.id).revenue) : null) ?? (s ? Number(s.growth_pct) || 0 : null);
       return { id: u.id, name: u.name, status: s?.status ?? "not_submitted", note: s?.decision_note ?? null, growth, target: targets.of(u.id), gapNote: s?.gap_note ?? null, branches: reporting.branches.filter((b) => b.unit === u.id).map((b) => b.name), detail: details[u.id] ?? null };
     }),

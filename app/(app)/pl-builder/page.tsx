@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import PlBuilderClient from "@/components/pl/pl-builder-client";
 import { loadBuilder } from "@/lib/pl/group-load";
+import { myVerticals } from "@/lib/own-vertical";
 
 export const dynamic = "force-dynamic";
 
@@ -14,12 +15,13 @@ export default async function PlBuilderPage({ searchParams }: { searchParams: Re
   if (unread) throw unread;
   if (!m) return null;
   const role = String((m as any).role ?? "").toLowerCase();
-  if (role === "bh") redirect("/pl"); // their own vertical is on P&L Statement
-  const data = await loadBuilder(supabase, (m as any).org_id);
+  const mine = role === "bh" ? await myVerticals(supabase, (m as any).org_id, user.id) : null;
+  if (mine && mine.ids.length < 2) redirect("/pl"); // one vertical is on P&L Statement
+  const data = await loadBuilder(supabase, (m as any).org_id, mine);
   const q = new URLSearchParams(Object.entries(searchParams).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])));
   return (
     <>
-      <PageHeader title="P&L Builder" subtitle="Ask for any P&L: by main business, asset, Managing Director, vertical or any mix of them" />
+      <PageHeader title="P&L Builder" subtitle={mine ? "The P&L of your verticals, one by one and together. Ask for any mix of them" : "Ask for any P&L: by main business, asset, Managing Director, vertical or any mix of them"} />
       <PlBuilderClient key={q.get("ask") ?? ""} {...data} query={q.toString()} canEdit={["owner", "cfo"].includes(role)} />
     </>
   );

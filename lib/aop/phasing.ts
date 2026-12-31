@@ -13,7 +13,7 @@ import { readPlanCosts, type PlanCost } from "@/lib/aop/plan-costs";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { monthIndex } from "@/lib/month-list";
 import { kindOf } from "@/lib/pl/kinds";
-import { rowsOf } from "@/lib/supabase/rows";
+import { rowsOf, type Only } from "@/lib/supabase/rows";
 
 /** Where a cost stands in the P&L: the vertical's own (to CM1), Mid Office (to CM2), Support (to EBITDA). */
 export type Bucket = "direct" | "mid" | "support";
@@ -136,11 +136,11 @@ export function misLines(units: PhasedUnit[], accounts: Account[]): AopLine[] {
   });
 }
 
-/** The saved plans of a year, of every active vertical or of one. `live` as in loadPlanCosts. */
-export async function loadPlanned(supabase: SupabaseClient, orgId: string, fy: string, onlyUnit?: string, live = true): Promise<Planned> {
+/** The saved plans of a year, of every active vertical or of some. `live` as in loadPlanCosts. */
+export async function loadPlanned(supabase: SupabaseClient, orgId: string, fy: string, only?: Only, live = true): Promise<Planned> {
   const [lines, { costs, fixed }, units, accounts] = await Promise.all([
-    loadPlanLines(supabase, orgId, fy, onlyUnit),
-    readPlanCosts(supabase, orgId, fy, onlyUnit, live),
+    loadPlanLines(supabase, orgId, fy, only),
+    readPlanCosts(supabase, orgId, fy, only, live),
     supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true),
     supabase.from("chart_of_accounts").select("account_code, account_name, account_type").eq("org_id", orgId).in("account_type", ["revenue", "expense"]).order("account_code"),
   ]);

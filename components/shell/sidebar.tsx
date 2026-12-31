@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 export default function Sidebar({ userName, userRole, tasks }: { userName: string; userRole: string; tasks: Task[] }) {
   const pathname = usePathname();
-  const sections = navFor(userRole, useOrg().isMd);
+  const org = useOrg(), sections = navFor(userRole, org);
   const here = locate(sections, pathname);
   const { pins } = useMyPages();
   const pinned = pins.map((h) => locate(sections, h)).filter((h): h is NonNullable<typeof h> => !!h);
@@ -104,7 +104,7 @@ export default function Sidebar({ userName, userRole, tasks }: { userName: strin
           <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-white/15 text-[12.5px] font-bold text-white" aria-hidden>{initials}</div>
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-[13px] font-semibold text-white">{userName || "User"}</div>
-            <div className="text-[12px] text-white/60">{ROLE_LABEL[userRole] ?? "Member"}</div>
+            <div className="text-[12px] text-white/60">{userRole === "bh" && org.isMd ? "Managing Director" : ROLE_LABEL[userRole] ?? "Member"}</div>
           </div>
         </div>
       </aside>

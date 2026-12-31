@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
@@ -15,6 +16,7 @@ import { loadBook, OTHERS } from "@/lib/aop/book";
 import { carryForward, FROM_LIST, lineKey, renewable, tellApart, type PlanLine } from "@/lib/aop/plan-line";
 import { loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
 import { IN_REVIEW } from "@/lib/aop/status";
+import { teamOf } from "@/lib/aop/managing-directors";
 import { loadTargets } from "@/lib/aop/targets";
 import { planYear, yearBeside } from "@/lib/aop/plan-year";
 
@@ -32,6 +34,7 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
   let bu: OwnVertical | null, all: OwnVertical[] = [];
   if (role === "bh") {
     bu = await ownVertical(supabase, orgId, user.id);
+    if (!bu && (await teamOf(supabase, orgId, user.id))) redirect("/md-review"); // their directors build the AOP
     if (!bu) return <NoVertical />;
   } else {
     const { data, error } = await supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("is_active", true).order("code");

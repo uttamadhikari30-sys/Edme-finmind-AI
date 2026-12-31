@@ -10,9 +10,11 @@ import { loadCostConfig } from "@/lib/pl/cost-config";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { beforeAndAfter, impactByUnit } from "@/lib/pl/paper";
-import { loadStructure } from "@/lib/groups-load";
+import { totalName } from "@/lib/groups";
+import { loadStructureFor } from "@/lib/groups-load";
+import { myVerticals } from "@/lib/own-vertical";
 import { PLATFORM, scopeIds } from "@/lib/scope";
-import { rowsOf } from "@/lib/supabase/rows";
+import { isOf, rowsOf } from "@/lib/supabase/rows";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,30 +65,31 @@ export async function GET(req: NextRequest) {
   const orgId = member.org_id;
   const role = (member.role || "").toLowerCase();
 
-  const [unitsQ, companiesQ] = await Promise.all([
-    supabase.from("business_units").select("id, code, name, company_id, manager_user_id").eq("org_id", orgId).order("code"),
+  const mine = role === "bh" ? await myVerticals(supabase, orgId, user.id) : null;
+  if (mine && !mine.ids.length) return new NextResponse("No vertical is assigned to you yet.", { status: 403 });
+  const [unitsQ, companiesQ, structure] = await Promise.all([
+    supabase.from("business_units").select("id, code, name, company_id").eq("org_id", orgId).order("code"),
     supabase.from("companies").select("id, name").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
+    loadStructureFor(supabase, orgId, mine),
   ]);
-  const units = rowsOf(unitsQ), companies = rowsOf(companiesQ);
-  const scopeOf = (b: any) => ({ kind: "vertical" as const, name: b.name as string, company: (companies.find((c) => c.id === b.company_id)?.name ?? "Edme Platform") as string, ids: [b.id as string] });
+  const units = rowsOf(unitsQ).filter((b) => isOf(mine?.only, b.id)), companies = rowsOf(companiesQ);
+  // The first sheet is the platform, or for a Managing Director all their verticals, which are not told apart by company.
+  const team = totalName(structure), first = team ?? PLATFORM;
+  const scopeOf = (b: any) => ({ kind: "vertical" as const, name: b.name as string, company: team ?? ((companies.find((c) => c.id === b.company_id)?.name ?? PLATFORM) as string), ids: [b.id as string] });
 
   let scopeList: (Omit<WbScope, "data"> & { ids?: string[] })[];
-  if (role === "bh") {
-    const mine = units.find((b) => b.manager_user_id === user.id);
-    if (!mine) return new NextResponse("No vertical is assigned to you yet.", { status: 403 });
-    scopeList = [scopeOf(mine)];
-  } else {
-    const { groupings } = await loadStructure(supabase, orgId);
+  if (!structure) scopeList = units.map(scopeOf);
+  else {
     scopeList = [
-      { kind: "platform", name: PLATFORM, company: PLATFORM },
-      ...companies.map((c) => ({ kind: "company" as const, name: c.name, company: c.name, ids: scopeIds(units as any[], c.id, "") })),
+      { kind: "platform", name: first, company: first, ids: mine?.ids },
+      ...(team ? [] : companies).map((c) => ({ kind: "company" as const, name: c.name, company: c.name, ids: scopeIds(units as any[], c.id, "") })),
       // The groups of the filter on screen. A vertical may have the name of one, so the list says what kind it is.
-      ...groupings.filter((g) => g.id !== "company").flatMap((g) => g.groups.filter((x) => x.units.length).map((x) => ({ kind: "group" as const, name: `${x.name} (${g.name})`, company: PLATFORM, ids: x.units }))),
+      ...structure.groupings.filter((g) => g.id !== "company").flatMap((g) => g.groups.filter((x) => x.units.length).map((x) => ({ kind: "group" as const, name: `${x.name} (${g.name})`, company: first, ids: x.units }))),
       ...units.map(scopeOf),
     ];
   }
 
-  const cost = await loadCostConfig(supabase, orgId, role === "bh" ? scopeList[0].ids?.[0] : undefined, { aop: kind === "aop" });
+  const cost = await loadCostConfig(supabase, orgId, mine?.only, { aop: kind === "aop" });
   const scaled = (ds: Dataset, idx: number[], s: { ids?: string[] }): Vals => computeHead(scopedValues(ds, idx, cost, s.ids));
 
   const ftmIdx = latestMonth(cost), ytdIdx = closedMonths(cost), { fy: planFy, basis: basisFy } = planYears(cost);
@@ -103,7 +106,7 @@ export async function GET(req: NextRequest) {
   let scopes: WbScope[];
 
   if (kind === "aop") {
-    const paper = req.nextUrl.searchParams.get("view") === "paper", impact = impactByUnit(await loadPlanLines(supabase, orgId, planFy));
+    const paper = req.nextUrl.searchParams.get("view") === "paper", impact = impactByUnit(await loadPlanLines(supabase, orgId, planFy, mine?.only));
     blocks = [{ key: "main", label: `${planFy} Annual Operating Plan`, columns: aopColumns({} as any, paper, planFy, basisFy).map((c) => ({ key: c.key, label: c.label })) }];
     scopes = scopeList.map((s) => {
       const sides = beforeAndAfter(scopedValues("aop_plan", ALL_MONTHS, cost, s.ids), impact, booksOf("aop_plan", cost), s.ids);

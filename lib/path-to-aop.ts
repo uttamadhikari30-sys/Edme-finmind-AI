@@ -4,6 +4,7 @@
  *  left over once the renewals are counted. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { ofUnits, type Only } from "@/lib/supabase/rows";
 import { istDate } from "@/lib/dept-costs/timeline";
 
 export type Renewal = { id: string; unit: string; clientId: string; client: string; expiry: string; /** Brokerage in rupees. */ amount: number; /** 0 to 1. */ chance: number; status: "open" | "renewed" | "lost"; product?: string | null };
@@ -16,11 +17,11 @@ export function monthsLeft(ended: number, today = istDate()): { from: string; to
   return { from: `${y + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}-01`, to: `${y + 1}-03-31` };
 }
 
-export async function loadRenewals(supabase: SupabaseClient, orgId: string, { from, to }: { from: string; to: string }, onlyUnit?: string | null): Promise<{ renewals: Renewal[]; sample: boolean }> {
+export async function loadRenewals(supabase: SupabaseClient, orgId: string, { from, to }: { from: string; to: string }, only?: Only | null): Promise<{ renewals: Renewal[]; sample: boolean }> {
   const rows = await fetchAll<any>((a, b) => {
     const q = supabase.from("policy_register").select("id, is_sample, client_id, expiry_date, brokerage_amt, renewal_status, renewal_probability, business_unit_id, clients(name), product_lines(name)")
       .eq("org_id", orgId).gte("expiry_date", from).lte("expiry_date", to);
-    return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
+    return ofUnits(q, only).order("id", { ascending: true }).range(a, b);
   });
   return {
     sample: rows.some((r) => r.is_sample),

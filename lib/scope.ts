@@ -13,5 +13,6 @@ export function scopeIds(units: Unit[], company: string, vertical: string, group
   return vertical && !vertical.startsWith("g:") ? [vertical] : company ? own : undefined;
 }
 
-export const scopeName = (units: Unit[], companies: { id: string; name: string }[], company: string, vertical: string, groupings: Grouping[] = []): string =>
-  groupAt(groupings, vertical)?.name || (vertical && units.find((u) => u.id === vertical)?.name) || (company && companies.find((c) => c.id === company)?.name) || PLATFORM;
+/** `whole`: what everything together is called, where that is not the platform. */
+export const scopeName = (units: Unit[], companies: { id: string; name: string }[], company: string, vertical: string, groupings: Grouping[] = [], whole = PLATFORM): string =>
+  groupAt(groupings, vertical)?.name || (vertical && units.find((u) => u.id === vertical)?.name) || (company && companies.find((c) => c.id === company)?.name) || whole;

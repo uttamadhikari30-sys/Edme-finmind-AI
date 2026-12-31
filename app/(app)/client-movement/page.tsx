@@ -5,7 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
 import Stat from "@/components/ui/stat";
-import { ownVertical } from "@/lib/own-vertical";
+import { myVerticals } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import { fyFor } from "@/lib/dept-costs/model";
 import { dayLabel } from "@/lib/dept-costs/timeline";
@@ -33,15 +33,11 @@ export default async function ClientMovementPage() {
   const orgId = membership.org_id;
   const role = (membership.role || "").toLowerCase();
 
-  let scopeBuId: string | null = null;
-  if (role === "bh" && user) {
-    const mine = await ownVertical(supabase, orgId, user.id);
-    if (!mine) return <NoVertical />;
-    scopeBuId = mine.id;
-  }
+  const mine = role === "bh" && user ? await myVerticals(supabase, orgId, user.id) : null;
+  if (mine && !mine.ids.length) return <NoVertical />;
 
   const CUR = fyFor(0), PRIOR = fyFor(-1);
-  const rows = await loadClients(supabase, orgId, scopeBuId ?? undefined);
+  const rows = await loadClients(supabase, orgId, mine?.only);
   const of = (s: ClientState) => rows.filter((r) => r.state === s), sum = (list: ClientRow[], f: (r: ClientRow) => number) => list.reduce((t, r) => t + f(r), 0);
   const fresh = of("new"), cross = of("cross"), lost = of("lost").sort((a, b) => b.last - a.last), due = of("due").sort((a, b) => a.due!.localeCompare(b.due!));
   const added = [...fresh, ...cross].sort((a, b) => b.gained - a.gained), open = [...lost, ...due];
@@ -51,7 +47,7 @@ export default async function ClientMovementPage() {
     <>
       <PageHeader
         title="Client Acquisition & Attrition"
-        subtitle={`${scopeBuId ? "Clients of your vertical" : "Clients of all verticals"} gained, cross-sold and lost in ${CUR}, and renewals still due`}
+        subtitle={`Clients of ${mine?.your ?? "all verticals"} gained, cross-sold and lost in ${CUR}, and renewals still due`}
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -64,11 +60,11 @@ export default async function ClientMovementPage() {
       <Card className="mb-4">
         <CardHeader title="New Clients and Cross-sell" tag={{ label: <>{added.length} {added.length === 1 ? "client" : "clients"} · {L(gained)}</>, tone: "green" }} />
         <CardBody className="overflow-x-auto p-0">
-          <table className="fm-table" style={{ minWidth: scopeBuId ? 680 : 900 }}>
+          <table className="fm-table" style={{ minWidth: mine?.one ? 680 : 900 }}>
             <thead>
               <tr>
                 <th>Client</th>
-                {!scopeBuId && <th>Vertical</th>}
+                {!mine?.one && <th>Vertical</th>}
                 <th>New Products</th>
                 <th>Status</th>
                 <th className="r">Premium {CUR}</th>
@@ -79,14 +75,14 @@ export default async function ClientMovementPage() {
               {added.map((r) => (
                 <tr key={r.id}>
                   <td className="font-semibold">{r.name}</td>
-                  {!scopeBuId && <td className="text-ink-muted text-[11.5px]">{r.vertical}</td>}
+                  {!mine?.one && <td className="text-ink-muted text-[11.5px]">{r.vertical}</td>}
                   <td className="text-[11.5px] text-ink-muted">{r.added.join(", ") || "—"}</td>
                   <td><span className={`pill ${CLIENT_STATE[r.state].pill}`}>{CLIENT_STATE[r.state].label}</span></td>
                   <td className="r">{r.premium > 0 ? L(r.premium) : "—"}</td>
                   <td className="r font-semibold text-edgreen">{L(r.gained)}</td>
                 </tr>
               ))}
-              {added.length === 0 && <tr><td colSpan={scopeBuId ? 5 : 6} className="text-center text-ink-subtle py-6">No new clients recorded this year.</td></tr>}
+              {added.length === 0 && <tr><td colSpan={mine?.one ? 5 : 6} className="text-center text-ink-subtle py-6">No new clients recorded this year.</td></tr>}
             </tbody>
           </table>
         </CardBody>
@@ -95,11 +91,11 @@ export default async function ClientMovementPage() {
       <Card>
         <CardHeader title="Lost Clients and Renewals Still Due" tag={{ label: `${lost.length} lost · ${due.length} due`, tone: "gold" }} />
         <CardBody className="overflow-x-auto p-0">
-          <table className="fm-table" style={{ minWidth: scopeBuId ? 560 : 780 }}>
+          <table className="fm-table" style={{ minWidth: mine?.one ? 560 : 780 }}>
             <thead>
               <tr>
                 <th>Client</th>
-                {!scopeBuId && <th>Vertical</th>}
+                {!mine?.one && <th>Vertical</th>}
                 <th className="r">Brokerage {PRIOR}</th>
                 <th>Policy Ends</th>
                 <th>Status</th>
@@ -109,13 +105,13 @@ export default async function ClientMovementPage() {
               {open.map((r) => (
                 <tr key={r.id}>
                   <td className="font-semibold">{r.name}</td>
-                  {!scopeBuId && <td className="text-ink-muted text-[11.5px]">{r.vertical}</td>}
+                  {!mine?.one && <td className="text-ink-muted text-[11.5px]">{r.vertical}</td>}
                   <td className="r">{r.last > 0 ? L(r.last) : "—"}</td>
                   <td className="whitespace-nowrap text-ink-muted">{r.due ? dayLabel(r.due) : "Expired"}</td>
                   <td><span className={`pill ${CLIENT_STATE[r.state].pill}`}>{CLIENT_STATE[r.state].label}</span></td>
                 </tr>
               ))}
-              {open.length === 0 && <tr><td colSpan={scopeBuId ? 4 : 5} className="text-center text-ink-subtle py-6">{history ? "All clients from last year have placed business this year." : `The policy list has no policies of ${PRIOR} yet.`}</td></tr>}
+              {open.length === 0 && <tr><td colSpan={mine?.one ? 4 : 5} className="text-center text-ink-subtle py-6">{history ? "All clients from last year have placed business this year." : `The policy list has no policies of ${PRIOR} yet.`}</td></tr>}
             </tbody>
           </table>
         </CardBody>
@@ -128,7 +124,7 @@ export default async function ClientMovementPage() {
           density="wide"
           context={{
             org: "Edme Insurance Brokers Limited",
-            scope: scopeBuId ? "single vertical" : "company-wide",
+            scope: mine ? (mine.one ? "single vertical" : `the verticals of ${mine.md}`) : "company-wide",
             year: CUR,
             new_clients: fresh.length,
             cross_sell_clients: cross.length,

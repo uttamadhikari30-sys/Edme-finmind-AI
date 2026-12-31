@@ -5,7 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
 import Stat, { FIVE } from "@/components/ui/stat";
-import { ownVertical } from "@/lib/own-vertical";
+import { myVerticals } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import { fyFor } from "@/lib/dept-costs/model";
 import { dayLabel } from "@/lib/dept-costs/timeline";
@@ -34,15 +34,11 @@ export default async function ClientsPage() {
   const orgId = membership.org_id;
   const role = membership.role;
 
-  let scopeBuId: string | null = null;
-  if (role === "bh" && user) {
-    const mine = await ownVertical(supabase, orgId, user.id);
-    if (!mine) return <NoVertical />;
-    scopeBuId = mine.id;
-  }
+  const mine = role === "bh" && user ? await myVerticals(supabase, orgId, user.id) : null;
+  if (mine && !mine.ids.length) return <NoVertical />;
 
   const CUR = fyFor(0), PRIOR = fyFor(-1);
-  const rows = await loadClients(supabase, orgId, scopeBuId ?? undefined);
+  const rows = await loadClients(supabase, orgId, mine?.only);
   const count = (s: ClientState) => rows.filter((r) => r.state === s).length;
   const brokerage = rows.reduce((t, r) => t + r.brokerage, 0), history = rows.some((r) => r.last > 0);
 
@@ -50,7 +46,7 @@ export default async function ClientsPage() {
     <>
       <PageHeader
         title="Clients"
-        subtitle={`${scopeBuId ? "Clients of your vertical" : "Clients of all verticals"}: business of ${CUR} to date beside ${PRIOR}, and where each renewal stands`}
+        subtitle={`Clients of ${mine?.your ?? "all verticals"}: business of ${CUR} to date beside ${PRIOR}, and where each renewal stands`}
       />
 
       <div className={`${FIVE} mb-4`}>
@@ -64,11 +60,11 @@ export default async function ClientsPage() {
       <Card>
         <CardHeader title="Client Register" tag={{ label: <>{L(brokerage)} brokerage</>, tone: "green" }} />
         <CardBody className="overflow-x-auto p-0">
-          <table className="fm-table" style={{ minWidth: scopeBuId ? 760 : 980 }}>
+          <table className="fm-table" style={{ minWidth: mine?.one ? 760 : 980 }}>
             <thead>
               <tr>
                 <th>Client</th>
-                {!scopeBuId && <th>Vertical</th>}
+                {!mine?.one && <th>Vertical</th>}
                 <th>Products</th>
                 <th className="r">Premium {CUR}</th>
                 <th className="r">Brokerage {CUR}</th>
@@ -80,7 +76,7 @@ export default async function ClientsPage() {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="font-semibold">{r.name}</td>
-                  {!scopeBuId && <td className="text-ink-muted text-[11.5px]">{r.vertical}</td>}
+                  {!mine?.one && <td className="text-ink-muted text-[11.5px]">{r.vertical}</td>}
                   <td className="text-[11.5px] text-ink-muted">{r.products.join(", ") || "—"}</td>
                   <td className="r">{r.premium > 0 ? L(r.premium) : "—"}</td>
                   <td className="r font-semibold">{r.brokerage > 0 ? L(r.brokerage) : "—"}</td>
@@ -93,7 +89,7 @@ export default async function ClientsPage() {
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={scopeBuId ? 6 : 7} className="text-center text-ink-subtle py-6">
+                  <td colSpan={mine?.one ? 6 : 7} className="text-center text-ink-subtle py-6">
                     No clients recorded.
                   </td>
                 </tr>
@@ -113,7 +109,7 @@ export default async function ClientsPage() {
           density="wide"
           context={{
             org: "Edme Insurance Brokers Limited",
-            scope: scopeBuId ? "single vertical" : "company-wide",
+            scope: mine ? (mine.one ? "single vertical" : `the verticals of ${mine.md}`) : "company-wide",
             year: CUR,
             total_clients: rows.length,
             new_clients: count("new"),

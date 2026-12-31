@@ -1,7 +1,8 @@
 /** Reads the structure of the company. Server side. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { rowsOf } from "@/lib/supabase/rows";
-import { structureFrom, type Structure } from "@/lib/groups";
+import { partOf, structureFrom, type Structure } from "@/lib/groups";
+import type { Mine } from "@/lib/own-vertical";
 
 /** The company's own groupings as saved. `ready` is false until the database can keep them. */
 export async function loadOwnGroupings(supabase: SupabaseClient, orgId: string): Promise<{ own: unknown; ready: boolean }> {
@@ -20,4 +21,10 @@ export async function loadStructure(supabase: SupabaseClient, orgId: string): Pr
     loadOwnGroupings(supabase, orgId),
   ]);
   return structureFrom({ units: rowsOf(units), teams: rowsOf(teams), mds: rowsOf(mds), companies: rowsOf(companies), branches: rowsOf(branches), own: own.own });
+}
+
+/** The structure as a login may see it. `mine`: a Business Head login. One vertical has no structure. */
+export async function loadStructureFor(supabase: SupabaseClient, orgId: string, mine: Mine | null): Promise<Structure | undefined> {
+  if (!mine) return loadStructure(supabase, orgId);
+  return mine.md && mine.ids.length > 1 ? partOf(await loadStructure(supabase, orgId), mine.ids, mine.md) : undefined;
 }

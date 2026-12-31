@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { rowsOf } from "@/lib/supabase/rows";
+import { isOf, rowsOf } from "@/lib/supabase/rows";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import LatestEstimate from "@/components/le-forecast/latest-estimate";
@@ -7,7 +7,7 @@ import EstimateEntry, { type OpenMonth } from "@/components/le-forecast/estimate
 import NoVertical from "@/components/ui/no-vertical";
 import { byMonth, expected, loadYear } from "@/lib/dashboard-year";
 import type { LeEntry } from "@/lib/estimate";
-import { ownVertical } from "@/lib/own-vertical";
+import { myVerticals } from "@/lib/own-vertical";
 import { loadRenewals, monthsLeft } from "@/lib/path-to-aop";
 
 export const dynamic = "force-dynamic";
@@ -20,12 +20,12 @@ export default async function LatestEstimatePage() {
   if (!member) return null;
   const orgId = member.org_id as string;
 
-  // A Business Head sees their own vertical, and enters its open months.
-  const own = member.role === "bh" ? await ownVertical(supabase, orgId, user.id) : null;
-  if (member.role === "bh" && !own) return <NoVertical />;
+  // A Business Head sees their own vertical, and enters its open months. A Managing Director sees all of theirs.
+  const mine = member.role === "bh" ? await myVerticals(supabase, orgId, user.id) : null, own = mine?.own;
+  if (mine && !mine.ids.length) return <NoVertical />;
 
   const [year, unitsQ, companiesQ] = await Promise.all([
-    loadYear(supabase, orgId, own?.id),
+    loadYear(supabase, orgId, mine?.only),
     supabase.from("business_units").select("id, code, name, company_id").eq("org_id", orgId).eq("is_active", true).order("code"),
     supabase.from("companies").select("id, name, short_code").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
   ]);
@@ -33,15 +33,15 @@ export default async function LatestEstimatePage() {
 
   return (
     <>
-      <PageHeader title="Latest Estimate" subtitle={`${own ? `${own.name}, ` : ""}${year.fy}: actual for the months posted, estimated for the rest`} />
-      <LatestEstimate year={year} verticals={own ? [own] : rowsOf(unitsQ)} companies={rowsOf(companiesQ)} locked={!!own}>
-        {own && <Entry supabase={supabase} orgId={orgId} unit={own.id} year={year} done={done} />}
+      <PageHeader title="Latest Estimate" subtitle={`${mine ? `${mine.one ? mine.units[0].name : "Your verticals"}, ` : ""}${year.fy}: actual for the months posted, estimated for the rest`} />
+      <LatestEstimate year={year} verticals={mine?.one ? mine.units : rowsOf(unitsQ).filter((v) => isOf(mine?.only, v.id))} companies={rowsOf(companiesQ)} locked={!!mine?.one}>
+        {own && <Entry supabase={supabase} orgId={orgId} unit={own.id} name={mine.one ? undefined : own.name} year={{ ...year, units: year.units.filter((u) => u.id === own.id) }} done={done} />}
       </LatestEstimate>
     </>
   );
 }
 
-async function Entry({ supabase, orgId, unit, year, done }: { supabase: ReturnType<typeof createClient>; orgId: string; unit: string; year: Awaited<ReturnType<typeof loadYear>>; done: number }) {
+async function Entry({ supabase, orgId, unit, name, year, done }: { supabase: ReturnType<typeof createClient>; orgId: string; unit: string; /** Where others are on the page too. */ name?: string; /** With this vertical only. */ year: Awaited<ReturnType<typeof loadYear>>; done: number }) {
   const [{ data: lines, error }, due] = await Promise.all([
     supabase.from("le_forecast_lines").select("period_label, premium, brokerage_pct, conversion_pct, pipeline").eq("org_id", orgId).eq("business_unit_id", unit).eq("fiscal_year", year.fy),
     // The page stands without the policy list.
@@ -55,5 +55,5 @@ async function Entry({ supabase, orgId, unit, year, done }: { supabase: ReturnTy
     due: due && due.reduce((t, r) => (monthOf(r.expiry) === i && r.status !== "lost" ? t + r.amount : t), 0),
   })).slice(done);
   const saved = Object.fromEntries(((lines as any[]) ?? []).map((l) => [l.period_label, { premium: Number(l.premium) || 0, brokerage_pct: Number(l.brokerage_pct) || 0, conversion_pct: Number(l.conversion_pct) || 0, pipeline: Number(l.pipeline) || 0 } as LeEntry]));
-  return <EstimateEntry fiscalYear={year.fy} months={months} saved={saved} />;
+  return <EstimateEntry fiscalYear={year.fy} vertical={name} months={months} saved={saved} />;
 }

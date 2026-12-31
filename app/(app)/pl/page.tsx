@@ -3,11 +3,11 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import PLStatementClient from "@/components/pl/pl-statement-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
-import { closedMonths, getHeadValues, monthsLabel } from "@/lib/pl/head-data";
+import { closedMonths, monthsLabel, scopedValues } from "@/lib/pl/head-data";
 import { computeHead, type Vals } from "@/lib/pl/head-structure";
 import { loadCostConfig } from "@/lib/pl/cost-config";
-import { ownVertical } from "@/lib/own-vertical";
-import { rowsOf } from "@/lib/supabase/rows";
+import { myVerticals } from "@/lib/own-vertical";
+import { isOf, rowsOf } from "@/lib/supabase/rows";
 import NoVertical from "@/components/ui/no-vertical";
 
 export const dynamic = "force-dynamic";
@@ -30,13 +30,9 @@ export default async function PLPage() {
   if (!membership) return null;
   const orgId = membership.org_id;
   const role = membership.role;
-  let scopeBuId: string | null = null;
-  if (role === "bh" && user) {
-    const mine = await ownVertical(supabase, orgId, user.id);
-    if (!mine) return <NoVertical />;
-    scopeBuId = mine.id;
-  }
-  const cost = await loadCostConfig(supabase, orgId, scopeBuId ?? undefined);
+  const mine = role === "bh" && user ? await myVerticals(supabase, orgId, user.id) : null;
+  if (mine && !mine.ids.length) return <NoVertical />;
+  const cost = await loadCostConfig(supabase, orgId, mine?.only);
 
   const [unitsQ, companiesQ] = await Promise.all([
     supabase
@@ -60,15 +56,15 @@ export default async function PLPage() {
       <PageHeader
         title="P&L Statement"
         subtitle={
-          scopeBuId
-            ? "P&L of your vertical: Actual, AOP, Latest Estimate and variance"
+          mine
+            ? `P&L of ${mine.your}: Actual, AOP, Latest Estimate and variance`
             : "Detailed P&L: Actual, AOP, Latest Estimate and variance"
         }
       />
       <PLStatementClient
-        bus={rowsOf(unitsQ)}
+        bus={rowsOf(unitsQ).filter((b) => isOf(mine?.only, b.id))}
         companies={rowsOf(companiesQ)}
-        lockedBuId={scopeBuId}
+        lockedBuId={mine?.one ? mine.ids[0] : null}
         cost={cost}
       />
       <div className="mt-4">
@@ -78,8 +74,8 @@ export default async function PLPage() {
           context={{
             org: "Edme Insurance Brokers Limited",
             period: monthsLabel(cost, months),
-            actual_cr: inCr(getHeadValues("mis_actual", months, cost)),
-            aop_cr: inCr(getHeadValues("mis_aop", months, cost)),
+            actual_cr: inCr(scopedValues("mis_actual", months, cost)),
+            aop_cr: inCr(scopedValues("mis_aop", months, cost)),
             note: "Suggest which cost lines and accounts to investigate, and where cost differs most from the AOP.",
           }}
         />

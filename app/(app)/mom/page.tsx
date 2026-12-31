@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import MoMTrackerClient from "@/components/mom/mom-tracker-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
-import { ownVertical } from "@/lib/own-vertical";
+import { myVerticals } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import { loadLines, type UnitYear, type YearMonth } from "@/lib/dashboard-year";
 import { istDate } from "@/lib/dept-costs/timeline";
@@ -11,10 +11,10 @@ import { momTotals, type MomAccount } from "@/lib/mom";
 import { monthIndex } from "@/lib/month-list";
 import { BUCKETS, BUCKET_LABEL } from "@/lib/pl/cost-control";
 import { accountName, ADMIN_COST, costIn, frozenNote } from "@/lib/pl/month-cost";
-import { groupAt } from "@/lib/groups";
-import { loadStructure } from "@/lib/groups-load";
+import { groupAt, totalName } from "@/lib/groups";
+import { loadStructureFor } from "@/lib/groups-load";
 import { scopeIds } from "@/lib/scope";
-import { rowsOf } from "@/lib/supabase/rows";
+import { isOf, rowsOf } from "@/lib/supabase/rows";
 import { loadTiers } from "@/lib/vpb/tiers";
 
 export const dynamic = "force-dynamic";
@@ -26,22 +26,23 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
   if (!membership) return null;
   const orgId = membership.org_id;
 
-  const own = membership.role === "bh" ? await ownVertical(supabase, orgId, user.id) : null;
-  if (membership.role === "bh" && !own) return <NoVertical />;
+  const mine = membership.role === "bh" ? await myVerticals(supabase, orgId, user.id) : null, locked = !!mine?.one;
+  if (mine && !mine.ids.length) return <NoVertical />;
 
-  const asked = !own && searchParams?.bu?.startsWith("g:") ? searchParams.bu : "";
+  const asked = !locked && searchParams?.bu?.startsWith("g:") ? searchParams.bu : "";
   const [unitsQ, companiesQ, accountsQ, book, tiers, structure] = await Promise.all([
     supabase.from("business_units").select("id, code, name, company_id").eq("org_id", orgId).order("code"),
     supabase.from("companies").select("id, name, short_code, is_active, sort_order").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
     supabase.from("chart_of_accounts").select("account_code, account_name, account_type").eq("org_id", orgId),
-    loadLines(supabase, orgId, own?.id),
+    loadLines(supabase, orgId, mine?.only),
     loadTiers(supabase, orgId),
-    asked ? loadStructure(supabase, orgId) : undefined,
+    asked || mine ? loadStructureFor(supabase, orgId, mine) : undefined,
   ]);
-  const verticals = rowsOf(unitsQ).filter((b) => !own || b.id === own.id), companies = rowsOf(companiesQ);
+  // A Managing Director's verticals are not chosen by company.
+  const verticals = rowsOf(unitsQ).filter((b) => isOf(mine?.only, b.id)), companies = mine && !locked ? [] : rowsOf(companiesQ);
 
   // What the page shows: one vertical, a group of them, the verticals of one company, or the whole company.
-  const vertical = own ? verticals[0] : verticals.find((b) => b.id === searchParams?.bu);
+  const vertical = locked ? verticals[0] : verticals.find((b) => b.id === searchParams?.bu);
   const company = companies.find((c) => c.id === (searchParams?.company ?? vertical?.company_id));
   const group = groupAt(structure?.groupings ?? [], asked), ids = scopeIds(verticals as any[], company?.id ?? "", group ? asked : vertical?.id ?? "", structure?.groupings);
 
@@ -71,7 +72,7 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
   const list = [...accounts.values()].sort((a, b) => a.code.localeCompare(b.code) || a.name.localeCompare(b.name)), ytd = momTotals(list, months), lakh = (v: number) => +(v / 1e5).toFixed(1);
   return (
     <>
-      <PageHeader title="Month on Month" subtitle={own ? "Monthly revenue and expense trends for your vertical" : "Monthly revenue and expense trends for the full year"} />
+      <PageHeader title="Month on Month" subtitle={mine ? `Monthly revenue and expense trends for ${mine.your}` : "Monthly revenue and expense trends for the full year"} />
       <MoMTrackerClient
         months={months}
         accounts={list}
@@ -82,7 +83,7 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
         vertical={group ? asked : vertical?.id ?? ""}
         company={company?.id ?? ""}
         companies={companies}
-        lockVertical={!!own}
+        lockVertical={locked}
       />
 
       <div className="mt-4">
@@ -91,7 +92,7 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
           density="wide"
           context={{
             org: "Edme Insurance Brokers Limited",
-            scope: group?.name ?? vertical?.name ?? company?.name ?? "company-wide",
+            scope: group?.name ?? vertical?.name ?? company?.name ?? totalName(structure) ?? "company-wide",
             actual_months: ytd.months,
             ytd_revenue_lakh: lakh(ytd.revenue),
             ytd_expense_lakh: lakh(ytd.expense),

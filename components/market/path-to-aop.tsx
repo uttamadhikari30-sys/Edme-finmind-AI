@@ -14,8 +14,8 @@ const mix = (n: number) => `color-mix(in oklab, var(--navy-3) ${n}%, rgb(var(--s
 const tab = (on: boolean) => cn("-mb-px border-b-2 px-1 pb-2.5 pt-3 text-[13px] font-semibold", on ? "border-navy text-navy" : "border-transparent text-ink-subtle hover:text-navy");
 
 /** What the year still needs, what the renewals will bring, and the clients that decide it. */
-export default function PathToAop({ units, renewals, period, end, today, scoped, sample }: {
-  units: PathUnit[]; renewals: Renewal[]; /** "Apr 2026 to Nov 2026" */ period: string; /** "Mar 2027" */ end: string; today: string; scoped: boolean; sample: boolean;
+export default function PathToAop({ units, renewals, period, end, today, scoped, team, sample }: {
+  units: PathUnit[]; renewals: Renewal[]; /** "Apr 2026 to Nov 2026" */ period: string; /** "Mar 2027" */ end: string; today: string; /** One vertical. */ scoped: boolean; /** Not the company: the verticals of the person reading. */ team?: boolean; sample: boolean;
 }) {
   const [unit, setUnit] = useState("");
   const [view, setView] = useState<"clients" | "verticals">("clients");
@@ -30,7 +30,7 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
 
   const chosen = clients.filter((c) => picked.has(c.key)), extra = chosen.reduce((t, c) => t + c.adds, 0);
   const outlook = p.outlook + extra, missing = Math.max(0, p.aop - outlook), whole = Math.max(p.aop, outlook, 1), over = outlook > p.aop;
-  const who = unit || scoped ? shown[0]?.name : "Edme", rows = all ? clients : clients.slice(0, FIRST), lists = !scoped && !unit;
+  const who = unit || scoped ? shown[0]?.name : team ? "Your team" : "Edme", rows = all ? clients : clients.slice(0, FIRST), lists = !scoped && !unit;
   const parts = [
     { name: "Actual to date", v: p.actual, bg: "var(--navy-3)" }, { name: "Renewed", v: p.renewed, bg: mix(68) }, { name: "Likely renewals", v: p.likely, bg: mix(38) },
     ...(extra > 0 ? [{ name: "Selected clients", v: extra, bg: "var(--green)" }] : []),
@@ -45,7 +45,7 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
         <label className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-card px-3 py-1.5">
           <span className="text-[12px] font-semibold text-ink-subtle">Vertical</span>
           <select value={unit} onChange={(e) => choose(e.target.value)} className="max-w-[170px] cursor-pointer bg-card text-[12.5px] font-semibold text-navy outline-none">
-            <option value="">All verticals</option>
+            <option value="">{team ? "All my verticals" : "All verticals"}</option>
             {[...units].sort((a, b) => a.name.localeCompare(b.name)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
           </select>
         </label>

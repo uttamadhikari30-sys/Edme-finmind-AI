@@ -8,7 +8,8 @@ import PageTabs from "@/components/shell/page-tabs";
 import DeptShell from "@/components/shell/dept-shell";
 import { OrgProvider } from "@/components/shell/org-context";
 import { teamOf } from "@/lib/aop/managing-directors";
-import { loadStructure } from "@/lib/groups-load";
+import { loadStructureFor } from "@/lib/groups-load";
+import { myVerticals } from "@/lib/own-vertical";
 import { loadTasks } from "@/lib/tasks";
 import UnsavedGuard from "@/components/shell/unsaved-guard";
 import AskBox from "@/components/ui/ask-box";
@@ -46,14 +47,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     "User";
 
   const role = (membership.role || "").toLowerCase();
-  const [tasks, team, structure] = await Promise.all([
+  const mine = role === "bh" ? myVerticals(supabase, org.id, user.id) : Promise.resolve(null);
+  const [tasks, team, own, structure] = await Promise.all([
     loadTasks(supabase, { orgId: org.id, role, userId: user.id }),
     teamOf(supabase, org.id, user.id),
-    role === "bh" ? undefined : loadStructure(supabase, org.id),
+    mine,
+    mine.then((m) => loadStructureFor(supabase, org.id, m)),
   ]);
 
   return (
-    <OrgProvider value={{ orgId: org.id, orgName: org.name, role: membership.role, userName: fullName, isMd: !!team, structure }}>
+    <OrgProvider value={{ orgId: org.id, orgName: org.name, role: membership.role, userName: fullName, isMd: !!team, noPlan: !!own?.md && !own.own, structure }}>
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[400] focus:rounded-lg focus:bg-navy focus:px-4 focus:py-2 focus:text-white">Skip to the page</a>
       <Sidebar userName={fullName} userRole={role} tasks={tasks} />
       <Header tasks={tasks} />

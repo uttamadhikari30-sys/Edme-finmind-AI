@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import MarketToTargetClient, { type MTTRow } from "@/components/market/market-to-target-client";
-import { ownVertical } from "@/lib/own-vertical";
+import { myVerticals } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import VarianceAccountability from "@/components/market/variance-accountability";
 import PathToAop from "@/components/market/path-to-aop";
@@ -12,7 +12,7 @@ import { attainment } from "@/lib/attainment";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { loadRenewals, monthsLeft } from "@/lib/path-to-aop";
 import { loadPerformance, type Perf } from "@/lib/performance";
-import { rowsOf } from "@/lib/supabase/rows";
+import { isOf, rowsOf } from "@/lib/supabase/rows";
 import { unassigned, UNASSIGNED } from "@/lib/unassigned";
 import { pendingFor, readVariance } from "@/lib/variance";
 
@@ -32,32 +32,28 @@ export default async function MarketToTargetPage() {
   const role = (membership.role || "").toLowerCase();
 
   const variance = await readVariance(supabase);
-  let scopeBuId: string | null = null;
-  if (role === "bh" && user) {
-    const mine = await ownVertical(supabase, orgId, user.id);
-    if (!mine) {
-      // A Managing Director without a vertical of their own reviews their team here.
-      if (!variance?.units.length) return <NoVertical />;
-      return (
-        <>
-          <PageHeader title="Performance to Target" subtitle="Shortfalls against AOP in your team, and the recovery each director has committed to" />
-          <VarianceAccountability board={variance} />
-        </>
-      );
-    }
-    scopeBuId = mine.id;
+  const mine = role === "bh" && user ? await myVerticals(supabase, orgId, user.id) : null;
+  if (mine && !mine.ids.length) {
+    // A Managing Director whose directors' books are not open to them yet reviews their shortfalls here.
+    if (!variance?.units.length) return <NoVertical />;
+    return (
+      <>
+        <PageHeader title="Performance to Target" subtitle="Shortfalls against AOP in your team, and the recovery each director has committed to" />
+        <VarianceAccountability board={variance} />
+      </>
+    );
   }
 
   const [unitsQ, perf, base] = await Promise.all([
     supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"),
     loadPerformance(supabase, orgId),
-    loadBase(supabase, orgId, scopeBuId ?? undefined),
+    loadBase(supabase, orgId, mine?.only),
   ]);
 
   const monthsElapsed = perf.months;
   const left = monthsLeft(perf.months);
   // The rest of the page does not depend on the policy register.
-  const due = await loadRenewals(supabase, orgId, left, scopeBuId).catch((e) => { console.error("path to AOP", e); return null; });
+  const due = await loadRenewals(supabase, orgId, left, mine?.only).catch((e) => { console.error("path to AOP", e); return null; });
   // Whoever has to explain a shortfall can name the clients it will be recovered from.
   const toExplain = variance?.month ? pendingFor(variance).explain : [], lastMonth = variance?.months.at(-1)?.end;
   const open = toExplain.length && lastMonth
@@ -76,13 +72,13 @@ export default async function MarketToTargetPage() {
     };
   };
   const rows = rowsOf(unitsQ)
-    .filter((b) => !scopeBuId || b.id === scopeBuId)
+    .filter((b) => isOf(mine?.only, b.id))
     .map((b) => rowOf(b.id, b.name, perf.of(b.id), base.of(b.id).revenue))
     .filter((r) => r.actual || r.expense || r.target)
     .sort((a, b) => b.expected - a.expected);
   const onTrack = rows.filter((r) => r.status === "Ahead" || r.status === "On track").length, withAop = rows.filter((r) => r.target > 0).length;
   // Amounts without a vertical belong to the company, so its row makes the table add up to it.
-  const rest = scopeBuId ? null : unassigned(perf, rows.map((r) => r.id));
+  const rest = mine ? null : unassigned(perf, rows.map((r) => r.id));
   if (rest) rows.push({ ...rowOf("none", UNASSIGNED, rest, base.total.revenue - rows.reduce((t, r) => t + r.estimate, 0)), status: null });
 
   const sum = (k: "actual" | "target" | "expense" | "estimate") => rows.reduce((t, r) => t + r[k], 0);
@@ -92,14 +88,14 @@ export default async function MarketToTargetPage() {
     <>
       <PageHeader
         title="Performance to Target"
-        subtitle={scopeBuId ? "Revenue, P&L and Latest Estimate of your vertical against the AOP" : "Revenue, P&L, shortfall and Latest Estimate of each vertical against the AOP"}
+        subtitle={mine?.one ? "Revenue, P&L and Latest Estimate of your vertical against the AOP" : mine ? "Revenue, P&L, shortfall and Latest Estimate of each of your verticals against the AOP" : "Revenue, P&L, shortfall and Latest Estimate of each vertical against the AOP"}
       />
 
       {variance && <VarianceAccountability board={variance} renewals={open} />}
 
       {!due && <p role="status" className="mb-4 rounded-lg border border-edred/20 bg-edred-50 px-4 py-2.5 text-[13px] font-semibold text-edred">The policy register could not be read, so the Path to AOP is not shown. Please refresh the page.</p>}
       {due && monthsElapsed > 0 && (
-        <PathToAop units={rows.map((r) => ({ id: r.id, name: r.name, actual: r.actual, aop: r.target }))} renewals={due.renewals} period={perf.label} end={`Mar ${left.to.slice(0, 4)}`} today={istDate()} scoped={!!scopeBuId}
+        <PathToAop units={rows.map((r) => ({ id: r.id, name: r.name, actual: r.actual, aop: r.target }))} renewals={due.renewals} period={perf.label} end={`Mar ${left.to.slice(0, 4)}`} today={istDate()} scoped={!!mine?.one} team={!!mine}
           sample={due.sample || !!variance?.units.some((u) => u.on_sample)} />
       )}
 
@@ -107,7 +103,7 @@ export default async function MarketToTargetPage() {
         rows={rows}
         pace={pace}
         monthsElapsed={monthsElapsed}
-        scoped={!!scopeBuId}
+        scoped={!!mine?.one}
         totals={{ ...total, onTrack, count: withAop }}
       />
 
@@ -117,7 +113,7 @@ export default async function MarketToTargetPage() {
           density="wide"
           context={{
             org: "Edme Insurance Brokers Limited",
-            scope: scopeBuId ? "single vertical" : "company-wide",
+            scope: mine ? (mine.one ? "single vertical" : `the verticals of ${mine.md}`) : "company-wide",
             months_elapsed: monthsElapsed,
             pace_pct: +(pace * 100).toFixed(0),
             attainment_pct: +total.attain.toFixed(0),

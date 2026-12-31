@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, X } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { useGroupings } from "@/components/shell/org-context";
+import { useGroupings, useTeamName } from "@/components/shell/org-context";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
 import ExportButtons from "@/components/ui/export-buttons";
 import Money from "@/components/ui/money";
@@ -33,7 +33,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
 }) {
   const cur = useCurrency();
   const money = (v: number) => formatCurrencyLakhs(v, cur);
-  const groupings = useGroupings();
+  const groupings = useGroupings(), team = useTeamName();
   const [unit, setUnit] = useState(locked ? verticals[0]?.id ?? "" : verticals.some((v) => v.id === open) || groupAt(groupings, open) ? open : "");
   const [company, setCompany] = useState("");
   const done = year.months.filter((m) => m.state === "done").length;
@@ -59,7 +59,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const { at, mode, label: period, waiting } = inPeriod(year.months, span);
   const due = monthsInWords(year.months.filter((m) => m.state === "due").map((m) => m.label));
   const now = addUp(at.map((i) => months[i])), ahead = mode === "plan", running = mode === "running";
-  const scope = group ? group.name : unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "" : org.split(" ")[0];
+  const scope = group ? group.name : unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "" : team ?? org.split(" ")[0];
   const chosen = group ? group.name : unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.name ?? "" : "";
   const empty = (!!company || !!group) && !units.some((u) => addUp(byMonth([u], months.length)).planRev || u.rev.some(Boolean) || u.exp.some(Boolean));
   const end = outlook(units, done);
@@ -92,7 +92,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
 
   // These concern the year as it stands today, whichever period is shown.
   const places = units.filter((u) => u.id && names.has(u.id)).map((u) => { const m = byMonth([u], months.length); return { id: u.id!, name: names.get(u.id!)!, head: verticals.find((v) => v.id === u.id)?.head ?? null, ytd: addUp(m.slice(0, done)), year: addUp(m) }; });
-  const decisions = decide({ tasks, places, renewals, today, narrowed: !locked && !!(unit || company), mine: locked, gap: end ? end.planRev - end.rev : 0 });
+  const decisions = decide({ tasks, places, renewals, today, narrowed: !locked && !!(unit || company), mine: locked, team: !!team, gap: end ? end.planRev - end.rev : 0 });
 
   return (
     <div className="space-y-5">

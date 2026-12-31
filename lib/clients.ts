@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fyFor } from "@/lib/dept-costs/model";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { ofUnits, type Only } from "@/lib/supabase/rows";
 
 export type ClientPolicy = {
   client: string | null; product: string | null; from: string | null; to: string | null; premium: number; brokerage: number;
@@ -58,16 +59,16 @@ export function clientBook(clients: { id: string; name: string; vertical: string
   });
 }
 
-/** `unit` limits it to one vertical, for a Business Head. */
-export async function loadClients(supabase: SupabaseClient, orgId: string, unit?: string): Promise<ClientRow[]> {
+/** `only` limits it to the verticals of a Business Head or Managing Director. */
+export async function loadClients(supabase: SupabaseClient, orgId: string, only?: Only): Promise<ClientRow[]> {
   const [clients, policies] = await Promise.all([
     fetchAll<any>((a, b) => {
       const q = supabase.from("clients").select("id, name, business_units(code, name)").eq("org_id", orgId);
-      return (unit ? q.eq("business_unit_id", unit) : q).order("name").order("id").range(a, b);
+      return ofUnits(q, only).order("name").order("id").range(a, b);
     }),
     fetchAll<any>((a, b) => {
       const q = supabase.from("policy_register").select("id, client_id, inception_date, expiry_date, premium, brokerage_amt, renewal_status, business_type, business_type_demo, product_lines(code)").eq("org_id", orgId);
-      return (unit ? q.eq("business_unit_id", unit) : q).order("id").range(a, b);
+      return ofUnits(q, only).order("id").range(a, b);
     }),
   ]);
   return clientBook(

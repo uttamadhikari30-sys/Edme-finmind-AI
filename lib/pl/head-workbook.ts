@@ -104,11 +104,17 @@ export function buildHeadWorkbook(opts: {
       g++;
     }
 
+  // A long name is cut to what a tab holds, and two tabs never have the same one.
+  const tabs = new Set<string>(), tabOf = (name: string) => {
+    const t = name.replace(/[\\/?*[\]:]/g, " "); let tab = t.slice(0, 28) || "Sheet";
+    for (let k = 2; tabs.has(tab.toLowerCase()); k++) tab = `${t.slice(0, 24)} ${k}`;
+    tabs.add(tab.toLowerCase());
+    return tab;
+  };
   scopes.forEach((scope) => {
     if (scope.kind === "company" || scope.kind === "group") return; // chosen on the first sheet
     const interactive = scope.kind === "platform";
-    const safe = scope.name.replace(/[\\/?*[\]:]/g, " ").slice(0, 28) || "Sheet";
-    const ws = wb.addWorksheet(safe, { views: [{ showGridLines: false, state: "frozen", ySplit: DATA_ROW0 - 1 }] });
+    const ws = wb.addWorksheet(tabOf(scope.name), { views: [{ showGridLines: false, state: "frozen", ySplit: DATA_ROW0 - 1 }] });
 
     // Logo (top-left) — title starts at col C so they never overlap
     if (logoId != null) {

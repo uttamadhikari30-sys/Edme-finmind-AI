@@ -1,6 +1,7 @@
 "use client";
 
 import { exportTableToCSV, exportTableToPDF } from "@/lib/export";
+import { useTeamName } from "@/components/shell/org-context";
 
 /**
  * Export bar for the P&L Head statement. Excel is a branded multi-sheet .xlsx
@@ -26,7 +27,7 @@ export default function HeadExportBar({
   exportOf?: string;
   containerRef?: React.RefObject<HTMLElement>;
 }) {
-  const table = () => containerRef?.current?.querySelector("table") ?? document.querySelector("table");
+  const team = useTeamName(), table = () => containerRef?.current?.querySelector("table") ?? document.querySelector("table");
   const href = `/api/export/head-xlsx?kind=${exportKind}&scope=${encodeURIComponent(exportScope)}${exportView === "paper" ? "&view=paper" : ""}${exportOf ? `&of=${exportOf}` : ""}`;
 
   return (
@@ -35,7 +36,7 @@ export default function HeadExportBar({
         href={href}
         download
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-edgreen/40 bg-edgreen/[0.06] text-[11.5px] font-semibold text-edgreen hover:bg-edgreen/[0.12]"
-        title="Download the Excel workbook: the platform, with a choice of company and vertical, and a sheet for each vertical"
+        title={`Download the Excel workbook: ${team ? "all your verticals, with a choice of vertical" : "the platform, with a choice of company and vertical"}, and a sheet for each vertical`}
       >
         Excel
       </a>

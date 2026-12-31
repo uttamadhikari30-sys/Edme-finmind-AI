@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useMemo } from "react";
-import { useGroupings } from "@/components/shell/org-context";
+import { useGroupings, useTeamName } from "@/components/shell/org-context";
 import { groupAt, groupValue } from "@/lib/groups";
 
 /* ============================================================================
@@ -11,6 +11,7 @@ import { groupAt, groupValue } from "@/lib/groups";
  * then two dropdowns: Company (Edme Platform / EIBL / ESPL / EGCL) and Vertical.
  * Picking a company narrows the Vertical list to that entity's verticals.
  * The Vertical list also holds the groups of verticals (Retail, Asset 1, a Managing Director).
+ * A Managing Director has the list of their own verticals only, and no companies.
  * `value` is the selected vertical id, or a group as lib/groups.ts writes it ("" = all in scope);
  * `onChange` fires with it. lib/scope.ts says which verticals it stands for.
  * ========================================================================== */
@@ -47,14 +48,14 @@ export default function CompanyVerticalFilter({
   );
 
   // A group is offered when the company chosen has a vertical in it.
-  const groupings = useGroupings();
+  const groupings = useGroupings(), team = useTeamName();
   const shownGroups = useMemo(() => {
     const ids = new Set(shownVerticals.map((v) => v.id));
     return groupings.map((g) => ({ ...g, groups: g.groups.filter((x) => x.units.some((u) => ids.has(u))) })).filter((g) => g.groups.length > 0);
   }, [groupings, shownVerticals]);
 
   const selectedCompany = companies.find((c) => c.id === company);
-  const scopeLabel = selectedCompany?.name ?? "All entities";
+  const scopeLabel = team ?? selectedCompany?.name ?? "All entities";
 
   function pickCompany(next: string) {
     onCompanyChange(next);
@@ -83,7 +84,7 @@ export default function CompanyVerticalFilter({
       )}
 
       {/* Company dropdown */}
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card">
+      {!team && <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card">
         <span className="text-[11px] uppercase tracking-wider text-ink-subtle font-bold">Company</span>
         <select value={company} onChange={(e) => pickCompany(e.target.value)} disabled={disabled} className={sel}>
           <option value="">Edme Platform · all entities</option>
@@ -93,14 +94,14 @@ export default function CompanyVerticalFilter({
             </option>
           ))}
         </select>
-      </div>
+      </div>}
 
       {/* Vertical dropdown */}
       {showVertical && (
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card">
           <span className="text-[11px] uppercase tracking-wider text-ink-subtle font-bold">Vertical</span>
           <select value={value} onChange={(e) => onChange?.(e.target.value)} disabled={disabled} className={sel}>
-            <option value="">{consolidatedLabel}</option>
+            <option value="">{team ? "All my verticals" : consolidatedLabel}</option>
             {shownGroups.map((g) => (
               <optgroup key={g.id} label={g.name}>
                 {g.groups.map((x) => <option key={x.id} value={groupValue(g.id, x.id)}>{x.name}</option>)}

@@ -1,6 +1,6 @@
 /** A P&L for any set of verticals side by side: groups, their verticals and their totals. The figures are those of
  *  P&L Statement, added up vertical by vertical, so a vertical can be put in another group and the P&L follows. */
-import { restOf, type Structure } from "@/lib/groups";
+import { restOf, totalName, type Structure } from "@/lib/groups";
 import { monthNames } from "@/lib/aop/plan-year";
 import { namesOf, type Spec } from "./ask";
 import { computeHead, LEAF_CODES, type Vals } from "./head-structure";
@@ -52,9 +52,10 @@ export function blocksOf(spec: Spec, s: Structure): Block[] {
     const group = { ...b, opens, open, note: b.units.length === 1 && opens ? of.get(b.units[0])!.name : b.units.length ? `${b.units.length} ${b.units.length === 1 ? "vertical" : "verticals"}` : "No vertical" };
     return open ? [...b.units.map((u) => ({ ...one(u, 1), id: `${b.id}:${of.get(u)!.code}` })), { ...group, name: `${b.name} Total` }] : [group];
   });
-  const company = !spec.pick.length && !out.size, units = company ? all : [...new Set(sets.flatMap((b) => b.units))];
+  // Everything together is the company, or for a Managing Director all their verticals.
+  const every = !spec.pick.length && !out.size, company = every && !s.only, units = every ? all : !spec.pick.length && spec.by === "total" ? kept(all) : [...new Set(sets.flatMap((b) => b.units))];
   if (sets.length === 1 && !company) return shown;
-  return [...shown, ...(company && sets.length ? [{ id: "loose", name: "Without a vertical", note: "Posted to no vertical", units: [], level: 0 as const, kind: "loose" as const }] : []), { id: "total", name: company ? "Company Total" : "Total", note: `${units.length} verticals`, units, level: 0, kind: "total", whole: company }];
+  return [...shown, ...(company && sets.length ? [{ id: "loose", name: "Without a vertical", note: "Posted to no vertical", units: [], level: 0 as const, kind: "loose" as const }] : []), { id: "total", name: company ? "Company Total" : (every && totalName(s)) || "Total", note: `${units.length} verticals`, units, level: 0, kind: "total", whole: company }];
 }
 
 /** Verticals counted in more than one of the chosen sets. The total has them once. */
@@ -118,7 +119,7 @@ const and = (names: string[]) => (names.length < 2 ? names.join("") : `${names.s
 /** The P&L in words, as its heading and file name. */
 export function titleOf(spec: Spec, s: Structure, e: PlEngine): string {
   const names = new Map(namesOf(s).map((n) => [n.key, n.name])), months = monthsOf(spec.period, e.cost), of = (keys: string[]) => and(keys.map((k) => names.get(k) ?? k));
-  const what = spec.pick.length ? `P&L of ${of(spec.pick)}` : spec.by === "total" ? "P&L of the company" : `P&L by ${spec.by === "vertical" ? "Vertical" : s.groupings.find((g) => g.id === spec.by)?.name ?? "Vertical"}`;
+  const what = spec.pick.length ? `P&L of ${of(spec.pick)}` : spec.by === "total" ? `P&L of ${totalName(s) ?? "the company"}` : `P&L by ${spec.by === "vertical" ? "Vertical" : s.groupings.find((g) => g.id === spec.by)?.name ?? "Vertical"}`;
   const when = isNext(spec) && spec.period === "fy" ? "" : whenOf(spec, e); // the figures name the year already
   return [what + (spec.except.length ? ` without ${of(spec.except)}` : ""), when, showLabel(spec.show, e, months)].filter(Boolean).join(" · ") + (Object.keys(spec.moves).length ? " · Trial structure" : "");
 }

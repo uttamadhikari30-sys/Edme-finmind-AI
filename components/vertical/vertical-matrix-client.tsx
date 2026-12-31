@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
+import { useTeamName } from "@/components/shell/org-context";
 import Stat from "@/components/ui/stat";
 import { attainment, ATTAINMENT_NOTE, ATTAINMENT_PILL } from "@/lib/attainment";
 import type { Perf } from "@/lib/performance";
@@ -38,7 +39,7 @@ export default function VerticalMatrixClient({
   currentPeriodLabel: string;
 }) {
   const currency = useCurrency();
-  const tableRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null), team = useTeamName();
   const [company, setCompany] = useState<string>("");
 
   const verticals = company ? allVerticals.filter((v) => v.company_id === company) : allVerticals;
@@ -100,7 +101,7 @@ export default function VerticalMatrixClient({
       {/* Matrix */}
       <Card>
         <CardHeader
-          title={`All Verticals · ${currentPeriodLabel}`}
+          title={`${team ?? "All Verticals"} · ${currentPeriodLabel}`}
           tag={{ label: "including variable pay tier", tone: "purple" }}
           right={<ExportButtons reportName={`Vertical Performance · ${currentPeriodLabel}`} containerRef={tableRef} />}
         />

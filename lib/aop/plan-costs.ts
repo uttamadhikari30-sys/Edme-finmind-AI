@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { isOf, ofUnits, type Only } from "@/lib/supabase/rows";
 import { deptLabel, headOf, type Status } from "@/lib/dept-costs/model";
 import { loadSharedCost } from "@/lib/pl/dept-cost";
 import { replaceRows } from "@/lib/replace-rows";
@@ -61,11 +62,11 @@ export async function saveShared(supabase: SupabaseClient, orgId: string, fy: st
 export const loadPlanCosts = async (supabase: SupabaseClient, orgId: string, fy: string, buId?: string, live = true): Promise<PlanCost[]> => (await readPlanCosts(supabase, orgId, fy, buId, live)).costs;
 
 /** The same, and whether the shared cost in it is fixed. */
-export async function readPlanCosts(supabase: SupabaseClient, orgId: string, fy: string, buId?: string, live = true): Promise<{ costs: PlanCost[]; fixed: boolean }> {
+export async function readPlanCosts(supabase: SupabaseClient, orgId: string, fy: string, only?: Only, live = true): Promise<{ costs: PlanCost[]; fixed: boolean }> {
   const [typed, dept, fixed, now] = await Promise.all([
     fetchAll<any>((a, b) => {
       const q = supabase.from("aop_cost_lines").select("id, business_unit_id, category, label, headcount, ctc_fixed, ctc_variable, ctc_annual, amount, entered_by").eq("org_id", orgId).eq("fiscal_year", fy);
-      return (buId ? q.eq("business_unit_id", buId) : q).order("id").range(a, b);
+      return ofUnits(q, only).order("id").range(a, b);
     }),
     loadDept(supabase, fy),
     isFixed(supabase, orgId, fy),
@@ -77,8 +78,8 @@ export async function readPlanCosts(supabase: SupabaseClient, orgId: string, fy:
       business_unit_id: c.business_unit_id, category: c.category, label: c.label ?? "", headcount: n(c.headcount),
       ctc_fixed: n(c.ctc_fixed), ctc_variable: n(c.ctc_variable), ctc_annual: n(c.ctc_annual), amount: n(c.amount), ...(c.entered_by === SHARED && { shared: true }),
     })),
-    ...(fixed ? [] : now.filter((c) => !buId || c.business_unit_id === buId)),
-    ...dept.filter((d) => !buId || d.business_unit_id === buId).map((d): PlanCost => ({
+    ...(fixed ? [] : now.filter((c) => isOf(only, c.business_unit_id))),
+    ...dept.filter((d) => isOf(only, d.business_unit_id)).map((d): PlanCost => ({
       business_unit_id: d.business_unit_id, category: "direct", label: [d.vendor_name, d.expense_head].filter(Boolean).join(" · ") || `${deptLabel(d.department)} cost`,
       headcount: 0, ctc_fixed: 0, ctc_variable: 0, ctc_annual: 0, amount: n(d.amount),
       dept: { id: d.department, vendor: d.vendor_name, head: d.expense_head, status: d.status },

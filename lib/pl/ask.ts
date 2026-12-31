@@ -14,6 +14,8 @@ export type Spec = {
   /** A trial: verticals, by code, in another group of `by`. "" is none. */ moves: Record<string, string>;
 };
 export const START: Spec = { by: "business", pick: [], except: [], open: [], period: "ytd", show: "actual-aop", view: "side", moves: {} };
+/** What a P&L opens with. A Managing Director's opens with their verticals one by one. */
+const startOf = (s: Structure): Spec => ({ ...START, by: (!s.only && s.groupings[0]?.id) || "vertical" });
 /** Next year's P&L with the paper is planned for the year as a whole. */
 export const tidy = (s: Spec): Spec => (s.show === "paper" && s.view !== "months" ? { ...s, period: "fy" } : s);
 
@@ -57,7 +59,7 @@ function lexicon(s: Structure) {
   const names = namesOf(s);
   for (const n of names) put(n.name, { names: [n] });
   for (const v of s.verticals) { const n = names.filter((x) => x.key === v.code); put(`${v.code}|${v.code.replace(/^[A-Z]+(?=CC\d)/i, "")}`, { names: n, part: !/\d/.test(v.code) }); } // a code such as NEW is also a word
-  for (const [id, name] of LAYERS) if (s.groupings.some((g) => g.id === "business")) put(`${name} business`, { names: names.filter((n) => n.key === `business/${id}`) });
+  for (const [id, name] of LAYERS) { const n = names.filter((x) => x.key === `business/${id}`); if (n.length) put(`${name} business`, { names: n }); }
   // A person by one name, as long as only one person has it.
   const one = new Map<string, Named[]>();
   for (const n of names) if (n.kind === "Vertical" || n.key.startsWith("md/")) for (const w of clean(n.name).split(" ")) if (w.length > 2 && !words.has(w)) one.set(w, [...(one.get(w) ?? []), n]);
@@ -178,7 +180,7 @@ export function ask(text: string, s: Structure, books: Books, now: Spec = START)
   const same = (a: Named, b: Named) => a.units.join() === b.units.join(), inside = (a: Named, b: Named) => a.units.length > 0 && a.units.length < b.units.length && a.units.every((u) => b.units.includes(u));
   const sets = picks.filter((n, i) => !n.units.length || picks.findIndex((x) => same(x, n)) === i), opened = new Set<string>();
   const kept = sets.filter((n, i) => { const of = sets.slice(0, i).reverse().find((x) => x.key.includes("/") && inside(n, x)); if (of) opened.add(of.key); return !of; });
-  const spec: Spec = { ...(reset ? START : now) }, keys = [...new Set(kept.map((n) => n.key))];
+  const spec: Spec = { ...(reset ? startOf(s) : now) }, keys = [...new Set(kept.map((n) => n.key))];
   if ((by === "vertical" || also === "vertical") && (keys.length || (by && also))) { open = true; by = by === "vertical" ? also : by; }
   if (keys.length || by) {
     const home = [...new Set(keys.map((k) => (k.includes("/") ? k.slice(0, k.indexOf("/")) : "vertical")))], g = s.groupings.find((x) => x.id === home[0]);
@@ -186,7 +188,8 @@ export function ask(text: string, s: Structure, books: Books, now: Spec = START)
     Object.assign(spec, { by: keys.length ? (home.length === 1 && g ? g.id : "vertical") : by, pick: whole ? [] : keys, except: [], open: keys.filter((k) => opened.has(k)), moves: {} });
     if (keys.length === 1 && by && by !== "total" && by !== spec.by && !open) open = true; // "Reinsurance by director"
     if (spec.by === "company" && !s.groupings.some((x) => x.id === "company")) spec.by = "total"; // every vertical is of one company
-    if (!s.groupings.some((x) => x.id === spec.by) && !["vertical", "total"].includes(spec.by)) { notes.push(spec.by === "md" ? "No Managing Director is entered yet. Add them on Reporting Structure." : "There is no such grouping yet. Add it on Reporting Structure."); spec.by = now.by; spec.pick = now.pick; }
+    if (s.only && spec.by === "total") notes.push("Your login shows your own verticals, so this is their total.");
+    if (!s.groupings.some((x) => x.id === spec.by) && !["vertical", "total"].includes(spec.by)) { notes.push(s.only ? "Your verticals are not divided in this way." : spec.by === "md" ? "No Managing Director is entered yet. Add them on Reporting Structure." : "There is no such grouping yet. Add it on Reporting Structure."); spec.by = now.by; spec.pick = now.pick; }
     for (const n of picks) if (!n.units.length) notes.push(`${n.name} has no vertical yet. Assign them on Reporting Structure.`);
   }
   if (left.length) spec.except = [...new Set([...spec.except, ...left.flatMap((n) => s.verticals.filter((v) => n.units.includes(v.id)).map((v) => v.code))])];
@@ -223,7 +226,7 @@ export function toQuery(s: Spec): string {
 }
 export function fromQuery(q: URLSearchParams, s: Structure): Spec {
   const pickOf = <T extends string>(k: string, ok: readonly T[], or: T): T => (ok.includes(q.get(k) as T) ? (q.get(k) as T) : or), many = (k: string) => (q.get(k) ?? "").split("~").filter(Boolean);
-  const names = new Set(namesOf(s).map((n) => n.key)), codes = new Set(s.verticals.map((v) => v.code)), by = pickOf("by", [...s.groupings.map((g) => g.id), "vertical", "total"], s.groupings[0]?.id ?? "vertical"), groups = new Set(s.groupings.find((g) => g.id === by)?.groups.map((g) => g.id)), period = q.get("period") ?? "";
+  const names = new Set(namesOf(s).map((n) => n.key)), codes = new Set(s.verticals.map((v) => v.code)), by = pickOf("by", [...s.groupings.map((g) => g.id), "vertical", "total"], startOf(s).by), groups = new Set(s.groupings.find((g) => g.id === by)?.groups.map((g) => g.id)), period = q.get("period") ?? "";
   return tidy({
     by, pick: many("pick").filter((k) => names.has(k)), except: many("except").filter((c) => codes.has(c)), open: many("open"),
     period: /^(ftm|ytd|fy)$/.test(period) || (/^\d{1,2}(,\d{1,2}){0,11}$/.test(period) && period.split(",").every((m) => Number(m) < 12)) ? period : START.period,

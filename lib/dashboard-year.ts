@@ -3,6 +3,7 @@
  *  AOP and the "year to date" follow lib/performance.ts, so every page agrees. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { ofUnits, type Only } from "@/lib/supabase/rows";
 import { postedMonths, yearToDate } from "@/lib/periods";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { fyFor } from "@/lib/dept-costs/model";
@@ -23,7 +24,7 @@ export type Year = { fy: string; months: YearMonth[]; units: UnitYear[]; costs: 
  *  The dashboard and the P&L statements both start here, so they cannot disagree. A month that Finance has
  *  frozen has the non payroll cost of the department sheets in the ledger's place (lib/pl/month-cost.ts).
  *  `before` adds last year's ledger, where there is one. */
-export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUnit?: string, o: { /** Also the ledger of the year before. */ before?: boolean; /** Another year than the current one. */ fy?: string; /** Who is asking, when `supabase` is not theirs. */ asker?: SupabaseClient } = {}) {
+export async function loadLines(supabase: SupabaseClient, orgId: string, only?: Only, o: { /** Also the ledger of the year before. */ before?: boolean; /** Another year than the current one. */ fy?: string; /** Who is asking, when `supabase` is not theirs. */ asker?: SupabaseClient } = {}) {
   const fy = o.fy ?? fyFor(0);
   const [periodsQ, known, budgetQ] = await Promise.all([
     supabase.from("fiscal_periods").select("id, period_label, start_date, end_date, status").eq("org_id", orgId),
@@ -46,16 +47,16 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUni
             .select("id, debit_amount, credit_amount, business_unit_id, chart_of_accounts!inner(account_name, account_type), journal_entries!inner(status, org_id, period_id, created_by)")
             .eq("journal_entries.status", "posted").eq("journal_entries.org_id", orgId)
             .in("journal_entries.period_id", ids);
-          return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
+          return ofUnits(q, only).order("id", { ascending: true }).range(a, b);
         })
       : Promise.resolve([] as any[]);
   const estimates = () => fetchAll<any>((a, b) => {
     const q = supabase.from("le_forecast_lines").select("id, business_unit_id, period_label, premium, brokerage_pct, conversion_pct, pipeline").eq("org_id", orgId).eq("fiscal_year", fy);
-    return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
+    return ofUnits(q, only).order("id", { ascending: true }).range(a, b);
   });
   const [ledger, plan, priorLedger, le, cost] = await Promise.all([
-    posted(year.map((p) => p.id)), aopLines(supabase, budgetQ.data?.[0]?.id, onlyUnit), posted(priorYear.map((p) => p.id)), estimates(),
-    loadMonthCost(supabase, { onlyUnit, server: o.asker && orgId }),
+    posted(year.map((p) => p.id)), aopLines(supabase, budgetQ.data?.[0]?.id, only), posted(priorYear.map((p) => p.id)), estimates(),
+    loadMonthCost(supabase, { only, server: o.asker && orgId }),
   ]);
   /** What Business Heads entered for a month, in rupees of revenue. */
   const entered = le.map((l) => ({ unit: l.business_unit_id as string, month: l.period_label as string, revenue: enteredRevenue(l) }));
@@ -67,16 +68,16 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUni
 }
 
 /** The lines of an AOP in MIS. */
-export const aopLines = (supabase: SupabaseClient, budgetId?: string, onlyUnit?: string): Promise<any[]> =>
+export const aopLines = (supabase: SupabaseClient, budgetId?: string, only?: Only): Promise<any[]> =>
   budgetId
     ? fetchAll<any>((a, b) => {
         const q = supabase.from("budget_lines").select("id, amount, business_unit_id, period_id, chart_of_accounts!inner(account_code, account_name, account_type), fiscal_periods!inner(start_date)").eq("budget_id", budgetId);
-        return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
+        return ofUnits(q, only).order("id", { ascending: true }).range(a, b);
       })
     : Promise.resolve([]);
 
-export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit?: string, ofYear?: string): Promise<Year> {
-  const { fy, year, endedIds, current, ledger, plan, entered, frozen } = await loadLines(supabase, orgId, onlyUnit, { fy: ofYear }), today = istDate();
+export async function loadYear(supabase: SupabaseClient, orgId: string, only?: Only, ofYear?: string): Promise<Year> {
+  const { fy, year, endedIds, current, ledger, plan, entered, frozen } = await loadLines(supabase, orgId, only, { fy: ofYear }), today = istDate();
   const at = new Map(year.map((p, i) => [p.id, i]));
 
   const none = () => year.map(() => 0);

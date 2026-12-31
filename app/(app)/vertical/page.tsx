@@ -4,11 +4,11 @@ import PageHeader from "@/components/ui/page-header";
 import VerticalMatrixClient from "@/components/vertical/vertical-matrix-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import BehindTargetAdvisor from "@/components/ai/behind-target-advisor";
-import { ownVertical } from "@/lib/own-vertical";
+import { myVerticals } from "@/lib/own-vertical";
 import NoMonthYet from "@/components/ui/no-month-yet";
 import NoVertical from "@/components/ui/no-vertical";
 import { loadPerformance } from "@/lib/performance";
-import { rowsOf } from "@/lib/supabase/rows";
+import { isOf, rowsOf } from "@/lib/supabase/rows";
 import { unassigned } from "@/lib/unassigned";
 import { loadTiers } from "@/lib/vpb/tiers";
 
@@ -32,12 +32,8 @@ export default async function VerticalPage() {
   const orgId = membership.org_id;
   const role = membership.role;
 
-  let scopeBuId: string | null = null;
-  if (role === "bh" && user) {
-    const mine = await ownVertical(supabase, orgId, user.id);
-    if (!mine) return <NoVertical />;
-    scopeBuId = mine.id;
-  }
+  const mine = role === "bh" && user ? await myVerticals(supabase, orgId, user.id) : null;
+  if (mine && !mine.ids.length) return <NoVertical />;
 
   const [unitsQ, { data: members }, companiesQ, perf, tiers] = await Promise.all([
     supabase
@@ -72,22 +68,22 @@ export default async function VerticalPage() {
     };
   });
 
-  const shownVerticals = scopeBuId ? verticals.filter((v) => v.id === scopeBuId) : verticals;
+  const shownVerticals = verticals.filter((v) => isOf(mine?.only, v.id));
 
   return (
     <>
       <PageHeader
         title="Vertical Performance"
         subtitle={
-          scopeBuId
-            ? "Revenue, EBITDA and variable pay of your vertical"
+          mine
+            ? `Revenue, EBITDA and variable pay of ${mine.your}`
             : "Revenue, EBITDA and variable pay by Business Head"
         }
       />
       <VerticalMatrixClient
         verticals={shownVerticals}
-        rest={scopeBuId ? null : unassigned(perf, verticals.map((v) => v.id))}
-        companies={rowsOf(companiesQ)}
+        rest={mine ? null : unassigned(perf, verticals.map((v) => v.id))}
+        companies={mine && !mine.one ? [] : rowsOf(companiesQ)}
         tiers={tiers}
         currentPeriodLabel={perf.label}
       />
@@ -98,7 +94,7 @@ export default async function VerticalPage() {
           verticals={shownVerticals.map((v) => ({ code: v.code, name: v.name, revenue: v.revenue, revAOP: v.revAOP, fyAOP: v.fyRevAOP }))}
           period={perf.label}
           monthsElapsed={perf.months}
-          scoped={!!scopeBuId}
+          scoped={!!mine?.one}
         />
       </div>
 

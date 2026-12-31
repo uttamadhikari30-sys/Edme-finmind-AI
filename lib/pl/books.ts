@@ -2,6 +2,7 @@
  *  statements need. Read by the same loader as the dashboard, so both show one figure. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { ofUnits, type Only } from "@/lib/supabase/rows";
 import { loadLines } from "@/lib/dashboard-year";
 import { loadVerticalShares } from "@/lib/pl/shares";
 import { fyFor, parseSheet } from "@/lib/dept-costs/model";
@@ -65,8 +66,9 @@ export type Books = {
   nextFixed: boolean;
   /** How that shared cost was split when it was frozen, for a reader of the whole company. A rule changed later does not move it. */
   nextShared?: Splits["aop"];
-  /** False for a Business Head, who receives their own vertical only. */
+  /** False for a Business Head or Managing Director, who receives their own verticals only: those in `mine`. */
   whole: boolean;
+  mine?: string[];
 };
 
 /** Used only for a vertical that has no policy in the register. */
@@ -77,11 +79,11 @@ const blank = (): Amounts => Object.fromEntries(KINDS.map((k) => [k, Array(12).f
 export const sumOf = (a: number[]) => a.reduce((t, v) => t + v, 0);
 
 /** The policies of the last twelve months. `more` adds columns. */
-export function loadRegister(supabase: SupabaseClient, orgId: string, onlyUnit?: string, more = ""): Promise<any[]> {
+export function loadRegister(supabase: SupabaseClient, orgId: string, only?: Only, more = ""): Promise<any[]> {
   const since = new Date(Date.now() - 365 * DAY).toISOString().slice(0, 10);
   return fetchAll<any>((a, b) => {
     const q = supabase.from("policy_register").select(`id, business_unit_id, client_id, product_line_id, inception_date, business_type, brokerage_amt, premium${more}` as "*").eq("org_id", orgId).or(`inception_date.gte.${since},inception_date.is.null`);
-    return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
+    return ofUnits(q, only).order("id", { ascending: true }).range(a, b);
   });
 }
 
@@ -94,16 +96,16 @@ function sharesIn(now: any[], before: any[]): Record<string, number> {
 }
 
 /** The books of a year (`fy`, the current one when left out) and the plan of the year after it. Pass
- *  `onlyUnit` for a Business Head: nothing about another vertical is read. `asker` is the person
+ *  `only` for a Business Head or Managing Director: nothing about another vertical is read. `asker` is the person
  *  asking, when `supabase` reads the whole company for them on the server. */
-export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUnit?: string, fy = fyFor(0), asker?: SupabaseClient): Promise<Books> {
+export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: Only, fy = fyFor(0), asker?: SupabaseClient): Promise<Books> {
   const nextFy = yearBeside(fy, 1);
   const [l, given, planned, version, policies] = await Promise.all([
-    loadLines(supabase, orgId, onlyUnit, { before: true, fy, asker }),
+    loadLines(supabase, orgId, only, { before: true, fy, asker }),
     asker ? null : loadVerticalShares(supabase),
-    loadPlanned(supabase, orgId, nextFy, onlyUnit, false),
+    loadPlanned(supabase, orgId, nextFy, only, false),
     supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", nextFy).maybeSingle(),
-    loadRegister(supabase, orgId, onlyUnit),
+    loadRegister(supabase, orgId, only),
   ]);
 
   if (version.error) throw version.error;
@@ -179,7 +181,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUni
     closed: l.year.filter((p) => p.status === "closed").map((p) => at.get(p.id)!),
     frozen: l.frozen.map((p) => at.get(p.id)!),
     units: list,
-    nextFy, nextApproved, nextFixed, nextShared: nextFixed && !onlyUnit ? { mid: kept("mid_office"), support: kept("back_office") } : undefined,
-    whole: !onlyUnit,
+    nextFy, nextApproved, nextFixed, nextShared: nextFixed && !only ? { mid: kept("mid_office"), support: kept("back_office") } : undefined,
+    whole: !only, mine: only && [only].flat(),
   };
 }

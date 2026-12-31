@@ -19,10 +19,13 @@ const L = (v: number | string) => <Money v={v} />;
 export default function BhTargetPopup({
   row,
   name,
+  unit,
   period,
 }: {
   row: Row | null;
   name: string;
+  /** The vertical, named where the dashboard behind shows others too. */
+  unit?: string;
   period: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -76,9 +79,9 @@ export default function BhTargetPopup({
           <div className="font-serif text-[24px] font-bold mt-1">Welcome, {name.split(" ")[0]}</div>
           <div className="text-[13.5px] text-white/85 mt-1.5">
             {ahead ? (
-              <>You are <b>{(pct - 100).toFixed(0)}% above</b> your AOP revenue.</>
+              <>{unit ? `${unit} is` : "You are"} <b>{(pct - 100).toFixed(0)}% above</b> {unit ? "its" : "your"} AOP revenue.</>
             ) : (
-              <>You are <b>{(100 - pct).toFixed(0)}% below</b> AOP, a shortfall of <b>{L(gap)}</b> of revenue.</>
+              <>{unit ? `${unit} is` : "You are"} <b>{(100 - pct).toFixed(0)}% below</b> AOP, a shortfall of <b>{L(gap)}</b> of revenue.</>
             )}
           </div>
         </div>

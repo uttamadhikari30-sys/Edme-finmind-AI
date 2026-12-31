@@ -430,7 +430,7 @@ export default function UsersClient({
                       {roles.map((r) => (
                         <option key={r.id} value={r.id}>{r.label} — {r.desc}</option>
                       ))}
-                      {mode === "direct" && openMds.length > 0 && <option value="md">Managing Director: approves the AOP of their directors</option>}
+                      {mode === "direct" && openMds.length > 0 && <option value="md">Managing Director: access to the verticals that report to them, and AOP approval</option>}
                       {mode === "direct" && <option value="dept">Department: enters its own costs only</option>}
                       {mode === "direct" && <option value="hod">Department Head: approves department costs only</option>}
                     </select>
@@ -474,7 +474,7 @@ export default function UsersClient({
                       </select>
                     </Field>
                     <div className="text-[12px] text-ink-muted mt-2">
-                      {inv.md && !directors ? "No director reports to them yet. Assign the directors on Reporting Structure. " : `This login approves or sends back the AOP of ${directors || "the directors who report to them"} before it reaches Finance. `}
+                      {inv.md && !directors ? "No director reports to them yet. Assign the directors on Reporting Structure. " : `This login shows ${directors || "the verticals that report to them"}, and approves or sends back their AOP before it reaches Finance. `}
                       Every Business Head keeps their own login and vertical.
                     </div>
                   </div>

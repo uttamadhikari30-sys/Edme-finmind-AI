@@ -9,6 +9,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { isOf, type Only } from "@/lib/supabase/rows";
 import { monthsLabel, sheetKey } from "@/lib/dept-costs/model";
 import { monthIndex, yearOf } from "@/lib/month-list";
 import { kindOf } from "./kinds";
@@ -21,11 +22,11 @@ type Period = { id: string; start_date: string };
 type Account = { account_name: string; account_type: string };
 
 /** `server`: the frozen months of every vertical of this organisation, for the server's own client. */
-export async function loadMonthCost(supabase: SupabaseClient, { onlyUnit, server }: { onlyUnit?: string; server?: string } = {}): Promise<MonthCost[]> {
+export async function loadMonthCost(supabase: SupabaseClient, { only, server }: { only?: Only; server?: string } = {}): Promise<MonthCost[]> {
   const rows = await fetchAll<any>((a, b) => (server ? supabase.rpc("fn_dept_frozen_cost", { p_org: server }) : supabase.rpc("fn_dept_month_cost")).order("fiscal_year").order("business_unit_id").range(a, b));
   return rows
     .map((r) => ({ key: r.fiscal_year, unit: r.business_unit_id, direct: Number(r.direct), mid: Number(r.mid), support: Number(r.support), frozen: r.frozen }))
-    .filter((r) => !onlyUnit || r.unit === onlyUnit);
+    .filter((r) => isOf(only, r.unit));
 }
 
 const keyOf = (p: Period) => sheetKey(yearOf(p.start_date), monthIndex(p.start_date) + 1);

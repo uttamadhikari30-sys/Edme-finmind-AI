@@ -205,18 +205,20 @@ export const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
-/** Business Heads only see pages fully scoped to their own vertical. The
+/** Business Heads only see pages fully scoped to their own vertical, and Managing Directors to theirs. The
  *  middleware enforces the same list on the server. */
-export const BH_ALLOWED = ["/dashboard", "/pl", "/mom", "/vertical", "/clients", "/client-movement", "/aop-builder", "/le-forecast", "/renewal-radar", "/market-to-target", "/md-review"];
+export const BH_ALLOWED = ["/dashboard", "/pl", "/pl-builder", "/mom", "/vertical", "/clients", "/client-movement", "/aop-builder", "/le-forecast", "/renewal-radar", "/market-to-target", "/md-review"];
 
-/** The menu as this role sees it. isMd: directors report to this person. Empty items and sections are dropped. */
-export function navFor(role: string, isMd = false): NavSection[] {
-  const r = (role || "").toLowerCase();
+/** What decides the menu besides the role. */
+export type Viewer = { /** Directors report to this person. */ isMd?: boolean; /** Runs no vertical, so there is no AOP for them to build. */ noPlan?: boolean; /** Has more than one vertical. */ structure?: unknown };
+/** The menu as this login sees it. Empty items and sections are dropped. */
+export function navFor(role: string, { isMd, noPlan, structure }: Viewer = {}): NavSection[] {
+  const r = (role || "").toLowerCase(), not = [!isMd && "/md-review", noPlan && "/aop-builder", !structure && "/pl-builder"];
   if (r !== "bh") return NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => !i.hideFrom?.includes(r)) }));
   return NAV_SECTIONS.map((s) => ({
     ...s,
     items: s.items
-      .map((i) => ({ ...i, pages: i.pages.filter((p) => BH_ALLOWED.includes(p.href) && (isMd || p.href !== "/md-review")) }))
+      .map((i) => ({ ...i, pages: i.pages.filter((p) => BH_ALLOWED.includes(p.href) && !not.includes(p.href)) }))
       .filter((i) => i.pages.length)
       // A single page left behind goes by its own name.
       .map((i) => (i.pages.length === 1 ? { ...i, label: i.pages[0].label } : i)),

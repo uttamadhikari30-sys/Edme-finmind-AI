@@ -5,7 +5,7 @@
 export type Group = { id: string; name: string; units: string[] };
 export type Grouping = { id: string; name: string; groups: Group[]; /** What the verticals in none of the groups are called. */ rest: string };
 export type Vertical = { id: string; code: string; name: string; company_id: string | null; /** Its team in the main business, such as Fac. */ team?: string; branches: string[] };
-export type Structure = { verticals: Vertical[]; groupings: Grouping[] };
+export type Structure = { verticals: Vertical[]; groupings: Grouping[]; /** A Managing Director's name: these are their verticals and not the company. */ only?: string };
 /** A grouping of the company's own, as Reporting Structure saves it. */
 export type OwnGrouping = { id: string; name: string; groups: Group[] };
 export type Team = { id: string; layer: string; code: string; name: string };
@@ -73,6 +73,16 @@ export function structureFrom(r: Rows): Structure {
     ],
   };
 }
+
+/** The structure of a Managing Director: their verticals, and the groupings that divide them. */
+export function partOf(s: Structure, ids: string[], only: string): Structure {
+  const verticals = s.verticals.filter((v) => ids.includes(v.id)), all = verticals.map((v) => v.id);
+  const groupings = s.groupings.map((g) => ({ ...g, groups: g.groups.map((x) => ({ ...x, units: x.units.filter((u) => ids.includes(u)) })).filter((x) => x.units.length) }))
+    .filter((g) => g.id !== "company" && g.groups.length + (restOf(g, all).length ? 1 : 0) > 1);
+  return { verticals, groupings, only };
+}
+/** What all their verticals are called together. */
+export const totalName = (s?: Structure) => (s?.only ? `${s.only} Total` : undefined);
 
 /** The verticals of a grouping that are in none of its groups. */
 export const restOf = (g: Grouping, all: string[]) => { const used = new Set(g.groups.flatMap((x) => x.units)); return all.filter((u) => !used.has(u)); };

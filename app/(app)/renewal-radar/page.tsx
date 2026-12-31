@@ -3,10 +3,11 @@ import { requireUser } from "@/lib/auth";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import PageHeader from "@/components/ui/page-header";
 import RenewalRadarClient, { type PolicyRow } from "@/components/renewal/renewal-radar-client";
-import { ownVertical } from "@/lib/own-vertical";
+import { myVerticals } from "@/lib/own-vertical";
 import ImportPolicies from "@/components/renewal/import-policies";
 import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
 import NoVertical from "@/components/ui/no-vertical";
+import { ofUnits } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
 
@@ -29,16 +30,12 @@ export default async function RenewalRadarPage() {
   const orgId = membership.org_id;
   const role = membership.role;
 
-  // Business Heads see only their own vertical.
-  let scopeBuId: string | null = null;
-  if (role === "bh" && user) {
-    const mine = await ownVertical(supabase, orgId, user.id);
-    if (!mine) return <NoVertical />;
-    scopeBuId = mine.id;
-  }
+  // Business Heads see only their own vertical, and Managing Directors theirs.
+  const mine = role === "bh" && user ? await myVerticals(supabase, orgId, user.id) : null;
+  if (mine && !mine.ids.length) return <NoVertical />;
 
   const rows = await fetchAll((from, to) => {
-    let q = supabase
+    const q = supabase
       .from("policy_register")
       .select(
         `id, policy_no, insurer, inception_date, expiry_date, premium, brokerage_pct,
@@ -46,8 +43,7 @@ export default async function RenewalRadarPage() {
          clients(name), business_units(code, name), product_lines(name)`
       )
       .eq("org_id", orgId);
-    if (scopeBuId) q = q.eq("business_unit_id", scopeBuId);
-    return q.order("expiry_date", { ascending: true }).order("id").range(from, to);
+    return ofUnits(q, mine?.only).order("expiry_date", { ascending: true }).order("id").range(from, to);
   });
 
   const policies: PolicyRow[] = (rows ?? []).map((r: any) => ({
@@ -76,7 +72,7 @@ export default async function RenewalRadarPage() {
         subtitle="Revenue at risk in the renewal portfolio, by probability of renewal, vertical and insurer."
       />
       {imports && <ImportPolicies sample={sample} last={last ? dayLabel(istDate((last as any).uploaded_at)) : null} />}
-      <RenewalRadarClient policies={policies} isBH={role === "bh"} sample={sample > 0} />
+      <RenewalRadarClient policies={policies} isBH={!!mine?.one} sample={sample > 0} />
     </>
   );
 }

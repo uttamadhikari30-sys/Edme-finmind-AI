@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { Grouping, Structure } from "@/lib/groups";
+import { totalName, type Grouping, type Structure } from "@/lib/groups";
 
 type OrgContext = {
   orgId: string;
@@ -10,7 +10,9 @@ type OrgContext = {
   userName: string;
   /** Directors report to this person. */
   isMd?: boolean;
-  /** The verticals and their groups. A Business Head has one vertical, and none of this. */
+  /** A Managing Director who runs no vertical has no AOP to build. */
+  noPlan?: boolean;
+  /** The verticals and their groups. A Business Head has one vertical, and none of this; a Managing Director has theirs. */
   structure?: Structure;
 };
 
@@ -26,6 +28,9 @@ export function useGroupings(): Grouping[] {
   return all ? all.filter((g) => g.id !== "company") : NONE;
 }
 const NONE: Grouping[] = [];
+
+/** What a Managing Director's verticals are called together. Undefined for whoever sees the company or one vertical. */
+export const useTeamName = (): string | undefined => totalName(useContext(Ctx)?.structure);
 
 export function useOrg() {
   const v = useContext(Ctx);

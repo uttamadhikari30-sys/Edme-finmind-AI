@@ -15,9 +15,9 @@ export type Place = { id: string; name: string; /** Vertical head, where one is 
 const some = (list: string[], show = 3) => (list.length <= show ? list.join(", ").replace(/, ([^,]*)$/, " and $1") : `${list.slice(0, show).join(", ")} and ${list.length - show} more`);
 const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
 
-export function decide({ tasks, places, renewals, today, narrowed, mine, gap }: {
+export function decide({ tasks, places, renewals, today, narrowed, mine, team, gap }: {
   tasks: Task[]; places: Place[]; /** Not yet renewed. */ renewals: Renewal[]; today: string;
-  /** A vertical or company is chosen. */ narrowed: boolean; /** A Business Head's own dashboard. */ mine: boolean;
+  /** A vertical or company is chosen. */ narrowed: boolean; /** A Business Head's own dashboard. */ mine: boolean; /** A Managing Director's, of all their verticals. */ team?: boolean;
   /** Full-year AOP less the outlook; zero or less when the AOP will be met. */ gap: number;
 }): Decision[] {
   const own = new Map(places.map((p) => [p.id, p])), here = renewals.filter((r) => r.status === "open" && own.has(r.unit));
@@ -59,7 +59,7 @@ export function decide({ tasks, places, renewals, today, narrowed, mine, gap }: 
 
   const now = addUp(places.map((p) => p.ytd)), revPace = share(now.rev, now.planRev), costPace = share(now.exp, now.planExp);
   if (now.planRev > 0 && now.planExp > 0 && costPace > revPace) {
-    work.push({ id: "cost", title: "Bring cost back in line with revenue", detail: `Cost is at ${costPace.toFixed(1)}% of its AOP and revenue at ${revPace.toFixed(1)}%.`, owner: mine ? "You" : narrowed && places.length === 1 ? heads([places[0].id]) : "CFO", amount: now.exp - (now.planExp * revPace) / 100, what: "cost ahead of revenue", button: "Open cost", href: "/cost-bridge" });
+    work.push({ id: "cost", title: "Bring cost back in line with revenue", detail: `Cost is at ${costPace.toFixed(1)}% of its AOP and revenue at ${revPace.toFixed(1)}%.`, owner: narrowed && places.length === 1 ? heads([places[0].id]) : mine || team ? "You" : "CFO", amount: now.exp - (now.planExp * revPace) / 100, what: "cost ahead of revenue", ...(mine || team ? { button: "Open P&L", href: "/pl" } : { button: "Open cost", href: "/cost-bridge" }) });
   }
 
   const short = places.filter((p) => p.ytd.planRev - p.ytd.rev >= 1).sort((a, b) => b.ytd.planRev - b.ytd.rev - (a.ytd.planRev - a.ytd.rev))[0];

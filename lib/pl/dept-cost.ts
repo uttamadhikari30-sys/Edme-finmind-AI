@@ -12,6 +12,15 @@ import { rowsOf } from "@/lib/supabase/rows";
 type Approved = { fiscal_year: string; allocation: string; business_unit_id: string | null; amount: number };
 const loadApproved = (supabase: SupabaseClient) =>
   fetchAll<Approved>((a, b) => supabase.rpc("fn_dept_cost_approved").order("fiscal_year").order("allocation").order("business_unit_id").range(a, b));
+/** The same for the server's own client, which is nobody to that function: every vertical's direct cost of these years. */
+async function readApproved(supabase: SupabaseClient, orgId: string, years: string[]): Promise<Approved[]> {
+  const [sheets, lines] = await Promise.all([
+    supabase.from("dept_cost_sheets").select("department, fiscal_year").eq("org_id", orgId).eq("status", "approved").in("fiscal_year", years),
+    fetchAll<any>((a, b) => supabase.from("dept_cost_lines").select("department, fiscal_year, allocation, business_unit_id, amount_inr").eq("org_id", orgId).in("fiscal_year", years).order("id").range(a, b)),
+  ]);
+  const ready = new Set(rowsOf<{ department: string; fiscal_year: string }>(sheets as any).map((s) => `${s.department}|${s.fiscal_year}`));
+  return lines.filter((l) => ready.has(`${l.department}|${l.fiscal_year}`)).map((l) => ({ ...l, amount: Number(l.amount_inr) || 0 }));
+}
 
 /** The first active fixed percentage rule of a book, as a fraction for each vertical. A rule kept for one
  *  ledger account is not for department cost, which has no ledger account; it shares that account in the
@@ -49,9 +58,9 @@ function sum(mine: Approved[], commonSplit?: Record<string, number>): DeptCost |
 }
 const of = (rows: Approved[], fy: string) => rows.filter((r) => r.fiscal_year === fy);
 
-/** The AOP of a year, and the AOP in hand. */
-export async function loadDeptCost(supabase: SupabaseClient, orgId: string, year: string, planFy: string): Promise<DeptCosts | undefined> {
-  const rows = await loadApproved(supabase);
+/** The AOP of a year, and the AOP in hand. `server`: read with the server's own client, for the whole company. */
+export async function loadDeptCost(supabase: SupabaseClient, orgId: string, year: string, planFy: string, server = false): Promise<DeptCosts | undefined> {
+  const rows = await (server ? readApproved(supabase, orgId, [year, planFy]) : loadApproved(supabase));
   if (!rows.length) return undefined;
   const [mis, aop] = await Promise.all([fixedRule(supabase, orgId, "mis"), fixedRule(supabase, orgId, "aop")]);
   return { aop: sum(of(rows, year), mis), next: sum(of(rows, planFy), aop), rule: mis };

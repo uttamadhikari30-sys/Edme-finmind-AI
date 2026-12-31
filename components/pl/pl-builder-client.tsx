@@ -8,7 +8,7 @@ import Money from "@/components/ui/money";
 import PLHeadStatement, { BAND_H, BandHead, cellColor, cellText, fileName } from "@/components/pl/pl-head-statement";
 import { useCurrency } from "@/lib/currency";
 import { exportTableToCSV, exportTableToPDF } from "@/lib/export";
-import { restOf, type Structure } from "@/lib/groups";
+import { restOf, totalName, type Structure } from "@/lib/groups";
 import { ask, fromQuery, namesOf, tidy, toQuery, type Answer, type Show, type Spec, type View } from "@/lib/pl/ask";
 import { firstOf, forLine, groupsOf, isNext, LINES, mainOf, monthly, monthsOf, plEngine, showLabel, sideBySide, titleOf, twice, whenOf, type Block } from "@/lib/pl/group-pl";
 import type { CostOverride } from "@/lib/pl/head-data";
@@ -57,11 +57,11 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
 
   const examples = [
     ...s.groupings.filter((g) => g.id !== "company").slice(0, 3).map((g) => (g.id === "md" ? "By Managing Director" : g.groups.map((x) => x.name).join(", "))),
-    `${s.groupings[0]?.groups.find((g) => g.units.length)?.name ?? "Company"} month by month`, ...(e.years.fy !== e.fy ? ["Next year's AOP with paper impact"] : []), "Summary for the full year",
+    `${s.groupings[0]?.groups.find((g) => g.units.length)?.name ?? s.verticals[0]?.name ?? "Company"} month by month`, ...(e.years.fy !== e.fy ? ["Next year's AOP with paper impact"] : []), "Summary for the full year",
   ];
   const save = () => { const next = [{ name: title, query: toQuery(spec) }, ...saved.filter((x) => x.name !== title)].slice(0, 12); setSaved(next); try { localStorage.setItem(KEEP, JSON.stringify(next)); setSaid("Saved on this computer."); } catch { setSaid("This browser does not allow saving."); } };
   const drop = (name: string) => { const next = saved.filter((x) => x.name !== name); setSaved(next); try { localStorage.setItem(KEEP, JSON.stringify(next)); } catch { /* storage is blocked */ } };
-  const link = async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/pl-builder?${toQuery(spec)}`); setSaid("Link copied. It opens this P&L for anyone with access."); } catch { setSaid("Copy the address of this page to share this P&L."); } };
+  const link = async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/pl-builder?${toQuery(spec)}`); setSaid(s.only ? "Link copied. Each reader sees it for the verticals of their own login." : "Link copied. It opens this P&L for anyone with access."); } catch { setSaid("Copy the address of this page to share this P&L."); } };
 
   const blocks = side.sets.map((x) => x.b), chosen = blocks.find((b) => b.id === who) ?? firstOf(side.sets)?.b;
   const quarter = (i: number) => [0, 1, 2].map((m) => m + 3 * i).join();
@@ -78,7 +78,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
             <label className="flex min-w-[240px] flex-1 items-center gap-2.5 rounded-xl border border-[var(--border)] bg-card px-3.5 py-2.5 focus-within:border-navy">
               <Search className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden />
               <span className="sr-only">Ask for a P&amp;L</span>
-              <input value={text} onChange={(ev) => setText(ev.target.value)} placeholder="Ask for a P&L, such as: Retail and Reinsurance, April to September, actual against AOP" className="w-full bg-transparent text-[14.5px] text-ink outline-none placeholder:text-ink-subtle" />
+              <input value={text} onChange={(ev) => setText(ev.target.value)} placeholder={`Ask for a P&L, such as: ${s.only ? s.verticals.slice(0, 2).map((v) => v.name).join(" and ") : "Retail and Reinsurance"}, April to September, actual against AOP`} className="w-full bg-transparent text-[14.5px] text-ink outline-none placeholder:text-ink-subtle" />
             </label>
             <button className="rounded-xl bg-navy px-5 py-2.5 text-[13.5px] font-semibold text-white">Create P&amp;L</button>
           </form>
@@ -115,7 +115,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
             ) : (
               <select aria-label="Columns" value={spec.by} onChange={(ev) => { setWho(""); set({ by: ev.target.value, open: [], moves: {} }); }} className={PICK}>
                 {s.groupings.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                <option value="vertical">Vertical</option><option value="total">Company total</option>
+                <option value="vertical">Vertical</option><option value="total">{totalName(s) ?? "Company total"}</option>
               </select>
             )}
             <span>for</span>

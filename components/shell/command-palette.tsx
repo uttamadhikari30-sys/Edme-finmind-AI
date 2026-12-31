@@ -4,8 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { useOrg } from "@/components/shell/org-context";
-import { HOME, NAV_SECTIONS, navFor } from "@/lib/nav";
-import { createClient } from "@/lib/supabase/client";
+import { HOME, NAV_SECTIONS, navFor, type Viewer } from "@/lib/nav";
 import { setAppearance, THEMES } from "@/lib/ui/appearance";
 import { useMyPages } from "@/lib/ui/my-pages";
 import { ASSISTANT } from "@/lib/ui/assistant";
@@ -21,10 +20,10 @@ import { okToLeave } from "@/lib/ui/unsaved";
 
 type Page = { label: string; href: string; group: string; kw?: string };
 
-/** Every page the role can open, straight from the menu definition. */
-const pagesFor = (role: string, isMd?: boolean): Page[] => [
+/** Every page the login can open, straight from the menu definition. */
+const pagesFor = (role: string, who: Viewer): Page[] => [
   { label: HOME.label, href: HOME.href, group: "Overview", kw: HOME.kw },
-  ...navFor(role, isMd).flatMap((s) =>
+  ...navFor(role, who).flatMap((s) =>
     s.items.flatMap((i) =>
       i.pages.map((p) => ({ label: p.label, href: p.href, group: s.label, kw: [i.pages.length > 1 ? i.label : "", p.kw ?? ""].filter(Boolean).join(" · ") }))
     )
@@ -33,19 +32,16 @@ const pagesFor = (role: string, isMd?: boolean): Page[] => [
 
 const GROUP_ORDER = ["Pinned", "Recent", "Overview", ...NAV_SECTIONS.map((s) => s.label), "Verticals", "Actions"];
 
-type Item = { id: string; label: string; sub?: string; group: string; run: () => void };
+type Item = { id: string; label: string; sub?: string; /** Words that find it, not shown. */ kw?: string; group: string; run: () => void };
 
 export default function CommandPalette() {
   const router = useRouter();
   const mine = useMyPages();
-  const { orgId, role, isMd, structure } = useOrg();
-  const isBH = (role || "").toLowerCase() === "bh";
+  const org = useOrg(), { role, structure } = org;
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [verticals, setVerticals] = useState<{ id: string; code: string; name: string }[]>([]);
-  const [loadedVerticals, setLoadedVerticals] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -78,36 +74,28 @@ export default function CommandPalette() {
     };
   }, []);
 
-  // Focus input + lazy-load verticals when opened.
+  // Focus the input when opened.
   useEffect(() => {
     if (!open) return;
     setActive(0);
     const t = setTimeout(() => inputRef.current?.focus(), 20);
-    if (!loadedVerticals && !isBH) {
-      setLoadedVerticals(true);
-      createClient()
-        .from("business_units")
-        .select("id, code, name")
-        .eq("org_id", orgId)
-        .order("code")
-        .then(({ data }) => setVerticals((data as any[]) ?? []));
-    }
     return () => clearTimeout(t);
-  }, [open, loadedVerticals, isBH, orgId]);
+  }, [open]);
 
   const items: Item[] = useMemo(() => {
     const go = (href: string) => async () => {
       close();
       if (await okToLeave()) router.push(href);
     };
-    const pages = pagesFor(role, isMd).map<Item>((p) => ({
+    const pages = pagesFor(role, org).map<Item>((p) => ({
       id: `page:${p.href}`,
       label: p.label,
-      sub: `${p.group}${p.kw ? " · " + p.kw : ""}`,
+      sub: p.group,
+      kw: p.kw,
       group: p.group,
       run: go(p.href),
     }));
-    const verts = verticals.map<Item>((v) => ({
+    const verts = (structure?.verticals ?? []).map<Item>((v) => ({
       id: `bu:${v.id}`,
       label: v.name,
       sub: `Open ${v.code} dashboard`,
@@ -142,7 +130,7 @@ export default function CommandPalette() {
       });
     return [...again(mine.pins, "Pinned"), ...again(mine.recent.filter((h) => !mine.pins.includes(h)), "Recent"), ...pages, ...verts, ...themeActions, ...looks, signOutAction];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verticals, role, isMd, mine]);
+  }, [org, mine]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -150,7 +138,7 @@ export default function CommandPalette() {
     // Best match first: name starts with it, a word starts with it, name has it, then keywords.
     const words = q.split(/\s+/);
     const score = (it: Item) => {
-      const name = it.label.toLowerCase(), all = `${name} ${it.sub ?? ""} ${it.group}`.toLowerCase();
+      const name = it.label.toLowerCase(), all = `${name} ${it.sub ?? ""} ${it.kw ?? ""} ${it.group}`.toLowerCase();
       if (!words.every((w) => all.includes(w))) return -1;
       return name.startsWith(q) ? 0 : name.split(/[^a-z0-9]+/).some((x) => x.startsWith(q)) ? 1 : name.includes(q) ? 2 : words.every((w) => name.includes(w)) ? 3 : 4;
     };
