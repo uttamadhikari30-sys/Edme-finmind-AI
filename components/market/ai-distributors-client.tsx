@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Stat, { FIVE } from "@/components/ui/stat";
 import { SEGMENTS, type Segment, type Stance } from "@/components/market/market-opportunity-client";
 import OpportunityGeo from "@/components/market/opportunity-geo";
 import type { SegEcon } from "@/lib/sales/geo";
@@ -289,12 +290,12 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
       </div>
 
       {/* KPI strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
-        <BigKpi value={cr(tot.revenue)} label="captured brokerage" sub={`${rows.length} markets @ ${pct(share)} of pool`} tone="navy" />
-        <BigKpi value={cr(tot.cost)} label="cost-to-serve" sub="service + desk + AI" tone="red" />
-        <BigKpi value={cr(tot.profit)} label="operating profit" sub={`${pct(totMargin)} blended margin`} tone="green" />
-        <BigKpi value={cr(tot.costToHit)} label="entry cost all markets" sub="build + go-to-market" tone="gold" />
-        <BigKpi value={mo(totPayback)} label="blended payback" sub="on the entry cost" tone="navy" />
+      <div className={`${FIVE} mb-4`}>
+        <Stat big label="Captured brokerage" value={cr(tot.revenue)} sub={`${rows.length} markets at ${pct(share)} of the pool`} />
+        <Stat big label="Cost to serve" value={cr(tot.cost)} sub="Service, desk and AI" tone="red" />
+        <Stat big label="Operating profit" value={cr(tot.profit)} sub={`${pct(totMargin)} blended margin`} tone="green" />
+        <Stat big label="Entry cost, all markets" value={cr(tot.costToHit)} sub="Build and go-to-market" tone="gold" />
+        <Stat big label="Blended payback" value={mo(totPayback)} sub="On the entry cost" />
       </div>
 
       {/* P&L table */}
@@ -395,20 +396,14 @@ function ValueTab({ segs, share, scenarioLabel }: TabProps) {
     { label: "Addressable pool", value: `₹${(pool / 1000).toFixed(1)}k Cr`, sub: `premium across ${segs.length} accessible markets`, tone: "navy" as const },
     { label: "Captured brokerage", value: cr(revenue), sub: `at the ${scenarioLabel} ${pct(share)} capture of each pool`, tone: "green" as const },
     { label: "Operating profit", value: cr(profit), sub: `${pct(margin)} blended margin after cost-to-serve`, tone: "gold" as const },
-    { label: "Untapped markets", value: String(whiteCount), sub: `~${cr(whiteProfit)} profit in segments not yet served`, tone: "red" as const },
+    { label: "Untapped markets", value: String(whiteCount), sub: `about ${cr(whiteProfit)} profit in segments not yet served`, tone: "red" as const },
   ];
 
   return (
     <div>
       <div className="text-[15px] font-bold text-navy mb-3">Rationale: a larger and newer premium pool than Edme&apos;s current business</div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {cards.map((c) => (
-          <div key={c.label} className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-card to-bg-alt/40">
-            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{c.label}</div>
-            <div className={`font-mono text-[30px] font-extrabold leading-tight ${toneText(c.tone)}`}>{c.value}</div>
-            <p className="text-[11px] text-ink-muted mt-1 leading-snug">{c.sub}</p>
-          </div>
-        ))}
+        {cards.map((c) => <Stat key={c.label} big {...c} />)}
       </div>
 
       <div className="mt-3 text-[11.5px] text-ink-muted bg-navy/[0.04] rounded-lg px-3 py-2.5 leading-relaxed">
@@ -610,13 +605,13 @@ function FinancialsTab({ segs, share, scenarioLabel }: TabProps) {
 
   return (
     <div>
-      <div className="text-[15px] font-bold text-navy mb-1">From a toehold today to {cr(last.income)} of brokerage income and {cr(last.profit)} operating profit at target.</div>
+      <div className="text-[15px] font-bold text-navy mb-1">From an entry position today to {cr(last.income)} of brokerage income and {cr(last.profit)} of operating profit at target.</div>
       <p className="text-[11px] text-ink-muted mb-3 leading-snug">As Edme ramps capture of these markets&apos; pools from {pct(first.share)} today to the <b>{scenarioLabel} {pct(last.share)}</b> target. Illustrative planning figures across {segs.length} markets in scope.</p>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-4">
-        <BigKpi value={cr(last.income)} label="brokerage income at target" sub={`at ${pct(last.share)} capture of the pools`} tone="navy" />
-        <BigKpi value={cr(last.profit)} label="operating profit at target" sub="after cost-to-serve, before entry cost" tone="green" />
-        <BigKpi value={cr(first.income)} label="income at today's toehold" sub={`just ${pct(first.share)} capture today`} tone="gold" />
+        <Stat big label="Brokerage income at target" value={cr(last.income)} sub={`At ${pct(last.share)} capture of the pools`} />
+        <Stat big label="Operating profit at target" value={cr(last.profit)} sub="After cost to serve, before entry cost" tone="green" />
+        <Stat big label="Brokerage income today" value={cr(first.income)} sub={`At ${pct(first.share)} capture`} tone="gold" />
       </div>
 
       <div className="rounded-xl border border-[var(--border)] p-3">
@@ -694,10 +689,10 @@ function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
       <p className="text-[11px] text-ink-muted mb-3 leading-snug">Modeled at the {scenarioLabel} {pct(share)} capture of each market&apos;s addressable pool. Cost-to-serve is distribution, servicing and AI; operating profit is income less that cost. Illustrative planning figures.</p>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <BigKpi value={cr(tot.income)} label="total brokerage income" sub={`across ${rows.length} target markets`} tone="navy" />
-        <BigKpi value={cr(tot.cost)} label="cost-to-serve" sub="distribution + servicing + AI" tone="red" />
-        <BigKpi value={cr(tot.profit)} label="operating profit" sub={`at the ${scenarioLabel} ${pct(share)} capture`} tone="green" />
-        <BigKpi value={pct(totMargin)} label="operating margin" sub="blended across the book" tone="gold" />
+        <Stat big label="Total brokerage income" value={cr(tot.income)} sub={`Across ${rows.length} target markets`} />
+        <Stat big label="Cost to serve" value={cr(tot.cost)} sub="Distribution, servicing and AI" tone="red" />
+        <Stat big label="Operating profit" value={cr(tot.profit)} sub={`At the ${scenarioLabel} ${pct(share)} capture`} tone="green" />
+        <Stat big label="Operating margin" value={pct(totMargin)} sub="Blended across all markets" tone="gold" />
       </div>
 
       <div className="rounded-xl border border-[var(--border)] p-3.5 mb-4">
@@ -828,15 +823,6 @@ function MiniKpi({ value, label, tone }: { value: string; label: string; tone: "
     <div>
       <div className={`font-mono text-[14px] font-bold ${toneText(tone)}`}>{value}</div>
       <div className="text-[11px] text-ink-subtle leading-tight">{label}</div>
-    </div>
-  );
-}
-function BigKpi({ value, label, sub, tone }: { value: string; label: string; sub: string; tone: "navy" | "green" | "gold" | "red" }) {
-  return (
-    <div className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-card to-bg-alt/40">
-      <div className={`font-mono text-[26px] font-extrabold leading-tight ${toneText(tone)}`}>{value}</div>
-      <div className="text-[12px] font-semibold text-ink mt-0.5">{label}</div>
-      <div className="text-[11px] text-ink-muted mt-0.5 leading-snug">{sub}</div>
     </div>
   );
 }

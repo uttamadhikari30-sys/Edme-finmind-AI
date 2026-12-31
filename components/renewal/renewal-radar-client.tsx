@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
+import Stat from "@/components/ui/stat";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { istDate } from "@/lib/dept-costs/timeline";
 
@@ -22,6 +23,8 @@ export type PolicyRow = {
 };
 
 const TODAY = new Date(istDate() + "T00:00:00Z");
+/** A vertical comes as "code · name"; the narrow columns show the name. */
+const nameOf = (vertical: string) => vertical.split(" · ").slice(1).join(" · ") || vertical;
 
 function daysTo(dateStr: string | null): number {
   if (!dateStr) return 99999;
@@ -112,10 +115,10 @@ export default function RenewalRadarClient({ policies, isBH, sample }: { policie
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi label={`Renewals due (${horizon}d)`} value={formatCurrencyLakhs(bookValue, currency)} sub={`${upForRenewal.length} policies`} tone="navy" />
-        <Kpi label="Revenue at risk" value={formatCurrencyLakhs(revenueAtRisk, currency)} sub={`${bookValue > 0 ? ((revenueAtRisk / bookValue) * 100).toFixed(0) : 0}% of renewals due`} tone="red" />
-        <Kpi label="High-risk policies" value={String(highRiskCount)} sub="renewal probability below 55%" tone="gold" />
-        <Kpi label="Retention rate" value={`${retention.toFixed(0)}%`} sub={`${renewedCount}/${closed.length} decided renewals`} tone="green" />
+        <Stat label={`Renewals due (${horizon}d)`} value={formatCurrencyLakhs(bookValue, currency)} sub={`${upForRenewal.length} policies`} tone="navy" />
+        <Stat label="Revenue at risk" value={formatCurrencyLakhs(revenueAtRisk, currency)} sub={`${bookValue > 0 ? ((revenueAtRisk / bookValue) * 100).toFixed(0) : 0}% of renewals due`} tone="red" />
+        <Stat label="High-risk policies" value={String(highRiskCount)} sub="renewal probability below 55%" tone="gold" />
+        <Stat label="Retention rate" value={`${retention.toFixed(0)}%`} sub={`${renewedCount}/${closed.length} decided renewals`} tone="green" />
       </div>
 
       {/* Horizon buckets */}
@@ -152,7 +155,7 @@ export default function RenewalRadarClient({ policies, isBH, sample }: { policie
             <div className="space-y-2">
               {byVertical.slice(0, 10).map((v) => (
                 <div key={v.vertical} className="flex items-center gap-3">
-                  <div className="w-40 text-[12px] text-ink-muted truncate shrink-0" title={v.vertical}>{v.vertical}</div>
+                  <div className="w-40 text-[12px] text-ink-muted truncate shrink-0" title={v.vertical}>{nameOf(v.vertical)}</div>
                   <div className="flex-1 h-5 bg-navy-50 rounded overflow-hidden">
                     <div className="h-full bg-edred/70" style={{ width: `${(v.risk / maxVertRisk) * 100}%` }} />
                   </div>
@@ -197,7 +200,7 @@ export default function RenewalRadarClient({ policies, isBH, sample }: { policie
                       </td>
                       <td className="text-ink-muted max-w-[180px] truncate" title={p.client}>{p.client}</td>
                       <td className="text-ink-subtle text-[11.5px]">{p.insurer}</td>
-                      {!isBH && <td className="text-ink-subtle text-[11px] max-w-[140px] truncate" title={p.vertical}>{p.vertical}</td>}
+                      {!isBH && <td className="text-ink-subtle text-[11px] max-w-[140px] truncate" title={p.vertical}>{nameOf(p.vertical)}</td>}
                       <td className="text-ink-subtle text-[11.5px]">{p.product}</td>
                       <td className="r text-[11.5px] whitespace-nowrap">
                         <span className="text-ink-muted">{p.expiry_date}</span>
@@ -225,22 +228,5 @@ export default function RenewalRadarClient({ policies, isBH, sample }: { policie
         Figures are in {currency.code}.{sample && " Sample policies are shown until the policy list is imported."}
       </div>
     </div>
-  );
-}
-
-function Kpi({ label, value, sub, tone }: { label: string; value: string; sub: string; tone: "navy" | "red" | "gold" | "green" }) {
-  const bar = { navy: "bg-navy", red: "bg-edred", gold: "bg-gold", green: "bg-edgreen" }[tone];
-  const txt = { navy: "text-navy", red: "text-edred", gold: "text-gold", green: "text-edgreen" }[tone];
-  return (
-    <Card>
-      <CardBody className="py-4">
-        <div className="flex items-center gap-2 mb-1">
-          <span className={`w-1.5 h-4 rounded ${bar}`} />
-          <span className="text-[11px] uppercase tracking-wider text-ink-subtle font-semibold">{label}</span>
-        </div>
-        <div className={`text-[24px] font-bold ${txt} font-mono leading-tight`}>{value}</div>
-        <div className="text-[11px] text-ink-subtle mt-0.5">{sub}</div>
-      </CardBody>
-    </Card>
   );
 }

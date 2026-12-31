@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
+import Stat, { type StatTone } from "@/components/ui/stat";
 import IndiaChoropleth from "@/components/geo/india-choropleth";
 import { distributeOpportunity, type SegEcon } from "@/lib/sales/geo";
 
@@ -45,23 +46,17 @@ export default function OpportunityGeo({
     };
   };
 
-  const KPIS = [
-    { label: "Addressable pool", value: cr0(totPool), tone: "text-navy", sub: "premium across target markets" },
-    { label: "Untapped market", value: cr0(totUnt), tone: "text-edpurple", sub: "not yet targeted by insurers" },
-    { label: `Captured brokerage · ${sharePct}`, value: cr(totRev), tone: "text-edgreen", sub: `${scenarioLabel} capture` },
-    { label: "Operating profit", value: cr(totProfit), tone: "text-gold", sub: `${totRev > 0 ? ((totProfit / totRev) * 100).toFixed(0) : 0}% blended margin` },
+  const KPIS: { label: string; value: string; tone: StatTone; sub: string }[] = [
+    { label: "Addressable pool", value: cr0(totPool), tone: "navy", sub: "premium across target markets" },
+    { label: "Untapped market", value: cr0(totUnt), tone: "purple", sub: "not yet targeted by insurers" },
+    { label: "Captured brokerage", value: cr(totRev), tone: "green", sub: `${scenarioLabel} capture, ${sharePct}` },
+    { label: "Operating profit", value: cr(totProfit), tone: "gold", sub: `${totRev > 0 ? ((totProfit / totRev) * 100).toFixed(0) : 0}% blended margin` },
   ];
 
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {KPIS.map((k) => (
-          <div key={k.label} className="rounded-xl border border-[var(--border)] p-3.5 bg-gradient-to-br from-card to-bg-alt/40">
-            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle truncate">{k.label}</div>
-            <div className={`font-mono text-[24px] font-extrabold leading-tight ${k.tone}`}>{k.value}</div>
-            <div className="text-[11px] text-ink-muted mt-0.5 leading-snug">{k.sub}</div>
-          </div>
-        ))}
+        {KPIS.map((k) => <Stat key={k.label} big {...k} />)}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
