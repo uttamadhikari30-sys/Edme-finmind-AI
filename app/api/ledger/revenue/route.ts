@@ -68,10 +68,10 @@ export async function POST(req: NextRequest) {
   const read = await readRevenueFile(await file.arrayBuffer(), s.units, s.months, s.months.some((m) => m.closed) ? await loaded(s.supabase, s.orgId, s.months) : undefined);
   if ("error" in read) return bad(read.error);
   try {
-    const old = await replacedBy(s.supabase, s.orgId, read.months);
+    const old = await replacedBy(s.supabase, s.orgId, read.months, s.months.filter((m) => !m.closed).map((m) => m.id));
     if (old.clash) return bad(`${old.clash} already has revenue from a SunSystem ledger upload. Leave that month empty in this file, so it is not counted twice.`);
     const sample = old.entries.filter((e) => !e.created_by).length, total = read.months.reduce((t, m) => t + m.total, 0);
-    if (form!.get("save") !== "1") return NextResponse.json({ ok: true, total, sample, earlier: old.entries.length - sample, kept: old.kept, months: read.months.map((m) => ({ label: m.month.label, total: m.total, verticals: m.rows.length, blank: m.blank })) });
+    if (form!.get("save") !== "1") return NextResponse.json({ ok: true, total, sample, earlier: old.entries.length - sample, kept: old.kept, rest: s.months.filter((m) => old.rest.has(m.id)).map((m) => m.label), months: read.months.map((m) => ({ label: m.month.label, total: m.total, verticals: m.rows.length, blank: m.blank })) });
 
     const done = await postRevenue(s.supabase, { orgId: s.orgId, userId: s.user.id, today: s.today, months: read.months, replace: old.entries.map((e) => e.id) });
     const labels = read.months.map((m) => m.month.label);

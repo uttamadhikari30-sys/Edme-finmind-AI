@@ -14,6 +14,7 @@ import PeriodPicker from "@/components/dashboard/period-picker";
 import Decisions from "@/components/dashboard/decisions";
 import StatesMap from "@/components/dashboard/states-map";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
+import { monthsInWords } from "@/lib/month-list";
 import { addUp, byMonth, enteredMonths, inPeriod, ebitda, expected, headline, outlook, mixOf, planEbitda, profitLine, share, toReachAop, whatIf, type Book, type Span, type Totals, type Year } from "@/lib/dashboard-year";
 import { axisTick, gridStroke, tooltipStyle } from "@/lib/ui/chart-theme";
 import { causes, decide, type Cause } from "@/lib/dashboard-decisions";
@@ -50,7 +51,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const units = year.units.filter((u) => inScope(u.id));
   const months = byMonth(units, year.months.length);
   const { at, mode, label: period, waiting } = inPeriod(year.months, span);
-  const due = year.months.filter((m) => m.state === "due").map((m) => m.label).join(" and ");
+  const due = monthsInWords(year.months.filter((m) => m.state === "due").map((m) => m.label));
   const now = addUp(at.map((i) => months[i])), ahead = mode === "plan", running = mode === "running";
   const scope = unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "" : org.split(" ")[0];
   const chosen = unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.name ?? "" : "";
@@ -536,7 +537,7 @@ function MonthTable({ months, year, span, pick }: { months: Totals[]; year: Year
           </tbody>
         </table>
       </div>
-      {partial.length > 0 && <p className="px-5 py-2.5 text-[12.5px] text-ink-subtle">{partial.map((m) => m.label).join(" and ")} {partial.length > 1 ? "are" : "is"} not complete. The Year column includes {partial.length > 1 ? "them" : "it"} for revenue and cost, and all twelve months for the AOP.</p>}
+      {partial.length > 0 && <p className="px-5 py-2.5 text-[12.5px] text-ink-subtle">{monthsInWords(partial.map((m) => m.label))} {partial.length > 1 ? "are" : "is"} not complete. The Year column includes {partial.length > 1 ? "them" : "it"} for revenue and cost, and all twelve months for the AOP.</p>}
     </Card>
   );
 }

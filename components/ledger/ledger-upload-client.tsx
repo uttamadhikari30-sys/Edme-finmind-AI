@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -9,7 +9,9 @@ import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { num } from "@/lib/csv";
 import { fileRows, fromHeading } from "@/lib/ledger/rows";
-import { retireSample } from "@/lib/ledger/post-revenue";
+import { costMissing, heldIn, joinMonth, setStatus, type Held, type Kind } from "@/lib/ledger/post-revenue";
+import { yearOf } from "@/lib/month-list";
+import { logAudit } from "@/lib/audit";
 import { dbMessage } from "@/lib/supabase/message";
 
 type Account = { id: string; account_code: string; account_name: string; account_type: string };
@@ -63,22 +65,34 @@ const MODE_INFO: Record<Mode, { title: string; subtitle: string; tone: "navy" | 
   },
 };
 
-const SUN_TEMPLATE =
-  "Account Code,Account Name,Debit,Credit,Vertical Code,Description\n" +
-  "1000,Bank - HDFC Current,3600000,0,,Cash inflow\n" +
-  "4000,Brokerage Income,0,1842000,CORP,Corporate brokerage\n" +
-  "4100,Trail Commission,0,324000,CORP,Corporate trail\n" +
-  "4200,Advisory Fees,0,98000,HEALTH,Advisory billing\n" +
-  "5000,Salaries & Wages,684000,0,,Monthly payroll\n" +
-  "5100,Office Rent,250000,0,,Office rent\n" +
-  "5200,Marketing,82000,0,,Q3 campaigns\n";
+/** Text that a spreadsheet opens as a table, the rupee sign and dashes included. */
+const csvLink = (rows: (string | number)[][]) =>
+  "data:text/csv;charset=utf-8," + encodeURIComponent("\uFEFF" + rows.map((r) => r.map((c) => (/[",]/.test(String(c)) ? `"${String(c).replaceAll('"', '""')}"` : c)).join(",")).join("\r\n"));
 
-const REV_TEMPLATE =
-  "Date,Vertical Code,Client,Brokerage,Trail,Advisory,Description\n" +
-  "2025-10-12,CORP,Acme Industries,500000,75000,0,Marine renewal\n" +
-  "2025-10-15,SME,Cellpoint Pvt Ltd,180000,28000,0,Liability cover\n" +
-  "2025-10-22,HEALTH,Krishna Health Group,0,0,120000,Annual advisory retainer\n" +
-  "2025-10-28,RETAIL,Walk-in HNI book,310000,42000,0,HNW book\n";
+/** Example rows with the accounts and verticals of this company. Debits equal credits. */
+function sunTemplate(accounts: Account[], bus: BU[]) {
+  const of = (type: string) => accounts.filter((a) => a.account_type === type), income = of("revenue").slice(0, 2), cost = of("expense"), bank = of("asset")[0];
+  const rows = [
+    ...income.map((a, i) => ({ a, debit: 0, credit: [1842000, 324000][i], bu: bus[0] as BU | undefined })),
+    ...cost.map((a, i) => ({ a, debit: [684000, 82000, 64000, 41000, 36000, 25000][i % 6], credit: 0, bu: i === cost.length - 1 ? undefined : bus[i % 2] })),
+  ];
+  const left = rows.reduce((t, r) => t + r.credit - r.debit, 0);
+  return [
+    ["Account Code", "Account Name", "Debit", "Credit", "Vertical Code", "Description"],
+    ...(bank ? [[bank.account_code, bank.account_name, Math.max(left, 0), Math.max(-left, 0), "", "Movement of the month"]] : []),
+    ...rows.map((r) => [r.a.account_code, r.a.account_name, r.debit, r.credit, r.bu?.code ?? "", r.bu ? `${r.a.account_name}, ${r.bu.name}` : `${r.a.account_name}, not charged to a vertical`]),
+  ];
+}
+
+function revTemplate(bus: BU[], month?: Period) {
+  const day = (n: string) => `${(month?.start_date ?? istDate()).slice(0, 8)}${n}`, at = (i: number) => bus[i % Math.max(bus.length, 1)]?.code ?? "";
+  return [
+    ["Date", "Vertical Code", "Client", "Brokerage", "Trail", "Advisory", "Description"],
+    [day("12"), at(0), "Client A", 500000, 75000, 0, "Marine renewal"],
+    [day("15"), at(1), "Client B", 180000, 28000, 0, "Liability cover"],
+    [day("22"), at(2), "Client C", 0, 0, 120000, "Advisory retainer"],
+  ];
+}
 
 export default function LedgerUploadClient({
   orgId,
@@ -106,6 +120,8 @@ export default function LedgerUploadClient({
   const [revRows, setRevRows] = useState<RevRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  /** The entries of the year before this file. Null while they are being read. */
+  const [held, setHeld] = useState<Held[] | null>(null);
   const [success, setSuccess] = useState<{
     title: string;
     detail: string;
@@ -116,7 +132,8 @@ export default function LedgerUploadClient({
     () => new Map(accounts.map((a) => [a.account_code, a])),
     [accounts]
   );
-  const buByCode = useMemo(() => new Map(bus.map((b) => [b.code.toUpperCase(), b])), [bus]);
+  /** By code or by name, as people write either. */
+  const buBy = useMemo(() => new Map(bus.flatMap((b) => [[b.name.toUpperCase(), b], [b.code.toUpperCase(), b]] as [string, BU][])), [bus]);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     setErr(null);
@@ -163,15 +180,16 @@ export default function LedgerUploadClient({
             const debit = amount(r[colDebit]);
             const credit = amount(r[colCredit]);
             if (debit === 0 && credit === 0) return null;
-            const acct = accountByCode.get(code);
+            // Cost that belongs to no single vertical: left empty here, or written as in the AOP workbook.
+            const acct = accountByCode.get(code), typed = (colVert >= 0 ? r[colVert]?.trim() ?? "" : "").replace(/^(company|not charged to a vertical)$/i, ""), bu = buBy.get(typed.toUpperCase());
             return {
               account_code: code,
               account_name: acct?.account_name ?? r[colName]?.trim() ?? "(unknown)",
               debit,
               credit,
-              vertical_code: colVert >= 0 ? r[colVert]?.trim().toUpperCase() : undefined,
+              vertical_code: bu?.code ?? (typed || undefined),
               description: colDesc >= 0 ? r[colDesc]?.trim() : undefined,
-              mapped: !!acct,
+              mapped: !!acct && (!typed || !!bu),
               category: acct?.account_type,
             };
           })
@@ -195,7 +213,7 @@ export default function LedgerUploadClient({
 
         const parsed: RevRow[] = dataRows
           .map((r): RevRow | null => {
-            const code = (colVert >= 0 ? r[colVert] : "")?.trim().toUpperCase() ?? "";
+            const code = r[colVert]?.trim() ?? "", bu = buBy.get(code.toUpperCase());
             if (!code) return null;
             const brok = amount(r[colBrok]);
             const trail = colTrail >= 0 ? amount(r[colTrail]) : 0;
@@ -203,17 +221,20 @@ export default function LedgerUploadClient({
             if (brok === 0 && trail === 0 && adv === 0) return null;
             return {
               date: colDate >= 0 ? r[colDate]?.trim() : undefined,
-              vertical_code: code,
+              vertical_code: bu?.code ?? code,
               client: colClient >= 0 ? r[colClient]?.trim() : undefined,
               brokerage: brok,
               trail,
               advisory: adv,
               description: colDesc >= 0 ? r[colDesc]?.trim() : undefined,
-              mapped: buByCode.has(code),
+              mapped: !!bu,
             };
           })
           .filter((r): r is RevRow => r !== null);
         if (bad.length) return setErr(`These are not numbers: ${bad.slice(0, 5).join(", ")}. Correct the file and upload it again.`);
+        // The ledger books each row as income. One below zero would be left out of the total without a word.
+        const minus = parsed.filter((r) => Math.min(r.brokerage, r.trail, r.advisory) < 0);
+        if (minus.length) return setErr(`${minus.length} ${minus.length === 1 ? "row has" : "rows have"} a negative amount, the first for ${minus[0].client || minus[0].vertical_code}. Set ${minus.length === 1 ? "it" : "them"} off against another row of the same vertical, then upload the file again.`);
         setRevRows(parsed);
         setSunRows([]);
       }
@@ -223,106 +244,78 @@ export default function LedgerUploadClient({
     }
   }
 
-  /** Real figures for a month take the place of its sample ones, never on top of them. */
-  async function dropSample(types: ("revenue" | "expense")[]) {
-    try { if (types.length) await retireSample(supabase, orgId, periodId, types); }
-    catch { setErr("The file has been imported, but the sample figures for this month are still included. Please contact Finance or your administrator."); }
-  }
+  // What the year already holds is read as soon as a file is, so that the check can say what the file replaces.
+  const rowsParsed = mode === "sunsystem" ? sunRows.length : revRows.length;
+  const month = periods.find((p) => p.id === periodId), label = month?.period_label ?? "";
+  const yearIds = useMemo(() => (month ? periods.filter((p) => p.status !== "closed" && yearOf(p.start_date) === yearOf(month.start_date)).map((p) => p.id) : []), [month, periods]);
+  useEffect(() => {
+    setHeld(null);
+    if (!rowsParsed || !yearIds.length) return;
+    let on = true;
+    heldIn(createClient(), orgId, yearIds).then(
+      (h) => { if (on) setHeld(h); },
+      () => { if (on) setErr("What is already loaded for this year could not be read. Please choose the file again."); },
+    );
+    return () => { on = false; };
+  }, [rowsParsed, yearIds, orgId]);
+
+  const kinds: Kind[] = mode === "revenue" ? ["revenue"] : (["revenue", "expense"] as const).filter((k) => sunRows.some((r) => r.category === k));
+  const joined = (h: Held[]) => joinMonth(mode === "revenue" ? "revenue" : "ledger", kinds, h, { id: periodId, label });
+  const join = held && rowsParsed ? joined(held) : null;
 
   async function processBatch() {
+    if (!month || !rowsParsed) return;
     setBusy(true);
     setErr(null);
     setSuccess(null);
-    if (!periodId) {
-      setBusy(false);
-      setErr("Select a fiscal period first.");
-      return;
-    }
+    try {
+      // Read once more: someone else may have posted since the file was chosen.
+      const plan = joined(await heldIn(supabase, orgId, yearIds));
+      if (plan.error) return setErr(plan.error);
+      // Income that is already in by vertical was booked against the receivable, so the file's income rows go there and the entry still balances.
+      const kept = (r: SunRow) => plan.keep && r.category === "revenue";
+      const { data, error } = mode === "sunsystem"
+        ? await supabase.rpc("fn_import_sunsystem_gl", {
+            p_org_id: orgId, p_period_id: periodId, p_filename: filename ?? "sunsystem.csv",
+            p_lines: sunRows.map((r) => ({ account_code: kept(r) ? "1100" : r.account_code, debit: r.debit, credit: r.credit, vertical_code: r.vertical_code || null, description: kept(r) ? `${r.account_name}, already loaded by vertical` : r.description || null })),
+          })
+        : await supabase.rpc("fn_import_revenue_batch", {
+            p_org_id: orgId, p_period_id: periodId, p_filename: filename ?? "revenue.csv",
+            p_rows: revRows.map((r) => ({ date: r.date || null, vertical_code: r.vertical_code, brokerage: r.brokerage, trail: r.trail, advisory: r.advisory, description: r.description || (r.client ? `Revenue · ${r.client}` : null) })),
+          });
+      if (error) return setErr(dbMessage(error, "The file was not posted, and the figures are as they were. Please try again."));
+      // Posting the file again puts this right: it takes the place of what it posted the first time.
+      try { await setStatus(supabase, orgId, plan.replace, "void"); }
+      catch (e) { console.error("ledger replace", e); return setErr("The file was posted, but the figures it replaces are still counted. Select Post to ledger once more to complete it."); }
 
-    if (mode === "sunsystem") {
-      if (sunRows.length === 0) {
-        setBusy(false);
-        setErr("No rows were read from the file.");
-        return;
-      }
-      const payload = sunRows
-        .filter((r) => r.mapped)
-        .map((r) => ({
-          account_code: r.account_code,
-          debit: r.debit,
-          credit: r.credit,
-          vertical_code: r.vertical_code || null,
-          description: r.description || null,
-        }));
-
-      const { data, error } = await supabase.rpc("fn_import_sunsystem_gl", {
-        p_org_id: orgId,
-        p_period_id: periodId,
-        p_filename: filename ?? "sunsystem.csv",
-        p_lines: payload,
-      });
-      setBusy(false);
-      if (error) {
-        setErr(dbMessage(error, "The ledger was not imported, and the figures are as they were. Check that debits equal credits, then try again."));
-        return;
-      }
-      await dropSample((["revenue", "expense"] as const).filter((t) => sunRows.some((r) => r.mapped && r.category === t)));
-      const d = data as any;
-      setSuccess({
-        title: "SunSystem ledger imported",
-        detail: `Entry ${d.entry_number} posted. All reports now include these figures.`,
+      const d = data as any, revenue = mode === "sunsystem" ? (plan.keep ? 0 : sunSummary.rev) : revSummary.total;
+      await logAudit(supabase, { orgId, action: "ledger.load", entity: "journal_entries", summary: `Posted the ${mode === "sunsystem" ? "SunSystem ledger" : "revenue system file"} of ${label}`, metadata: { file: filename, revenue, cost: mode === "sunsystem" ? sunSummary.exp : null, replaced: plan.replace.length } });
+      setSuccess(mode === "sunsystem" ? {
+        title: `SunSystem ledger posted for ${label}`,
+        detail: `Entry ${d.entry_number} is posted. All reports now include these figures.`,
         counts: [
-          { left: "Lines imported", right: `${d.lines_imported}` },
-          { left: "Total debits",   right: formatCurrencyLakhs(Number(d.total_debit), currency) },
-          { left: "Total credits",  right: formatCurrencyLakhs(Number(d.total_credit), currency) },
-          { left: "Unmapped (excluded)", right: `${d.unmapped_accounts}` },
+          { left: "Lines posted", right: `${d.lines_imported}` },
+          { left: "Total debits", right: formatCurrencyLakhs(Number(d.total_debit), currency) },
+          { left: "Total credits", right: formatCurrencyLakhs(Number(d.total_credit), currency) },
+          { left: "Entries replaced", right: `${plan.replace.length}` },
+        ],
+      } : {
+        title: `Revenue posted for ${label}`,
+        detail: "All reports now include these figures.",
+        counts: [
+          { left: "Entries posted", right: `${d.journal_entries_created}` },
+          { left: "Total revenue", right: formatCurrencyLakhs(Number(d.total_revenue), currency) },
+          { left: "Entries replaced", right: `${plan.replace.length}` },
         ],
       });
-      setSunRows([]);
+      setSunRows([]); setRevRows([]);
       setFilename(null);
       router.refresh();
-    } else {
-      if (revRows.length === 0) {
-        setBusy(false);
-        setErr("No rows were read from the file.");
-        return;
-      }
-      const payload = revRows
-        .filter((r) => r.mapped)
-        .map((r) => ({
-          date: r.date || null,
-          vertical_code: r.vertical_code,
-          brokerage: r.brokerage,
-          trail: r.trail,
-          advisory: r.advisory,
-          description: r.description || (r.client ? `Revenue · ${r.client}` : null),
-        }));
-
-      const { data, error } = await supabase.rpc("fn_import_revenue_batch", {
-        p_org_id: orgId,
-        p_period_id: periodId,
-        p_filename: filename ?? "revenue.csv",
-        p_rows: payload,
-      });
+    } catch (e) {
+      console.error("ledger post", e);
+      setErr("The file was not posted, and the figures are as they were. Please check your connection and try again.");
+    } finally {
       setBusy(false);
-      if (error) {
-        setErr(dbMessage(error, "The revenue was not imported, and the figures are as they were. Please try again."));
-        return;
-      }
-      await dropSample(["revenue"]);
-      const d = data as any;
-      setSuccess({
-        title: "Revenue imported",
-        detail: `${d.journal_entries_created} vertical-level journal entries posted. All reports have been updated.`,
-        counts: [
-          { left: "Journal entries created",       right: `${d.journal_entries_created}` },
-          { left: "Total revenue",     right: formatCurrencyLakhs(Number(d.total_revenue), currency) },
-          { left: "Rows excluded",      right: `${d.rows_skipped}` },
-        ],
-      });
-      setRevRows([]);
-      setFilename(null);
-      router.refresh();
     }
   }
 
@@ -346,8 +339,15 @@ export default function LedgerUploadClient({
     return { total, byVertical, unmapped };
   }, [revRows]);
 
-  const unmapped = mode === "sunsystem" ? sunSummary.unmapped : revSummary.unmapped;
-  const rowsParsed = mode === "sunsystem" ? sunRows.length : revRows.length;
+  const unknown = [...new Set(mode === "sunsystem" ? sunRows.filter((r) => !r.mapped).map((r) => (r.category ? r.vertical_code! : r.account_code)) : revRows.filter((r) => !r.mapped).map((r) => r.vertical_code))];
+  const missing = !join || !held || !month || !kinds.includes("expense") ? [] : costMissing(held, join.replace, periods.filter((p) => yearIds.includes(p.id) && p.start_date < month.start_date).sort((a, b) => a.start_date.localeCompare(b.start_date)).map((p) => ({ id: p.id, label: p.period_label })));
+  /** What posting this file changes, in words, before it is posted. */
+  const effects = !join || join.error || !month ? [] : [
+    join.again && `The ${mode === "sunsystem" ? "SunSystem ledger posted" : "revenue loaded"} earlier for ${label} is replaced by this file.`,
+    join.keep && `The revenue of ${label} is already loaded by vertical and stays as it is. The income in this file, ${formatCurrencyLakhs(sunSummary.rev, currency)}, is not counted again.`,
+    join.sample.length > 0 && `Sample ${join.sample.map((k) => (k === "expense" ? "cost" : "revenue")).join(" and ")} is taken out of every month of ${yearOf(month.start_date)}. The year to date then runs up to the last month that has both revenue and cost.`,
+    missing.length > 0 && `Cost is still missing for ${missing.join(", ")}. Post ${missing.length > 1 ? "those months" : "that month"} as well: until then the year to date shows too little cost.`,
+  ].filter(Boolean) as string[];
 
   return (
     <div className="space-y-4">
@@ -411,8 +411,8 @@ export default function LedgerUploadClient({
                   className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm focus:border-navy focus:bg-card outline-none"
                 >
                   {periods.map((p) => (
-                    <option key={p.id} value={p.id} disabled={p.status === "closed"}>
-                      {p.period_label} {p.status === "closed" ? "(closed)" : ""}
+                    <option key={p.id} value={p.id} disabled={p.status === "closed" || p.start_date > today}>
+                      {p.period_label} {p.status === "closed" ? "(closed)" : p.start_date > today ? "(not started)" : ""}
                     </option>
                   ))}
                 </select>
@@ -431,22 +431,23 @@ export default function LedgerUploadClient({
                   {err}
                 </div>
               )}
+              {join?.error && <div role="alert" className="rounded-lg border border-edred/20 bg-edred-50 px-3 py-2 text-[12.5px] font-medium text-edred">{join.error}</div>}
+              {effects.length > 0 && <div className="space-y-1 rounded-lg border border-[var(--border)] bg-bg-alt px-3 py-2.5 text-[12.5px] text-ink">{effects.map((t) => <p key={t}>{t}</p>)}</div>}
               <button
                 onClick={processBatch}
-                disabled={busy || rowsParsed === 0 || unmapped > 0 || (mode === "sunsystem" && !sunSummary.balanced)}
+                disabled={busy || !join || !!join.error || unknown.length > 0 || (mode === "sunsystem" && !sunSummary.balanced)}
                 className="w-full rounded-lg bg-edgreen text-white font-semibold text-sm py-3 hover:brightness-110 disabled:opacity-50 shadow-soft"
               >
-                {busy ? "Processing…" : `Post to ledger${rowsParsed > 0 ? ` (${rowsParsed} rows)` : ""}`}
+                {busy ? "Posting…" : rowsParsed ? `Post to ledger: ${label}, ${rowsParsed} ${rowsParsed === 1 ? "row" : "rows"}` : "Post to ledger"}
               </button>
-              {unmapped > 0 && (
-                <div className="mt-2 rounded-lg border border-edred/20 bg-edred-50 px-3 py-2 text-[11.5px] font-medium text-edred">
-                  {unmapped} {unmapped === 1 ? "row has a code" : "rows have codes"} that {unmapped === 1 ? "is" : "are"} not set up. Add {unmapped === 1 ? "it" : "them"} first, or correct the file, so that all rows are included.
+              {unknown.length > 0 && (
+                <div role="alert" className="mt-2 rounded-lg border border-edred/20 bg-edred-50 px-3 py-2 text-[12.5px] font-medium text-edred">
+                  Not in the system: {unknown.slice(0, 6).join(", ")}{unknown.length > 6 ? ` and ${unknown.length - 6} more` : ""}. Use the codes shown in Chart of Accounts and Business Verticals, then upload the file again.
                 </div>
               )}
               {mode === "sunsystem" && sunRows.length > 0 && !sunSummary.balanced && (
-                <div className="text-[11px] font-medium text-edred">
-                  Debit ≠ Credit. Total debit {formatCurrencyLakhs(sunSummary.dr, currency)} vs Cr{" "}
-                  {formatCurrencyLakhs(sunSummary.cr, currency)}. Cannot post.
+                <div role="alert" className="text-[12.5px] font-medium text-edred">
+                  Total debits are {formatCurrencyLakhs(sunSummary.dr, currency)} and total credits are {formatCurrencyLakhs(sunSummary.cr, currency)}. The ledger can be posted once they are equal.
                 </div>
               )}
             </div>
@@ -456,35 +457,25 @@ export default function LedgerUploadClient({
         <Card>
           <CardHeader title="Required format" tag={{ label: "Specification", tone: "navy" }} />
           <CardBody>
-            {mode === "sunsystem" ? (
-              <div className="text-[12px] text-ink-muted space-y-1.5">
-                <div><b>Account Code</b> — must match your Chart of Accounts (e.g. 4000)</div>
-                <div><b>Account Name</b> — for reference only</div>
-                <div><b>Debit</b> — debit amount in INR (no symbols/commas needed)</div>
-                <div><b>Credit</b> — credit amount in INR</div>
-                <div><b>Vertical Code</b> — optional (CORP/SME/HEALTH/RETAIL/MOTOR)</div>
-                <div><b>Description</b> — optional narration</div>
-                <div className="mt-2 text-[11px] text-ink-subtle italic">
-                  Must balance: total debits = total credits.
-                </div>
-              </div>
-            ) : (
-              <div className="text-[12px] text-ink-muted space-y-1.5">
-                <div><b>Date</b> — transaction date (YYYY-MM-DD) · optional</div>
-                <div><b>Vertical Code</b> — CORP/SME/HEALTH/RETAIL/MOTOR · <span className="text-edred">required</span></div>
-                <div><b>Client</b> — client / policy name · optional</div>
-                <div><b>Brokerage</b> — main brokerage income in INR · <span className="text-edred">required</span></div>
-                <div><b>Trail</b> — trail commission (renewal) · optional</div>
-                <div><b>Advisory</b> — advisory fees · optional</div>
-                <div><b>Description</b> — narration · optional</div>
-                <div className="mt-2 text-[11px] text-ink-subtle italic">
-                  One journal entry is created for each row: <b>Dr</b> Trade Receivables, <b>Cr</b> Brokerage/Trail/Advisory.
-                </div>
-              </div>
-            )}
+            <dl className="space-y-1.5 text-[12.5px] text-ink-muted">
+              {(mode === "sunsystem" ? [
+                ["Account Code", "As shown in Chart of Accounts, such as 4000. Required."],
+                ["Debit, Credit", "In rupees, for the month only, not the balance for the year to date. Required."],
+                ["Vertical Code", `Such as ${bus[0]?.code ?? "the code"} for ${bus[0]?.name ?? "a vertical"}. The name works as well. Leave it empty for cost that belongs to no single vertical.`],
+                ["Account Name, Description", "For reference only."],
+              ] : [
+                ["Vertical Code", `Such as ${bus[0]?.code ?? "the code"} for ${bus[0]?.name ?? "a vertical"}. The name works as well. Required.`],
+                ["Brokerage", "Main brokerage income in rupees. Required."],
+                ["Trail, Advisory", "Trail commission and advisory fees in rupees. Optional."],
+                ["Date, Client, Description", "For reference only. Dates are written as 2026-12-15."],
+              ]).map(([name, about]) => <div key={name}><dt className="inline font-semibold text-ink">{name}: </dt><dd className="inline">{about}</dd></div>)}
+            </dl>
+            <p className="mt-3 text-[12px] text-ink-subtle">
+              {mode === "sunsystem" ? "Total debits must equal total credits." : "One journal entry is created for each row, against Trade Receivables."} One file holds the whole month: a later file replaces the earlier one. The template holds example rows to be replaced with your own.
+            </p>
             <a
-              href={`data:text/csv;charset=utf-8,${encodeURIComponent(mode === "sunsystem" ? SUN_TEMPLATE : REV_TEMPLATE)}`}
-              download={mode === "sunsystem" ? "finmind-sunsystem-template.csv" : "finmind-revenue-template.csv"}
+              href={csvLink(mode === "sunsystem" ? sunTemplate(accounts, bus) : revTemplate(bus, month))}
+              download={mode === "sunsystem" ? "SunSystem-Ledger-Template.csv" : "Revenue-System-Template.csv"}
               className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-bg-alt text-[11.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy"
             >
               Download template
@@ -540,7 +531,7 @@ export default function LedgerUploadClient({
                     <thead className="sticky top-0">
                       <tr>
                         <th>Account</th>
-                        <th>BU</th>
+                        <th>Vertical</th>
                         <th className="r">Debit</th>
                         <th className="r">Credit</th>
                         <th>Category</th>
@@ -548,7 +539,7 @@ export default function LedgerUploadClient({
                       </tr>
                     </thead>
                     <tbody>
-                      {sunRows.slice(0, 80).map((r, i) => (
+                      {[...sunRows].sort((a, b) => Number(a.mapped) - Number(b.mapped)).slice(0, 80).map((r, i) => (
                         <tr key={i} className={!r.mapped ? "bg-edred-50/30" : ""}>
                           <td>
                             <span className="font-mono text-[11px] text-ink-subtle mr-2">{r.account_code}</span>
@@ -576,7 +567,7 @@ export default function LedgerUploadClient({
                           </td>
                           <td>
                             <span className={`pill ${r.mapped ? "pill-green" : "pill-red"}`}>
-                              {r.mapped ? "Mapped" : "Unmapped"}
+                              {r.mapped ? "Mapped" : r.category ? "Unknown vertical" : "Unknown account"}
                             </span>
                           </td>
                         </tr>
@@ -599,7 +590,7 @@ export default function LedgerUploadClient({
                 <Row label="Revenue (net)" value={formatCurrencyLakhs(sunSummary.rev, currency)} tone="green" />
                 <Row label="Expense (net)" value={formatCurrencyLakhs(sunSummary.exp, currency)} tone="red" />
                 <Row label="Estimated EBITDA" value={formatCurrencyLakhs(sunSummary.rev - sunSummary.exp, currency)} tone={sunSummary.rev - sunSummary.exp >= 0 ? "green" : "red"} />
-                <Row label="Unmapped accounts" value={`${sunSummary.unmapped}`} tone={sunSummary.unmapped > 0 ? "red" : "green"} />
+                <Row label="Rows not mapped" value={`${sunSummary.unmapped}`} tone={sunSummary.unmapped > 0 ? "red" : "green"} />
               </div>
             </CardBody>
           </Card>
@@ -629,7 +620,7 @@ export default function LedgerUploadClient({
                       </tr>
                     </thead>
                     <tbody>
-                      {revRows.slice(0, 80).map((r, i) => (
+                      {[...revRows].sort((a, b) => Number(a.mapped) - Number(b.mapped)).slice(0, 80).map((r, i) => (
                         <tr key={i} className={!r.mapped ? "bg-edred-50/30" : ""}>
                           <td className="text-ink-subtle">{r.date ?? "—"}</td>
                           <td>
@@ -658,13 +649,13 @@ export default function LedgerUploadClient({
               <div className="space-y-2 text-[12.5px]">
                 <Row label="Total Revenue" value={formatCurrencyLakhs(revSummary.total, currency)} tone="green" />
                 <Row label="Rows / Entries" value={`${revRows.length}`} tone="navy" />
-                <Row label="Unmapped" value={`${revSummary.unmapped}`} tone={revSummary.unmapped > 0 ? "red" : "green"} />
+                <Row label="Rows not mapped" value={`${revSummary.unmapped}`} tone={revSummary.unmapped > 0 ? "red" : "green"} />
               </div>
               <div className="mt-3 border-t border-[var(--border-2)] pt-3 space-y-1.5">
                 {[...revSummary.byVertical.entries()].sort((a, b) => b[1] - a[1]).map(([code, total]) => (
                   <div key={code} className="flex items-center text-[12px]">
                     <span className="pill pill-navy mr-2">{code}</span>
-                    <span className="text-ink-muted">{buByCode.get(code)?.name ?? "(unknown)"}</span>
+                    <span className="text-ink-muted">{buBy.get(code.toUpperCase())?.name ?? "Not in the system"}</span>
                     <span className="ml-auto font-mono font-bold text-navy">{formatCurrencyLakhs(total, currency)}</span>
                   </div>
                 ))}

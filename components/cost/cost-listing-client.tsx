@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import Stat from "@/components/ui/stat";
 import { tell } from "@/lib/ui/ask";
+import { monthsInWords } from "@/lib/month-list";
 
 type Account = {
   id: string;
@@ -134,7 +135,7 @@ export default function CostListingClient({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        <Stat label={`${title} Total`} value={formatCurrencyLakhs(total, currency)} tone="navy" sub={`${period}${waiting.length ? `. ${waiting.join(" and ")} not posted yet` : ""}`} />
+        <Stat label={`${title} Total`} value={formatCurrencyLakhs(total, currency)} tone="navy" sub={`${period}${waiting.length ? `. ${monthsInWords(waiting)} not posted yet` : ""}`} />
         <Stat
           label="Accounts in scope"
           value={accounts.length}

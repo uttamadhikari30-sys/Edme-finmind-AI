@@ -25,7 +25,7 @@ export type AuditRow = {
 
 /** The area an entry belongs to, by the first word of its action. */
 const AREA: Record<string, string> = {
-  aop: "AOP", month: "Month Close", revenue: "Ledger", dept_cost: "Department Costs", cost_config: "Cost Control", allocation: "Allocation Rules", variance: "Variance Explanations",
+  aop: "AOP", month: "Month Close", revenue: "Ledger", ledger: "Ledger", dept_cost: "Department Costs", cost_config: "Cost Control", allocation: "Allocation Rules", variance: "Variance Explanations",
   client: "Clients", policies: "Policy List", dp: "Debtors & Payables", data_cuts: "Sales Teams", org: "Reporting Structure", user: "Users & Roles", dept_user: "Users & Roles",
 };
 export const areaOf = (action: string) => AREA[action.split(".")[0]] ?? "Other";

@@ -3,14 +3,14 @@
 import ImportCard from "@/components/ledger/import-card";
 import Money from "@/components/ui/money";
 
-type Check = { total: number; sample: number; earlier: number; kept: number; months: { label: string; total: number; verticals: number; blank: string[] }[] };
+type Check = { total: number; sample: number; earlier: number; kept: number; /** Months left empty whose sample revenue goes as well. */ rest: string[]; months: { label: string; total: number; verticals: number; blank: string[] }[] };
 
 /** Actual revenue for the year from one Excel. */
 export default function ActualRevenue() {
   return (
     <ImportCard<Check>
       title="Import actual revenue" url="/api/ledger/revenue" confirm="Confirm and post" done={(j) => `Actual revenue has been imported for ${j.months.join(", ")}.`}
-      text="A single workbook for the year, with one row for each vertical and one column for each month. Completed months replace the sample revenue in every report. Blank months are not changed."
+      text="A single workbook for the year, with one row for each vertical and one column for each month. The first file replaces all sample revenue. A later file replaces only the months it holds."
       show={(check) => (
         <>
           <p className="text-[13px] text-ink-muted">Total revenue in the file</p>
@@ -22,7 +22,7 @@ export default function ActualRevenue() {
             </table>
           </div>
           <p className="mt-3 max-w-[80ch] text-[13px] text-ink-muted">
-            {check.sample > 0 && "Sample revenue for these months will be excluded. "}
+            {check.sample > 0 && `The sample revenue is taken out of every report${check.rest.length ? `, including ${check.rest.join(", ")}, which this file leaves empty` : ""}. `}
             {check.earlier > 0 && "Revenue imported earlier for these months will be replaced. "}
             {check.kept > 0 && `${check.kept} journal ${check.kept === 1 ? "entry" : "entries"} posted manually ${check.kept === 1 ? "stays" : "stay"} in addition. `}
             Please confirm that the file is in rupees, not lakh.
