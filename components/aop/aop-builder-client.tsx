@@ -45,10 +45,10 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
   const growing = rows.filter(({ l }) => l.basis === "renewal" && renewable(l) > 0), filtered = rows.length !== lines.length;
 
   const total = useMemo(() => {
-    const t = { year: 0, lost: 0, premium: 0, committed: 0, pipeline: 0, paper: 0 };
+    const t = { year: 0, lost: 0, premium: 0, normal: 0, committed: 0, pipeline: 0, paper: 0 };
     for (const l of lines) {
       t.year += yearPremium(l); t.lost += l.lost ?? 0; t.premium += l.planned_premium;
-      if (isCommitted(l)) { t.committed += lineBrokerage(l); t.paper += paperImpact(l); } else t.pipeline += lineBrokerage(l);
+      if (isCommitted(l)) { t.normal += brokerageBefore(l); t.committed += lineBrokerage(l); t.paper += paperImpact(l); } else t.pipeline += lineBrokerage(l);
     }
     return t;
   }, [lines]);
@@ -131,7 +131,7 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
         <Stat label={`Premium ${now}`} value={<Money v={total.year} />} sub={total.lost > 0 ? <><Money v={total.lost} /> will not renew</> : "Booked and due for renewal"} />
         <Stat label={`AOP premium ${next}`} value={<Money v={total.premium} />} sub={total.year > 0 ? `${signed(((total.premium - total.year) / total.year) * 100)} on ${now}` : undefined} />
         <Stat label="Committed brokerage" value={<Money v={total.committed} />} tone="green" sub={onBase === null ? `No ${now} estimate to compare with` : `${signed(onBase)} on the ${now} Latest Estimate`} />
-        <Stat label="Consultation paper impact" value={<Money v={total.paper} plus />} sub="Included in committed brokerage" />
+        <Stat label="Consultation paper impact" value={<Money v={total.paper} plus />} sub={<>On normal brokerage of <Money v={total.normal} /></>} />
         <Stat label="Pipeline, not counted" value={<Money v={total.pipeline} />} tone="gold" sub={`New business below ${AOP_CONV_THRESHOLD}% conversion`} />
       </div>
 
@@ -238,7 +238,7 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
               <tr>
                 <th className="pin" style={{ minWidth: 200 }}>Client</th><th>Product</th><th>Type</th>
                 {months && <><th className="r">{last}</th><th className="r">{now} Apr to Nov</th>{MONTHS_LEFT.map(([k, m]) => <th key={k} className="r">{m}</th>)}</>}
-                <th className="r">Premium {now}</th><th className="r">AOP premium {next}</th><th className="r">Growth</th><th className="r">Brokerage %</th><th className="r">Consultation Paper %</th><th className="r">Paper Impact</th><th className="r">Conversion %</th><th className="r">Committed brokerage</th>
+                <th className="r">Premium {now}</th><th className="r">AOP premium {next}</th><th className="r">Growth</th><th className="r">Brokerage %</th><th className="r">Normal Brokerage</th><th className="r">Consultation Paper %</th><th className="r">Consultation Paper Impact</th><th className="r">Conversion %</th><th className="r">Committed brokerage</th>
                 {canEdit && <th aria-label="Remove" />}
               </tr>
             </thead>
@@ -255,32 +255,33 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
                     <td className={cn("r", gold)}>{canEdit ? <AmountInput label={`AOP premium ${next}, ${who}`} value={l.planned_premium} onChange={(v) => set(i, { planned_premium: v })} /> : <Money v={l.planned_premium} />}</td>
                     <td className="r text-ink-muted">{had > 0 ? signed(((l.planned_premium - had) / had) * 100) : "—"}</td>
                     <td className={cn("r", gold)}>{canEdit ? <PercentInput label={`Brokerage %, ${who}`} value={l.brokerage_pct} onChange={(v) => set(i, { brokerage_pct: v })} /> : `${l.brokerage_pct}%`}</td>
+                    <td className={cn("r", counts ? "text-ink" : "text-ink-subtle")} title="AOP premium at the normal brokerage rate, before the consultation paper"><Money v={brokerageBefore(l)} /></td>
                     <td className={cn("r", gold)}>
                       {canEdit ? <PercentInput label={`Consultation Paper %, ${who}`} value={l.irdai_pct} min={-100} onChange={(v) => set(i, { irdai_pct: v })} /> : `${l.irdai_pct}%`}
                       {!!l.irdai_pct && <span className="block font-sans text-[11.5px] text-ink-subtle">{((l.brokerage_pct * (100 + l.irdai_pct)) / 100).toFixed(2)}% after</span>}
                     </td>
-                    <td className="r text-ink-muted">{impact && counts ? <Money v={impact} plus /> : "—"}</td>
+                    <td className={cn("r", counts ? "text-ink-muted" : "text-ink-subtle")}>{impact ? <Money v={impact} plus /> : "—"}</td>
                     <td className={cn("r", gold)}>{l.basis === "renewal" ? <span className="text-ink-subtle">—</span> : canEdit ? <PercentInput label={`Conversion %, ${who}`} value={l.conversion_pct} onChange={(v) => set(i, { conversion_pct: v })} /> : `${l.conversion_pct}%`}</td>
                     <td className={cn("r", counts ? "font-semibold text-ink" : "text-ink-subtle")}><Money v={lineBrokerage(l)} />{!counts && <span className="block font-sans text-[11.5px]">Pipeline</span>}</td>
                     {canEdit && <td><button type="button" onClick={() => remove(i)} aria-label={`Remove ${who}`} title="Remove" className="rounded p-1 text-ink-subtle hover:text-edred"><X size={15} /></button></td>}
                   </tr>
                 );
               })}
-              {rows.length === 0 && <tr><td colSpan={18} className="py-8 text-center text-[13px] text-ink-muted">{lines.length ? "No client matches." : canEdit ? "The policy list has no business to carry forward for this vertical. Add a client or upload an Excel file." : "The Business Head has not saved a plan."}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={19} className="py-8 text-center text-[13px] text-ink-muted">{lines.length ? "No client matches." : canEdit ? "The policy list has no business to carry forward for this vertical. Add a client or upload an Excel file." : "The Business Head has not saved a plan."}</td></tr>}
             </tbody>
             {rows.length > 0 && (
               <tfoot>
                 <tr>
                   <td className="pin">{filtered ? `Total of ${many(rows.length, "line")} shown` : "Total"}</td><td /><td />
                   {months && FROM_LIST.map((k) => <td key={k} className="r">{sum((l) => l[k])}</td>)}
-                  <td className="r">{sum(yearPremium)}</td><td className="r">{sum((l) => l.planned_premium)}</td><td /><td /><td /><td className="r">{sum((l) => (isCommitted(l) ? paperImpact(l) : 0))}</td><td /><td className="r">{sum((l) => (isCommitted(l) ? lineBrokerage(l) : 0))}</td>
+                  <td className="r">{sum(yearPremium)}</td><td className="r">{sum((l) => l.planned_premium)}</td><td /><td /><td className="r">{sum((l) => (isCommitted(l) ? brokerageBefore(l) : 0))}</td><td /><td className="r">{sum((l) => (isCommitted(l) ? paperImpact(l) : 0))}</td><td /><td className="r">{sum((l) => (isCommitted(l) ? lineBrokerage(l) : 0))}</td>
                   {canEdit && <td />}
                 </tr>
               </tfoot>
             )}
           </table>
         </CardBody>
-        {lines.length > 0 && <p className="px-5 py-3 text-[12.5px] text-ink-subtle">Renewals count in full and new business from {AOP_CONV_THRESHOLD}% conversion. {now} premium comes from the policy list: what is booked, and what falls due for renewal by March.</p>}
+        {lines.length > 0 && <p className="px-5 py-3 text-[12.5px] text-ink-subtle">Normal Brokerage is the AOP premium at your brokerage rate. With the Consultation Paper Impact it gives the committed brokerage. Renewals count in full and new business from {AOP_CONV_THRESHOLD}% conversion; the totals leave out what is still pipeline. {now} premium comes from the policy list: what is booked, and what falls due for renewal by March.</p>}
       </Card>
     </div>
   );

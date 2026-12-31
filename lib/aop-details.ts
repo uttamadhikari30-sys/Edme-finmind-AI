@@ -16,7 +16,7 @@ export type AopCustomer = {
   product: string;
   basis: string;
   premium: number;
-  brokPct: number;
+  brokPct: number; // the normal rate, before the consultation paper
   conversionPct: number;
   brokerage: number;
   paper: number; // part of brokerage that comes from the consultation paper
@@ -83,7 +83,7 @@ export async function fetchAopDetails(
     if (p.included === false) return;
     const d = ensure(p.business_unit_id);
     const premium = Number(p.planned_premium) || 0;
-    const brokPct = (Number(p.brokerage_pct) || 0) * (1 + (Number(p.irdai_pct) || 0) / 100); // after IRDAI
+    const brokPct = Number(p.brokerage_pct) || 0;
     const conversionPct = Number(p.conversion_pct) || 0;
     const brokerage = lineBrokerage(p);
     const paper = paperImpact(p);

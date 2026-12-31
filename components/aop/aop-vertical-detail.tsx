@@ -52,8 +52,8 @@ export default function AopVerticalDetail({ title, subtitle, detail, onClose }: 
 
           <Block title="Clients" count={detail.customers.length}>
             <div className="max-h-[320px] overflow-auto">
-              <table className="fm-table" style={{ minWidth: 820 }}>
-                <thead><tr><th>Client</th><th>Product</th><th>Type</th><th className="r">Premium</th><th className="r">Brokerage %</th><th className="r">Conversion %</th><th className="r">Consultation paper</th><th className="r">Brokerage</th></tr></thead>
+              <table className="fm-table" style={{ minWidth: 920 }}>
+                <thead><tr><th>Client</th><th>Product</th><th>Type</th><th className="r">Premium</th><th className="r">Conversion %</th><th className="r">Brokerage %</th><th className="r">Normal Brokerage</th><th className="r">Consultation Paper Impact</th><th className="r">Brokerage</th></tr></thead>
                 <tbody>
                   {detail.customers.map((c, i) => (
                     <tr key={i} className={cn(!c.counts && "text-ink-subtle")}>
@@ -61,13 +61,14 @@ export default function AopVerticalDetail({ title, subtitle, detail, onClose }: 
                       <td>{c.product}</td>
                       <td><span className={cn("pill", c.basis === "renewal" ? "pill-green" : "pill-navy")}>{BASIS[c.basis] ?? "—"}</span></td>
                       <td className="r"><Money v={c.premium} /></td>
-                      <td className="r">{+c.brokPct.toFixed(2)}%</td>
                       <td className="r">{c.basis === "renewal" ? "—" : `${c.conversionPct}%`}{!c.counts && <span className="block font-sans text-[11.5px]">Not counted</span>}</td>
+                      <td className="r">{+c.brokPct.toFixed(2)}%</td>
+                      <td className="r"><Money v={c.brokerage - c.paper} /></td>
                       <td className="r">{c.paper ? <Money v={c.paper} plus /> : "—"}</td>
                       <td className="r font-semibold"><Money v={c.brokerage} /></td>
                     </tr>
                   ))}
-                  {detail.customers.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-ink-subtle">No client lines have been planned for this vertical.</td></tr>}
+                  {detail.customers.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-ink-subtle">No client lines have been planned for this vertical.</td></tr>}
                 </tbody>
               </table>
             </div>

@@ -2,7 +2,7 @@
  *  app hands out what is on screen and reads the same file back. A blank cell changes nothing. */
 import ExcelJS from "exceljs";
 import { norm, raw, text } from "@/lib/policies/file";
-import { AOP_CONV_THRESHOLD, committedBrokerage } from "@/lib/aop/economics";
+import { AOP_CONV_THRESHOLD, brokerageBefore, committedBrokerage, isCommitted, paperImpact } from "@/lib/aop/economics";
 import { sameName, yearPremium, type PlanLine } from "@/lib/aop/plan-line";
 import { readAmount } from "@/lib/amount";
 
@@ -22,8 +22,12 @@ const columns = (last: string, now: string, next: string) => [
   { key: "ytd_actual", head: `${now} booked Apr to Nov`, width: 18 }, { key: "est_dec", head: `${now} Dec`, width: 16 }, { key: "est_jan", head: `${now} Jan`, width: 16 }, { key: "est_feb", head: `${now} Feb`, width: 16 }, { key: "est_mar", head: `${now} Mar`, width: 16 },
   { key: "year", head: `Premium ${now}`, width: 18 },
   { key: "planned_premium", head: `AOP premium ${next}`, width: 19, plan: true }, { key: "brokerage_pct", head: "Brokerage %", width: 12, plan: true }, { key: "irdai_pct", head: "Consultation Paper %", width: 14, plan: true }, { key: "conversion_pct", head: "Conversion %", width: 13, plan: true },
-  { key: "brokerage", head: `Committed brokerage ${next}`, width: 20, plan: true },
-] as { key: "client" | "product" | "basis" | "year" | "brokerage" | Num; head: string; width: number; plan?: boolean }[];
+  { key: "normal", head: "Normal Brokerage", width: 18, plan: true }, { key: "impact", head: "Consultation Paper Impact", width: 18, plan: true }, { key: "brokerage", head: `Committed brokerage ${next}`, width: 20, plan: true },
+] as { key: "client" | "product" | "basis" | "year" | Worked | Num; head: string; width: number; plan?: boolean }[];
+/** Worked out by the file itself, from the columns before them. Only what counts is in them, so the first two add up to the third. */
+type Worked = "normal" | "impact" | "brokerage";
+const WORKED: Record<Worked, (l: PlanLine) => number> = { normal: (l) => (isCommitted(l) ? brokerageBefore(l) : 0), impact: (l) => (isCommitted(l) ? paperImpact(l) : 0), brokerage: committedBrokerage };
+const worked = (key: string): key is Worked => key in WORKED;
 const PCT = new Set(["brokerage_pct", "irdai_pct", "conversion_pct"]);
 
 export function buildPlanFile(o: { vertical: string; years: [string, string, string]; lines: PlanLine[]; products: Product[]; logo?: Buffer }): ExcelJS.Workbook {
@@ -48,7 +52,10 @@ export function buildPlanFile(o: { vertical: string; years: [string, string, str
     cols.forEach((c, i) => {
       const x = ws.getCell(n, i + 1);
       if (c.key === "year") x.value = { formula: `SUM(${L("ytd_actual")}${n}:${L("est_mar")}${n})`, result: l ? yearPremium(l) : 0 };
-      else if (c.key === "brokerage") x.value = { formula: `IF(OR(${L("basis")}${n}="Renewal",${L("conversion_pct")}${n}>=${AOP_CONV_THRESHOLD}),${L("planned_premium")}${n}*${L("brokerage_pct")}${n}/100*(1+${L("irdai_pct")}${n}/100),0)`, result: l ? committedBrokerage(l) : 0 };
+      else if (worked(c.key)) x.value = {
+        formula: c.key === "normal" ? `IF(OR(${L("basis")}${n}="Renewal",${L("conversion_pct")}${n}>=${AOP_CONV_THRESHOLD}),${L("planned_premium")}${n}*${L("brokerage_pct")}${n}/100,0)` : c.key === "impact" ? `${L("normal")}${n}*${L("irdai_pct")}${n}/100` : `${L("normal")}${n}+${L("impact")}${n}`,
+        result: l ? WORKED[c.key](l) : 0,
+      };
       else if (l) x.value = c.key === "product" ? name.get(l.product_line_id) ?? l.product : c.key === "basis" ? (l.basis === "new" ? "New" : "Renewal") : l[c.key];
       x.font = { color: { argb: INK }, bold: c.key === "client" || c.key === "planned_premium" };
       x.border = { top: hair, bottom: hair, left: hair, right: hair };
@@ -60,7 +67,7 @@ export function buildPlanFile(o: { vertical: string; years: [string, string, str
   foot.getCell(1).value = "Total";
   cols.forEach((c, i) => {
     const x = foot.getCell(i + 1);
-    if (i > 2 && !PCT.has(c.key)) { x.value = { formula: `SUM(${L(c.key)}${HEAD + 1}:${L(c.key)}${end})`, result: o.lines.reduce((t, l) => t + (c.key === "year" ? yearPremium(l) : c.key === "brokerage" ? committedBrokerage(l) : (l as any)[c.key]), 0) }; x.numFmt = "#,##0;-#,##0;-"; }
+    if (i > 2 && !PCT.has(c.key)) { x.value = { formula: `SUM(${L(c.key)}${HEAD + 1}:${L(c.key)}${end})`, result: o.lines.reduce((t, l) => t + (c.key === "year" ? yearPremium(l) : worked(c.key) ? WORKED[c.key](l) : (l as any)[c.key]), 0) }; x.numFmt = "#,##0;-#,##0;-"; }
     x.font = { bold: true, color: { argb: NAVY } }; x.border = { top: hair, bottom: hair, left: hair, right: hair };
     if (c.plan) x.fill = fill(GOLD_CELL);
   });
@@ -78,7 +85,7 @@ const SHOW = 12;
 export async function readPlanFile(buf: ArrayBuffer, products: Product[], years: [string, string, string]): Promise<{ rows: FileLine[] } | { errors: string[] }> {
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as any); } catch { return { errors: ["This file could not be read as Excel (.xlsx)."] }; }
-  const cols = columns(...years).filter((c) => c.key !== "year" && c.key !== "brokerage");
+  const cols = columns(...years).filter((c) => c.key !== "year" && !worked(c.key));
   const also: Record<string, string[]> = { client: ["client name", "customer"], product: ["product name", "product code"], basis: ["basis", "business type"], planned_premium: ["aop premium", "planned premium", "premium"], brokerage_pct: ["brokerage", "brokerage percent"], irdai_pct: ["consultation paper", "irdai"], conversion_pct: ["conversion"] };
   let ws: ExcelJS.Worksheet | undefined, at = 0; const col = new Map<string, number>();
   for (const s of wb.worksheets) for (let r = 1; r <= Math.min(20, s.rowCount) && !at; r++) {
