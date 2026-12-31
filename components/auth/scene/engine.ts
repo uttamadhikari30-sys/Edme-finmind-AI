@@ -46,7 +46,7 @@ precision highp float;
 layout(location=0) in vec2 a_v;   // along 0..1, side -1..1
 layout(location=1) in vec4 a_s;   // place in the fan -1..1, two phases, tint
 layout(location=2) in vec4 a_l;   // width, light, pace, offset
-uniform vec2 u_size, u_c, u_ends, u_point; uniform float u_s, u_time, u_flow, u_open, u_pull, u_push, u_room;
+uniform vec2 u_size, u_c, u_ends, u_point; uniform float u_s, u_time, u_flow, u_open, u_pull, u_push, u_room, u_many;
 uniform vec3 u_keys[${KEYS}], u_strand, u_accent; uniform float u_front;
 out float v_side; out vec3 v_c;
 
@@ -93,6 +93,7 @@ void main(){
   light *= 1. - smoothstep(front - .5, front, k);
   light *= u_front > .5 ? .5 * smoothstep(.20, .34, z) : 1. - smoothstep(.20, .34, z);
   light *= smoothstep(.1, .9, length(b - a) / (.012 * u_s));    // in a tight turn a strand would be a speck
+  light *= clamp(u_many - float(gl_InstanceID), 0., 1.);        // strands come and go one by one
   v_side = a_v.y; v_c = mix(u_strand, u_accent, a_s.w) * light;
 }`;
 
@@ -228,22 +229,23 @@ export function startScene(host: HTMLElement, place: HTMLElement, look: Look, st
 
   // Where things stand, in CSS pixels.
   let W = 1, H = 1, grade = 0, mark = { x: 0, y: 0, w: 1 };
+  const sharp = (g: number) => Math.min(window.devicePixelRatio || 1, GRADES[g][0], Math.sqrt((g ? 2.8e6 : 5e6) / (W * H)));
   function measure() {
     const r = host.getBoundingClientRect(), m = place.getBoundingClientRect();
     W = Math.max(1, r.width); H = Math.max(1, r.height);
-    const dpr = Math.min(window.devicePixelRatio || 1, GRADES[grade][0], Math.sqrt((grade ? 2.8e6 : 5e6) / (W * H))), w = Math.round(W * dpr), h = Math.round(H * dpr);
+    const w = Math.round(W * sharp(grade)), h = Math.round(H * sharp(grade));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     mark = { x: m.left - r.left + m.width / 2, y: m.top - r.top + m.height / 2, w: Math.max(40, m.width) };
   }
 
   // What moves. At time 0 the mark faces the eye squarely, over the flat logo it replaces.
-  const now = { time: 0, flow: 0, open: 0, glow: 0, pull: 0, rate: 1, tx: 0, ty: 0, push: 0, beat: 0 };
+  const now = { time: 0, flow: 0, open: 0, glow: 0, pull: 0, rate: 1, tx: 0, ty: 0, push: 0, beat: 0, many: STRANDS };
   const goal = { pull: 0, tx: 0, ty: 0 }, pointer = { x: -9999, y: -9999, speed: 0 };
   const keys = Array.from({ length: KEYS }, () => ({ y: 0, k: 1, t: -9 }));
-  let pressed = 0, last = 0, frame = 0, timer = 0, shown = 0, pace = 16, seen = performance.now(), over = false;
+  let pressed = 0, last = 0, frame = 0, timer = 0, shown = 0, pace = 16, check = 0, pause = 2500, seen = performance.now(), over = false;
 
   function draw() {
-    const t = now.time, S = mark.w, k = S / MARK.w, count = GRADES[grade][1];
+    const t = now.time, S = mark.w, k = S / MARK.w;
     const ry = now.tx * 0.17 + Math.sin(t * 0.31) * 0.17, rx = -now.ty * 0.1 + Math.sin(t * 0.43) * 0.08;
     const cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx), turn = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];   // columns
     const mx = mark.x + Math.sin(t * 0.34) * 0.022 * S, my = mark.y + Math.sin(t * 0.55) * 0.045 * S;
@@ -256,11 +258,11 @@ export function startScene(host: HTMLElement, place: HTMLElement, look: Look, st
     gl.uniform1f(back.u("u_dpr"), canvas.width / W); gl.uniform1f(back.u("u_open"), now.glow);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    const strands = (front: number) => { gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(strand.p); gl.bindVertexArray(lines); gl.uniform1f(strand.u("u_front"), front); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (STEPS + 1) * 2, count); };
+    const strands = (front: number) => { gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(strand.p); gl.bindVertexArray(lines); gl.uniform1f(strand.u("u_front"), front); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (STEPS + 1) * 2, Math.ceil(now.many)); };
     gl.enable(gl.BLEND); gl.useProgram(strand.p);
     gl.uniform2f(strand.u("u_size"), W, H); gl.uniform2f(strand.u("u_c"), ox, oy); gl.uniform2f(strand.u("u_ends"), -ox / S - 0.36, ((W - ox) * (1 + (0.4 * S) / EYE) + 20) / S); gl.uniform2f(strand.u("u_point"), pointer.x, pointer.y);
     gl.uniform1f(strand.u("u_s"), S); gl.uniform1f(strand.u("u_time"), t); gl.uniform1f(strand.u("u_flow"), now.flow); gl.uniform1f(strand.u("u_open"), now.open);
-    gl.uniform1f(strand.u("u_pull"), now.pull); gl.uniform1f(strand.u("u_push"), now.push); gl.uniform1f(strand.u("u_room"), Math.min(1.1, Math.max(0.5, (ox / S) * 1.2)));
+    gl.uniform1f(strand.u("u_pull"), now.pull); gl.uniform1f(strand.u("u_push"), now.push); gl.uniform1f(strand.u("u_many"), now.many); gl.uniform1f(strand.u("u_room"), Math.min(1.1, Math.max(0.5, (ox / S) * 1.2)));
     gl.uniform3fv(strand.u("u_keys"), keys.flatMap((e) => [e.y, e.k, (t - e.t) / 0.85]));
     strands(0);
 
@@ -279,22 +281,37 @@ export function startScene(host: HTMLElement, place: HTMLElement, look: Look, st
     now.open = Math.min(1, now.open + dt / 1.9); now.glow = ease(now.glow, 1, 1.8); now.pull = ease(now.pull, goal.pull, 3.2);
     now.tx = ease(now.tx, goal.tx, 2.4); now.ty = ease(now.ty, goal.ty, 2.4);
     now.push = ease(now.push, Math.min(26, pointer.speed * 0.05), 6); pointer.speed = ease(pointer.speed, 0, 4);
+    now.many += Math.max(-dt * 30, Math.min(dt * 30, GRADES[grade][1] - now.many));
     let beat = now.pull * 0.4;
     for (const e of keys) { const g = (now.time - e.t) / 0.85; if (g > 0.85 && g < 2) beat += 0.5 * Math.sin(((g - 0.85) / 1.15) * Math.PI); }
     now.beat = ease(now.beat, Math.min(beat, 1), 9);
   }
 
-  /** What one picture costs the graphics card, in milliseconds. */
-  function cost() { const from = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - from; }
+  /** What one picture of grade g costs the graphics card, in milliseconds. It is not for showing. */
+  function cost(g: number) {
+    const was = grade, many = now.many; grade = g; now.many = GRADES[g][1]; measure();
+    const from = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    grade = was; now.many = many; return performance.now() - from;
+  }
 
   /** The first pictures are unseen trials: the quickest says how much this computer can draw. */
   const trials: number[] = [];
   function trial() {
-    if (trials.push(cost()) < 4) { frame = requestAnimationFrame(trial); return; }
-    const best = Math.min(...trials.slice(1));
-    if (best > 60) { stop(); return; }
+    const n = trials.push(cost(0)), best = Math.min(...trials.slice(1));
+    if (n < 4 || (n < 10 && best > 8 && best <= 60)) { frame = requestAnimationFrame(trial); return; }       // a card at rest needs a few pictures to wake up
+    // Perhaps the computer is only busy just now: the flat logo stays, and five more pictures over half a minute ask again.
+    if (best > 60) { if (n < 9) timer = window.setTimeout(trial, 1000 * 2 ** (n - 4)); else stop(); return; }
     grade = best <= 8 ? 0 : best <= 12 ? 1 : best <= 17 ? 2 : best <= 26 ? 3 : 4;
-    measure(); last = performance.now(); frame = requestAnimationFrame(tick);
+    now.many = GRADES[grade][1]; measure(); last = seen = performance.now(); check = last + pause; frame = requestAnimationFrame(tick);
+  }
+
+  /** Pictures that come late because they are dear: draw less. Room to spare after a busy start: draw more. */
+  function fit() {
+    const late = pace > 24 && grade < GRADES.length - 1, dear = (g: number, limit: number) => Math.min(cost(g), cost(g)) > limit;
+    if (late && dear(grade, 10)) { grade++; pause = 2500; }    // late alone is no reason: browsers also hold frames back
+    else if (grade && pause < 20_000 && !dear(grade - 1, 8)) { grade--; pause = 2500; }
+    else pause = Math.min(pause * 2, 20_000);                  // ask less and less often
+    measure(); draw(); check = performance.now() + pause;
   }
 
   function tick(ms: number) {
@@ -305,8 +322,7 @@ export function startScene(host: HTMLElement, place: HTMLElement, look: Look, st
     step(Math.min(gap, 50) / 1000); draw();
     if (++shown === 2) ready();
     pace += (Math.min(gap, 100) - pace) * 0.05;
-    // Frames also come slowly when the browser holds them back; only a dear picture is a reason to draw less.
-    if (shown % 240 === 0 && pace > 24 && grade < GRADES.length - 1 && Math.min(cost(), cost()) > 8) { grade++; measure(); }
+    if (ms > check) fit();
   }
   const wake = () => { seen = performance.now(); if (!frame && !still) { last = seen; frame = requestAnimationFrame(tick); } };
 

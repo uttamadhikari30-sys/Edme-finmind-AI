@@ -23,19 +23,21 @@ export default function AuthBackground() {
   const [live, setLive] = useState(false);
 
   useEffect(() => {
-    let scene: Scene | null = null, timer = 0;
+    let scene: Scene | null = null, timer = 0, again = 0, spare = 2;
     const wide = window.matchMedia(WIDE), calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     const start = () => {
-      window.clearTimeout(timer); scene?.stop(); scene = null; setLive(false);
-      if (wide.matches && host.current && place.current) scene = startScene(host.current, place.current, lookNow(), calm.matches, () => setLive(true), () => { scene = null; setLive(false); });
+      window.clearTimeout(timer); window.clearTimeout(again); scene?.stop(); scene = null; setLive(false);
+      if (wide.matches && host.current && place.current) scene = startScene(host.current, place.current, lookNow(), calm.matches, () => setLive(true), taken);
     };
+    // The graphics card can be taken away, by another program for example: the flat logo stands in, then the scene starts again.
+    const taken = () => { scene = null; setLive(false); if (spare-- > 0) again = window.setTimeout(start, 4000); };
     const typed = () => scene?.press();
     const sent = () => { scene?.gather(true); window.clearTimeout(timer); timer = window.setTimeout(() => scene?.gather(false), 3500); };
     const first = window.setTimeout(start, 80);              // the form comes first
     wide.addEventListener("change", start); calm.addEventListener("change", start);
     document.addEventListener("input", typed); document.addEventListener("submit", sent);
     return () => {
-      window.clearTimeout(first); window.clearTimeout(timer); scene?.stop();
+      window.clearTimeout(first); window.clearTimeout(timer); window.clearTimeout(again); scene?.stop();
       wide.removeEventListener("change", start); calm.removeEventListener("change", start);
       document.removeEventListener("input", typed); document.removeEventListener("submit", sent);
     };
