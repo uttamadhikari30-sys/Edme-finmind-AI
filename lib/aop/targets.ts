@@ -3,11 +3,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { paperPct } from "@/lib/aop/paper-caps";
 import { loadRegister } from "@/lib/pl/books";
-import { notReady } from "@/lib/supabase/message";
 
 export type TargetHeader = { revenue: number; ebitda: number; version: number; /** null: a draft the Business Heads do not see. */ issuedAt: string | null; issuedName: string | null };
 export type Targets = {
-  /** False until migration 028 is applied. */ ready: boolean;
   /** null when none is saved, and for a Business Head, who sees only their own vertical. */ header: TargetHeader | null;
   /** By vertical, issued or not. */ saved: Map<string, number>;
   /** What a vertical has been asked to reach; null until it is issued. */ of: (unit: string) => number | null;
@@ -18,12 +16,11 @@ export async function loadTargets(supabase: SupabaseClient, orgId: string, fy: s
     supabase.from("aop_targets").select("revenue, ebitda, version, issued_at, issued_name").eq("org_id", orgId).eq("fiscal_year", fy).maybeSingle(),
     supabase.from("aop_target_lines").select("business_unit_id, revenue").eq("org_id", orgId).eq("fiscal_year", fy),
   ]);
-  if (notReady(h.error) || notReady(l.error)) return { ready: false, header: null, saved: new Map(), of: () => null };
   if (h.error) throw h.error;
   if (l.error) throw l.error;
   const t = h.data as any, saved = new Map(((l.data as any[]) ?? []).map((r) => [r.business_unit_id as string, Number(r.revenue) || 0]));
   const header: TargetHeader | null = t && { revenue: Number(t.revenue), ebitda: Number(t.ebitda), version: t.version, issuedAt: t.issued_at, issuedName: t.issued_name };
-  return { ready: true, header, saved, of: (unit) => (header && !header.issuedAt ? null : saved.get(unit) ?? null) };
+  return { header, saved, of: (unit) => (header && !header.issuedAt ? null : saved.get(unit) ?? null) };
 }
 
 /** How far a plan is below its target, in rupees. Less than 0.1% is rounding, not a gap. */

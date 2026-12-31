@@ -19,10 +19,9 @@ export const sumCost = (list: PlanCost[], keep: (c: PlanCost) => boolean = () =>
 export const deptStatus = (dept: string, s: Status) =>
   ({ draft: `With ${deptLabel(dept)}`, returned: `With ${deptLabel(dept)}`, submitted: `With ${headOf(dept) ?? "Finance"}`, hod_approved: "With CFO", approved: "Approved" })[s];
 
-/** What departments charge to verticals. The function comes with migration 026; until then there is none. */
+/** What departments charge to verticals. */
 const loadDept = (supabase: SupabaseClient, fy: string) =>
-  fetchAll<any>((a, b) => supabase.rpc("fn_aop_dept_direct", { p_fy: fy }).order("business_unit_id").order("department").order("vendor_name").order("expense_head").order("status").range(a, b))
-    .catch((e) => { if (e?.code === "PGRST202") return []; throw e; });
+  fetchAll<any>((a, b) => supabase.rpc("fn_aop_dept_direct", { p_fy: fy }).order("business_unit_id").order("department").order("vendor_name").order("expense_head").order("status").range(a, b));
 
 /** Every cost in the verticals' AOP for a year. All AOP pages read cost here, so a cost
  *  that a department marks direct is in every one of them. */

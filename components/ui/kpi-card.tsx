@@ -1,6 +1,6 @@
 "use client";
 
-import Stat, { type StatTone } from "@/components/ui/stat";
+import Stat, { FIVE, type StatTone } from "@/components/ui/stat";
 import { useCountUp } from "@/lib/ui/use-count-up";
 
 export type Kpi = {
@@ -22,7 +22,7 @@ function CountValue({ c }: { c: NonNullable<Kpi["count"]> }) {
 /** Columns that divide the number of tiles, so that no row ends with one on its own. */
 const COLUMNS: Record<number, string> = {
   3: "grid-cols-1 sm:grid-cols-3",
-  5: "grid-cols-2 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1",
+  5: FIVE,
   6: "grid-cols-2 md:grid-cols-3 2xl:grid-cols-6",
   12: "grid-cols-2 md:grid-cols-4 2xl:grid-cols-6",
 };

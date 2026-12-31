@@ -40,7 +40,7 @@ const without = (p: PL): PL => ({ ...p, brokerage: p.brokerage - p.paper, paper:
 
 /** A Managing Director approves their directors' plans here. Only approved plans
  *  are added into the combined P&L; the rest stand beside it until then. */
-export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready }: { fiscalYear: string; teams: Team[]; loose: string[]; canMap: boolean; ready: boolean }) {
+export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { fiscalYear: string; teams: Team[]; loose: string[]; canMap: boolean }) {
   const router = useRouter();
   const [pick, setPick] = useState(teams.length === 1 ? teams[0].id : "");
   const [open, setOpen] = useState<TeamUnit | null>(null);
@@ -54,9 +54,9 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap, ready
   if (!teams.length) {
     return (
       <Card><CardBody className="py-12 text-center">
-        <p className="text-[15px] font-semibold text-ink">{ready ? "No Managing Directors added" : "This page will be available once the Managing Director set-up is complete"}</p>
-        {ready && <p className="mx-auto mt-1 max-w-[52ch] text-[13.5px] text-ink-muted">Add Managing Directors and assign their directors. Until then, every AOP is routed directly to Finance.</p>}
-        {ready && canMap && <Link href="/reporting-structure" className="mt-4 inline-block rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white">Open Reporting Structure</Link>}
+        <p className="text-[15px] font-semibold text-ink">No Managing Directors added</p>
+        <p className="mx-auto mt-1 max-w-[52ch] text-[13.5px] text-ink-muted">Add Managing Directors and assign their directors. Until then, every AOP is routed directly to Finance.</p>
+        {canMap && <Link href="/reporting-structure" className="mt-4 inline-block rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white">Open Reporting Structure</Link>}
       </CardBody></Card>
     );
   }

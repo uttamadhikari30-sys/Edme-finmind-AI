@@ -14,7 +14,7 @@ const STATE: Record<string, { label: string; pill: string }> = {
   closed: { label: "Closed", pill: "pill-green" }, ready: { label: "Ready for sign-off", pill: "pill-gold" }, open: { label: "Open", pill: "pill-navy" }, ahead: { label: "Not ended", pill: "pill-plain" },
 };
 const stateOf = (m: CloseMonth) => STATE[m.state === "open" && !m.ended ? "ahead" : m.state];
-const DID: Record<CloseStep, string> = { ready: "Marked ready for sign-off", withdrawn: "Taken back from sign-off", closed: "Signed off and closed", reopened: "Reopened" };
+const DID: Record<CloseStep, string> = { ready: "Marked ready for sign-off", withdrawn: "Withdrawn from sign-off", closed: "Signed off and closed", reopened: "Reopened" };
 /** The checklist. Each line is open while the month has a block that fits it. */
 const CHECKS: [string, RegExp][] = [["The month has ended", /not ended/], ["Revenue is posted", /^Revenue/], ["Cost is posted", /^Cost/], ["No sample figures are left", /sample/], ["Every journal entry is posted", /journal .* not posted$/], ["Every journal entry balances", /journal .* not balance$/]];
 const MAIN = "rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-60", LINE = "rounded-lg border border-[var(--border)] bg-card px-4 py-2 text-[13px] font-semibold text-ink-muted hover:border-navy hover:text-navy disabled:opacity-60";
@@ -31,7 +31,7 @@ export default function MonthCloseClient({ status: { months, can_prepare, can_si
     const also = alongWith(months, m!, s), with_ = also.length ? ` ${spanOf(also)} ${also.length > 1 ? "are" : "is"} ${s === "ready" ? "marked ready" : s === "closed" ? "closed" : "reopened"} with it.` : "", sums = `Revenue ${formatCurrencyLakhs(m!.revenue)}, cost ${formatCurrencyLakhs(m!.cost)}.`;
     const q = {
       ready: { title: `Mark ${m!.label} ready for sign-off?`, text: `${sums}${with_} The CFO or the Owner signs it off. If its figures change before that, it has to be marked ready again.`, action: "Mark ready", note: { label: "Note for the CFO (optional)" } },
-      withdrawn: { title: `Take ${m!.label} back from sign-off?`, text: "It can be marked ready again once it is corrected.", action: "Take back" },
+      withdrawn: { title: `Withdraw ${m!.label} from sign-off?`, text: "It can be marked ready again once it is corrected.", action: "Withdraw" },
       closed: { title: `Sign off and close ${m!.label}?`, text: `${sums}${with_} No one can change its entries until it is reopened.`, action: "Sign off and close", note: { label: "Note (optional)" } },
       reopened: { title: `Reopen ${m!.label}?`, text: `Its entries can be changed again, and it has to be signed off again.${with_}`, action: "Reopen", danger: true, note: { label: "Reason", required: true } },
     }[s];
@@ -73,12 +73,12 @@ export default function MonthCloseClient({ status: { months, can_prepare, can_si
               {open.map(({ label, block }) => (
                 <li key={label} className="flex items-center gap-3 py-2 text-[13.5px]">
                   <span className={cn("min-w-0 flex-1", block ? "text-ink" : "text-ink-muted")}>{label}{block && /journal/.test(block) && <span className="block text-[12.5px] text-ink-subtle">{block}</span>}</span>
-                  <span className={`pill ${block ? "pill-gold" : "pill-green"}`}>{block ? "To do" : "Done"}</span>
+                  <span className={`pill ${block ? "pill-gold" : "pill-green"}`}>{block ? "Pending" : "Done"}</span>
                 </li>
               ))}
             </ul>
             {(m.missing.length > 0 || m.unassigned > 0) && (
-              <p className="mt-3 text-[12.5px] text-ink-muted"><b>Worth a look:</b> {[m.missing.length > 0 && `${and(m.missing.slice(0, 6))}${m.missing.length > 6 ? ` and ${m.missing.length - 6} more` : ""} ${m.missing.length > 1 ? "have" : "has"} an AOP for this month and no revenue`, m.unassigned > 0 && `${m.unassigned} posted ${m.unassigned === 1 ? "line is" : "lines are"} not assigned to a vertical`].filter(Boolean).join(". ")}.</p>
+              <p className="mt-3 text-[12.5px] text-ink-muted"><b>Points to note:</b> {[m.missing.length > 0 && `${and(m.missing.slice(0, 6))}${m.missing.length > 6 ? ` and ${m.missing.length - 6} more` : ""} ${m.missing.length > 1 ? "have" : "has"} an AOP for this month and no revenue`, m.unassigned > 0 && `${m.unassigned} posted ${m.unassigned === 1 ? "line is" : "lines are"} not assigned to a vertical`].filter(Boolean).join(". ")}.</p>
             )}
           </div>
           <div>
@@ -88,7 +88,7 @@ export default function MonthCloseClient({ status: { months, can_prepare, can_si
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {can_prepare && m.ended && (m.state === "open" || (m.state === "ready" && m.moved)) && <button type="button" onClick={() => step("ready")} disabled={!!busy || m.blocks.length > 0} title={m.blocks.length ? "Finish the checklist first" : undefined} className={MAIN}>{busy === "ready" ? "Saving…" : m.moved ? "Mark ready again" : "Mark ready for sign-off"}</button>}
               {can_sign && m.state === "ready" && !m.mine && !m.moved && <button type="button" onClick={() => step("closed")} disabled={!!busy || m.blocks.length > 0} className={MAIN}>{busy === "closed" ? "Closing…" : "Sign off and close"}</button>}
-              {can_prepare && m.state === "ready" && <button type="button" onClick={() => step("withdrawn")} disabled={!!busy} className={LINE}>{busy === "withdrawn" ? "Saving…" : "Take back"}</button>}
+              {can_prepare && m.state === "ready" && <button type="button" onClick={() => step("withdrawn")} disabled={!!busy} className={LINE}>{busy === "withdrawn" ? "Withdrawing…" : "Withdraw"}</button>}
               {can_sign && m.state === "closed" && <button type="button" onClick={() => step("reopened")} disabled={!!busy} className={`${LINE} hover:!border-edred hover:!text-edred`}>{busy === "reopened" ? "Reopening…" : "Reopen"}</button>}
             </div>
             <p className="mt-2 text-[12.5px] text-ink-muted">

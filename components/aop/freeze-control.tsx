@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { SETUP_028 } from "@/lib/setup";
 import { ask } from "@/lib/ui/ask";
 
 type Status = "draft" | "frozen" | "approved";
@@ -17,7 +16,7 @@ export default function FreezeControl({ fiscalYear, status, approved, verticals 
   const router = useRouter();
   const [busy, setBusy] = useState<Action | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const waiting = verticals - approved, mis = SETUP_028 ? " MIS then compares actuals with it, by vertical, account and month." : "";
+  const waiting = verticals - approved, mis = " MIS then compares actuals with it, by vertical, account and month.";
 
   async function act(action: Action) {
     const question = {

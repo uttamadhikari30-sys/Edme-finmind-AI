@@ -7,7 +7,6 @@ import { loadAopSummary } from "@/lib/aop/summary";
 import { loadKeep, loadTargets, spread } from "@/lib/aop/targets";
 import { planYear } from "@/lib/aop/plan-year";
 import { PLAN_GROWTH } from "@/lib/pl/head-data";
-import { SETUP_028 } from "@/lib/setup";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +19,7 @@ export default async function AopTargetsPage() {
   if (unread) throw unread;
   if (!member) return null;
   const orgId = (member as any).org_id as string, role = ((member as any).role as string).toLowerCase();
-  if (role === "bh" || !SETUP_028) redirect("/dashboard");
+  if (role === "bh") redirect("/dashboard");
 
   const { fy: planFy, basis: basisFy } = await planYear(supabase, orgId);
   const [summary, targets, keep] = await Promise.all([loadAopSummary(supabase, orgId, planFy), loadTargets(supabase, orgId, planFy), loadKeep(supabase, orgId)]);

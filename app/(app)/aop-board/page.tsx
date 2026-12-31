@@ -7,14 +7,13 @@ import FreezeControl from "@/components/aop/freeze-control";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import AopBoardTable from "@/components/aop/aop-board-table";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { FIVE } from "@/components/ui/stat";
 import { planYear } from "@/lib/aop/plan-year";
 import AopByMonth from "@/components/aop/aop-by-month";
 import { loadPhased } from "@/lib/aop/phased";
 import { beforeCost } from "@/lib/aop/status";
 import { loadAopSummary } from "@/lib/aop/summary";
 import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
-import { SETUP_028 } from "@/lib/setup";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +34,7 @@ export default async function AopBoardPage() {
   const [{ rows, details, version, total, target }, months, inMis] = await Promise.all([
     loadAopSummary(supabase, member.org_id, planFy),
     loadPhased(supabase, member.org_id, planFy),
-    supabase.from("budgets").select("*").eq("org_id", member.org_id).eq("fiscal_year", planFy).order("created_at", { ascending: false }).limit(1),
+    supabase.from("budgets").select("source, loaded_name, loaded_at").eq("org_id", member.org_id).eq("fiscal_year", planFy).order("created_at", { ascending: false }).limit(1),
   ]);
   if (inMis.error) throw inMis.error;
   const written = (inMis.data as any[])?.find((b) => b.source === "aop") as { loaded_at: string; loaded_name: string | null } | undefined;
@@ -59,7 +58,7 @@ export default async function AopBoardPage() {
         </CardBody>
       </Card>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+      <div className={`${FIVE} mb-4`}>
         <Stat label="Committed Brokerage" value={L(total.revenue)} tone="green" sub={target ? <>Target {L(target.revenue)}</> : undefined} />
         <Stat label="Total Cost" value={L(total.cost)} />
         <Stat label="EBITDA" value={L(total.profit)} sub={<>{total.margin.toFixed(1)}% margin{target && <>. Target {L(target.ebitda)}</>}{total.uncosted > 0 && <span className="block">{beforeCost(total.uncosted)}</span>}</>} />
@@ -68,7 +67,7 @@ export default async function AopBoardPage() {
       </div>
 
       <AopBoardTable fiscalYear={planFy} basisYear={basisFy} rows={rows} details={details} total={total} />
-      {total.planned > 0 && <AopByMonth units={months.units} note={`Renewals fall in the month the client's policies began this year. New business and cost follow the months of the ${basisFy} AOP.${SETUP_028 ? ` These are the figures MIS compares actuals with once the ${planFy} AOP is approved.` : ""}`} />}
+      {total.planned > 0 && <AopByMonth units={months.units} note={`Renewals fall in the month the client's policies began this year. New business and cost follow the months of the ${basisFy} AOP. These are the figures MIS compares actuals with once the ${planFy} AOP is approved.`} />}
 
       <div className="mt-4">
         <AIInsightsCard

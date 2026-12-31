@@ -4,7 +4,7 @@ import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { FIVE } from "@/components/ui/stat";
 import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import { planYear } from "@/lib/aop/plan-year";
@@ -83,7 +83,7 @@ export default async function AOPComparisonPage() {
         subtitle={`${CY_FY} AOP, actual and Latest Estimate beside the ${NY_FY} AOP, by vertical`}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+      <div className={`${FIVE} mb-4`}>
         <Stat label="AOP to date" value={L(tot.aop)} tone="gold" sub={perf.label} />
         <Stat label="Actual to date" value={L(tot.act)} tone="navy" sub="same months" />
         <Stat label="Achievement" value={tot.aop > 0 ? `${totDelivery.toFixed(0)}%` : "—"} tone={tot.aop === 0 ? "navy" : totDelivery >= ON_TRACK ? "green" : "red"} sub="actual as a share of AOP" />

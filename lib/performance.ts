@@ -6,7 +6,7 @@
  * actual and for the AOP alike: a part-year actual is never measured against a full-year AOP.
  */
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { postedIn, postedMonths, yearToDate } from "@/lib/periods";
+import { postedMonths, yearToDate } from "@/lib/periods";
 import { fyFor } from "@/lib/dept-costs/model";
 
 export type Perf = {
@@ -61,7 +61,7 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
       : [],
   ]);
 
-  const { ended, endedIds, label, waiting } = yearToDate(all, undefined, posted ?? postedIn(lines), fy), ledger = lines.filter((r) => endedIds.has(r.journal_entries.period_id));
+  const { ended, endedIds, label, waiting } = yearToDate(all, undefined, posted, fy), ledger = lines.filter((r) => endedIds.has(r.journal_entries.period_id));
   const byBu = new Map<string, Perf>();
   const company = zero();
   const accounts = new Map<string, AccountPerf>();

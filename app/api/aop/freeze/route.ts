@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
 import { loadPhased } from "@/lib/aop/phased";
-import { dbMessage, notReady } from "@/lib/supabase/message";
+import { dbMessage } from "@/lib/supabase/message";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,13 +65,11 @@ export async function POST(req: NextRequest) {
     if (!lines.length) return NextResponse.json({ error: `No vertical has saved a plan for ${fy} yet.` }, { status: 409 });
     // Checks the totals against the saved plans once more, then approves and writes MIS in one step.
     const { error } = await supabase.rpc("fn_aop_approve", { p_fy: fy, p_lines: lines });
-    if (!error) return NextResponse.json({ ok: true, status: "approved", mis: true });
-    // Until migration 028 is applied the AOP is approved without its figures going to MIS.
-    if (!notReady(error)) return NextResponse.json({ error: dbMessage(error, "The AOP was not approved. Please try again.") }, { status: 409 });
+    if (error) return NextResponse.json({ error: dbMessage(error, "The AOP was not approved. Please try again.") }, { status: 409 });
+    return NextResponse.json({ ok: true, status: "approved" });
   }
 
-  const status = action === "freeze" ? "frozen" : action === "approve" ? "approved" : "draft";
-  const locking = action !== "reopen";
+  const locking = action === "freeze", status = locking ? "frozen" : "draft";
 
   const { data: existing } = await supabase
     .from("aop_versions")
@@ -96,14 +94,13 @@ export async function POST(req: NextRequest) {
     if (error) return NextResponse.json({ error: "The AOP was not changed. Please try again." }, { status: 500 });
   }
 
-  const verb = action === "freeze" ? "Froze" : action === "approve" ? "Approved" : "Reopened";
   await logAudit(supabase, {
     orgId,
     user,
     role,
     action: `aop.${action}`,
     entity: "aop_versions",
-    summary: `${verb} AOP ${fy}${action === "approve" && outstanding ? ` with ${outstanding} vertical plans outstanding` : ""}`,
+    summary: `${locking ? "Froze" : "Reopened"} AOP ${fy}`,
     metadata: { fiscal_year: fy, status, plans_outstanding: outstanding },
   });
 

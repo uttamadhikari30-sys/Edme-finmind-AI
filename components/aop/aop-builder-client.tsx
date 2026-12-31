@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { FIVE } from "@/components/ui/stat";
 import { AmountInput, PercentInput } from "@/components/ui/amount-input";
 import { AOP_CONV_THRESHOLD, brokerageBefore, isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
 import { applyFile, CARRY_GROWTH, change, FROM_LIST, lineKey, MONTHS_LEFT, NEW, newLine, renewable, sameName, tidy, yearPremium, type PlanLine } from "@/lib/aop/plan-line";
@@ -127,7 +127,7 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className={FIVE}>
         <Stat label={`Premium ${now}`} value={<Money v={total.year} />} sub={total.lost > 0 ? <><Money v={total.lost} /> will not renew</> : "Booked and due for renewal"} />
         <Stat label={`AOP premium ${next}`} value={<Money v={total.premium} />} sub={total.year > 0 ? `${signed(((total.premium - total.year) / total.year) * 100)} on ${now}` : undefined} />
         <Stat label="Committed brokerage" value={<Money v={total.committed} />} tone="green" sub={onBase === null ? `No ${now} estimate to compare with` : `${signed(onBase)} on the ${now} Latest Estimate`} />

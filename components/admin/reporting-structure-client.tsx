@@ -22,8 +22,6 @@ export default function ReportingStructureClient({ data, people, canEdit }: { da
   useUnsaved(dirty);
   const edit = (f: () => void) => { f(); setDirty(true); setMsg(null); };
 
-  if (!data.ready) return <Card><CardBody className="py-10 text-center text-[14px] text-ink-muted">This screen opens once the database update for Managing Directors has been applied.</CardBody></Card>;
-
   const loose = data.units.filter((u) => !units[u.id]);
   const remove = (id: string) => edit(() => { setMds(mds.filter((m) => m.id !== id)); setUnits(Object.fromEntries(Object.entries(units).map(([k, v]) => [k, v === id ? null : v]))); });
 

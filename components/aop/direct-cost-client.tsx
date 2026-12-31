@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { AmountInput } from "@/components/ui/amount-input";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { FIVE } from "@/components/ui/stat";
 import { planStatus } from "@/lib/aop/status";
 import { ask } from "@/lib/ui/ask";
 import { useUnsaved } from "@/lib/ui/unsaved";
@@ -83,7 +83,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
         <span className={cn("pill", planStatus(v.status).pill)}>{planStatus(v.status).label}</span>
       </label>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className={FIVE}>
         <Stat label="Committed brokerage" value={<Money v={v.brokerage} />} tone="green" />
         <Stat label="Own cost" value={<Money v={v.ownCost} />} sub="Hiring, direct and departments" />
         <Stat label="Mid office and support" value={<Money v={overhead} />} tone="gold" />

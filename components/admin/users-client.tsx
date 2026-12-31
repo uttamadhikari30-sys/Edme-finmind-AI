@@ -469,7 +469,7 @@ export default function UsersClient({
                       required
                       className={inpCls + " mt-1"}
                     >
-                      <option value="">— Select vertical —</option>
+                      <option value="">Select vertical</option>
                       {bus
                         .filter((b) => b.is_active)
                         .map((b) => {
@@ -637,7 +637,7 @@ export default function UsersClient({
                     <tr key={i.id}>
                       <td>{i.email}</td>
                       <td className="text-ink-muted">{i.full_name ?? "—"}</td>
-                      <td><span className={`pill pill-${ROLE_TONE[i.role] || "navy"}`}>{i.role}</span></td>
+                      <td><span className={`pill pill-${ROLE_TONE[i.role] || "navy"}`}>{ROLE_LABEL[i.role] ?? i.role}</span></td>
                       <td className="text-[11.5px]">
                         {assignedBu ? (
                           <span>

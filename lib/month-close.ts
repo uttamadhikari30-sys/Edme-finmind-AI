@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { notReady } from "@/lib/supabase/message";
 
 export type CloseStep = "ready" | "withdrawn" | "closed" | "reopened";
 export type CloseMonth = {
@@ -12,10 +11,9 @@ export type CloseMonth = {
 };
 export type CloseStatus = { can_prepare: boolean; can_sign: boolean; months: CloseMonth[] };
 
-/** Where the books of this year and the last stand. null until migration 028 is applied. */
+/** Where the books of this year and the last stand; null for a login that is not a company member. */
 export async function loadCloseStatus(supabase: SupabaseClient): Promise<CloseStatus | null> {
   const { data, error } = await supabase.rpc("fn_month_status");
-  if (notReady(error)) return null;
   if (error) throw error;
   return data as CloseStatus | null;
 }

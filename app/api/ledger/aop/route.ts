@@ -25,7 +25,7 @@ async function setting() {
   const [u, a, b] = await Promise.all([
     supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("is_active", true).order("code"),
     supabase.from("chart_of_accounts").select("account_code, account_name, account_type").eq("org_id", orgId).in("account_type", ["revenue", "expense"]).order("account_code"),
-    supabase.from("budgets").select("*").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
+    supabase.from("budgets").select("id, source, loaded_at").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
   ]);
   if (u.error || a.error || b.error) return { fail: bad("The verticals and accounts could not be read. Please try again.", 500) };
   const accounts = ((a.data as any[]) ?? []).map((x): AopAccount => ({ code: x.account_code, name: x.account_name, type: x.account_type }));

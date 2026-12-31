@@ -8,6 +8,8 @@ import AuditTrail, { type AuditRow } from "@/components/settings/audit-trail";
 export const dynamic = "force-dynamic";
 
 const ADMIN_ROLES = ["owner", "cfo", "ceo"];
+/** The latest entries, as many as one read of the database returns comfortably. */
+const MOST = 500;
 
 export default async function AuditPage() {
   const user = await requireUser();
@@ -30,7 +32,7 @@ export default async function AuditPage() {
       .select("id, created_at, actor_email, actor_name, actor_role, action, entity, summary, metadata")
       .eq("org_id", membership.org_id)
       .order("created_at", { ascending: false })
-      .limit(500);
+      .limit(MOST);
     auditRows = rowsOf<AuditRow>(log as any);
   }
 
@@ -39,7 +41,7 @@ export default async function AuditPage() {
       <PageHeader title="Audit Trail" subtitle="A complete record of every posting, approval and change across the Edme Platform." />
 
       {isAdmin ? (
-        <AuditTrail rows={auditRows} />
+        <AuditTrail rows={auditRows} most={MOST} />
       ) : (
         <Card>
           <CardHeader title="Audit Trail" tag={{ label: "Restricted to administrators", tone: "navy" }} />

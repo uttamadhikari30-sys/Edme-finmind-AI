@@ -5,7 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
 import NoMonthYet from "@/components/ui/no-month-yet";
-import Stat from "@/components/ui/stat";
+import Stat, { FIVE } from "@/components/ui/stat";
 import { loadPerformance } from "@/lib/performance";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +57,7 @@ export default async function ReconciliationFSPage() {
     <>
       <PageHeader title="MIS to Statutory" subtitle={`From the MIS result to profit after tax, ${perf.label}`} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+      <div className={`${FIVE} mb-4`}>
         <Stat label="MIS Revenue" value={L(revenue)} tone="navy" />
         <Stat label="MIS EBITDA" value={L(ebitda)} tone="navy" sub={`${revenue > 0 ? ((ebitda / revenue) * 100).toFixed(1) : 0}% margin`} />
         <Stat label="Statutory PBT" value={L(pbt)} tone="gold" />

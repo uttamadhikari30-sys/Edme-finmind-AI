@@ -1,5 +1,3 @@
-import { SETUP_028 } from "@/lib/setup";
-
 /**
  * The one menu definition. The sidebar, the page tabs under the header and the
  * Ctrl K search all read from here, so a page is listed once and never drifts.
@@ -76,7 +74,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "aop-build",
         label: "Preparation",
         pages: [
-          ...(SETUP_028 ? [{ href: "/aop-targets", label: "AOP Targets", kw: "company target top down stretch growth allocate new business required" }] : []),
+          { href: "/aop-targets", label: "AOP Targets", kw: "company target top down stretch growth allocate new business required" },
           { href: "/aop-builder", label: "AOP Builder", kw: "aop annual operating plan" },
           { href: "/aop-costs", label: "Cost Planner", kw: "aop cost finance" },
           { href: "/allocation-rules", label: "Allocation Rules", kw: "cost allocation" },
@@ -182,7 +180,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { href: "/chart-of-accounts", label: "Chart of Accounts", kw: "gl codes" },
         ],
       },
-      SETUP_028 ? one("month-close", "Month Close", "/month-close", "close books sign off lock reopen control alerts checks") : one("controls", "Control Alerts", "/controls", "checks"),
+      one("month-close", "Month Close", "/month-close", "close books sign off lock reopen control alerts checks"),
     ],
   },
   {

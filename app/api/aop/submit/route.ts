@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
     decided_at: null,
     decision_note: null,
     updated_at: now,
-    ...(targets.ready && { gap_note: short ? reason : null }),
+    gap_note: short ? reason : null,
   };
 
   // The database sends it to the vertical's Managing Director first, if it has one.

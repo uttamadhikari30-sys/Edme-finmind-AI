@@ -136,7 +136,7 @@ export default function AopTargetsClient({ fiscalYear, basisYear, rows, estimate
             )}
           </table>
         </div>
-        <p className="px-5 py-3 text-[12.5px] text-ink-subtle">Renewals expected is the Latest Estimate at the renewal chance of this year&apos;s policies in the policy list. New business required is what is left of the target after renewals and the consultation paper.</p>
+        <p className="px-5 py-3 text-[12.5px] text-ink-subtle">Renewals expected applies the chance of renewal in this year&apos;s policy list to the Latest Estimate. New business required is the rest of the target, after renewals and the consultation paper.</p>
       </Card>
     </div>
   );

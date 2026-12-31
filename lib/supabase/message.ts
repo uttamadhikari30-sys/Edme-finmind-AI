@@ -7,5 +7,3 @@ export function dbMessage(e: DbError, other: string): string {
   console.error("database", e.code, e.message);
   return other;
 }
-/** The function or table comes with a database change that has not been applied yet. */
-export const notReady = (e: DbError | null | undefined) => !!e && ["PGRST202", "PGRST205", "42P01", "42703", "PGRST204"].includes(e.code ?? "");

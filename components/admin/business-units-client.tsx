@@ -210,7 +210,7 @@ export default function BusinessUnitsClient({
                   onChange={(e) => setForm({ ...form, manager_user_id: e.target.value })}
                   className={inp}
                 >
-                  <option value="">— Unassigned —</option>
+                  <option value="">Not assigned</option>
                   {members.map((m) => (
                     <option key={m.user_id} value={m.user_id}>
                       {m.full_name ?? m.email} · {ROLE_LABEL[m.role] ?? m.role}
@@ -224,7 +224,7 @@ export default function BusinessUnitsClient({
                   onChange={(e) => setForm({ ...form, company_id: e.target.value })}
                   className={inp}
                 >
-                  <option value="">— None —</option>
+                  <option value="">None</option>
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.short_code ? `${c.short_code} · ${c.name}` : c.name}
@@ -283,10 +283,10 @@ export default function BusinessUnitsClient({
                         {manager ? (
                           <span>
                             {manager.full_name ?? manager.email}
-                            <span className="ml-1 pill pill-navy">{manager.role}</span>
+                            <span className="ml-1 pill pill-navy">{ROLE_LABEL[manager.role] ?? manager.role}</span>
                           </span>
                         ) : (
-                          <span className="text-ink-subtle text-[11.5px]">— Unassigned —</span>
+                          <span className="whitespace-nowrap text-[11.5px] text-ink-subtle">Not assigned</span>
                         )}
                       </td>
                       <td>

@@ -9,7 +9,7 @@ import type { AopSummary } from "@/lib/aop/summary";
 import { beforeCost } from "@/lib/aop/status";
 import EngineStatementTable from "@/components/aop/engine-statement-table";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { FIVE } from "@/components/ui/stat";
 import { firstView, NO_PAPER, PlViewSelect } from "@/components/aop/pl-view";
 import { useUnsaved } from "@/lib/ui/unsaved";
 
@@ -141,7 +141,7 @@ export default function FinancialsClient({
       </Card>
 
       {/* KPI band */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className={FIVE}>
         <Stat label="Revenue (brokerage)" value={L(fin.pl.revenue)} tone="green" />
         <Stat label="EBITDA" value={L(fin.pl.ebitda)} sub={<>{fin.pl.ebitdaMargin.toFixed(1)}% margin{uncosted > 0 && <span className="block">{beforeCost(uncosted)}</span>}</>} />
         <Stat label="PAT" value={L(fin.pl.pat)} sub={`${fin.pl.patMargin.toFixed(1)}% margin`} tone={fin.pl.pat >= 0 ? "navy" : "red"} />

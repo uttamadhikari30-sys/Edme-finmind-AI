@@ -6,7 +6,6 @@ import AopFile from "@/components/ledger/aop-file";
 import LedgerUploadClient from "@/components/ledger/ledger-upload-client";
 import { fyFor } from "@/lib/dept-costs/model";
 import { monthChoices } from "@/lib/month-list";
-import { SETUP_028 } from "@/lib/setup";
 import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +57,7 @@ export default async function LedgerUploadPage() {
       {["owner", "cfo", "finance"].includes(membership.role) && (
         <div className="mb-4 space-y-4">
           <ActualRevenue />
-          {SETUP_028 && <AopFile fy={fyFor(0)} />}
+          <AopFile fy={fyFor(0)} />
         </div>
       )}
       <LedgerUploadClient

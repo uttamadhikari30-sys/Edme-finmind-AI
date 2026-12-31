@@ -45,7 +45,7 @@ export default async function MdReviewPage() {
   return (
     <>
       <PageHeader title="Managing Director P&L" subtitle={`${PLAN_FY} AOP. Each director's plan, and the combined P&L of the plans their Managing Director has approved`} />
-      <MdReviewClient fiscalYear={PLAN_FY} teams={teams} loose={loose} canMap={["owner", "cfo"].includes(role)} ready={reporting.ready} />
+      <MdReviewClient fiscalYear={PLAN_FY} teams={teams} loose={loose} canMap={["owner", "cfo"].includes(role)} />
     </>
   );
 }

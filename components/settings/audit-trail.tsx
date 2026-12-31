@@ -1,7 +1,15 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Card, CardHeader } from "@/components/ui/card";
+import Money from "@/components/ui/money";
+import { GROWTH_PROFILE, PLAN_STATUS } from "@/lib/aop/status";
+import { APPROVERS, DEPARTMENTS } from "@/lib/dept-costs/model";
+import { dayLabel } from "@/lib/dept-costs/timeline";
+import { HEAD_ROWS } from "@/lib/pl/head-structure";
+import { ROLE_LABEL } from "@/lib/roles";
+import { cn } from "@/lib/utils";
+import { CAUSES } from "@/lib/variance";
 
 export type AuditRow = {
   id: string;
@@ -12,185 +20,102 @@ export type AuditRow = {
   action: string;
   entity: string | null;
   summary: string | null;
-  metadata: Record<string, any> | null;
+  metadata: Record<string, unknown> | null;
 };
 
-// Map an action prefix to a display group + colour.
-const GROUPS: Record<string, { label: string; color: string }> = {
-  user: { label: "Users", color: "var(--red)" },
-  aop: { label: "AOP", color: "var(--ink-text)" },
-  client: { label: "Clients", color: "var(--green)" },
-  dp: { label: "Debtors/Payables", color: "var(--gold)" },
-  other: { label: "Other", color: "var(--text-3)" },
+/** The area an entry belongs to, by the first word of its action. */
+const AREA: Record<string, string> = {
+  aop: "AOP", month: "Month Close", revenue: "Ledger", dept_cost: "Department Costs", cost_config: "Cost Control", allocation: "Allocation Rules", variance: "Variance Explanations",
+  client: "Clients", policies: "Policy List", dp: "Debtors & Payables", data_cuts: "Sales Teams", org: "Reporting Structure", user: "Users & Roles", dept_user: "Users & Roles",
 };
-const groupOf = (action: string) => action.split(".")[0] in GROUPS ? action.split(".")[0] : "other";
+export const areaOf = (action: string) => AREA[action.split(".")[0]] ?? "Other";
 
-function relTime(iso: string): string {
-  const then = new Date(iso).getTime();
-  const diff = Date.now() - then;
-  const s = Math.round(diff / 1000);
-  if (s < 60) return "just now";
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m}m ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h}h ago`;
-  const d = Math.round(h / 24);
-  if (d < 30) return `${d}d ago`;
-  return fmtAbs(iso);
-}
+const ROLE: Record<string, string> = { ...ROLE_LABEL, dept: "Department", hod: "Department approver" };
+const LABEL: Record<string, string> = {
+  from: "Earlier status", status: "New status", to: "New status", old_role: "Earlier role", new_role: "New role", full_name: "Name", target_name: "Person", target_email: "Email", hod_approved: "Approved by the head",
+  due_on: "Due date", submit_by: "Departments submit by", head_by: "Heads approve by", cfo_by: "CFO approves by", limit_pct: "Limit in percent", reply_days: "Working days to reply", aop_inr: "AOP", amount_inr: "Amount", mds: "Managing Directors", heads: "Cost heads",
+  le_future_revenue: "Revenue of the open months", plans_outstanding: "Plans not approved", below_target: "Below the target by", before: "Before the change", actual_months: "Months of actuals",
+};
+const words = (key: string) => LABEL[key] ?? key.replace(/_inr$/, "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()).replace(/\b(aop|ebitda|cfo|ctc)\b/gi, (w) => w.toUpperCase());
+/** Details kept as a code, in the words the rest of the app uses for them. */
+const named = (list: Record<string, { label: string }>) => Object.fromEntries(Object.entries(list).map(([k, x]) => [k, x.label])), byId = (list: readonly { id: string; label: string }[]) => Object.fromEntries(list.map((x) => [x.id, x.label]));
+const STATUS = named(PLAN_STATUS), CODE: Record<string, Record<string, string>> = {
+  status: STATUS, from: STATUS, to: STATUS, stance: named(GROWTH_PROFILE), cause: CAUSES, role: ROLE, old_role: ROLE, new_role: ROLE, department: byId(DEPARTMENTS), approver: byId(APPROVERS),
+  heads: Object.fromEntries(HEAD_ROWS.map((h) => [h.code, h.label])), profile: {}, kind: {},
+};
+const MONEY = /(^|_)(revenue|cost|amount|collected|brokerage|profit|ebitda|allocated|shortfall|target|total|inr)(_|$)/, ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const list = (items: ReactNode[]) => items.map((x, i) => <Fragment key={i}>{i > 0 && ", "}{x}</Fragment>);
 
-// Deterministic absolute format (fixed locale + UTC) so server & client render
-// identically — avoids React hydration mismatches from locale-dependent dates.
-const ABS_FMT = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "UTC",
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-function fmtAbs(iso: string): string {
-  try {
-    return ABS_FMT.format(new Date(iso)) + " UTC";
-  } catch {
-    return iso;
+/** One recorded value the way a person reads it. Null where there is nothing to read, such as an internal number. */
+function valueOf(key: string, v: unknown): ReactNode {
+  if (v === null || v === undefined || v === "" || (typeof v === "string" && ID.test(v))) return null;
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (typeof v === "number") return MONEY.test(key) ? <Money v={v} /> : v.toLocaleString("en-IN");
+  if (typeof v === "string") return CODE[key] ? CODE[key][v] ?? words(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? dayLabel(v) : /^\d{4}-\d\d-\d\dT/.test(v) ? when(v) : v;
+  if (Array.isArray(v)) {
+    const all = [...new Set(v.map((x) => (x && typeof x === "object" ? (x as { name?: string }).name : valueOf(key, x))).filter(Boolean))];
+    return all.length ? <>{list(all.slice(0, 12))}{all.length > 12 && ` and ${all.length - 12} more`}</> : null;
   }
+  const inside = Object.entries(v as object).map(([k, x]) => [k, valueOf(k, x)] as const).filter(([, x]) => x !== null);
+  return inside.length ? list(inside.map(([k, x]) => <>{words(k)} {x}</>)) : null;
+}
+/** The reason someone gave, and the other details worth reading. */
+export function readDetails(metadata: AuditRow["metadata"]) {
+  const { note, reason, ...rest } = metadata ?? {};
+  return { note: String(note ?? reason ?? "").trim(), facts: Object.entries(rest).map(([k, v]) => [words(k), valueOf(k, v)] as const).filter(([, v]) => v !== null) };
 }
 
-export default function AuditTrail({ rows }: { rows: AuditRow[] }) {
-  const [q, setQ] = useState("");
-  const [group, setGroup] = useState<string>("all");
-  const [open, setOpen] = useState<string | null>(null);
-  const [limit, setLimit] = useState(50);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+// A fixed format and time zone, so the server and the browser write the same text.
+const FORMAT = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = (iso: string) => FORMAT.format(new Date(iso));
 
-  const groupsPresent = useMemo(() => {
-    const set = new Set(rows.map((r) => groupOf(r.action)));
-    return Array.from(set);
-  }, [rows]);
-
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (group !== "all" && groupOf(r.action) !== group) return false;
-      if (!needle) return true;
-      return (
-        (r.summary ?? "").toLowerCase().includes(needle) ||
-        (r.actor_email ?? "").toLowerCase().includes(needle) ||
-        (r.actor_name ?? "").toLowerCase().includes(needle) ||
-        r.action.toLowerCase().includes(needle)
-      );
-    });
-  }, [rows, q, group]);
-
-  const shown = filtered.slice(0, limit);
+export default function AuditTrail({ rows, most }: { rows: AuditRow[]; /** The most entries the page reads at once. */ most: number }) {
+  const [q, setQ] = useState(""), [area, setArea] = useState(""), [limit, setLimit] = useState(50);
+  const areas = useMemo(() => [...new Set(rows.map((r) => areaOf(r.action)))].sort(), [rows]);
+  const found = useMemo(() => {
+    const wanted = q.trim().toLowerCase();
+    return rows.filter((r) => (!area || areaOf(r.action) === area) && (!wanted || [r.summary, r.actor_name, r.actor_email, areaOf(r.action), readDetails(r.metadata).note].some((t) => t?.toLowerCase().includes(wanted))));
+  }, [rows, q, area]), left = found.length - limit;
 
   return (
     <Card>
-      <CardHeader
-        title="Audit Trail"
-        tag={{ label: `${rows.length} events`, tone: "navy" }}
-        right={<span className="text-[11px] text-ink-subtle">Permanent record, visible to administrators</span>}
-      />
-      <CardBody>
-        {/* Controls */}
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <input
-            value={q}
-            onChange={(e) => { setQ(e.target.value); setLimit(50); }}
-            placeholder="Search action, person or description…"
-            className="flex-1 min-w-[220px] text-[12.5px] rounded-lg border border-[var(--border)] px-3 py-1.5 focus:border-navy outline-none"
-          />
-          <div className="flex flex-wrap gap-1.5">
-            <Chip active={group === "all"} onClick={() => setGroup("all")} label="All" />
-            {groupsPresent.map((g) => (
-              <Chip key={g} active={group === g} onClick={() => setGroup(g)} label={GROUPS[g].label} color={GROUPS[g].color} />
-            ))}
-          </div>
-        </div>
-
-        {shown.length === 0 ? (
-          <div className="text-[12.5px] text-ink-muted py-8 text-center">No activity recorded{q || group !== "all" ? " match your filter" : " yet"}.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px] border-collapse">
-              <thead>
-                <tr className="text-[11px] uppercase tracking-wider text-ink-subtle text-left border-b border-[var(--border)]">
-                  <th className="py-2 pr-3 font-bold">When</th>
-                  <th className="py-2 pr-3 font-bold">Who</th>
-                  <th className="py-2 pr-3 font-bold">Action</th>
-                  <th className="py-2 pr-3 font-bold">Details</th>
-                  <th className="py-2 font-bold w-6"></th>
+      <CardHeader title="Entries" tag={{ label: rows.length < most ? `${rows.length} recorded` : `Latest ${most}`, tone: "navy" }} right={<span className="text-[12px] text-ink-subtle">Entries cannot be changed or removed</span>} />
+      <div className="flex flex-wrap items-center gap-2 px-5 py-3">
+        <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} aria-label="Search the audit trail" placeholder="Search by person or description" className="min-w-[220px] flex-1 rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[13px] text-ink outline-none focus:border-navy" />
+        {areas.length > 1 && ["", ...areas].map((a) => (
+          <button key={a} type="button" aria-pressed={area === a} onClick={() => { setArea(a); setLimit(50); }} className={cn("rounded-md px-3 py-1.5 text-[12.5px] font-semibold", area === a ? "bg-navy text-white" : "text-ink-muted hover:text-navy")}>{a || "All"}</button>
+        ))}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="fm-table">
+          <thead><tr><th>Date</th><th className="max-sm:hidden">Person</th><th className="max-sm:hidden">Area</th><th>Entry</th></tr></thead>
+          <tbody className="[&_td]:!align-top">
+            {found.slice(0, limit).map((r) => {
+              const { note, facts } = readDetails(r.metadata), who = r.actor_name || r.actor_email || "System";
+              return (
+                <tr key={r.id}>
+                  <td className="max-sm:w-[104px] sm:whitespace-nowrap">{when(r.created_at)}</td>
+                  <td className="whitespace-nowrap font-semibold text-ink max-sm:hidden">{who}{r.actor_role && <span className="block text-[11.5px] font-normal text-ink-subtle">{ROLE[r.actor_role.toLowerCase()] ?? r.actor_role}</span>}</td>
+                  <td className="whitespace-nowrap max-sm:hidden">{areaOf(r.action)}</td>
+                  <td className="text-ink sm:min-w-[280px]">
+                    <span className="block text-[11.5px] text-ink-subtle sm:hidden">{who}, {areaOf(r.action)}</span>
+                    {r.summary || "No description"}
+                    {note && <span className="mt-0.5 block text-ink-muted">Note: {note}</span>}
+                    {facts.length > 0 && (
+                      <details className="mt-0.5">
+                        <summary className="w-fit cursor-pointer text-[12px] text-ink-subtle hover:text-navy">Details</summary>
+                        <dl className="mt-1 grid max-w-[720px] grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-[12px]">{facts.map(([label, v]) => <Fragment key={label}><dt className="text-ink-subtle">{label}</dt><dd className="break-words text-ink-muted">{v}</dd></Fragment>)}</dl>
+                      </details>
+                    )}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => {
-                  const g = GROUPS[groupOf(r.action)];
-                  const isOpen = open === r.id;
-                  const hasMeta = r.metadata && Object.keys(r.metadata).length > 0;
-                  return (
-                    <Fragment key={r.id}>
-                      <tr
-                        className="border-b border-[var(--border-2)] hover:bg-navy/[0.02] cursor-pointer align-top"
-                        onClick={() => hasMeta && setOpen(isOpen ? null : r.id)}
-                      >
-                        <td className="py-2 pr-3 whitespace-nowrap">
-                          <div className="font-semibold text-ink">{mounted ? relTime(r.created_at) : fmtAbs(r.created_at)}</div>
-                          <div className="text-[11px] text-ink-subtle">{fmtAbs(r.created_at)}</div>
-                        </td>
-                        <td className="py-2 pr-3">
-                          <div className="font-semibold text-ink">{r.actor_name || r.actor_email || "—"}</div>
-                          <div className="text-[11px] text-ink-subtle">
-                            {r.actor_email && r.actor_name ? r.actor_email : ""}
-                            {r.actor_role ? <span className="ml-1 uppercase">· {r.actor_role}</span> : ""}
-                          </div>
-                        </td>
-                        <td className="py-2 pr-3">
-                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded text-white whitespace-nowrap" style={{ background: `color-mix(in srgb, ${g.color} 62%, black)` }}>
-                            {r.action}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-3 text-ink-muted">{r.summary || "—"}</td>
-                        <td className="py-2 text-ink-subtle text-center">{hasMeta ? (isOpen ? "▾" : "▸") : ""}</td>
-                      </tr>
-                      {isOpen && hasMeta && (
-                        <tr className="border-b border-[var(--border-2)] bg-navy/[0.02]">
-                          <td colSpan={5} className="py-2 px-3">
-                            <pre className="text-[11px] text-ink-muted font-mono whitespace-pre-wrap break-all">{JSON.stringify(r.metadata, null, 2)}</pre>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {filtered.length > limit && (
-          <div className="mt-3 text-center">
-            <button onClick={() => setLimit((l) => l + 50)} className="text-[12px] font-semibold text-navy hover:underline">
-              Show more ({filtered.length - limit} older)
-            </button>
-          </div>
-        )}
-      </CardBody>
+              );
+            })}
+            {found.length === 0 && <tr><td colSpan={4} className="py-8 text-center text-ink-subtle">{rows.length ? "No entry matches the search." : "Nothing has been recorded yet."}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {left > 0 && <button type="button" onClick={() => setLimit(limit + 50)} className="w-full px-5 py-3 text-[13px] font-semibold text-navy hover:underline">{`Show ${Math.min(50, left)} more${left > 50 ? ` of ${left}` : ""}`}</button>}
     </Card>
-  );
-}
-
-function Chip({ active, onClick, label, color }: { active: boolean; onClick: () => void; label: string; color?: string }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
-        active ? "text-white border-transparent" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy"
-      }`}
-      style={active ? { background: `color-mix(in srgb, ${color || "var(--navy)"} 62%, black)` } : undefined}
-    >
-      {label}
-    </button>
   );
 }

@@ -19,7 +19,6 @@ import { axisTick, gridStroke, tooltipStyle } from "@/lib/ui/chart-theme";
 import { causes, decide, type Cause } from "@/lib/dashboard-decisions";
 import type { Renewal } from "@/lib/path-to-aop";
 import type { Task } from "@/lib/tasks";
-import { SETUP_028 } from "@/lib/setup";
 import { cn } from "@/lib/utils";
 
 /** The dashboard. The period list and the dial pick the months, the other lists pick the part of the business,
@@ -114,7 +113,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
             {tried && <Trial tried={tried} base={base} labels={year.months.map((m) => m.label)} done={done} changed={trial!} money={money} moves={moves} setMoves={setMoves} reach={() => setTrial(goal)} reset={() => setTrial({})} close={() => setTrial(null)} />}
           </div>
           <div className="lg:order-1 lg:col-span-7">
-            <Hello person={person} chosen={locked ? "" : chosen} note={ahead ? "" : sample.rev ? "Sample data" : sample.exp ? "Sample cost data" : SETUP_028 && mode === "actual" ? (at.every((i) => year.months[i].final) ? "Final" : "Provisional") : ""} />
+            <Hello person={person} chosen={locked ? "" : chosen} note={ahead ? "" : sample.rev ? "Sample data" : sample.exp ? "Sample cost data" : mode === "actual" ? (at.every((i) => year.months[i].final) ? "Final" : "Provisional") : ""} />
             <h1 className="mt-4 max-w-[46ch] font-serif text-[20px] font-semibold leading-[1.25] sm:text-[24px]" style={{ textWrap: "balance" } as React.CSSProperties}>
               {ahead ? <>AOP revenue of <span className="whitespace-nowrap">{money(now.planRev)}</span> for {period}</> : compared ? headline(now, behind, unit ? "month" : "vertical") : <>Revenue earned <span className="whitespace-nowrap">{money(now.rev)}</span>, with {ebitda(now) < 0 ? "an EBITDA loss" : "EBITDA"} of <span className="whitespace-nowrap" style={{ color: ebitda(now) < 0 ? "var(--loss-deep)" : "var(--earn)" }}>{money(Math.abs(ebitda(now)))}</span></>}
             </h1>
@@ -207,8 +206,8 @@ function Kpi({ wide, of, label, open, onOpen, value, now, plan, quiet, lowerIsGo
       <dd className="mt-1 min-h-[18px] text-[12.5px] leading-snug text-white/80">
         {note ?? (quiet || !plan ? "" : (
           <span className="inline-flex items-center gap-1" style={{ color: good ? "#8fe3bb" : "#ffb3a5" }}>
-            {up ? <ArrowUp className="h-3.5 w-3.5" aria-hidden /> : <ArrowDown className="h-3.5 w-3.5" aria-hidden />}
-            {points ? `${Math.abs(gap).toFixed(1)} points ${up ? "above" : "below"} AOP` : `${money(Math.abs(gap))} ${up ? "above" : "below"} AOP${of ? ` of ${of}` : ""}`}
+            {up ? <ArrowUp className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <ArrowDown className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+            <span><span className="whitespace-nowrap">{points ? `${Math.abs(gap).toFixed(1)} points` : money(Math.abs(gap))}</span> {up ? "above" : "below"} AOP{of && !points && <> of <span className="whitespace-nowrap">{of}</span></>}</span>
           </span>
         ))}
       </dd>

@@ -18,7 +18,6 @@ import { LEAF_CODES, COST_LEAVES, costBucket, type Vals } from "./head-structure
 import { sumOf, type Amounts, type Books, type Kind, type UnitBook } from "./books";
 import type { Splits } from "@/lib/allocation/model";
 import { atPace, paceOf } from "@/lib/estimate";
-import { SETUP_028 } from "@/lib/setup";
 
 export type Dataset = "mis_actual" | "mis_aop" | "mis_py" | "mis_le" | "aop_plan";
 
@@ -62,8 +61,8 @@ export const ALL_MONTHS = Array.from({ length: 12 }, (_, i) => i);
 export const closedMonths = (cost?: CostOverride) => ALL_MONTHS.slice(0, Math.max(1, cost?.books?.done ?? 0));
 /** The latest month that has ended. */
 export const latestMonth = (cost?: CostOverride) => closedMonths(cost).slice(-1);
-/** Whether actuals of these months can still change. Empty until months can be closed. */
-export const standing = (cost: CostOverride | undefined, months: number[]) => (!SETUP_028 || !cost?.books ? "" : months.every((m) => cost.books!.closed.includes(m)) ? "Final" : "Provisional");
+/** Whether actuals of these months can still change. Empty without a ledger. */
+export const standing = (cost: CostOverride | undefined, months: number[]) => (!cost?.books ? "" : months.every((m) => cost.books!.closed.includes(m)) ? "Final" : "Provisional");
 /** "Nov 2026" or "Apr to Nov 2026". */
 export function monthsLabel(cost: CostOverride | undefined, idx: number[]): string {
   const from = cost?.books?.months[idx[0]] ?? "", to = cost?.books?.months[idx[idx.length - 1]] ?? "", [m, y] = from.split(" ");

@@ -3,7 +3,7 @@
  *  AOP and the "year to date" follow lib/performance.ts, so every page agrees. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { postedIn, postedMonths, yearToDate } from "@/lib/periods";
+import { postedMonths, yearToDate } from "@/lib/periods";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { fyFor } from "@/lib/dept-costs/model";
 import { yearBeside } from "@/lib/aop/plan-year";
@@ -23,7 +23,7 @@ export type Year = { fy: string; months: YearMonth[]; units: UnitYear[]; costs: 
  *  last year's ledger, where there is one. */
 export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUnit?: string, o: { /** Also the ledger of the year before. */ before?: boolean; /** Another year than the current one. */ fy?: string; /** Who is asking, when `supabase` is not theirs. */ asker?: SupabaseClient } = {}) {
   const fy = o.fy ?? fyFor(0);
-  const [periodsQ, company, budgetQ] = await Promise.all([
+  const [periodsQ, known, budgetQ] = await Promise.all([
     supabase.from("fiscal_periods").select("id, period_label, start_date, end_date, status").eq("org_id", orgId),
     postedMonths(o.asker ?? supabase),
     supabase.from("budgets").select("id").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
@@ -54,7 +54,7 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUni
   const [ledger, plan, priorLedger, le] = await Promise.all([posted(year.map((p) => p.id)), aopLines(supabase, budgetQ.data?.[0]?.id, onlyUnit), posted(priorYear.map((p) => p.id)), estimates()]);
   /** What Business Heads entered for a month, in rupees of revenue. */
   const entered = le.map((l) => ({ unit: l.business_unit_id as string, month: l.period_label as string, revenue: enteredRevenue(l) }));
-  const { endedIds, current } = yearToDate(periods, istDate(), company ?? postedIn(ledger), fy);
+  const { endedIds, current } = yearToDate(periods, istDate(), known, fy);
   return { fy, year, endedIds, current, ledger, plan, entered, priorYear, priorLedger };
 }
 

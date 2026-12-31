@@ -4,7 +4,7 @@ import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { FIVE } from "@/components/ui/stat";
 import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import { fyFor } from "@/lib/dept-costs/model";
@@ -53,7 +53,7 @@ export default async function ClientsPage() {
         subtitle={`${scopeBuId ? "Clients of your vertical" : "Clients of all verticals"}: business of ${CUR} to date beside ${PRIOR}, and where each renewal stands`}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+      <div className={`${FIVE} mb-4`}>
         <Stat label="Clients" value={`${rows.length}`} sub={`${rows.filter((r) => r.products.length > 0 || r.brokerage > 0).length} with business this year`} tone="navy" />
         <Stat label="New this year" value={`${count("new")}`} tone="green" />
         <Stat label="Cross-sell" value={`${count("cross")}`} sub="added a product this year" tone="gold" />

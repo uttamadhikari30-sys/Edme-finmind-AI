@@ -7,7 +7,6 @@ import { countLate } from "@/lib/dept-costs/server";
 import { planYear } from "@/lib/aop/plan-year";
 import { dayLabel, istDate, leftLabel } from "@/lib/dept-costs/timeline";
 import { loadCloseStatus, nextToClose, spanOf } from "@/lib/month-close";
-import { SETUP_028 } from "@/lib/setup";
 import { gapOf, loadVariance, pendingFor, type VarianceUnit } from "@/lib/variance";
 
 export type Task = { id: string; menu: string; title: string; detail?: string; href: string; count: number; urgent: boolean; /** In rupees, and what it is. */ amount?: number; what?: string; /** Who must act, when it is not this person. */ owner?: string };
@@ -49,14 +48,14 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
     const [{ data: subs, error }, { data: cycle }, targets] = await Promise.all([
       supabase.from("aop_submissions").select("business_unit_id, status, decision_note").eq("org_id", orgId).eq("fiscal_year", planFy).in("business_unit_id", bus.map((b: any) => b.id)),
       cycleQ,
-      SETUP_028 ? loadTargets(supabase, orgId, planFy) : null,
+      loadTargets(supabase, orgId, planFy),
     ]);
     if (error) return out;
     const due = dueText((cycle as any)?.due_on);
     for (const b of bus as any[]) {
       const s = (subs as any[])?.find((x) => x.business_unit_id === b.id);
       if (s?.status === "changes_requested") out.push({ id: `aop-${b.id}`, menu: "aop-build", title: `Your ${planFy} AOP was returned for revision`, detail: s.decision_note || due.text, href: "/aop-builder", count: 1, urgent: true });
-      else if (!s || s.status === "draft") out.push({ id: `aop-${b.id}`, menu: "aop-build", title: `Submit your ${planFy} AOP`, detail: due.text, href: "/aop-builder", count: 1, urgent: due.late, amount: targets?.of(b.id) ?? undefined, what: "revenue target" });
+      else if (!s || s.status === "draft") out.push({ id: `aop-${b.id}`, menu: "aop-build", title: `Submit your ${planFy} AOP`, detail: due.text, href: "/aop-builder", count: 1, urgent: due.late, amount: targets.of(b.id) ?? undefined, what: "revenue target" });
     }
     return out;
   }
@@ -67,9 +66,10 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
     supabase.from("dept_cost_sheets").select("submitted_inr", { count: "exact" }).eq("org_id", orgId).eq("status", "hod_approved"),
     countLate(supabase, orgId),
     supabase.from("aop_submissions").select("status, committed_brokerage").eq("org_id", orgId).eq("fiscal_year", planFy).in("status", ["md_review", "submitted", "finance_updated"]),
-    SETUP_028 && board ? loadTargets(supabase, orgId, planFy) : null,
+    board ? loadTargets(supabase, orgId, planFy) : null,
     supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", planFy).maybeSingle(),
-    SETUP_028 && role !== "ceo" ? loadCloseStatus(supabase) : null,
+    // This list is on every page, so if the books cannot be added up only this line is missing.
+    role !== "ceo" ? loadCloseStatus(supabase).catch((e) => { console.error("month close", e); return null; }) : null,
   ]);
   if (close) {
     // Finance has three days after a month ends before it is asked for.
@@ -79,7 +79,7 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
   }
   // Targets come before the verticals plan, so they are asked for from October.
   const season = today.slice(5, 7) >= "10" || today.slice(5, 7) <= "03", open = !["frozen", "approved"].includes((version.data as any)?.status);
-  if (targets?.ready && !targets.header?.issuedAt && season && open) out.push({ id: "aop-targets", menu: "aop-build", title: targets.header ? `Issue the ${planFy} targets to the Business Heads` : `Set the ${planFy} company target`, href: "/aop-targets", count: 1, urgent: false });
+  if (targets && !targets.header?.issuedAt && season && open) out.push({ id: "aop-targets", menu: "aop-build", title: targets.header ? `Issue the ${planFy} targets to the Business Heads` : `Set the ${planFy} company target`, href: "/aop-targets", count: 1, urgent: false });
   if (costs.count && role !== "ceo") {
     out.push({ id: "dept-review", menu: "department-costs", title: approver ? `${n(costs.count, "department cost needs", "department costs need")} your approval` : `${n(costs.count, "department cost is", "department costs are")} with the CFO`, detail: approver ? undefined : "You may still edit or return it", href: "/department-costs", count: costs.count, urgent: false, amount: ((costs.data as any[]) ?? []).reduce((t, s) => t + (Number(s.submitted_inr) || 0), 0) || undefined, what: "submitted cost", owner: approver ? undefined : "CFO" });
   }
