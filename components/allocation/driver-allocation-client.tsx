@@ -4,13 +4,15 @@ import { ask } from "@/lib/ui/ask";
 import { askToLeave } from "@/lib/ui/unsaved";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { X } from "lucide-react";
 import { Card, CardBody } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import type { CostConfig } from "@/lib/pl/cost-config";
 import { computeHead } from "@/lib/pl/head-structure";
-import { ALL_MONTHS, closedMonths, getHeadValues, monthsLabel, scopedValues, type Dataset } from "@/lib/pl/head-data";
+import { SHARED, sharing } from "@/lib/pl/cost-control";
+import { ALL_MONTHS, closedMonths, deptTotal, getHeadValues, monthsLabel, scopedValues, type Dataset } from "@/lib/pl/head-data";
 import {
   CATEGORY_LABEL, CLAIM_BANDS, DEFAULT_BAND_WEIGHTS, DRIVERS, columnsFor, driverLabel, poolProblem, splitsFrom,
   type Basis, type Category, type Pool, type Purpose, type ShareRow, type StoredPool, type VolumeRow,
@@ -42,6 +44,7 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
 
   const months = useMemo(() => (dataset === "aop_plan" ? ALL_MONTHS : closedMonths(cost)), [dataset, cost]);
   const company = useMemo(() => computeHead(getHeadValues(dataset, months, cost)), [dataset, months, cost]);
+  const dept = useMemo(() => deptTotal(dataset, months, cost), [dataset, months, cost]);
   const mine = pools.filter((p) => p.purpose === purpose);
   const result = useMemo(() => {
     const withDrivers = { ...cost, splits: splitsFrom(shares, false) }, asBooked = { ...cost, splits: undefined };
@@ -73,9 +76,9 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
           <p className="text-[13px] text-ink-muted">Each rule book has its own pools and volumes.</p>
         </div>
         <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Type type="Direct" name="Front Office" amount={C(company.FO_TOTAL)} note="Booked to its own vertical" />
-          <Type type="Allocated" name="Mid Office" amount={C(company.MO_TOTAL)} note={inUse(mine, "mid")} />
-          <Type type="Allocated" name="Support" amount={C(company.CC_TOTAL)} note={inUse(mine, "support")} />
+          <Type type="Direct" name="Front Office" amount={C(company.FO_TOTAL)} note="Booked to its own vertical" dept={dept.direct && C(dept.direct)} />
+          <Type type="Allocated" name="Mid Office" amount={C(company.MO_TOTAL)} note={inUse(mine, "mid")} dept={dept.mid && C(dept.mid)} how={SHARED[sharing(dataset, "admin", "mid", cost)]} />
+          <Type type="Allocated" name="Support" amount={C(company.CC_TOTAL)} note={inUse(mine, "support")} dept={dept.common && C(dept.common)} how={SHARED[sharing(dataset, "admin", "support", cost)]} />
         </div>
       </CardBody></Card>
 
@@ -286,8 +289,9 @@ function DriverSelect({ label, value, disabled, onChange }: { label: string; val
     </select>
   );
 }
-function Type({ type, name, amount, note }: { type: string; name: string; amount: string; note: string }) {
-  return <div className="rounded-xl border border-[var(--border)] px-4 py-3"><div className="flex items-center gap-2"><span className="text-[14px] font-bold text-ink">{name}</span><span className={cn("pill", type === "Direct" ? "pill-green" : "pill-navy")}>{type}</span></div><div className="mt-1.5 font-mono tabular text-[18px] font-bold text-navy">{amount}</div><div className="mt-0.5 text-[12.5px] text-ink-subtle">{note}</div></div>;
+/** One type of cost. `dept`: how much of it comes from the department sheets, and `how` that part reaches the verticals. */
+function Type({ type, name, amount, note, dept, how }: { type: string; name: string; amount: string; note: string; dept: string | 0; how?: string }) {
+  return <div className="rounded-xl border border-[var(--border)] px-4 py-3"><div className="flex items-center gap-2"><span className="text-[14px] font-bold text-ink">{name}</span><span className={cn("pill", type === "Direct" ? "pill-green" : "pill-navy")}>{type}</span></div><div className="mt-1.5 font-mono tabular text-[18px] font-bold text-navy">{amount}</div><div className="mt-0.5 text-[12.5px] text-ink-subtle">{note}</div>{dept !== 0 && <div className="mt-0.5 text-[12.5px] text-ink-subtle">Includes {dept} from the <Link href="/department-costs" className="font-semibold text-navy hover:underline">department sheets</Link>{how && `, ${how}`}</div>}</div>;
 }
 function Head({ title, note, children }: { title: string; note: string; children?: React.ReactNode }) {
   return <div className="flex items-center gap-2.5 flex-wrap px-5 py-3.5 border-b border-[var(--border)]"><div className="flex-1 min-w-[240px]"><h3 className="font-serif text-[16px] font-bold text-navy">{title}</h3><p className="text-[12.5px] text-ink-subtle">{note}</p></div>{children}</div>;

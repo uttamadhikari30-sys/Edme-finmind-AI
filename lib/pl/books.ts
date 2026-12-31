@@ -7,12 +7,12 @@ import { loadVerticalShares } from "@/lib/pl/shares";
 import { fyFor } from "@/lib/dept-costs/model";
 import { monthNames, yearBeside } from "@/lib/aop/plan-year";
 import { loadPlanned, monthIndex, nowOf, phasePlan, type Bucket } from "@/lib/aop/phasing";
-import { isOverhead } from "@/lib/aop/plan-costs";
+import { isOverhead, isOwn } from "@/lib/aop/plan-costs";
+import { KINDS, kindOf, type CostKind, type Kind } from "./kinds";
+import type { Splits } from "@/lib/allocation/model";
 
-/** What the accounts tell us: two kinds of revenue and three kinds of cost. */
-export const KINDS = ["sales", "consult", "pay", "travel", "other"] as const;
-export type Kind = (typeof KINDS)[number];
-export type CostKind = Exclude<Kind, "sales" | "consult">;
+export { KINDS, kindOf };
+export type { CostKind, Kind };
 /** Twelve amounts of each kind, April first, in rupees. */
 export type Amounts = Record<Kind, number[]>;
 
@@ -49,28 +49,21 @@ export type Books = {
   partial: number[];
   /** Months signed off in Month Close. */
   closed: number[];
-  /** How a full-year amount falls over the months. */
-  phase: number[];
   units: UnitBook[];
   /** The year after `fy`, which `next` of a vertical is for. */
   nextFy: string;
   /** Its AOP is approved: a vertical without a plan has none, and nothing is estimated. */
   nextApproved: boolean;
+  /** Its Mid Office and Support cost is frozen. The plans then hold their part of the departments' shared cost. */
+  nextFixed: boolean;
+  /** How that shared cost was split when it was frozen, for a reader of the whole company. A rule changed later does not move it. */
+  nextShared?: Splits["aop"];
   /** False for a Business Head, who receives their own vertical only. */
   whole: boolean;
 };
 
 /** Used only for a vertical that has no policy in the register. */
 export const NO_POLICIES = { newShare: 36 / 88, yield: 0.152 };
-
-/** The kind an account belongs to, by its name. */
-export function kindOf(name: string, type: string): Kind | null {
-  if (type === "revenue") return /advis|consult/i.test(name) ? "consult" : "sales";
-  if (type !== "expense") return null;
-  if (/travel|convey/i.test(name)) return "travel";
-  return /salar|wage|payroll|bonus|incentive|gratuity|provident|\bpf\b|\besic?\b|staff|employee|ltip/i.test(name) ? "pay" : "other";
-}
-
 
 const DAY = 86400000;
 const blank = (): Amounts => Object.fromEntries(KINDS.map((k) => [k, Array(12).fill(0)])) as Amounts;
@@ -101,13 +94,13 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUni
   const [l, given, planned, version, policies] = await Promise.all([
     loadLines(supabase, orgId, onlyUnit, { before: true, fy, asker }),
     asker ? null : loadVerticalShares(supabase),
-    loadPlanned(supabase, orgId, nextFy, onlyUnit),
+    loadPlanned(supabase, orgId, nextFy, onlyUnit, false),
     supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", nextFy).maybeSingle(),
     loadRegister(supabase, orgId, onlyUnit),
   ]);
 
   if (version.error) throw version.error;
-  const nextApproved = (version.data as any)?.status === "approved", shares = given ?? sharesIn(l.ledger, l.priorLedger);
+  const nextApproved = (version.data as any)?.status === "approved", nextFixed = planned.fixed, shares = given ?? sharesIn(l.ledger, l.priorLedger);
 
   const register = new Map<string, { brokerage: number; premium: number; fresh: number; tagged: number }>();
   for (const p of policies) {
@@ -149,7 +142,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUni
   for (const p of phasePlan(planned, policies, now)) {
     const mine = planned.costs.filter((c) => c.business_unit_id === p.id && c.amount), cost: NextYear["cost"] = {};
     // A department's charge alone is not yet the vertical's own cost.
-    const entered: Record<Bucket, boolean> = { direct: nextApproved || mine.some((c) => !isOverhead(c) && !c.dept), mid: nextApproved || mine.some(isOverhead), support: nextApproved || mine.some(isOverhead) };
+    const shared = nextFixed || mine.some(isOverhead), entered: Record<Bucket, boolean> = { direct: nextApproved || mine.some((c) => isOwn(c) && !c.dept), mid: shared, support: shared };
     for (const b of Object.keys(entered) as Bucket[]) {
       if (!entered[b]) continue;
       const by = { pay: Array(12).fill(0), travel: Array(12).fill(0), other: Array(12).fill(0) } as Record<CostKind, number[]>;
@@ -163,7 +156,8 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUni
     if (p) (unit(e.unit).typed ??= Array(12).fill(null))[at.get(p.id)!] = e.revenue;
   }
 
-  const list = [...units.values()], perMonth = Array.from({ length: 12 }, (_, m) => list.reduce((t, u) => t + u.aop.sales[m] + u.aop.consult[m], 0)), year = sumOf(perMonth);
+  const kept = (category: string) => { const rows = planned.costs.filter((c) => c.shared && c.category === category), all = sumOf(rows.map((c) => c.amount)); return all > 0 ? Object.fromEntries(rows.map((c) => [c.business_unit_id, c.amount / all])) : undefined; };
+  const list = [...units.values()];
   const partial = l.year.filter((p) => !l.endedIds.has(p.id)).map((p) => at.get(p.id)!).filter((m) => list.some((u) => KINDS.some((k) => u.actual[k][m])));
   return {
     fy: l.fy,
@@ -171,9 +165,8 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUni
     done: l.endedIds.size,
     partial,
     closed: l.year.filter((p) => p.status === "closed").map((p) => at.get(p.id)!),
-    phase: year > 0 ? perMonth.map((v) => v / year) : perMonth.map(() => 1 / 12),
     units: list,
-    nextFy, nextApproved,
+    nextFy, nextApproved, nextFixed, nextShared: nextFixed && !onlyUnit ? { mid: kept("mid_office"), support: kept("back_office") } : undefined,
     whole: !onlyUnit,
   };
 }

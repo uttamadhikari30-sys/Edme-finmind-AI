@@ -72,6 +72,23 @@ export function splitsFrom(rows: ShareRow[], activeOnly = true): Splits {
   return out;
 }
 
+/** The fraction of a shared cost that goes to a vertical: by the first split there is (a fixed percentage
+ *  rule, then the cost drivers in use), else by its share of revenue. The P&L, Cost Control and the AOP all
+ *  share department cost by this. */
+export function shareOf(unit: string, revenue: number, ...splits: (Record<string, number> | undefined)[]): number {
+  const by = splits.find(Boolean);
+  return by ? by[unit] ?? 0 : revenue;
+}
+
+/** Shares an amount by weight, to the paisa and in full: revenue posted without a vertical would leave a part with
+ *  nobody. In equal parts when no weight is known. */
+export function shareOut(amount: number, weights: number[]): number[] {
+  if (!weights.length) return [];
+  const all = weights.reduce((t, w) => t + w, 0), paise = weights.map((w) => Math.round(amount * 100 * (all > 0 ? w / all : 1 / weights.length)));
+  paise[weights.indexOf(Math.max(...weights))] += Math.round(amount * 100) - paise.reduce((t, v) => t + v, 0);
+  return paise.map((v) => v / 100);
+}
+
 /** What is wrong with a set of pools, in words, or null. */
 export function poolProblem(pools: Pool[]): string | null {
   if (!pools.length) return "Add at least one cost pool";

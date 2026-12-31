@@ -30,8 +30,11 @@ export default async function AopCostsPage() {
   for (const q of [ver, held]) if (q.error) throw q.error;
   const status = new Map(rowsOf(subs).map((s: any) => [s.business_unit_id, s.status as string]));
   const verticals = rowsOf(units).map((b: any): VerticalCost => {
-    const d = details[b.id] ?? EMPTY_DETAIL;
-    return { id: b.id, name: b.name, status: status.get(b.id) ?? "not_submitted", brokerage: d.brokerage, ownCost: d.ownCost, lines: d.costs.filter(isOverhead).map((c): OverheadLine => ({ category: c.category as OverheadLine["category"], label: c.label, amount: c.amount })) };
+    const d = details[b.id] ?? EMPTY_DETAIL, shared = (category: string) => d.costs.reduce((t, c) => t + (c.shared && c.category === category ? c.amount : 0), 0);
+    return {
+      id: b.id, name: b.name, status: status.get(b.id) ?? "not_submitted", brokerage: d.brokerage, ownCost: d.ownCost, shared: { mid_office: shared("mid_office"), back_office: shared("back_office") },
+      lines: d.costs.filter((c) => isOverhead(c) && !c.shared).map((c): OverheadLine => ({ category: c.category as OverheadLine["category"], label: c.label, amount: c.amount })),
+    };
   });
 
   return (

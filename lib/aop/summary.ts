@@ -10,7 +10,7 @@ export type PlanRow = {
   id: string; code: string; name: string;
   /** Where the plan stands: aop_submissions.status, or not_submitted. */ status: string;
   /** Committed brokerage, after the consultation paper. */ revenue: number;
-  ownCost: number; midOffice: number; support: number; overhead: number; profit: number; clientCount: number;
+  ownCost: number; midOffice: number; support: number; overhead: number; /** Finance has added its part of the last three. */ costed: boolean; profit: number; clientCount: number;
   /** Latest Estimate revenue of the year before. */ base: number;
   growth: number | null;
   /** The revenue it was asked to plan for; null until targets are issued. */ target: number | null;
@@ -41,7 +41,7 @@ export async function loadAopSummary(supabase: SupabaseClient, orgId: string, pl
     const d = details[b.id] ?? EMPTY_DETAIL, had = base.of(b.id).revenue;
     return {
       id: b.id, code: b.code, name: b.name, status: sub.get(b.id)?.status ?? "not_submitted",
-      revenue: d.brokerage, ownCost: d.ownCost, midOffice: d.midOffice, support: d.support, overhead: d.overhead, profit: d.profit, clientCount: d.clientCount,
+      revenue: d.brokerage, ownCost: d.ownCost, midOffice: d.midOffice, support: d.support, overhead: d.overhead, costed: d.costed, profit: d.profit, clientCount: d.clientCount,
       base: had, growth: d.brokerage > 0 ? growthOn(d.brokerage, had) : null,
       target: targets.of(b.id), gapNote: sub.get(b.id)?.gap_note ?? null,
     };
@@ -50,7 +50,7 @@ export async function loadAopSummary(supabase: SupabaseClient, orgId: string, pl
   const revenue = sum((r) => r.revenue), ownCost = sum((r) => r.ownCost), overhead = sum((r) => r.overhead), profit = revenue - ownCost - overhead, had = with_.reduce((t, r) => t + r.base, 0);
   return {
     rows, details, version: ((ver.data as any)?.status ?? "draft") as AopSummary["version"],
-    total: { revenue, ownCost, overhead, cost: ownCost + overhead, profit, margin: revenue > 0 ? (profit / revenue) * 100 : 0, base: had, growth: revenue > 0 ? growthOn(revenue, had) : null, planned: with_.length, uncosted: rows.filter((r) => awaitsCost({ brokerage: r.revenue, overhead: r.overhead })).length },
+    total: { revenue, ownCost, overhead, cost: ownCost + overhead, profit, margin: revenue > 0 ? (profit / revenue) * 100 : 0, base: had, growth: revenue > 0 ? growthOn(revenue, had) : null, planned: with_.length, uncosted: rows.filter((r) => awaitsCost({ brokerage: r.revenue, costed: r.costed })).length },
     target: targets.header?.issuedAt ? targets.header : null, estimate: base.total,
   };
 }

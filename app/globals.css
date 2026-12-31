@@ -111,17 +111,25 @@ html, body {
 .fm-table td { padding: 8px 12px; vertical-align: middle; }
 .fm-table td.r { text-align: right; font-family: var(--font-jetbrains), ui-monospace, monospace; font-size: 12.5px; }
 
-/* A wide sheet: the first column and the totals stay in view, and the column being
-   planned (.plan) has a colour of its own. */
+/* A wide sheet: the first column and the totals stay in view. Three columns have a colour of
+   their own: this year's AOP (.aop) in blue, this year's total (.full) in green, and the one
+   being planned (.plan) in gold. */
 .fm-sheet .pin { position: sticky; left: 0; z-index: 2; background: rgb(var(--surface-rgb)); border-right: 1px solid var(--border-2); }
 .fm-table.fm-sheet thead th.pin { z-index: 5; background: rgb(var(--surface-2-rgb)); }
 .fm-sheet td.plan { background: color-mix(in srgb, rgb(var(--gold-rgb)) 12%, rgb(var(--surface-rgb))); }
+.fm-sheet td.aop { background: color-mix(in srgb, rgb(var(--navy-3-rgb)) 13%, rgb(var(--surface-rgb))); }
+.fm-sheet td.full { background: color-mix(in srgb, rgb(var(--green-rgb)) 13%, rgb(var(--surface-rgb))); }
 .fm-table.fm-sheet thead th { white-space: normal; vertical-align: bottom; }
 .fm-sheet th, .fm-sheet td { padding-left: 8px; padding-right: 8px; }
 .fm-table.fm-sheet thead th.plan { background: color-mix(in srgb, rgb(var(--gold-rgb)) 26%, rgb(var(--surface-2-rgb))); border-bottom-color: var(--gold); }
+.fm-table.fm-sheet thead th.aop { background: color-mix(in srgb, rgb(var(--navy-3-rgb)) 28%, rgb(var(--surface-2-rgb))); }
+.fm-table.fm-sheet thead th.full { background: color-mix(in srgb, rgb(var(--green-rgb)) 28%, rgb(var(--surface-2-rgb))); border-bottom-color: var(--green); }
 .fm-sheet tfoot td { position: sticky; bottom: 0; z-index: 2; background: rgb(var(--surface-2-rgb)); border-top: 1.5px solid var(--navy-3); font-weight: 700; }
 .fm-sheet tfoot td.pin { z-index: 4; background: rgb(var(--surface-2-rgb)); }
-.fm-sheet tfoot td.plan { background: color-mix(in srgb, rgb(var(--gold-rgb)) 26%, rgb(var(--surface-2-rgb))); }
+.fm-sheet tbody tr.sum td { background: rgb(var(--surface-2-rgb)); font-weight: 700; }
+.fm-sheet tfoot td.plan, .fm-sheet tbody tr.sum td.plan { background: color-mix(in srgb, rgb(var(--gold-rgb)) 26%, rgb(var(--surface-2-rgb))); }
+.fm-sheet tfoot td.aop, .fm-sheet tbody tr.sum td.aop { background: color-mix(in srgb, rgb(var(--navy-3-rgb)) 28%, rgb(var(--surface-2-rgb))); }
+.fm-sheet tfoot td.full, .fm-sheet tbody tr.sum td.full { background: color-mix(in srgb, rgb(var(--green-rgb)) 28%, rgb(var(--surface-2-rgb))); }
 @media (min-width: 900px) {
   /* The column being filled never scrolls out of view. */
   .fm-sheet td.plan { position: sticky; right: 0; z-index: 2; }

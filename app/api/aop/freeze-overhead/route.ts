@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { saveShared } from "@/lib/aop/plan-costs";
 import { logAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
@@ -8,7 +9,8 @@ export const dynamic = "force-dynamic";
 const no = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 /** POST { fiscal_year, action: "freeze" | "reopen" }: Finance freezes mid office and support cost. It can then no
- *  longer change, and each Business Head sees the full P&L of the vertical. A locked AOP must be reopened first. */
+ *  longer change, and each Business Head sees the full P&L of the vertical. Each vertical's part of the department
+ *  sheets is saved with it, as it stands. A locked AOP must be reopened first. */
 export async function POST(req: NextRequest) {
   const supabase = createClient(), { data: { user } } = await supabase.auth.getUser();
   if (!user) return no("Your session has ended. Please sign in again.", 401);
@@ -25,6 +27,9 @@ export async function POST(req: NextRequest) {
     const { data: ver, error } = await supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", fy).maybeSingle();
     if (error) return no("The AOP could not be read. Please try again.", 500);
     if (["frozen", "approved"].includes((ver as any)?.status)) return no(`The ${fy} AOP is locked. Reopen it in Board Review first.`, 409);
+  } else {
+    const failed = await saveShared(supabase, orgId, fy);
+    if (failed) { console.error("aop.freeze_overhead", failed); return no("The department cost could not be saved with the verticals, so nothing is frozen. Please try again.", 500); }
   }
 
   const { data: saved, error } = await supabase.from("aop_overhead_status")

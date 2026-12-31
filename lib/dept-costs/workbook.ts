@@ -1,12 +1,14 @@
 /** Department cost workbook: the ten columns of the screen, one sheet per department.
  *  With several departments a Summary comes first, linked to each sheet. */
 import ExcelJS from "exceljs";
-import { ALLOCATED_LABEL, deptLabel, type DeptId, type Vertical } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, DEPT_COST_TITLE, deptLabel, type DeptId, type Vertical } from "@/lib/dept-costs/model";
 import { headings, vendorBefore, type SheetRow } from "@/lib/dept-costs/one-sheet";
 
 const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63", RULE = "FFD5DCEB";
-/** Next year's AOP, the column a department fills, has a colour of its own. */
-const PLAN = "FF9A6B00", PLAN_CELL = "FFFFF6DD";
+/** Three columns have a colour of their own, as on screen: this year's AOP in blue, this year's total in
+ *  green, and next year's AOP, which a department fills, in gold. Heading first, then the cells. */
+const AOP = ["FF2F5FC4", "FFE3ECFB"], FULL = ["FF1F7A4D", "FFE4F4EA"], PLAN = ["FF9A6B00", "FFFFF6DD"];
+const tone = (c: number, firstMoney: number, plan: number) => (c === firstMoney ? AOP : c === plan - 1 ? FULL : c === plan ? PLAN : null);
 const ROOM = 40; // empty lines for new vendors in a file that will be filled in
 type Heads = ReturnType<typeof headings>;
 type Dept = { department: DeptId; rows: SheetRow[] };
@@ -31,7 +33,7 @@ function addSummary(wb: ExcelJS.Workbook, o: Opts) {
   const ws = wb.addWorksheet("Summary", { views: [{ showGridLines: false, state: "frozen", ySplit: 4, xSplit: 1 }] });
   const heads = ["Department", o.heads.aop, o.heads.ytd, o.heads.rest, o.heads.total, o.heads.next, o.heads.up];
   heads.forEach((_, i) => (ws.getColumn(i + 1).width = i === 0 ? 28 : 23));
-  banner(wb, ws, `Department Costs · ${o.next} AOP`, `Select a department to open its sheet. ${note(o.heads)}`, o.logo);
+  banner(wb, ws, `${DEPT_COST_TITLE} · ${o.next} AOP`, `Select a department to open its sheet. ${note(o.heads)}`, o.logo);
   headRow(ws, heads, 2, 6);
   const start = 5, end = start + o.departments.length - 1;
   o.departments.forEach(({ department, rows }, i) => {
@@ -70,7 +72,7 @@ function headRow(ws: ExcelJS.Worksheet, heads: string[], firstMoney: number, pla
     const c = head.getCell(i + 1);
     c.value = h;
     c.font = { bold: true, size: 11, color: { argb: WHITE } };
-    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: i + 1 === plan ? PLAN : NAVY } };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: tone(i + 1, firstMoney, plan)?.[0] ?? NAVY } };
     c.alignment = { vertical: "middle", wrapText: true, horizontal: i + 1 >= firstMoney && i + 1 <= plan + 1 ? "right" : "left" };
   });
 }
@@ -81,7 +83,8 @@ function paint(row: ExcelJS.Row, cols: number, firstMoney: number, plan: number,
     cell.font = { size: 11, bold, color: { argb: bold || (c === 1 && firstMoney === 2) ? NAVY : INK } };
     cell.border = { bottom: { style: "hair", color: { argb: RULE } } };
     if (c >= firstMoney && c <= plan + 1) { cell.numFmt = "#,##0"; cell.alignment = { horizontal: "right" }; }
-    if (c === plan) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: PLAN_CELL } };
+    const own = tone(c, firstMoney, plan);
+    if (own) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: own[1] } };
   }
 }
 
@@ -90,7 +93,7 @@ function addSheet(wb: ExcelJS.Workbook, { department, rows }: Dept, o: Opts) {
   const h = o.heads, changed = rows.some(vendorBefore);
   const heads = ["Vendor Name", "Expenses Head", "Charged To", "Nature of Expenses", h.aop, h.ytd, h.rest, h.total, h.next, h.up, ...(changed ? [`Vendor in ${h.total.slice(6)}`] : [])];
   heads.forEach((_, i) => (ws.getColumn(i + 1).width = [36, 28, 28, 34, 18, 18, 18, 18, 18, 18, 32][i]));
-  banner(wb, ws, `${label} Costs · ${o.next} AOP`, o.fill ? `Enter ${h.next} for each vendor. ${h.rest} is an estimate and can be replaced with your own figure. Names can be changed and new vendors added in the blank lines. Then select Upload Excel.` : note(h), o.logo);
+  banner(wb, ws, `${label} · Non Payroll Cost · ${o.next} AOP`, o.fill ? `Enter ${h.next} for each vendor. ${h.rest} is an estimate and can be replaced with your own figure. Names can be changed and new vendors added in the blank lines. Then select Upload Excel.` : note(h), o.logo);
   if (o.summary) { ws.getCell("A2").value = { text: "Back to Summary", hyperlink: "#'Summary'!A1" }; ws.getCell("A2").font = { size: 10, underline: true, color: { argb: NAVY } }; }
   headRow(ws, heads, 5, 9);
   const name = new Map(o.verticals.map((v) => [v.id, v.name])), ref = heads.length + 1, foot = 5 + rows.length + (o.fill ? ROOM : 0);

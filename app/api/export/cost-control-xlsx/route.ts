@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
-import { costControlMatrix, COST_CATS } from "@/lib/pl/cost-control";
-import { buildCostControlWorkbook } from "@/lib/pl/cost-control-workbook";
-import { ALL_MONTHS, closedMonths, monthsLabel, planYears, type Dataset } from "@/lib/pl/head-data";
+import { aopYears, controlRows, COST_CATS, monthsIn, SHARED, sharing } from "@/lib/pl/cost-control";
+import { buildCostControlWorkbook, type Side } from "@/lib/pl/cost-control-workbook";
+import { monthsLabel, type Dataset } from "@/lib/pl/head-data";
+import { monthNames } from "@/lib/aop/plan-year";
+import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
+import { PLATFORM } from "@/lib/scope";
 import { rowsOf } from "@/lib/supabase/rows";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { istDate } from "@/lib/dept-costs/timeline";
@@ -12,10 +15,8 @@ import { istDate } from "@/lib/dept-costs/timeline";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** The AOP and the actual MIS by month in one workbook. `?aop=next`: with next year's AOP instead of this year's. */
 export async function GET(req: NextRequest) {
-  const dsParam = (req.nextUrl.searchParams.get("dataset") || "mis").toLowerCase();
-  const dataset: Dataset = dsParam === "aop" ? "aop_plan" : "mis_actual";
-
   const supabase = createClient();
   const {
     data: { user },
@@ -32,17 +33,26 @@ export async function GET(req: NextRequest) {
   if (!member || (member.role || "").toLowerCase() === "bh") return new NextResponse("You do not have access to this report.", { status: 403 });
   const orgId = member.org_id;
 
-  const [busQ, compsQ] = await Promise.all([
-    supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"),
-    supabase.from("companies").select("name").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
+  const [busQ, compsQ, cost] = await Promise.all([
+    supabase.from("business_units").select("id, code, name, company_id").eq("org_id", orgId).order("code"),
+    supabase.from("companies").select("id, name").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
+    loadCostConfig(supabase, orgId),
   ]);
-  const bus = rowsOf<{ id: string; name: string }>(busQ as any);
-  const companyName = rowsOf(compsQ).find((c: any) => /insurance brokers/i.test(c.name))?.name ?? "Edme Insurance Brokers Limited";
+  const bus = rowsOf<{ id: string; name: string; company_id: string | null }>(busQ as any), companies = rowsOf<{ id: string; name: string }>(compsQ as any);
 
-  const cost = await loadCostConfig(supabase, orgId);
-  const months = dataset === "aop_plan" ? ALL_MONTHS : closedMonths(cost);
-  const datasetLabel = dataset === "aop_plan" ? `AOP ${planYears(cost).fy}` : `Actual ${monthsLabel(cost, months)}`;
-  const cats = COST_CATS.map((c) => ({ label: c.label, note: c.note, rows: costControlMatrix(dataset, c.key, bus, months, cost) }));
+  const years = aopYears(cost), next = years.length > 1 && req.nextUrl.searchParams.get("aop") === "next", aop = years[next ? 1 : 0], fy = cost.books!.fy;
+  const cats = (dataset: Dataset) => COST_CATS.map((c) => ({ label: c.label, rows: controlRows(dataset, c.key, bus, cost) }));
+  const actual = cats("mis_actual"), months = actual.flatMap((c) => (c.rows[0] ? monthsIn(c.rows[0]) : [])), last = Math.max(-1, ...months);
+  const sides: Side[] = [
+    { sheet: "AOP", label: `AOP ${aop.fy}`, months: monthNames(aop.fy), totalLabel: `Total ${aop.fy}`, tone: next ? "plan" : "aop", cats: cats(aop.dataset) },
+    { sheet: "Actual MIS", label: `Actual MIS ${fy}`, months: monthNames(fy), totalLabel: last >= 0 ? monthsLabel(cost, [0, last]) : "Total", tone: "full", cats: actual },
+  ];
+  const how = (dataset: Dataset, name: string) => `${name}: Mid Office cost is ${SHARED[sharing(dataset, "admin", "mid", cost)]}, Support cost is ${SHARED[sharing(dataset, "admin", "support", cost)]}.`;
+  const notes = [
+    `Administrative Cost comes from ${DEPT_COST_TITLE}, as approved by the CFO. Direct cost is with the vertical the department chose. Its AOP is spread evenly over the year.`,
+    how(aop.dataset, "Administrative Cost, AOP"), how("mis_actual", "Administrative Cost, Actual MIS"),
+    "Payroll Cost and Travel Cost come from the ledger and the AOP.",
+  ];
 
   let logo: Buffer | undefined;
   try {
@@ -51,13 +61,13 @@ export async function GET(req: NextRequest) {
     /* no logo */
   }
 
-  const wb = buildCostControlWorkbook({ datasetLabel, companyName, cats, logo });
+  const owner = new Map(companies.map((c) => [c.id, c.name]));
+  const wb = buildCostControlWorkbook({ sides, units: bus.map((b) => ({ id: b.id, name: b.name, company: owner.get(b.company_id ?? "") ?? PLATFORM })), companies: companies.map((c) => c.name), notes, logo });
   const buf = await wb.xlsx.writeBuffer();
-  const stamp = istDate();
   return new NextResponse(buf, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="Cost-Control-${dataset === "aop_plan" ? "AOP" : "MIS"}-${stamp}.xlsx"`,
+      "Content-Disposition": `attachment; filename="Cost-Control-AOP-${aop.fy.replace(/\s/g, "-")}-and-Actual-MIS-${istDate()}.xlsx"`,
       "Cache-Control": "no-store",
     },
   });

@@ -6,7 +6,7 @@ import PageHeader from "@/components/ui/page-header";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { askToLeave } from "@/lib/ui/unsaved";
-import { DEPARTMENTS, headOf, isHidden, parseSheet, totals, type Actor, type DeptId, type Sheet, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, DEPARTMENTS, headOf, isHidden, parseSheet, totals, type Actor, type DeptId, type Sheet, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import { headings, sumYear, thisYear, type Estimate } from "@/lib/dept-costs/one-sheet";
 import CostSheet, { Increase } from "@/components/dept-costs/cost-sheet";
 import LoadFile from "@/components/dept-costs/load-file";
@@ -115,13 +115,14 @@ function Overview({ due, actor, depts, waits, years, by, sheetOf, verticals, ope
   const was = sumYear(rows.flatMap((r) => r.year.rows)), plan = totals(rows.flatMap((r) => r.plan)).total;
   const entered = rows.filter((r) => r.plan.length).length;
 
-  // Where each cost is charged: one vertical directly, or the common pool.
+  // Where each cost goes: directly to one vertical, or to Mid Office and Support for allocation.
   const charged = useMemo(() => {
-    const at = (list: { allocation: string; business_unit_id: string | null; v: number }[]) => list.reduce((m, l) => { const k = l.allocation === "vertical" ? l.business_unit_id ?? "" : "common"; return m.set(k, (m.get(k) ?? 0) + l.v); }, new Map<string, number>());
+    const known = new Set(verticals.map((v) => v.id));
+    const at = (list: { allocation: string; business_unit_id: string | null; v: number }[]) => list.reduce((m, l) => { const k = l.allocation !== "vertical" ? l.allocation : l.business_unit_id && known.has(l.business_unit_id) ? l.business_unit_id : ""; return m.set(k, (m.get(k) ?? 0) + l.v); }, new Map<string, number>());
     const all = depts.flatMap((d) => by.get(d.id)!.year.rows), next = depts.flatMap((d) => by.get(d.id)!.plan);
     const aop = at(all.map((r) => ({ ...r, v: r.aop ?? 0 }))), ytd = at(all.map((r) => ({ ...r, v: r.ytd }))), total = at(all.map((r) => ({ ...r, v: r.total }))), plan = at(next.map((l) => ({ ...l, v: l.amount_inr })));
     const row = (id: string, name: string) => ({ id, name, aop: aop.get(id) ?? 0, ytd: ytd.get(id) ?? 0, total: total.get(id) ?? 0, plan: plan.get(id) ?? 0 });
-    return [...verticals.map((v) => row(v.id, v.name)).filter((r) => r.aop + r.ytd + r.plan > 0).sort((a, b) => b.total - a.total), row("common", "Common Cost, through Allocation Rules")];
+    return { direct: [...verticals.map((v) => row(v.id, v.name)).sort((a, b) => b.total - a.total), row("", "Not assigned to a vertical")].filter((r) => r.aop + r.ytd + r.plan > 0), shared: [row("mid", ALLOCATED_LABEL.mid), row("common", ALLOCATED_LABEL.common)] };
   }, [depts, by, verticals]);
 
   return (
@@ -129,7 +130,7 @@ function Overview({ due, actor, depts, waits, years, by, sheetOf, verticals, ope
       <Card><CardBody className="p-0 overflow-x-auto">
         <table className="fm-table fm-sheet" style={{ minWidth: 1120 }}>
           <thead><tr>
-            <th className="pin">Department</th><th className="r">{h.aop}</th><th className="r">{h.ytd}</th><th className="r">{h.rest}</th><th className="r">{h.total}</th>
+            <th className="pin">Department</th><th className="r aop">{h.aop}</th><th className="r">{h.ytd}</th><th className="r">{h.rest}</th><th className="r full">{h.total}</th>
             <th className="r plan">{h.next}</th><th className="r">{h.up}</th><th>{years.next} status</th><th />
           </tr></thead>
           <tbody>
@@ -138,7 +139,7 @@ function Overview({ due, actor, depts, waits, years, by, sheetOf, verticals, ope
               return (
                 <tr key={d.id}>
                   <td className="pin text-[13px] font-semibold text-ink">{d.label}{year.last < last && year.rows.length > 0 && <div className="text-[11px] font-medium text-gold">{year.last ? `Actual to ${headings(years.current, years.next, year.last).ytd.slice(4, -7)}` : "No actual recorded"}</div>}</td>
-                  <td className="r text-ink-muted">{C(w.aop)}</td><td className="r text-ink-muted">{C(w.ytd)}</td><td className="r text-ink-subtle">{C(w.rest)}</td><td className="r font-semibold text-ink">{C(w.total)}</td>
+                  <td className="r aop text-ink">{C(w.aop)}</td><td className="r text-ink-muted">{C(w.ytd)}</td><td className="r text-ink-subtle">{C(w.rest)}</td><td className="r full font-semibold text-ink">{C(w.total)}</td>
                   <td className="r plan font-bold text-navy">{p.length ? C(v) : "—"}</td><td className="r">{p.length ? <Increase now={v} was={w.total} show={C} /> : <span className="text-ink-subtle">—</span>}</td>
                   <td>
                     <span className={cn("pill", st.pill)}>{p.length || s ? st.label : "Not started"}</span>
@@ -153,7 +154,7 @@ function Overview({ due, actor, depts, waits, years, by, sheetOf, verticals, ope
             })}
           </tbody>
           <tfoot><tr>
-            <td className="pin text-[13px] text-navy">Total</td><td className="r">{C(was.aop)}</td><td className="r">{C(was.ytd)}</td><td className="r">{C(was.rest)}</td><td className="r text-navy">{C(was.total)}</td>
+            <td className="pin text-[13px] text-navy">Total</td><td className="r aop text-navy">{C(was.aop)}</td><td className="r">{C(was.ytd)}</td><td className="r">{C(was.rest)}</td><td className="r full text-navy">{C(was.total)}</td>
             <td className="r plan text-navy">{entered ? C(plan) : "—"}</td>
             <td className="r">{entered === rows.length && entered ? <Increase now={plan} was={was.total} show={C} /> : "—"}</td><td colSpan={2} className="text-[12px] font-medium text-ink-subtle">Includes {entered} of {rows.length} departments</td>
           </tr></tfoot>
@@ -162,13 +163,18 @@ function Overview({ due, actor, depts, waits, years, by, sheetOf, verticals, ope
       <p className="text-[12px] text-ink-subtle">{h.rest}: the department&apos;s own figure where entered, otherwise {last ? `estimated at each line's average monthly actual, ${h.notes.ytd}` : "the AOP until an actual is recorded"}. The increase compares {h.next} with {h.total}.</p>
 
       {actor.kind !== "hod" && <Card><CardBody className="p-0 overflow-x-auto">
-        <div className="px-5 py-3.5">
-          <h3 className="font-serif text-[16px] font-bold text-navy">Cost by vertical</h3>
-          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Direct cost goes to the vertical it is charged to. {h.next} is included in the P&amp;L on CFO approval.</p>
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-2 px-5 py-3.5">
+          <div className="min-w-[260px] flex-1">
+            <h3 className="font-serif text-[16px] font-bold text-navy">Cost by vertical</h3>
+            <p className="mt-0.5 text-[12.5px] text-ink-subtle">Direct cost goes to the vertical it is charged to. Mid Office and Support cost is shared between the verticals by the Allocation Rules. {h.next} is included in the P&amp;L on CFO approval.</p>
+          </div>
+          <a href="/allocation-rules" className="pt-0.5 text-[12.5px] font-semibold text-navy hover:underline">Open Allocation Rules</a>
+          <a href="/cost-control" className="pt-0.5 text-[12.5px] font-semibold text-navy hover:underline">Open Cost Control</a>
         </div>
         <table className="fm-table fm-sheet">
-          <thead><tr><th>Charged To</th><th className="r">{h.aop}</th><th className="r">{h.ytd}</th><th className="r">{h.total}</th><th className="r plan">{h.next}</th></tr></thead>
-          <tbody>{charged.map((r) => <tr key={r.id}><td className={cn("text-[13px] text-ink", r.id === "common" && "font-semibold")}>{r.name}</td><td className="r text-ink-muted">{C(r.aop)}</td><td className="r text-ink-muted">{C(r.ytd)}</td><td className="r font-semibold text-ink">{C(r.total)}</td><td className="r plan font-bold text-navy">{r.plan > 0 ? C(r.plan) : "—"}</td></tr>)}</tbody>
+          <thead><tr><th>Charged To</th><th className="r aop">{h.aop}</th><th className="r">{h.ytd}</th><th className="r full">{h.total}</th><th className="r plan">{h.next}</th></tr></thead>
+          <tbody>{[...charged.direct, ...charged.shared].map((r) => <tr key={r.id || "none"}><td className="text-[13px] text-ink">{r.name}{charged.shared.includes(r) && <span className="block text-[11.5px] text-ink-subtle">Shared by the Allocation Rules</span>}</td><td className="r aop text-ink">{C(r.aop)}</td><td className="r text-ink-muted">{C(r.ytd)}</td><td className="r full font-semibold text-ink">{C(r.total)}</td><td className="r plan font-bold text-navy">{r.plan > 0 ? C(r.plan) : "—"}</td></tr>)}</tbody>
+          <tfoot><tr><td className="text-[13px] text-navy">Total</td><td className="r aop text-navy">{C(was.aop)}</td><td className="r">{C(was.ytd)}</td><td className="r full text-navy">{C(was.total)}</td><td className="r plan text-navy">{plan > 0 ? C(plan) : "—"}</td></tr></tfoot>
         </table>
       </CardBody></Card>}
     </div>

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import DeptCostsClient from "@/components/dept-costs/dept-costs-client";
-import { deptLabel, headOf } from "@/lib/dept-costs/model";
+import { DEPT_COST_TITLE, deptLabel, headOf } from "@/lib/dept-costs/model";
 import { getActor, loadDeptCosts } from "@/lib/dept-costs/server";
 
 export const dynamic = "force-dynamic";
@@ -15,9 +15,9 @@ export default async function DepartmentCostsPage() {
   const data = await loadDeptCosts(supabase, actor.orgId);
   return (
     <DeptCostsClient
-        title={actor.kind === "hod" ? "Department Cost Approvals" : actor.department ? `${deptLabel(actor.department)} Department Costs` : "Department Costs"}
+        title={DEPT_COST_TITLE}
         subtitle={
-          actor.kind === "dept" ? `Enter next year's AOP beside this year's cost, then submit to the ${headOf(actor.department!) ?? "CFO"}`
+          actor.kind === "dept" ? `${deptLabel(actor.department!)}: enter next year's AOP beside this year's cost, then submit to the ${headOf(actor.department!) ?? "CFO"}`
           : actor.kind === "hod" ? `Review the cost submitted by ${actor.departments.map(deptLabel).join(", ")}, then approve it or return it for revision`
           : "Non-payroll costs by department. This year's AOP and actual are imported from Excel; next year's AOP is submitted by each department"
         }

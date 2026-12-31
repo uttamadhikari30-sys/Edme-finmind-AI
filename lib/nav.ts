@@ -6,6 +6,8 @@
  * item and appear as tabs at the top of the page.
  */
 
+import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
+
 export type NavPage = { href: string; label: string; kw?: string };
 export type NavItem = { id: string; label: string; pages: NavPage[]; hideFrom?: string[] };
 export type NavSection = { id: string; label: string; items: NavItem[] };
@@ -159,8 +161,8 @@ export const NAV_SECTIONS: NavSection[] = [
     id: "finance",
     label: "Finance Desk",
     items: [
-      one("cost-control", "Cost Control", "/cost-control", "payroll travel admin cost heads"),
-      hide(["viewer", "ceo"], one("department-costs", "Department Costs", "/department-costs", "non payroll vendor admin marketing hr legal compliance it research strategy finance common cost approval")),
+      one("cost-control", "Cost Control", "/cost-control", "control sheet aop actual mis month on month payroll travel admin administrative cost heads"),
+      hide(["viewer", "ceo"], one("department-costs", DEPT_COST_TITLE, "/department-costs", "costs vendor admin marketing hr legal compliance it research strategy finance common cost approval")),
       {
         id: "expense-listing",
         label: "Expense Listing",

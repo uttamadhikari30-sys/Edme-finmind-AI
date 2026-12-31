@@ -1,5 +1,5 @@
 /** Turns today's due list into one email per person. No I/O here. */
-import { deptLabel, type DeptId } from "@/lib/dept-costs/model";
+import { DEPT_COST_TITLE, deptLabel, type DeptId } from "@/lib/dept-costs/model";
 import { dayLabel, leftLabel, whoLabel, type Item, type Who } from "@/lib/dept-costs/timeline";
 import { APP_URL, cta, esc, shell } from "@/lib/email/aop-reminders";
 
@@ -48,7 +48,7 @@ export function digestEmail(d: Digest) {
   const html = shell("Department costs", `<h1 style="font-family:Georgia,serif;font-size:20px;margin:0 0 10px;">Department costs</h1><p style="font-size:14px;color:#4a5365;margin:0;">Dear ${esc(d.name)},</p>`
     + (d.act.length ? table("Pending with you", d.act.map((x) => row(x, what(x))).join("")) : "")
     + (d.info.length ? table("Overdue, escalated to you", d.info.map((x) => row(x, `With the ${holder(x)}`)).join("")) : "")
-    + cta("Open Department Costs", `${APP_URL()}/department-costs`), "Department costs");
+    + cta(`Open ${DEPT_COST_TITLE}`, `${APP_URL()}/department-costs`), "Department costs");
   const line = (x: Item, middle: string) => `- ${deptLabel(x.department)}, ${x.label}: ${middle}. Due ${dayLabel(x.due)}, ${leftLabel(x.daysLeft)}`;
   const text = [`Dear ${d.name},`, ...(d.act.length ? ["", "Pending with you:", ...d.act.map((x) => line(x, what(x)))] : []), ...(d.info.length ? ["", "Overdue, escalated to you:", ...d.info.map((x) => line(x, `with the ${holder(x)}`))] : []), "", `Open: ${APP_URL()}/department-costs`].join("\n");
   return { subject, html, text };

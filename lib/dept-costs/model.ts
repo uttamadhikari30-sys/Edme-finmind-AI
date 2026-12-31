@@ -1,5 +1,8 @@
 /** Department costs: shared names, years and arithmetic. No I/O here. */
 
+/** What the page is called: in the menu, on the page, in Excel, in email and in the audit trail. */
+export const DEPT_COST_TITLE = "Department wise (Non Payroll Cost)";
+
 export const DEPARTMENTS = [
   { id: "admin", label: "Admin" },
   { id: "marketing", label: "Marketing" },
@@ -117,14 +120,15 @@ export function keyed<T extends Named>(lines: T[]): (T & { key: string })[] {
 }
 
 export function totals(lines: Pick<Line, "amount_inr" | "allocation" | "business_unit_id">[]) {
-  const t = { total: 0, common: 0, vertical: 0, byVertical: {} as Record<string, number> };
+  /** `common` is all that is shared by the Allocation Rules; `mid` is the Mid Office part of it. */
+  const t = { total: 0, common: 0, mid: 0, vertical: 0, byVertical: {} as Record<string, number> };
   for (const l of lines) {
     const v = Number(l.amount_inr) || 0;
     t.total += v;
     if (l.allocation === "vertical" && l.business_unit_id) {
       t.vertical += v;
       t.byVertical[l.business_unit_id] = (t.byVertical[l.business_unit_id] ?? 0) + v;
-    } else t.common += v;
+    } else { t.common += v; if (l.allocation === "mid") t.mid += v; }
   }
   return t;
 }

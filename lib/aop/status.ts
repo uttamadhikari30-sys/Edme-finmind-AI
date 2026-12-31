@@ -16,9 +16,9 @@ export const PLAN_STATUS: Record<string, { label: string; pill: string }> = {
 export const planStatus = (s: string | null | undefined) => PLAN_STATUS[s ?? "not_submitted"] ?? PLAN_STATUS.not_submitted;
 
 /** A plan has its brokerage, and Finance has not added its mid office and support cost yet. */
-export const awaitsCost = (d: { brokerage: number; overhead: number }) => d.brokerage > 0 && !d.overhead;
-/** What an EBITDA of all plans leaves out while they are still being completed. */
-export const beforeCost = (n: number) => (n ? `Before the mid office and support cost of ${n} vertical${n === 1 ? "" : "s"}` : "");
+export const awaitsCost = (d: { brokerage: number; costed: boolean }) => d.brokerage > 0 && !d.costed;
+/** What an EBITDA of all plans leaves out while they are still being completed. The departments' part is in it. */
+export const beforeCost = (n: number) => (n ? `Before the remaining mid office and support cost of ${n} vertical${n === 1 ? "" : "s"}` : "");
 
 /** How ambitious a plan is, from its growth (stanceFromGrowth in economics.ts). */
 export const GROWTH_PROFILE = {

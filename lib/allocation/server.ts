@@ -9,11 +9,15 @@ import { rowsOf } from "@/lib/supabase/rows";
 export const ALLOCATION_EDITORS = ["owner", "cfo", "finance"];
 export const fyOf = (p: Purpose) => fyFor(p === "aop" ? 1 : 0);
 
+/** Each vertical's share of every cost pool. */
+export const loadShareRows = (supabase: SupabaseClient) =>
+  fetchAll<ShareRow>((a, b) => supabase.rpc("fn_allocation_shares").order("rule_id").order("business_unit_id").range(a, b));
+
 export async function loadAllocation(supabase: SupabaseClient, orgId: string) {
   const [pools, volumes, shares, units] = await Promise.all([
     supabase.from("allocation_rules").select("id, name, purpose, cost_category, pool_pct, driver, driver2, mix_pct, band_weights, is_active").eq("org_id", orgId).eq("method", "driver").order("priority"),
     fetchAll<any>((a, b) => supabase.from("allocation_drivers").select("fiscal_year, business_unit_id, driver, value").eq("org_id", orgId).in("fiscal_year", [fyOf("mis"), fyOf("aop")]).order("fiscal_year").order("business_unit_id").order("driver").range(a, b)),
-    fetchAll<any>((a, b) => supabase.rpc("fn_allocation_shares").order("rule_id").order("business_unit_id").range(a, b)),
+    loadShareRows(supabase),
     supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("is_active", true).order("code"),
   ]);
   const num = (r: any, keys: string[]) => ({ ...r, ...Object.fromEntries(keys.map((k) => [k, Number(r[k])])) });

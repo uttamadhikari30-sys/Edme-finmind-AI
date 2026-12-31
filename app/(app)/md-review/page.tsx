@@ -20,7 +20,7 @@ export default async function MdReviewPage() {
 
   const [reporting, details, subs, targets, base] = await Promise.all([
     loadReporting(supabase, orgId),
-    fetchAopDetails(supabase, orgId, PLAN_FY),
+    fetchAopDetails(supabase, orgId, PLAN_FY, role !== "bh"),
     supabase.from("aop_submissions").select("*").eq("org_id", orgId).eq("fiscal_year", PLAN_FY),
     loadTargets(supabase, orgId, PLAN_FY),
     loadBase(supabase, orgId, undefined, yearBeside(PLAN_FY, -1)),

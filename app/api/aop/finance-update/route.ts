@@ -12,7 +12,8 @@ const no = (error: string, status = 400) => NextResponse.json({ error }, { statu
 
 /** POST { fiscal_year, business_unit_id, overhead_cost }: Finance adds mid office and support cost to a
  *  submitted plan, which makes it ready for the CEO / CFO. The amount is kept in the Cost Planner, so Board
- *  Review, the P&L and Approvals always agree. */
+ *  Review, the P&L and Approvals always agree. It is Finance's own part: what the department sheets hold is
+ *  shared by the Allocation Rules and comes on top of it. */
 export async function POST(req: NextRequest) {
   const supabase = createClient(), { data: { user } } = await supabase.auth.getUser();
   if (!user) return no("Your session has ended. Please sign in again.", 401);
@@ -36,13 +37,14 @@ export async function POST(req: NextRequest) {
   if (["frozen", "approved"].includes((ver.data as any)?.status)) return no(`The ${fy} AOP is locked. Reopen it in Board Review first.`, 409);
   if (was !== "submitted" && was !== "finance_updated") return no(was === "approved" ? "This AOP is approved. Return it for revision before changing its cost." : "This AOP is not with Finance.", 409);
 
-  let held = (await loadPlanCosts(supabase, orgId, fy, unit)).filter(isOverhead), overhead = sumCost(held);
-  if (typed !== overhead && held.every((l) => l.label === OVERHEAD_LINE)) {
+  const cost = (await loadPlanCosts(supabase, orgId, fy, unit)).filter(isOverhead), held = cost.filter((l) => !l.shared), departments = sumCost(cost, (l) => !!l.shared);
+  let overhead = sumCost(cost);
+  if (typed !== sumCost(held) && held.every((l) => l.label === OVERHEAD_LINE)) {
     if ((frozen.data as any)?.frozen) return no(`Mid office and support cost for ${fy} is frozen. Reopen it in the Cost Planner first.`, 409);
     const failed = await replaceRows(supabase, "aop_cost_lines", (q) => q.eq("org_id", orgId).eq("business_unit_id", unit).eq("fiscal_year", fy).in("category", ["mid_office", "back_office"]),
       typed ? [{ org_id: orgId, fiscal_year: fy, business_unit_id: unit, category: "mid_office", label: OVERHEAD_LINE, headcount: 0, ctc_annual: 0, amount: typed, entered_by: "finance" }] : []);
     if (failed) { console.error("aop.finance_update", failed); return no("The cost was not saved. Please try again.", 500); }
-    overhead = typed;
+    overhead = typed + departments;
   }
 
   const econ = await computeVerticalEconomics(supabase, orgId, unit, fy), now = new Date().toISOString(), profit = econ.operatingProfit - overhead;

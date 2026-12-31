@@ -28,11 +28,11 @@ export default async function AopApprovalsPage() {
   if (notes.error) throw notes.error;
   if (cycle.error) throw cycle.error;
   const note = new Map(((notes.data as any[]) ?? []).map((s) => [s.business_unit_id, s.decision_note as string | null]));
-  const rows = summary.rows.map((r): ApprovalRow => ({
-    ...r, note: note.get(r.id) ?? null,
+  const rows = summary.rows.map((r): ApprovalRow => {
+    const cost = (summary.details[r.id]?.costs ?? []).filter(isOverhead), add = (shared: boolean) => cost.reduce((t, c) => t + (!!c.shared === shared ? c.amount : 0), 0);
     // Mid office and support cost with lines of its own in the Cost Planner is changed there, not here.
-    planner: (summary.details[r.id]?.costs ?? []).some((c) => isOverhead(c) && c.label !== OVERHEAD_LINE),
-  }));
+    return { ...r, note: note.get(r.id) ?? null, entered: add(false), shared: add(true), planner: cost.some((c) => !c.shared && c.label !== OVERHEAD_LINE) };
+  });
   // The next year is planned once this AOP is approved, and at the latest from October.
   const month = istDate().slice(5, 7), nextYear = begun && (summary.version === "approved" || month >= "10" || month < "04") ? yearBeside(planFy, 1) : null;
   const board = ["owner", "cfo", "ceo"].includes(role), open = cycle.data as { opens_on: string; due_on: string } | null;

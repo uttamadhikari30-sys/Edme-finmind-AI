@@ -58,7 +58,7 @@ export async function computeVerticalEconomics(
 ): Promise<VerticalEconomics> {
   const [plan, costs, base] = await Promise.all([
     fetchAll<any>((a, b) => supabase.from("aop_plan_lines").select("id, planned_premium, brokerage_pct, irdai_pct, conversion_pct, basis").eq("org_id", orgId).eq("business_unit_id", buId).eq("fiscal_year", planFy).eq("included", true).order("id").range(a, b)),
-    loadPlanCosts(supabase, orgId, planFy, buId),
+    loadPlanCosts(supabase, orgId, planFy, buId, false),
     loadBase(supabase, orgId, buId, yearBeside(planFy, -1)),
   ]);
   const committed = plan.reduce((t: number, p: any) => t + committedBrokerage(p), 0), ownCost = sumCost(costs, isOwn);

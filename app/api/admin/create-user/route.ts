@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Select a vertical for the Business Head." }, { status: 400 });
   }
 
-  // Department logins see the Department Costs page and nothing else.
+  // Department logins see the department cost page and nothing else.
   const department = role === "dept" ? body.department : null;
   if (role === "dept" && !isDept(department)) {
     return NextResponse.json({ error: "Choose the department for this login." }, { status: 400 });

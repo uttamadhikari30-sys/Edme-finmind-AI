@@ -17,6 +17,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
   const openRow = rows.find((r) => r.id === openId) ?? null;
   const withTarget = rows.some((r) => r.target !== null), asked = rows.reduce((t, r) => t + (r.target ?? 0), 0);
   const Target = ({ t, plan }: { t: number | null; plan: number }) => (t === null ? <>—</> : <>{L(t)}{plan > 0 && shortOf(t, plan) > 0 && <span className="block whitespace-nowrap font-sans text-[11.5px] font-semibold text-edred">{L(shortOf(t, plan))} below</span>}</>);
+  const waits = (r: PlanRow) => awaitsCost({ brokerage: r.revenue, costed: r.costed });
   const margin = (r: PlanRow) => (r.revenue > 0 ? `${((r.profit / r.revenue) * 100).toFixed(1)}%` : "—");
 
   return (
@@ -51,7 +52,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
                   <td className="r font-semibold text-edgreen">{r.revenue ? L(r.revenue) : "—"}</td>
                   {withTarget && <td className="r"><Target t={r.target} plan={r.revenue} /></td>}
                   <td className="r text-ink-subtle">{r.ownCost ? L(r.ownCost) : "—"}</td>
-                  <td className="r text-ink-subtle">{r.overhead ? L(r.overhead) : awaitsCost({ brokerage: r.revenue, overhead: r.overhead }) ? <span className="font-sans text-[12px]">Pending</span> : "—"}</td>
+                  <td className="r text-ink-subtle">{r.overhead ? L(r.overhead) : waits(r) ? "" : "—"}{waits(r) && <span className={`font-sans text-[12px] ${r.overhead ? "block" : ""}`}>{r.overhead ? "Finance cost pending" : "Pending"}</span>}</td>
                   <td className="r font-semibold text-navy">{r.profit ? L(r.profit) : "—"}</td>
                   <td className="r">{margin(r)}</td>
                   <td className="r text-ink-subtle">{r.base ? L(r.base) : "—"}</td>

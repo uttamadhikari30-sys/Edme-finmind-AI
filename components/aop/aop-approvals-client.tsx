@@ -20,7 +20,8 @@ import { ask } from "@/lib/ui/ask";
 import { cn } from "@/lib/utils";
 
 /** Figures are worked out from the saved plan and cost, as on every other AOP page. */
-export type ApprovalRow = PlanRow & { /** Mid office and support cost has its own lines in the Cost Planner. */ planner: boolean; /** What was asked to change. */ note: string | null };
+export type ApprovalRow = PlanRow & { /** Mid office and support cost has its own lines in the Cost Planner. */ planner: boolean; /** What was asked to change. */ note: string | null;
+  /** Mid office and support cost that Finance entered, and what comes from the department sheets by the Allocation Rules. */ entered: number; shared: number };
 
 const ACT = "whitespace-nowrap rounded-md px-2.5 py-1 text-[12px] font-semibold disabled:opacity-60", LINE = `${ACT} border border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy`;
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
@@ -49,11 +50,13 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
     if (await ask({ title: `Start planning ${nextYear}?`, text: `The AOP pages then show ${nextYear}, and each Business Head is asked to submit a plan by ${dayLabel(nextDue)}.${locked ? "" : ` The ${fiscalYear} AOP is not approved yet, and these pages will no longer show it.`}`, action: "Open the cycle", danger: !locked })) await post("/api/aop/cycle", { fiscal_year: nextYear, action: "open", due_on: nextDue }, "cycle", `Plans for ${nextYear} are due on ${dayLabel(nextDue)}.`);
   }
   const remind = (r: ApprovalRow) => post("/api/aop/send-reminder", { business_unit_id: r.id }, r.id, `A reminder was sent for ${r.name}.`);
-  const costOf = (r: ApprovalRow) => (r.planner ? r.overhead : typed[r.id] ?? r.overhead);
+  const costOf = (r: ApprovalRow) => (r.planner ? r.entered : typed[r.id] ?? r.entered); // Finance's own part
 
   async function addCost(r: ApprovalRow) {
     const cost = costOf(r);
-    if (!cost && !(await ask({ title: `No mid office and support cost for ${r.name}?`, text: "The plan goes to the CEO / CFO with nil cost. You can change it until it is approved.", action: "Continue with nil" }))) return;
+    if (!cost && !(await ask(r.shared
+      ? { title: `Only department cost for ${r.name}?`, text: `The plan goes to the CEO / CFO with ${formatCurrencyLakhs(r.shared)} from the department sheets and no other mid office and support cost. You can change it until it is approved.`, action: "Continue" }
+      : { title: `No mid office and support cost for ${r.name}?`, text: "The plan goes to the CEO / CFO with nil cost. You can change it until it is approved.", action: "Continue with nil" }))) return;
     await post("/api/aop/finance-update", { business_unit_id: r.id, overhead_cost: cost }, r.id, `Mid office and support cost is added to ${r.name}. It is ready for approval.`);
   }
   async function approve(r: ApprovalRow) {
@@ -103,7 +106,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Plans submitted" value={`${sent.length} of ${rows.length}`} sub={`${approved} approved`} />
         <Stat label="Committed brokerage" value={<Money v={sum(sent, (r) => r.revenue)} />} tone="green" sub={growth === null ? "Submitted verticals" : `${signed(growth)} on the ${basisYear} Latest Estimate`} />
-        <Stat label="Mid office and support" value={<Money v={sum(costed, (r) => r.overhead)} />} tone="gold" sub="Added by Finance" />
+        <Stat label="Mid office and support" value={<Money v={sum(costed, (r) => r.overhead)} />} tone="gold" sub={sum(costed, (r) => r.shared) ? <><Money v={sum(costed, (r) => r.shared)} /> from the department sheets, the rest by Finance</> : "Added by Finance"} />
         <Stat label="EBITDA" value={<Money v={sum(costed, (r) => r.profit)} />} sub={`${costed.length} ${costed.length === 1 ? "vertical" : "verticals"} with all costs`} />
       </div>
 
@@ -129,13 +132,14 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
                       {canCost && r.planner ? <Link href="/aop-costs" title="From the Cost Planner. Open it to change the amount" className="underline decoration-dotted underline-offset-2"><Money v={r.overhead} /></Link>
                         : canCost ? <AmountInput label={`Mid office and support cost, ${r.name}`} value={costOf(r)} onChange={(v) => setTyped((t) => ({ ...t, [r.id]: v }))} />
                         : withCost ? <Money v={r.overhead} /> : none}
+                      {r.shared > 0 && (canCost || withCost) && <span className="ml-auto block max-w-[170px] font-sans text-[11.5px] text-ink-subtle">{canCost && !r.planner ? "plus" : "with"} <Money v={r.shared} /> from the department sheets</span>}
                     </td>
                     <td className="r font-semibold">{withCost ? <Money v={r.profit} /> : none}</td>
                     <td>
                       {locked ? <span className="text-[12px] text-ink-subtle">—</span> : (
                         <div className="flex items-center gap-1.5">
-                          {canCost && (r.status === "submitted" || costOf(r) !== r.overhead) && <button type="button" onClick={() => addCost(r)} disabled={!!busy} className={`${ACT} bg-navy text-white`}>{mine ? "Saving…" : r.status === "submitted" ? "Add cost" : "Update cost"}</button>}
-                          {isBoard && r.status === "finance_updated" && costOf(r) === r.overhead && <button type="button" onClick={() => approve(r)} disabled={!!busy} className={`${ACT} bg-edgreen text-white`}>{mine ? "Saving…" : "Approve"}</button>}
+                          {canCost && (r.status === "submitted" || costOf(r) !== r.entered) && <button type="button" onClick={() => addCost(r)} disabled={!!busy} className={`${ACT} bg-navy text-white`}>{mine ? "Saving…" : r.status === "submitted" ? "Add cost" : "Update cost"}</button>}
+                          {isBoard && r.status === "finance_updated" && costOf(r) === r.entered && <button type="button" onClick={() => approve(r)} disabled={!!busy} className={`${ACT} bg-edgreen text-white`}>{mine ? "Saving…" : "Approve"}</button>}
                           {isBoard && (inFinance || r.status === "approved") && <button type="button" onClick={() => giveBack(r)} disabled={!!busy} title="Return for revision" className={LINE}>Return</button>}
                           {r.status === "md_review" && <Link href="/md-review" title="Managing Director P&L" className={LINE}>Open review</Link>}
                           {waiting && (isFinance ? <button type="button" onClick={() => remind(r)} disabled={!!busy} className={LINE}>{mine ? "Sending…" : "Send reminder"}</button> : <span className="text-[12px] text-ink-subtle">With the Business Head</span>)}

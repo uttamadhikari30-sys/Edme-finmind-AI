@@ -4,7 +4,7 @@
  * ========================================================================== */
 
 import { isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
-import { deptStatus, loadPlanCosts } from "@/lib/aop/plan-costs";
+import { deptStatus, isOverhead, readPlanCosts } from "@/lib/aop/plan-costs";
 import { deptLabel } from "@/lib/dept-costs/model";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { fetchAll } from "@/lib/supabase/fetch-all";
@@ -29,6 +29,7 @@ export type AopCost = {
   headcount: number;
   amount: number;
   from?: string; // the department that charged it, and where its approval stands
+  shared?: boolean; // its part of the Mid Office or Support cost on the department sheets
 };
 
 export type AopDetail = {
@@ -42,6 +43,7 @@ export type AopDetail = {
   midOffice: number; // mid-office cost (CM1 → CM2)
   support: number; // back-office / support expenses (CM2 → EBITDA)
   overhead: number; // midOffice + support (kept for back-compat)
+  costed: boolean; // Finance has added its mid office and support cost, or confirmed that there is none
   cm1: number; // Contribution Margin 1 = brokerage − BH/own cost
   cm2: number; // Contribution Margin 2 = CM1 − mid-office cost
   profit: number; // EBITDA = CM2 − support expenses
@@ -50,20 +52,22 @@ export type AopDetail = {
   clientCount: number;
 };
 
-export const EMPTY_DETAIL: AopDetail = { customers: [], costs: [], brokerage: 0, paper: 0, ownCost: 0, hiring: 0, dept: 0, midOffice: 0, support: 0, overhead: 0, cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
+export const EMPTY_DETAIL: AopDetail = { customers: [], costs: [], brokerage: 0, paper: 0, ownCost: 0, hiring: 0, dept: 0, midOffice: 0, support: 0, overhead: 0, costed: false, cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
 
 const MID_OFFICE_CATS = new Set(["mid_office"]);
 const SUPPORT_CATS = new Set(["back_office"]);
 
-/** Fetch a per-business-unit AOP detail map for a fiscal year. */
+/** Fetch a per-business-unit AOP detail map for a fiscal year. `live` as in loadPlanCosts. */
 export async function fetchAopDetails(
   supabase: any,
   orgId: string,
-  fiscalYear: string
+  fiscalYear: string,
+  live = true
 ): Promise<Record<string, AopDetail>> {
-  const [plan, costs, clients, products] = await Promise.all([
+  const [plan, { costs, fixed }, subs, clients, products] = await Promise.all([
     loadPlanLines(supabase, orgId, fiscalYear),
-    loadPlanCosts(supabase, orgId, fiscalYear),
+    readPlanCosts(supabase, orgId, fiscalYear, undefined, live),
+    supabase.from("aop_submissions").select("business_unit_id, status").eq("org_id", orgId).eq("fiscal_year", fiscalYear),
     fetchAll<any>((a, b) => supabase.from("clients").select("id, name").eq("org_id", orgId).order("id").range(a, b)),
     supabase.from("product_lines").select("id, name"),
   ]);
@@ -97,7 +101,8 @@ export async function fetchAopDetails(
   costs.forEach((c) => {
     const d = ensure(c.business_unit_id);
     const amount = c.amount;
-    d.costs.push({ category: c.category, label: c.label || c.category, headcount: c.headcount, amount, ...(c.dept && { from: `${deptLabel(c.dept.id)} · ${deptStatus(c.dept.id, c.dept.status)}` }) });
+    d.costs.push({ category: c.category, label: c.label || c.category, headcount: c.headcount, amount, ...(c.dept && { from: `${deptLabel(c.dept.id)} · ${deptStatus(c.dept.id, c.dept.status)}` }), ...(c.shared && { shared: true }) });
+    if (isOverhead(c) && !c.shared) d.costed = true;
     if (c.category === "hiring") d.hiring += amount;
     if (c.dept) d.dept += amount;
     if (MID_OFFICE_CATS.has(c.category)) d.midOffice += amount;
@@ -105,7 +110,9 @@ export async function fetchAopDetails(
     else d.ownCost += amount;
   });
 
-  Object.values(map).forEach((d) => {
+  const past = new Set(rowsOf<any>(subs).filter((s) => ["finance_updated", "approved"].includes(s.status)).map((s) => s.business_unit_id));
+  Object.entries(map).forEach(([bu, d]) => {
+    if (fixed || past.has(bu)) d.costed = true;
     d.overhead = d.midOffice + d.support;
     d.cm1 = d.brokerage - d.ownCost;
     d.cm2 = d.cm1 - d.midOffice;

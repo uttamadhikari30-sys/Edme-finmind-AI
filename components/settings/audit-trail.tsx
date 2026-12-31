@@ -4,7 +4,7 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
 import { GROWTH_PROFILE, PLAN_STATUS } from "@/lib/aop/status";
-import { APPROVERS, DEPARTMENTS } from "@/lib/dept-costs/model";
+import { APPROVERS, DEPARTMENTS, DEPT_COST_TITLE } from "@/lib/dept-costs/model";
 import { dayLabel } from "@/lib/dept-costs/timeline";
 import { HEAD_ROWS } from "@/lib/pl/head-structure";
 import { ROLE_LABEL } from "@/lib/roles";
@@ -25,7 +25,7 @@ export type AuditRow = {
 
 /** The area an entry belongs to, by the first word of its action. */
 const AREA: Record<string, string> = {
-  aop: "AOP", month: "Month Close", revenue: "Ledger", ledger: "Ledger", dept_cost: "Department Costs", cost_config: "Cost Control", allocation: "Allocation Rules", variance: "Variance Explanations",
+  aop: "AOP", month: "Month Close", revenue: "Ledger", ledger: "Ledger", dept_cost: DEPT_COST_TITLE, cost_config: "Cost Control", allocation: "Allocation Rules", variance: "Variance Explanations",
   client: "Clients", policies: "Policy List", dp: "Debtors & Payables", data_cuts: "Sales Teams", org: "Reporting Structure", user: "Users & Roles", dept_user: "Users & Roles",
 };
 export const areaOf = (action: string) => AREA[action.split(".")[0]] ?? "Other";

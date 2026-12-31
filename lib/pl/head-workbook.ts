@@ -9,29 +9,19 @@
 
 import ExcelJS from "exceljs";
 import { HEAD_ROWS } from "./head-structure";
+import { addScopePicker, ALL_VERTICALS, numToCol, placeOf, scopeTitle, type PickScope } from "./scope-picker";
 
 export type WbColumn = { key: string; label: string };
 export type WbBlock = { key: string; label: string; columns: WbColumn[] };
 export type BlockKinds = Record<string, Record<string, ("currency" | "pct" | "pp" | "blank")[]>>;
 /** Figures of the whole platform, of one company, or of one vertical and the company it belongs to. */
-export type WbScope = { kind: "platform" | "company" | "vertical"; name: string; company: string; data: Record<string, Record<string, (number | null)[]>> };
+export type WbScope = PickScope & { data: Record<string, Record<string, (number | null)[]>> };
 
 const NAVY = "FF1C3687";
 const WHITE = "FFFFFFFF";
 const GREY = "FF7888AA";
 const INK = "FF11192D";
-const PLATFORM = "Edme Platform";
-const ALL = "All verticals";
 
-function numToCol(n: number): string {
-  let s = "";
-  while (n > 0) {
-    const m = (n - 1) % 26;
-    s = String.fromCharCode(65 + m) + s;
-    n = Math.floor((n - 1) / 26);
-  }
-  return s;
-}
 function fmtFor(kind: string): string {
   if (kind === "pct") return '0.0"%"';
   if (kind === "pp") return '+0.0" pp";-0.0" pp"';
@@ -68,7 +58,6 @@ export function buildHeadWorkbook(opts: {
 
   const R = HEAD_ROWS.length;
   const S = scopes.length;
-  const companies = scopes.filter((s) => s.kind !== "vertical"), verticals = scopes.filter((s) => s.kind === "vertical");
 
   let logoId: number | undefined;
   if (logo) {
@@ -129,9 +118,9 @@ export function buildHeadWorkbook(opts: {
     // Title + subtitle (merged from col 3 → right of the logo). On the
     // interactive sheet the title is a formula so it follows the selection.
     ws.mergeCells(1, 3, 1, Math.max(totalCols, 4));
-    const t = ws.getCell(1, 3), heading = `FINMIND AI   ·   ${title} — `, POS = `$${numToCol(totalCols + 3)}$1`;
+    const t = ws.getCell(1, 3), heading = `FINMIND AI   ·   ${title} — `, POS = placeOf(totalCols + 3);
     t.value = interactive
-      ? ({ formula: `"${heading}"&IF(${POS}=0,$B$5&" is not a vertical of "&$B$4&". Select another vertical.",IF($B$5="${ALL}",$B$4,$B$5&"  ·  "&$B$4))`, result: `${heading}${scope.name}` } as ExcelJS.CellFormulaValue)
+      ? ({ formula: scopeTitle(heading, totalCols + 3), result: `${heading}${scope.name}` } as ExcelJS.CellFormulaValue)
       : `${heading}${scope.name}`;
     t.font = { bold: true, size: 14, color: { argb: NAVY } };
     t.alignment = { horizontal: "left", vertical: "middle" };
@@ -153,7 +142,7 @@ export function buildHeadWorkbook(opts: {
     ws.getCell(5, 1).font = { bold: true, color: { argb: NAVY }, size: 10 };
     ws.mergeCells(5, 2, 5, 4);
     const vertCell = ws.getCell(5, 2);
-    vertCell.value = interactive ? ALL : scope.name;
+    vertCell.value = interactive ? ALL_VERTICALS : scope.name;
     ws.getRow(4).height = 19;
     ws.getRow(5).height = 19;
     [compCell, vertCell].forEach((c) => {
@@ -163,27 +152,7 @@ export function buildHeadWorkbook(opts: {
       c.border = { top: fieldBorder, left: fieldBorder, bottom: fieldBorder, right: fieldBorder };
     });
 
-    if (interactive) {
-      // Hidden helper columns on the same sheet: which scope the two choices stand for (its
-      // place in _data, 0 when the vertical is not of that company), the verticals with their
-      // company, and for each company the list of its verticals.
-      const at = totalCols + 3, n = verticals.length, A = (c: number, r: number) => `$${numToCol(c)}$${r}`, first = at + 3, last = first + companies.length - 1;
-      verticals.forEach((v, i) => { ws.getCell(1 + i, at + 1).value = v.name; ws.getCell(1 + i, at + 2).value = v.company; });
-      companies.forEach((c, i) => {
-        const names = [ALL, ...verticals.filter((v) => c.kind === "platform" || v.company === c.name).map((v) => v.name)];
-        ws.getCell(1, first + i).value = c.name;
-        ws.getCell(2, first + i).value = names.length;
-        names.forEach((name, k) => (ws.getCell(3 + k, first + i).value = name));
-      });
-      const names = `${A(at + 1, 1)}:${A(at + 1, Math.max(1, n))}`, owners = `${A(at + 2, 1)}:${A(at + 2, Math.max(1, n))}`, list = `${A(first, 1)}:${A(last, 1)}`;
-      ws.getCell(1, at).value = {
-        formula: `IFERROR(IF($B$5="${ALL}",MATCH($B$4,${list},0),IF(OR($B$4="${PLATFORM}",INDEX(${owners},MATCH($B$5,${names},0))=$B$4),${companies.length}+MATCH($B$5,${names},0),0)),0)`,
-        result: 1,
-      } as ExcelJS.CellFormulaValue;
-      for (let c = at; c <= last; c++) ws.getColumn(c).hidden = true;
-      compCell.dataValidation = { type: "list", allowBlank: false, formulae: [list], showErrorMessage: true };
-      vertCell.dataValidation = { type: "list", allowBlank: false, formulae: [`OFFSET(${A(first, 3)},0,MATCH($B$4,${list},0)-1,INDEX(${A(first, 2)}:${A(last, 2)},MATCH($B$4,${list},0)),1)`], showErrorMessage: true };
-    }
+    if (interactive) addScopePicker(ws, totalCols + 3, scopes); // the place of the choice is its place in _data
 
     // Render each block
     for (const b of blocks) {

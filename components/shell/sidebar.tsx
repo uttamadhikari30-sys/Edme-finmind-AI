@@ -63,7 +63,7 @@ export default function Sidebar({ userName, userRole, tasks }: { userName: strin
               {pinned.map((p) => (
                 <Link key={p.page.href} href={p.page.href} className={cn(row, "py-[7px] font-medium", here?.page.href === p.page.href ? "active" : "text-white/75")}>
                   <NavIcon id={p.item.id} className="h-4 w-4 opacity-75" />
-                  <span className="truncate">{p.page.label}</span>
+                  <span className="leading-snug [text-wrap:balance]">{p.page.label}</span>
                 </Link>
               ))}
               <div className="mx-3 mt-3 border-t border-white/[0.08]" />
@@ -89,7 +89,7 @@ export default function Sidebar({ userName, userRole, tasks }: { userName: strin
                   <div className="mb-2 ml-[21px] mt-0.5 border-l border-white/[0.12] pl-2">
                     {s.items.map((item) => (
                       <Link key={item.id} href={item.pages[0].href} className={cn(row, "py-[7px] font-medium", here?.item.id === item.id ? "active" : "text-white/70")}>
-                        <span className="flex-1 truncate">{item.label}</span>
+                        <span className="flex-1 leading-snug [text-wrap:balance]">{item.label}</span>
                         {badge(item.id) > 0 && <span title="Pending actions" className="min-w-[20px] rounded-full bg-[#FFD580] px-1.5 text-center text-[11.5px] font-bold text-[#1b2a4a]">{badge(item.id)}</span>}
                       </Link>
                     ))}

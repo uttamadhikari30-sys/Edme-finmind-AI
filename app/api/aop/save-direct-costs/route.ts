@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { computeVerticalEconomics } from "@/lib/aop/economics";
+import { isOverhead, loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
 import { logAudit } from "@/lib/audit";
 import { replaceRows } from "@/lib/replace-rows";
 
@@ -53,9 +54,10 @@ export async function POST(req: NextRequest) {
   const total = rows.reduce((t, r) => t + r.amount, 0);
   let warning: string | undefined;
   if (was === "finance_updated") {
-    const now = new Date().toISOString(), econ = await computeVerticalEconomics(supabase, orgId, unit, fy).catch((e) => { console.error("aop.save_overhead", e); return null; });
+    const now = new Date().toISOString(), read = await Promise.all([computeVerticalEconomics(supabase, orgId, unit, fy), loadPlanCosts(supabase, orgId, fy, unit)]).catch((e) => { console.error("aop.save_overhead", e); return null; });
+    const econ = read?.[0], overhead = sumCost(read?.[1] ?? [], isOverhead); // with what the department sheets hold
     const up = econ && await supabase.from("aop_submissions").update({
-      committed_brokerage: econ.committedBrokerage, own_cost: econ.ownCost, operating_profit: econ.operatingProfit, overhead_cost: total, estimated_profit: econ.operatingProfit - total,
+      committed_brokerage: econ.committedBrokerage, own_cost: econ.ownCost, operating_profit: econ.operatingProfit, overhead_cost: overhead, estimated_profit: econ.operatingProfit - overhead,
       finance_by: user.id, finance_at: now, updated_at: now,
     }).eq("id", (sub.data as any).id).eq("status", was).select("id");
     if (!up || up.error || !up.data?.length) warning = `The cost is saved, but the submitted AOP of ${name} was not updated. Please check it in Approvals.`;

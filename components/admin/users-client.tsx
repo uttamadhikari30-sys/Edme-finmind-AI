@@ -4,7 +4,7 @@ import { ask } from "@/lib/ui/ask";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { APPROVERS, DEPARTMENTS, deptLabel } from "@/lib/dept-costs/model";
+import { APPROVERS, DEPARTMENTS, DEPT_COST_TITLE, deptLabel } from "@/lib/dept-costs/model";
 import { ROLE_LABEL } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { dbMessage } from "@/lib/supabase/message";
@@ -438,7 +438,7 @@ export default function UsersClient({
                       </select>
                     </Field>
                     <div className="text-[12px] text-ink-muted mt-2">
-                      This login opens the Department Costs page for that department. It cannot see the P&amp;L, other departments or any other company data.
+                      This login opens {DEPT_COST_TITLE} for that department. It cannot see the P&amp;L, other departments or any other company data.
                     </div>
                   </div>
                 )}

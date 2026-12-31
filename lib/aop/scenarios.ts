@@ -57,5 +57,5 @@ export function underScenario(plan: PlanRow[], d: Drivers = NO_CHANGE): { rows: 
   const rev = (1 + d.rev / 100) * (1 + d.irdai / 100), own = 1 + d.cost / 100, over = 1 + d.overhead / 100;
   const rows = plan.map((r) => ({ id: r.id, code: r.code, name: r.name, ...figures(r.revenue * rev, r.ownCost * own, r.midOffice * over, r.support * over, r.revenue > 0 ? r.base : 0) }));
   const sum = (k: "revenue" | "ownCost" | "midOffice" | "support" | "base") => rows.reduce((t, r) => t + r[k], 0);
-  return { rows, total: figures(sum("revenue"), sum("ownCost"), sum("midOffice"), sum("support"), sum("base")), uncosted: plan.filter((r) => awaitsCost({ brokerage: r.revenue, overhead: r.overhead })).length };
+  return { rows, total: figures(sum("revenue"), sum("ownCost"), sum("midOffice"), sum("support"), sum("base")), uncosted: plan.filter((r) => awaitsCost({ brokerage: r.revenue, costed: r.costed })).length };
 }

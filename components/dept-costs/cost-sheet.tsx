@@ -147,7 +147,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
           <Stat label={h.next} value={filled.length ? rs(t.total) : "Not entered"} note={filled.length && was.total > 0 ? `${pct(t.total, was.total)} against ${h.total}` : undefined} strong />
           <Stat label={h.total} value={rs(was.total)} note={h.notes.total} />
           <Stat label={h.aop} value={was.aop > 0 ? rs(was.aop) : "Not imported"} />
-          <Stat label={`Common cost, ${fy}`} value={rs(t.common)} />
+          <Stat label={`Common cost, ${fy}`} value={rs(t.common)} note={t.mid > 0 ? `Mid Office ${rs(t.mid)}, Support ${rs(t.common - t.mid)}` : undefined} />
           <Stat label={`Direct to verticals, ${fy}`} value={rs(t.vertical)} note={t.vertical > 0 ? "Shown in each vertical's AOP once saved" : undefined} />
           </>}
         </div>
@@ -221,9 +221,9 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
           <div className="max-h-[72vh] overflow-auto">
             <table className="fm-table fm-sheet" style={{ minWidth: canEdit ? 1270 : 1120 }}>
               <thead><tr>
-                {[["Vendor Name"], ["Expenses Head"], ["Charged To"], ["Nature of Expenses"]].map(([x], i) => <th key={x} className={i ? undefined : "pin"} style={{ minWidth: [190, 135, 140, 120][i] }}>{x}</th>)}
-                <th className="r">{h.aop}<Sub>Full year</Sub></th><th className="r">{h.ytd}<Sub>{h.notes.ytd}</Sub></th><th className="r" style={canEdit && year.last < 12 ? { minWidth: 110 } : undefined}>{h.rest}<Sub>{canEdit && year.last < 12 ? "Your figure, or the estimate" : h.notes.rest}</Sub></th><th className="r">{h.total}<Sub>{h.notes.total}</Sub></th>
-                <th className="r plan" style={{ minWidth: 125 }}>{h.next}<Sub>{h.notes.next}</Sub></th><th className="r" style={{ minWidth: 118 }}>{h.up}<Sub>{h.notes.up}</Sub></th>{canEdit && <th style={{ width: 28 }} />}
+                {[["Vendor Name"], ["Expenses Head"], ["Charged To"], ["Nature of Expenses"]].map(([x], i) => <th key={x} className={i ? undefined : "pin"} style={{ minWidth: [190, 125, 130, 115][i] }}>{x}</th>)}
+                <th className="r aop">{h.aop}<Sub>Full year</Sub></th><th className="r">{h.ytd}<Sub>{h.notes.ytd}</Sub></th><th className="r" style={canEdit && year.last < 12 ? { minWidth: 110 } : undefined}>{h.rest}<Sub>{canEdit && year.last < 12 ? "Your figure, or the estimate" : h.notes.rest}</Sub></th><th className="r full">{h.total}<Sub>{h.notes.total}</Sub></th>
+                <th className="r plan" style={{ minWidth: canEdit ? 125 : 105 }}>{h.next}<Sub>{h.notes.next}</Sub></th><th className="r" style={{ minWidth: 105 }}>{h.up}<Sub>{h.notes.up}</Sub></th>{canEdit && <th style={{ width: 28 }} />}
               </tr></thead>
               <tbody>
                 {shown.map(({ r, i }) => {
@@ -254,9 +254,9 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
                       ) : (
                         <><td className="text-[13px] text-ink-muted">{r.expense_head}</td><td className="text-[13px] text-ink-muted">{r.allocation === "vertical" ? vName(r.business_unit_id) : ALLOCATED_LABEL[r.allocation]}</td><td className="text-[12.5px] text-ink-muted">{r.remarks}</td></>
                       )}
-                      <td className="r text-ink-muted">{b?.aop != null ? n0(b.aop) : "—"}</td><td className="r text-ink-muted">{b ? n0(b.ytd) : "—"}</td><td className="r text-ink-subtle">{!b ? "—" : canEdit && year.last < 12
+                      <td className="r aop text-ink">{b?.aop != null ? n0(b.aop) : "—"}</td><td className="r text-ink-muted">{b ? n0(b.ytd) : "—"}</td><td className="r text-ink-subtle">{!b ? "—" : canEdit && year.last < 12
                         ? <input aria-label={`${h.rest}, line ${i + 1}`} inputMode="decimal" placeholder={n0(b.auto)} title={r.rest ? `Estimate: ${n0(b.auto)}. Clear to use it.` : "Estimate. Enter your own figure to replace it."} value={r.rest === "" || r.rest.endsWith(".") ? r.rest : grouped(r.rest)} onChange={(e) => { const v = typed(e.target.value); if (v !== null) edit(r.id, { rest: v }); }} className={cn(field, "px-2 py-1.5 text-right font-mono")} />
-                        : <>{r.rest ? <span className="text-ink">{n0(b.rest)}</span> : n0(b.rest)}{r.rest && <Sub>Entered</Sub>}</>}</td><td className="r font-semibold text-ink">{b ? n0(b.total) : "—"}</td>
+                        : <>{r.rest ? <span className="text-ink">{n0(b.rest)}</span> : n0(b.rest)}{r.rest && <Sub>Entered</Sub>}</>}</td><td className="r full font-semibold text-ink">{b ? n0(b.total) : "—"}</td>
                       <td className="r plan">{canEdit
                         ? <input aria-label={`${h.next}, line ${i + 1}`} inputMode="decimal" placeholder="0" value={r.amount_inr === "" || r.amount_inr.endsWith(".") ? r.amount_inr : grouped(r.amount_inr)} onChange={(e) => { const v = typed(e.target.value); if (v !== null) edit(r.id, { amount_inr: v }); }} className={cn(field, "px-2 py-1.5 text-right font-mono", mark(isBlank(r)))} />
                         : <b className="text-navy">{isBlank(r) ? "—" : n0(Number(r.amount_inr))}</b>}</td>
@@ -268,7 +268,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
               </tbody>
               <tfoot><tr>
                 <td className="pin text-[13px] text-navy">Total{q ? ", all lines" : ""}</td><td /><td /><td />
-                <td className="r">{n0(was.aop)}</td><td className="r">{n0(was.ytd)}</td><td className="r">{n0(was.rest)}</td><td className="r text-navy">{n0(was.total)}</td>
+                <td className="r aop text-navy">{n0(was.aop)}</td><td className="r">{n0(was.ytd)}</td><td className="r">{n0(was.rest)}</td><td className="r full text-navy">{n0(was.total)}</td>
                 <td className="r plan text-navy">{filled.length ? n0(t.total) : "—"}</td><td className="r">{filled.length ? <Increase now={t.total} was={was.total} /> : "—"}</td>{canEdit && <td />}
               </tr></tfoot>
             </table>

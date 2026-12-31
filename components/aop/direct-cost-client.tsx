@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { X } from "lucide-react";
 import { AmountInput } from "@/components/ui/amount-input";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
 import Stat, { FIVE } from "@/components/ui/stat";
 import { planStatus } from "@/lib/aop/status";
+import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
 import { ask } from "@/lib/ui/ask";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import { cn } from "@/lib/utils";
@@ -18,12 +20,13 @@ export type VerticalCost = {
   /** Committed brokerage of the plan. */ brokerage: number;
   /** Hiring and direct cost, with what departments charge to the vertical. */ ownCost: number;
   /** Mid office and support cost, entered here. */ lines: OverheadLine[];
+  /** Its part of the same cost on the department sheets, by the Allocation Rules. */ shared: Record<OverheadLine["category"], number>;
 };
 
 const QUIET = "rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy disabled:opacity-60";
 const KINDS = [
-  { key: "mid_office", title: "Mid Office Cost", sub: "Placement, claims and servicing teams that work for this vertical", add: "Add mid office cost" },
-  { key: "back_office", title: "Support Expenses", sub: "Accounts, administration and other support charged to this vertical", add: "Add support expense" },
+  { key: "mid_office", title: "Mid Office Cost", sub: "Placement, claims and servicing teams that work for this vertical. Approved department cost is added automatically", add: "Add mid office cost" },
+  { key: "back_office", title: "Support Expenses", sub: "Support teams and other support charged to this vertical. Approved department cost is added automatically", add: "Add support expense" },
 ] as const;
 const sum = (list: OverheadLine[]) => list.reduce((t, l) => t + l.amount, 0);
 
@@ -37,7 +40,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
   const v = verticals.find((x) => x.id === id) ?? verticals[0], lines = draft[v.id] ?? kept[v.id] ?? v.lines, approved = v.status === "approved", open = canEdit && !frozen && !locked && !approved;
   const edit = (next: OverheadLine[]) => { setDraft((d) => ({ ...d, [v.id]: next })); setMsg(null); };
   const set = (at: number, patch: Partial<OverheadLine>) => edit(lines.map((l, i) => (i === at ? { ...l, ...patch } : l)));
-  const overhead = sum(lines), ebitda = v.brokerage - v.ownCost - overhead;
+  const overhead = sum(lines) + v.shared.mid_office + v.shared.back_office, ebitda = v.brokerage - v.ownCost - overhead;
 
   async function post(url: string, body: object): Promise<any | null> {
     setBusy(true); setMsg(null);
@@ -103,7 +106,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
                 <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
                   <div><h4 className="text-[13.5px] font-bold text-navy">{k.title}</h4><p className="text-[12px] text-ink-muted">{k.sub}</p></div>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-[13px] font-semibold text-ink"><Money v={sum(rows.map((x) => x.l))} /></span>
+                    <span className="font-mono text-[13px] font-semibold text-ink"><Money v={sum(rows.map((x) => x.l)) + v.shared[k.key]} /></span>
                     {open && <button type="button" onClick={() => edit([...lines, { category: k.key, label: "", amount: 0 }])} className={QUIET}>{k.add}</button>}
                   </div>
                 </div>
@@ -111,6 +114,13 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
                   <table className="fm-table" style={{ minWidth: 420 }}>
                     <thead><tr><th>Cost Head</th><th className="r">Annual Cost</th>{open && <th aria-label="Remove" style={{ width: 46 }} />}</tr></thead>
                     <tbody>
+                      {v.shared[k.key] > 0 && (
+                        <tr>
+                          <td><span className="font-semibold">Department cost</span><span className="block text-[12px] text-ink-subtle">From <Link href="/department-costs" className="font-semibold text-navy hover:underline">{DEPT_COST_TITLE}</Link>, shared by the <Link href="/allocation-rules" className="font-semibold text-navy hover:underline">Allocation Rules</Link></span></td>
+                          <td className="r"><Money v={v.shared[k.key]} /></td>
+                          {open && <td />}
+                        </tr>
+                      )}
                       {rows.map(({ l, i }) => (
                         <tr key={i}>
                           <td className="min-w-[200px]">{open ? <input value={l.label} maxLength={200} aria-label="Cost head" placeholder={k.title} onChange={(e) => set(i, { label: e.target.value })} className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-ink outline-none focus:border-navy" /> : <span className="font-semibold">{l.label || k.title}</span>}</td>
@@ -118,7 +128,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
                           {open && <td><button type="button" onClick={() => edit(lines.filter((_, x) => x !== i))} aria-label={`Remove ${l.label || "this line"}`} title="Remove" className="rounded p-1 text-ink-subtle hover:text-edred"><X size={14} aria-hidden /></button></td>}
                         </tr>
                       ))}
-                      {rows.length === 0 && <tr><td colSpan={open ? 3 : 2} className="py-4 text-center text-[12.5px] text-ink-subtle">No cost entered.</td></tr>}
+                      {rows.length === 0 && !v.shared[k.key] && <tr><td colSpan={open ? 3 : 2} className="py-4 text-center text-[12.5px] text-ink-subtle">No cost entered.</td></tr>}
                     </tbody>
                   </table>
                 </div>

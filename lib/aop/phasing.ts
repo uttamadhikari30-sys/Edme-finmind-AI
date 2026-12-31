@@ -5,12 +5,13 @@
  *   Renewals       in the months the client's policies began over the last twelve months
  *   New business   as this year's revenue AOP of the vertical falls
  *   Cost           as this year's AOP of the same account falls
- * What has no pattern to follow is spread evenly.
+ * What departments enter, and what has no pattern to follow, is spread evenly.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { committedBrokerage, isCommitted } from "@/lib/aop/economics";
-import { loadPlanCosts, type PlanCost } from "@/lib/aop/plan-costs";
+import { readPlanCosts, type PlanCost } from "@/lib/aop/plan-costs";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
+import { kindOf } from "@/lib/pl/kinds";
 import { rowsOf } from "@/lib/supabase/rows";
 
 /** Where a cost stands in the P&L: the vertical's own (to CM1), Mid Office (to CM2), Support (to EBITDA). */
@@ -24,7 +25,7 @@ export type PhasedUnit = {
   /** Fraction of the payroll in its own cost that is fixed; null where it has none. */ fixed: number | null;
 };
 /** A saved plan as it is read from the database. */
-export type Planned = { lines: any[]; costs: PlanCost[]; accounts: Account[] };
+export type Planned = { lines: any[]; costs: PlanCost[]; accounts: Account[]; /** Mid office and support cost is frozen. */ fixed?: boolean };
 /** A policy of the last twelve months, and a line of this year's AOP (`month`: April is 0). */
 export type Began = { business_unit_id: string | null; client_id: string | null; product_line_id: string | null; inception_date: string | null; premium: unknown };
 export type AopNow = { unit: string | null; code: string; type: string; month: number; amount: number };
@@ -58,6 +59,8 @@ const USUAL: Record<string, RegExp> = { admin: KINDS[5][1], it: KINDS[2][1], mar
 /** One entry for each vertical with a saved plan line or cost. */
 export function phasePlan({ lines, costs, accounts }: Planned, policies: Began[], now: AopNow[]): PhasedUnit[] {
   const expense = accounts.filter((a) => a.type === "expense"), pay = expense.find((a) => PAYROLL.test(a.name));
+  // Department cost is neither payroll nor travel: it is Administrative Cost in the P&L.
+  const office = expense.filter((a) => kindOf(a.name, a.type) === "other"), other = office.length ? office : expense;
 
   // This year's AOP: revenue and each account by month, for the vertical and (under "") the company.
   const year = new Map<string, number[]>();
@@ -82,11 +85,11 @@ export function phasePlan({ lines, costs, accounts }: Planned, policies: Began[]
   /** The accounts a cost goes to, with the part of it for each. */
   const accountsOf = (c: PlanCost): [Account, number][] => {
     if (pay && (c.category === "hiring" || c.ctc_annual > 0)) return [[pay, 1]];
-    const text = (c.dept ? c.dept.head ?? "" : c.label).replace(/\b(front|mid|middle|back) ?-?office\b/gi, " "), kind = KINDS.find(([says]) => says.test(text))?.[1] ?? (c.dept && USUAL[c.dept.id]);
+    const text = (c.dept ? c.dept.head ?? "" : c.shared ? "" : c.label).replace(/\b(front|mid|middle|back) ?-?office\b/gi, " "), kind = KINDS.find(([says]) => says.test(text))?.[1] ?? (c.dept && USUAL[c.dept.id]);
     const one = kind && expense.find((a) => kind.test(a.name));
     if (one) return [[one, 1]];
     // Not told by its name: as this year's AOP is made up, without payroll for a cost the vertical adds beside its hiring.
-    const among = c.category === "direct" && expense.length > 1 ? expense.filter((a) => a !== pay) : expense;
+    const among = c.shared ? other : c.category === "direct" && expense.length > 1 ? expense.filter((a) => a !== pay) : expense;
     const weigh = (unit: string) => among.map((a) => Math.max(0, totalOf(year.get(`${unit}|${a.code}`) ?? [])));
     const w = [weigh(c.business_unit_id), weigh("")].find((x) => totalOf(x) > 0) ?? among.map(() => 1), t = totalOf(w);
     return among.map((a, i): [Account, number] => [a, w[i] / t]).filter(([, part]) => part > 0);
@@ -108,7 +111,7 @@ export function phasePlan({ lines, costs, accounts }: Planned, policies: Began[]
       const bucket: Bucket = c.category === "mid_office" ? "mid" : c.category === "back_office" ? "support" : "direct";
       for (const [account, part] of accountsOf(c)) {
         const key = `${bucket}|${account.code}`, was = cost.get(key);
-        cost.set(key, { bucket, account, m: add(was?.m ?? Array(12).fill(0), spread(c.amount * part, falls(id, account.code))) });
+        cost.set(key, { bucket, account, m: add(was?.m ?? Array(12).fill(0), spread(c.amount * part, c.dept || c.shared ? EVEN : falls(id, account.code))) });
       }
       const ctc = c.ctc_fixed + c.ctc_variable;
       if (c.category === "hiring") { own.all += c.amount; own.fixed += c.amount * (ctc > 0 ? c.ctc_fixed / ctc : 1); }
@@ -134,14 +137,14 @@ export function misLines(units: PhasedUnit[], accounts: Account[]): AopLine[] {
   });
 }
 
-/** The saved plans of a year, of every active vertical or of one. */
-export async function loadPlanned(supabase: SupabaseClient, orgId: string, fy: string, onlyUnit?: string): Promise<Planned> {
-  const [lines, costs, units, accounts] = await Promise.all([
+/** The saved plans of a year, of every active vertical or of one. `live` as in loadPlanCosts. */
+export async function loadPlanned(supabase: SupabaseClient, orgId: string, fy: string, onlyUnit?: string, live = true): Promise<Planned> {
+  const [lines, { costs, fixed }, units, accounts] = await Promise.all([
     loadPlanLines(supabase, orgId, fy, onlyUnit),
-    loadPlanCosts(supabase, orgId, fy, onlyUnit),
+    readPlanCosts(supabase, orgId, fy, onlyUnit, live),
     supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true),
     supabase.from("chart_of_accounts").select("account_code, account_name, account_type").eq("org_id", orgId).in("account_type", ["revenue", "expense"]).order("account_code"),
   ]);
   const active = new Set(rowsOf(units).map((u) => u.id)), kept = <T extends { business_unit_id: string | null }>(l: T[]) => l.filter((x) => x.business_unit_id && active.has(x.business_unit_id));
-  return { lines: kept(lines), costs: kept(costs), accounts: rowsOf(accounts).map((a) => ({ code: a.account_code, name: a.account_name, type: a.account_type })) };
+  return { fixed, lines: kept(lines), costs: kept(costs), accounts: rowsOf(accounts).map((a) => ({ code: a.account_code, name: a.account_name, type: a.account_type })) };
 }

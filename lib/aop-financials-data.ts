@@ -47,7 +47,7 @@ export async function loadAopFinancials(): Promise<AopFinancialsData | null> {
   const isBH = role === "bh", { fy: planFy, basis } = await planYear(supabase, orgId);
 
   const [details, bus, ver, opening, monthly, months] = await Promise.all([
-    fetchAopDetails(supabase, orgId, planFy),
+    fetchAopDetails(supabase, orgId, planFy, !isBH),
     supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true),
     supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", planFy).maybeSingle(),
     loadOpening(supabase, orgId, planFy),

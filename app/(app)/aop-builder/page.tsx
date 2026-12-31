@@ -45,7 +45,7 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
   const [productsQ, saved, costs, overheadQ, subQ, cycleQ, base, targets] = await Promise.all([
     supabase.from("product_lines").select("id, code, name, default_brokerage_pct").eq("org_id", orgId).order("code"),
     fetchAll<any>((a, b) => supabase.from("aop_plan_lines").select("id, client_id, product_line_id, planned_premium, brokerage_pct, irdai_pct, conversion_pct, basis, last_year_premium, ytd_actual, est_dec, est_jan, est_feb, est_mar, clients(name)").eq("org_id", orgId).eq("business_unit_id", unit).eq("fiscal_year", planFy).order("id").range(a, b)),
-    loadPlanCosts(supabase, orgId, planFy, unit),
+    loadPlanCosts(supabase, orgId, planFy, unit, role !== "bh"),
     supabase.from("aop_overhead_status").select("frozen").eq("org_id", orgId).eq("fiscal_year", planFy).maybeSingle(),
     supabase.from("aop_submissions").select("*").eq("org_id", orgId).eq("business_unit_id", unit).eq("fiscal_year", planFy).maybeSingle(),
     supabase.from("aop_cycles").select("due_on").eq("org_id", orgId).eq("fiscal_year", planFy).eq("active", true).maybeSingle(),
