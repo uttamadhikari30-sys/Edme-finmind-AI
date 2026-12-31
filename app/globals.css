@@ -142,41 +142,14 @@ html, body {
 .fm-sidebar nav::-webkit-scrollbar { display: none; }
 .fm-sidebar nav { scrollbar-width: none; }
 
-/* ── Auth / login premium ──────────────────────────────────────────── */
-@keyframes aurora {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  33% { transform: translate3d(-4%, 3%, 0) scale(1.12); }
-  66% { transform: translate3d(3%, -2%, 0) scale(1.06); }
-}
-.auth-aurora { animation: aurora 18s ease-in-out infinite; will-change: transform; }
-
-@keyframes floatY { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-.auth-float { animation: floatY 6s ease-in-out infinite; }
-
-@keyframes authCardIn {
-  from { opacity: 0; transform: translateY(14px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.auth-card-in { animation: authCardIn 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
-
-/* Shimmering gradient border for the login card */
-.auth-card {
-  position: relative;
-  background: #fff;
-  border-radius: 22px;
-}
-.auth-card::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: 23px;
-  padding: 1px;
-  background: linear-gradient(135deg, var(--navy-3), var(--brand));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
+/* Behind the sign-in card: the Edme mark afloat in the space beside it (--side), on engraved ink. */
+.auth-scene { --side: calc((100vw - 1040px) / 2); position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.auth-scene > .fm-engraved { position: absolute; inset: 0; background: var(--hero-grad); --engrave: rgb(255 255 255 / 0.08); }
+.auth-mark { --w: clamp(150px, calc(var(--side) * .5 + 76px), 520px); display: none; position: absolute; top: 50%; left: max(8px, calc(var(--side) - var(--w) - 26px)); width: var(--w); aspect-ratio: 573 / 406.2; transform: translateY(-50%); }
+.auth-mark svg { width: 100%; height: 100%; overflow: visible; }
+.auth-scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s ease; }
+.auth-scene[data-live] > canvas { opacity: 1; }
+@media (min-width: 1240px) { .auth-mark { display: block; } }
 
 /* ══ Finish & polish pass ═══════════════════════════════════════════════
    Theme-agnostic refinements that lift every page and accent. Numbers are
@@ -268,7 +241,6 @@ button, a, .fm-sb-item, .pill {
 
 /* Respect reduced-motion — disable the heavy, continuous animations. */
 @media (prefers-reduced-motion: reduce) {
-  .auth-aurora, .auth-float,
   .page-in, .fm-stagger > *, .maya-dot, .mesh-anim { animation: none !important; opacity: 1 !important; transform: none !important; }
   .fm-glass-hover:hover { transform: none; }
 }

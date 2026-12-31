@@ -9,6 +9,7 @@
   --purple:#734bac; --purple-rgb:115 75 172; --edpurple-50-rgb:240 233 255;
   --teal:#097378; --teal-rgb:9 115 120; --edteal-50-rgb:215 243 245;
   --loss-deep:#ffab9c; /* a loss, on the dark panels */
+  --edme-blue:#1c3687; --edme-red:#ed1b2f; --edme-blue-lit:#3d63d8; /* the logo's own colours; lit is the blue on deep ink */
   --red-2:var(--red); --red-3:rgb(var(--edred-50-rgb)); --gold-2:rgb(var(--gold-50-rgb)); --green-2:rgb(var(--edgreen-50-rgb));
 }
 [data-mode="dark"] {
