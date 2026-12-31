@@ -9,6 +9,7 @@ import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead } from "@/lib/pl/head-structure";
 import { scopedValues, ALL_MONTHS, closedMonths, latestMonth, monthsLabel, standing, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import { hasPrior, priorColumns, type HeadCol } from "@/lib/pl/head-render";
+import { frozenNote } from "@/lib/pl/month-cost";
 import { scopeIds, scopeName } from "@/lib/scope";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
@@ -19,7 +20,8 @@ type Scope = "ftm" | "ytd" | "fy";
  * Premium & yield, New / Renewal / Consultancy / Business Sourced revenue,
  * Front- & Mid-office direct cost (payroll + non-payroll), CM1 / CM2, allocated
  * Common Cost, Normalised & Revised EBITDA — Actual vs AOP with variance.
- * The figures are those of the ledger and the AOP; a vertical shows what was booked to it.
+ * The figures are those of the ledger and the AOP; a vertical shows what was booked to it, and from the
+ * department sheets what Finance has frozen for it.
  */
 export default function PLStatementClient({
   bus,
@@ -137,7 +139,7 @@ export default function PLStatementClient({
       <div className="text-[11px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}. Revenue, cost and AOP are from the ledger and the approved AOP, the same as the
         dashboard. New and Renewal follow the policy register; payroll, travel and other cost are split between the heads
-        by the percentages in Cost Control. A dash means nothing is recorded.
+        by the percentages in Cost Control. {frozenNote(cost?.books)} A dash means nothing is recorded.
         {!lockedBuId && " Select a company or a vertical to view its P&L."}
       </div>
     </div>

@@ -49,10 +49,9 @@ export async function fetchBoardData(): Promise<BoardData | null> {
   const orgId = (membership as any).org_id as string;
   const orgName = ((membership as any).organizations as any)?.name ?? "Edme Insurance Brokers Limited";
 
-  const [perf, { ended, endedIds }, monthlyQ, unitsQ] = await Promise.all([
+  const [perf, { ended }, unitsQ] = await Promise.all([
     loadPerformance(supabase, orgId),
     loadMonths(supabase, orgId),
-    supabase.rpc("fn_monthly_pl", { p_org_id: orgId }),
     supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"),
   ]);
   if (!perf.months) return null;
@@ -91,13 +90,7 @@ export async function fetchBoardData(): Promise<BoardData | null> {
     margin,
     expenseRatio,
     patEst,
-    // The database returns every month of every year; the reports hold the posted ones of this year.
-    monthly: rowsOf(monthlyQ).filter((m) => endedIds.has(m.period_id)).map((m) => ({
-      period_label: m.period_label,
-      revenue: Number(m.revenue),
-      expense: Number(m.expense),
-      ebitda: Number(m.revenue) - Number(m.expense),
-    })),
+    monthly: perf.monthly.map((m) => ({ period_label: m.label, revenue: m.revenue, expense: m.expense, ebitda: m.revenue - m.expense })),
     verticals,
     topInsights: insights,
   };

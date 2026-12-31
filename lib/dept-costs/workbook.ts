@@ -1,8 +1,8 @@
 /** Department cost workbook: the ten columns of the screen, one sheet per department.
  *  With several departments a Summary comes first, linked to each sheet. */
 import ExcelJS from "exceljs";
-import { ALLOCATED_LABEL, DEPT_COST_TITLE, deptLabel, type DeptId, type Vertical } from "@/lib/dept-costs/model";
-import { headings, vendorBefore, type SheetRow } from "@/lib/dept-costs/one-sheet";
+import { ALLOCATED_LABEL, DEPT_COST_TITLE, deptLabel, monthLabel, monthsLabel, type DeptId, type Vertical } from "@/lib/dept-costs/model";
+import { headings, vendorBefore, type SheetRow, type YearRow } from "@/lib/dept-costs/one-sheet";
 
 const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63", RULE = "FFD5DCEB";
 /** Three columns have a colour of their own, as on screen: this year's AOP in blue, this year's total in
@@ -11,13 +11,14 @@ const AOP = ["FF2F5FC4", "FFE3ECFB"], FULL = ["FF1F7A4D", "FFE4F4EA"], PLAN = ["
 const tone = (c: number, firstMoney: number, plan: number) => (c === firstMoney ? AOP : c === plan - 1 ? FULL : c === plan ? PLAN : null);
 const ROOM = 40; // empty lines for new vendors in a file that will be filled in
 type Heads = ReturnType<typeof headings>;
-type Dept = { department: DeptId; rows: SheetRow[] };
+type Dept = { department: DeptId; rows: SheetRow[]; /** This year's lines, for the month on month sheet. */ year?: YearRow[] };
 
-export function buildDeptCostWorkbook(o: { next: string; heads: Heads; departments: Dept[]; verticals: Vertical[]; logo?: Buffer; fill?: boolean; summary?: boolean }): ExcelJS.Workbook {
+export function buildDeptCostWorkbook(o: { next: string; heads: Heads; departments: Dept[]; verticals: Vertical[]; logo?: Buffer; fill?: boolean; summary?: boolean; /** Finance only: the actual by month up to `last`. */ months?: { fy: string; last: number; frozen: number[]; /** In Month Close. */ closed?: number[] } }): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = "FINMIND AI";
   if (o.summary) addSummary(wb, o);
   for (const d of o.departments) addSheet(wb, d, o);
+  if (o.months) addMonths(wb, o, o.months);
   if (o.fill) {
     const list = wb.addWorksheet("Charge To", { state: "hidden" });
     [ALLOCATED_LABEL.common, ALLOCATED_LABEL.mid, ...o.verticals.map((v) => v.name)].forEach((v, i) => (list.getCell(i + 1, 1).value = v));
@@ -90,9 +91,11 @@ function paint(row: ExcelJS.Row, cols: number, firstMoney: number, plan: number,
 
 function addSheet(wb: ExcelJS.Workbook, { department, rows }: Dept, o: Opts) {
   const label = deptLabel(department), ws = wb.addWorksheet(label, { views: [{ showGridLines: false, state: "frozen", ySplit: 4, xSplit: 1 }] });
-  const h = o.heads, changed = rows.some(vendorBefore);
-  const heads = ["Vendor Name", "Expenses Head", "Charged To", "Nature of Expenses", h.aop, h.ytd, h.rest, h.total, h.next, h.up, ...(changed ? [`Vendor in ${h.total.slice(6)}`] : [])];
-  heads.forEach((_, i) => (ws.getColumn(i + 1).width = [36, 28, 28, 34, 18, 18, 18, 18, 18, 18, 32][i]));
+  // A changed vendor keeps the earlier name in a column of its own: this year's, and the one it was planned with.
+  const h = o.heads, current = h.total.slice(6), earlier = (r: SheetRow) => (r.first ? r.base?.before ?? null : null);
+  const more = [{ head: `Vendor in ${current}`, of: vendorBefore }, { head: `Earlier Vendor in ${current}`, of: earlier }].filter((x) => rows.some(x.of));
+  const heads = ["Vendor Name", "Expenses Head", "Charged To", "Nature of Expenses", h.aop, h.ytd, h.rest, h.total, h.next, h.up, ...more.map((x) => x.head)];
+  heads.forEach((_, i) => (ws.getColumn(i + 1).width = [36, 28, 28, 34, 18, 18, 18, 18, 18, 18, 32, 32][i]));
   banner(wb, ws, `${label} · Non Payroll Cost · ${o.next} AOP`, o.fill ? `Enter ${h.next} for each vendor. ${h.rest} is an estimate and can be replaced with your own figure. Names can be changed and new vendors added in the blank lines. Then select Upload Excel.` : note(h), o.logo);
   if (o.summary) { ws.getCell("A2").value = { text: "Back to Summary", hyperlink: "#'Summary'!A1" }; ws.getCell("A2").font = { size: 10, underline: true, color: { argb: NAVY } }; }
   headRow(ws, heads, 5, 9);
@@ -101,7 +104,7 @@ function addSheet(wb: ExcelJS.Workbook, { department, rows }: Dept, o: Opts) {
     const r = rows[n - 5], row = ws.getRow(n);
     if (r) {
       const v = values(r);
-      row.values = [r.vendor_name, r.expense_head, r.allocation === "vertical" ? name.get(r.business_unit_id ?? "") ?? "" : ALLOCATED_LABEL[r.allocation], r.remarks ?? "", v[0], v[1], v[2], null, v[4], null, ...(changed ? [vendorBefore(r) ?? ""] : [])];
+      row.values = [r.vendor_name, r.expense_head, r.allocation === "vertical" ? name.get(r.business_unit_id ?? "") ?? "" : ALLOCATED_LABEL[r.allocation], r.remarks ?? "", v[0], v[1], v[2], null, v[4], null, ...more.map((x) => x.of(r) ?? "")];
       if (o.fill && r.source_key) row.getCell(ref).value = r.source_key;
     }
     row.getCell(8).value = { formula: `F${n}+G${n}`, result: r ? values(r)[3] ?? 0 : 0 };
@@ -115,5 +118,36 @@ function addSheet(wb: ExcelJS.Workbook, { department, rows }: Dept, o: Opts) {
   for (let c = 5; c <= 9; c++) row.getCell(c).value = foot > 5 ? { formula: `SUM(${"ABCDEFGHI"[c - 1]}5:${"ABCDEFGHI"[c - 1]}${foot - 1})`, result: sumOf(rows, c - 5) } : 0;
   row.getCell(10).value = { formula: `I${foot}-H${foot}`, result: sumOf(rows, 4) - sumOf(rows, 3) };
   paint(row, heads.length, 5, 9, true);
+  ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+}
+
+/** Every line by month, with the month's state under its name: a frozen month is in the P&L. */
+function addMonths(wb: ExcelJS.Workbook, o: Opts, { fy, last, frozen, closed = [] }: NonNullable<Opts["months"]>) {
+  const ws = wb.addWorksheet("Month on Month", { views: [{ showGridLines: false, state: "frozen", ySplit: 4, xSplit: 2 }] });
+  const months = Array.from({ length: last }, (_, i) => i + 1), first = 6, end = first + last, letter = (c: number) => ws.getColumn(c).letter;
+  const heads = ["Department", "Vendor Name", "Expenses Head", "Charged To", "Nature of Expenses", ...months.map((m) => `${monthLabel(fy, m)}\n${frozen.includes(m) ? "Frozen" : closed.includes(m) ? "Closed" : "Open"}`), monthsLabel(fy, months)];
+  heads.forEach((_, i) => (ws.getColumn(i + 1).width = [22, 36, 28, 28, 34][i] ?? 15));
+  banner(wb, ws, `${DEPT_COST_TITLE} · Month on Month ${fy}`, "Amounts in rupees. A frozen month is included in the P&L of the verticals.", o.logo);
+  headRow(ws, heads, first, end);
+  const name = new Map(o.verticals.map((v) => [v.id, v.name])), lines = o.departments.flatMap((d) => (d.year ?? []).filter((r) => r.months.some((c) => c?.amount)).map((r) => ({ d: d.department, r })));
+  const line = (row: ExcelJS.Row, n: number, bold: boolean) => {
+    row.getCell(end).value = { formula: `SUM(${letter(first)}${n}:${letter(end - 1)}${n})`, result: months.reduce((t, m) => t + (Number((row.getCell(first + m - 1).value as any)?.result ?? row.getCell(first + m - 1).value) || 0), 0) };
+    for (let c = 1; c <= end; c++) {
+      const cell = row.getCell(c);
+      cell.font = { size: 11, bold, color: { argb: bold ? NAVY : INK } };
+      cell.border = { bottom: { style: "hair", color: { argb: RULE } } };
+      if (c >= first) { cell.numFmt = "#,##0"; cell.alignment = { horizontal: "right" }; }
+      if (c === end) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: FULL[1] } };
+    }
+  };
+  lines.forEach(({ d, r }, i) => {
+    const row = ws.getRow(5 + i);
+    row.values = [deptLabel(d), r.vendor_name, r.expense_head, r.allocation === "vertical" ? name.get(r.business_unit_id ?? "") ?? "" : ALLOCATED_LABEL[r.allocation], r.remarks ?? "", ...months.map((m) => r.months[m - 1]?.amount ?? 0)];
+    line(row, 5 + i, false);
+  });
+  const foot = 5 + lines.length, row = ws.getRow(foot);
+  row.getCell(1).value = "Total";
+  for (const m of months) { const c = letter(first + m - 1); row.getCell(first + m - 1).value = lines.length ? { formula: `SUM(${c}5:${c}${foot - 1})`, result: lines.reduce((t, x) => t + (x.r.months[m - 1]?.amount ?? 0), 0) } : 0; }
+  line(row, foot, true);
   ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 }

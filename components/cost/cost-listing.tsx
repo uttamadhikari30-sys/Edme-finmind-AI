@@ -1,7 +1,10 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
-import { fyFor } from "@/lib/dept-costs/model";
+import { DEPT_COST_TITLE, fyFor } from "@/lib/dept-costs/model";
+import { monthsInWords } from "@/lib/month-list";
 import { loadPerformance } from "@/lib/performance";
+import { isAdmin } from "@/lib/pl/month-cost";
 import { rowsOf } from "@/lib/supabase/rows";
 import PageHeader from "@/components/ui/page-header";
 import CostListingClient from "@/components/cost/cost-listing-client";
@@ -30,12 +33,18 @@ export default async function CostListing({ title, subtitle, covers, categories,
     supabase.from("allocation_rule_targets").select("id, rule_id, business_unit_id, weight"),
     supabase.from("allocation_drivers").select("business_unit_id, value").eq("org_id", orgId).eq("fiscal_year", fyFor(0)).eq("driver", "headcount"),
   ]);
-  const units = rowsOf(unitsQ), rules = rowsOf(rulesQ), actual = new Map(perf.accounts.map((a) => [a.code, a.actual]));
-  const accounts = rowsOf(accountsQ).filter((a) => a.account_type === "expense" && categories.includes(a.cost_category ?? "other")).map((a) => ({ ...a, spend: actual.get(a.account_code) ?? 0 }));
+  const units = rowsOf(unitsQ), rules = rowsOf(rulesQ);
+  const accounts = rowsOf(accountsQ).filter((a) => a.account_type === "expense" && categories.includes(a.cost_category ?? "other")).map((a) => ({ ...a, spend: perf.ledger.booked[a.account_code] ?? 0 }));
 
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} />
+      {perf.frozen.months.length > 0 && accounts.some(isAdmin) && (
+        <p className="mb-4 text-[13px] text-ink-muted">
+          These are the accounts of the ledger. For {monthsInWords(perf.frozen.months)} the P&amp;L takes non payroll cost from{" "}
+          <Link href="/department-costs" className="font-semibold text-navy hover:underline">{DEPT_COST_TITLE}</Link>, as frozen by Finance.
+        </p>
+      )}
       <CostListingClient
         title={title}
         subtitle={covers}

@@ -1,7 +1,7 @@
 /**
  * What every contribution-margin P&L is worked out from, loaded in one place: the ledger
- * and the AOP by month and vertical, the percentages Finance keeps in Cost Control,
- * approved department costs and the cost drivers. Every P&L screen, its Excel file and
+ * and the AOP by month and vertical, the department costs, the percentages Finance keeps
+ * in Cost Control and the cost drivers. Every P&L screen, its Excel file and
  * the assistant read this, so a change in any of them shows everywhere.
  *
  * The percentages split a booked total between the P&L heads. They do not change the
@@ -10,7 +10,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { COST_LEAVES } from "./head-structure";
-import { ALL_MONTHS, defaultCostPct, getHeadValues, profileBasis, profileRevenue, type CostProfile, type CostOverride, type Dataset, type DeptCosts } from "./head-data";
+import { ALL_MONTHS, defaultCostPct, getHeadValues, profileBasis, profileRevenue, scopedValues, type CostProfile, type CostOverride, type Dataset, type DeptCosts } from "./head-data";
 import { loadBooks, type Books } from "./books";
 import { loadDeptCost } from "./dept-cost";
 import { costBucket } from "./head-structure";
@@ -65,9 +65,9 @@ async function allocatedTo(asker: SupabaseClient, orgId: string, unit: string, c
   const all = createAdminClient(), whole: CostConfig = { ...cfg };
   [whole.books, whole.ahead] = await Promise.all([loadBooks(all, orgId, undefined, cfg.books!.fy, asker), cfg.ahead && loadBooks(all, orgId, undefined, cfg.ahead.fy, asker)]);
   return Object.fromEntries(DATASETS.map((d) => {
-    const split = cfg.splits?.[d === "aop_plan" ? "aop" : "mis"], leaves = COST_LEAVES.flatMap((c) => { const b = costBucket(c); return b === "mid" || b === "support" ? (split?.[b] ? [{ c, part: split[b]![unit] ?? 0 }] : []) : []; });
-    const by = leaves.length ? ALL_MONTHS.map((m) => getHeadValues(d, [m], whole)) : [];
-    return [d, Object.fromEntries(leaves.map(({ c, part }) => [c, by.map((v) => v[c] * part)]))];
+    const split = cfg.splits?.[d === "aop_plan" ? "aop" : "mis"], leaves = COST_LEAVES.filter((c) => { const b = costBucket(c); return (b === "mid" || b === "support") && split?.[b]; });
+    const by = leaves.length ? ALL_MONTHS.map((m) => scopedValues(d, [m], whole, [unit])) : [];
+    return [d, Object.fromEntries(leaves.map((c) => [c, by.map((v) => v[c])]))];
   }));
 }
 

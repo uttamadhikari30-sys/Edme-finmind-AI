@@ -12,13 +12,13 @@ type Line = { label: string; actual: number[]; aop: number[]; cost?: boolean; he
 /** Profit after tax, estimated at a tax rate of 25%. */
 const afterTax = (v: number) => (v > 0 ? v * 0.75 : v);
 
-export default function MoMDetailedPL({ months, accounts }: { months: YearMonth[]; accounts: MomAccount[] }) {
+export default function MoMDetailedPL({ months, accounts, note }: { months: YearMonth[]; accounts: MomAccount[]; note: string }) {
   const currency = useCurrency(), tableRef = useRef<HTMLDivElement>(null);
   const at = doneMonths(months), sum = (v: number[]) => at.reduce((t, i) => t + v[i], 0);
   const total = (type: MomAccount["type"], side: "actual" | "aop") => months.map((_, i) => accounts.filter((a) => a.type === type).reduce((t, a) => t + a[side][i], 0));
   const rev = total("revenue", "actual"), exp = total("expense", "actual"), revAOP = total("revenue", "aop"), expAOP = total("expense", "aop");
   const ebitda = rev.map((v, i) => v - exp[i]), ebitdaAOP = revAOP.map((v, i) => v - expAOP[i]), margin = (r: number, e: number) => (r > 0 ? `${((e / r) * 100).toFixed(1)}%` : "—");
-  const of = (type: MomAccount["type"]): Line[] => accounts.filter((a) => a.type === type).map((a) => ({ label: a.name, actual: a.actual, aop: a.aop, cost: type === "expense" }));
+  const of = (type: MomAccount["type"]) => accounts.filter((a) => a.type === type).flatMap((a) => [row({ label: a.name, actual: a.actual, aop: a.aop, cost: type === "expense" }), ...(a.parts ?? []).map(part)]);
   const label = at.length ? spanLabel(months, [at[0], at[at.length - 1]]) : "no month posted yet";
 
   // PAT to date is taxed on the year to date as a whole.
@@ -36,6 +36,17 @@ export default function MoMDetailedPL({ months, accounts }: { months: YearMonth[
       </tr>
     );
   };
+
+  /** A part of the line above it. It has no AOP of its own. */
+  const part = (p: NonNullable<MomAccount["parts"]>[number]) => (
+    <tr key={p.name} className="text-ink-muted">
+      <td className="sticky left-0 z-10 bg-card text-[12.5px]" style={{ paddingLeft: 26 }}>{p.name}</td>
+      {months.map((m, i) => <td key={m.label} className={cn("r font-mono", p.actual[i] === null && "text-ink-subtle")}>{p.actual[i] === null ? "—" : compactLakhs(p.actual[i]!, currency)}</td>)}
+      <td className="r font-mono">{formatCurrencyLakhs(at.reduce((t, i) => t + (p.actual[i] ?? 0), 0), currency)}</td>
+      <td className="r text-ink-subtle">—</td>
+      <td className="r text-ink-subtle">—</td>
+    </tr>
+  );
 
   return (
     <div className="bg-card rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
@@ -61,9 +72,9 @@ export default function MoMDetailedPL({ months, accounts }: { months: YearMonth[
           </thead>
           <tbody>
             {row({ label: "TOTAL REVENUE", actual: rev, aop: revAOP, head: true })}
-            {of("revenue").map((l) => row(l))}
+            {of("revenue")}
             {row({ label: "TOTAL EXPENSE", actual: exp, aop: expAOP, cost: true, head: true })}
-            {of("expense").map((l) => row(l))}
+            {of("expense")}
             {row({ label: "EBITDA", actual: ebitda, aop: ebitdaAOP, head: true })}
             <tr>
               <td className="sticky left-0 z-10 bg-card font-semibold text-navy">EBITDA margin</td>
@@ -76,6 +87,7 @@ export default function MoMDetailedPL({ months, accounts }: { months: YearMonth[
           </tbody>
         </table>
       </div>
+      {note && <p className="border-t border-[var(--border-2)] px-5 py-3 text-[12.5px] text-ink-muted">{note}</p>}
     </div>
   );
 }

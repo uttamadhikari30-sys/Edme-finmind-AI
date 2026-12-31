@@ -2,8 +2,9 @@
 import type { UnitYear, YearMonth } from "@/lib/dashboard-year";
 import { payTotal, variablePay, type PayBasis, type Tier, type VariablePay } from "@/lib/vpb/tiers";
 
-/** One ledger account, twelve months of actual and AOP. */
-export type MomAccount = { code: string; name: string; type: "revenue" | "expense"; actual: number[]; aop: number[] };
+/** One ledger account, twelve months of actual and AOP. parts: administrative cost as Direct, Mid Office and Support;
+ *  null in a month that Finance has not frozen. */
+export type MomAccount = { code: string; name: string; type: "revenue" | "expense"; actual: number[]; aop: number[]; parts?: { name: string; actual: (number | null)[] }[] };
 
 const over = (v: number[], at: number[]) => at.reduce((t, i) => t + v[i], 0);
 /** The posted months: the only ones that count to date. */

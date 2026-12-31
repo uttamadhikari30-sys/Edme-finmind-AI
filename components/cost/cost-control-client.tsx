@@ -6,13 +6,15 @@ import { useRouter } from "next/navigation";
 import { ask } from "@/lib/ui/ask";
 import { ASSISTANT } from "@/lib/ui/assistant";
 import { Card, CardBody } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import Money from "@/components/ui/money";
 import Stat, { type StatTone } from "@/components/ui/stat";
 import HeadEditor from "@/components/cost/head-editor";
 import MonthTable, { openable } from "@/components/cost/month-table";
 import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
-import { aopYears, BUCKETS, companyCost, controlRows, COST_CATS, departmentRows, headRows, headsForCat, monthsIn, SHARED, sharing, total, type CostCat, type MonthRow } from "@/lib/pl/cost-control";
+import { aopYears, BUCKETS, companyCost, controlRows, COST_CATS, departmentRows, headRows, headsForCat, monthsIn, notFrozen, SHARED, sharing, total, type CostCat, type MonthRow } from "@/lib/pl/cost-control";
+import { frozenNote } from "@/lib/pl/month-cost";
 import { ALL_MONTHS, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, DEPT_MID_LEAF, deptTotal, getHeadValues, monthsLabel, planIsEstimate, planSource, profileBasis, type CostOverride, type Dataset } from "@/lib/pl/head-data";
 import { headAmounts, rupeesToPct, defaultCostConfig, type CostConfig, type CostProfile } from "@/lib/pl/cost-config";
 import type { DeptHead } from "@/lib/pl/dept-cost";
@@ -23,24 +25,10 @@ const link = "font-semibold text-navy hover:underline";
 const button = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-navy/20 bg-card text-[11.5px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50";
 const OTHER = [DEPT_DIRECT_LEAF, DEPT_MID_LEAF, DEPT_COMMON_LEAF];
 
-/** One choice out of a few. */
-function Choice<T extends string>({ label, value, options, onChange, big }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; big?: boolean }) {
-  return (
-    <div role="group" aria-label={label} className={cn("inline-flex flex-wrap bg-card", big ? "rounded-xl border-2 border-[var(--border)] p-1" : "rounded-lg border border-[var(--border)] p-0.5")}>
-      {options.map((o) => (
-        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
-          className={cn("transition", big ? "px-5 py-2 rounded-lg text-[14px] font-bold" : "px-3 py-1.5 rounded-md text-[12px] font-semibold", value === o.id ? "bg-navy text-white" : "text-ink-subtle hover:text-navy")}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /**
  * Cost Control: one sheet for the AOP and one for the actual MIS, both by month and by vertical.
  * Administrative cost comes from the department sheets, payroll and travel from the ledger and the
- * AOP. Finance also sets here how the P&L splits a total between its heads; for next year, until
+ * AOP. An actual month is in the P&L once Finance has frozen it. Finance also sets here how the P&L splits a total between its heads; for next year, until
  * its AOP is approved, the heads set the total.
  */
 export default function CostControlClient({ bus, cost, heads, incomplete, canEdit = false }: {
@@ -71,6 +59,7 @@ export default function CostControlClient({ bus, cost, heads, incomplete, canEdi
   const rows = useMemo(() => (!detail ? all.slice(1) : cat === "admin" ? departmentRows(dataset, heads, bus, live) : headRows(dataset, cat, bus, live)), [detail, all, dataset, cat, heads, bus, live]);
   const months = company ? monthsIn(company) : [], sum = company ? total(company) : 0;
   const planned = side === "mis" ? companyCost("mis_aop", cat, months, live) : 0;
+  const waiting = side === "mis" && admin ? notFrozen(company, live) : [], notes = ALL_MONTHS.map((m) => (!waiting.includes(m) ? undefined : incomplete.includes(m) ? "not complete" : "not frozen"));
   const every = openable(rows), allOpen = every.length > 0 && every.every((k) => open.has(k));
   const toggle = (key: string) => setOpen((s) => { const n = new Set(s); if (!n.delete(key)) n.add(key); return n; });
 
@@ -144,9 +133,9 @@ export default function CostControlClient({ bus, cost, heads, incomplete, canEdi
   }
 
   const sheets = heads.length ? <Link href="/department-costs" className={link}>{DEPT_COST_TITLE}</Link> : DEPT_COST_TITLE;
-  const source = admin ? <>From {sheets}, as approved by the CFO{side === "aop" && ". Spread evenly over the year"}</>
+  const source = admin ? (side === "aop" ? <>From {sheets}, as approved by the CFO. Spread evenly over the year</> : <>From {sheets}. A month reaches the P&amp;L once Finance has frozen it</>)
     : dataset === "mis_actual" ? "From the ledger" : dataset === "mis_aop" ? `From the ${fy} AOP in MIS` : planSource(live);
-  const nothing = admin ? `No ${side === "aop" ? `department cost has been approved for the ${fy} AOP` : `actual department cost has been approved for ${fy}`} yet. It is shown here once the CFO approves a department sheet.`
+  const nothing = admin ? (side === "aop" ? `No department cost has been approved for the ${fy} AOP yet. It is shown here once the CFO approves a department sheet.` : `No month of ${fy} has been frozen yet. The actual department cost is shown here once Finance freezes it.`)
     : side === "aop" ? `There is no ${fy} AOP in MIS yet.` : `No month of ${fy} has been posted yet.`;
   const how = [sharing(dataset, cat, "mid", live), sharing(dataset, cat, "support", live)].map((s) => SHARED[s]);
 
@@ -176,7 +165,7 @@ export default function CostControlClient({ bus, cost, heads, incomplete, canEdi
 
       {editing && (
         <HeadEditor key={`${profile}-${cat}`} title={`Edit ${meta.label} heads · ${editName}`} heads={headsForCat(cat)} now={headAmounts(profile, live)} busy={busy} onSave={save} onReset={reset} onCancel={() => { setEditing(false); setMsg(null); }}
-          note={fixed ? `Sets how the P&L splits its total between the heads${profile === "actual" ? ", for the actual and the AOP of this year" : ""}. The total stays as ${profile === "actual" ? "booked in the ledger" : "in the approved AOP"}.` : "Company amounts for the year, applied to every vertical and every P&L."} />
+          note={fixed ? `Sets how the P&L splits its total between the heads${profile === "actual" ? ", for the actual and the AOP of this year" : ""}. The total stays as ${profile === "actual" ? "booked in the ledger, and a month that Finance has frozen as the department sheets charge it" : "in the approved AOP"}.` : "Company amounts for the year, applied to every vertical and every P&L."} />
       )}
 
       {company && (
@@ -201,7 +190,7 @@ export default function CostControlClient({ bus, cost, heads, incomplete, canEdi
           </div>
           {company ? (
             <MonthTable first={!detail ? "Vertical" : admin ? "Department" : "Expense Head"} sum={company} rows={rows} totalLabel={side === "aop" ? `Total ${fy}` : monthsLabel(live, months)}
-              tone={side === "mis" ? "full" : years.length > 1 && ahead ? "plan" : "aop"} incomplete={side === "mis" && admin ? incomplete : []} open={open} onToggle={toggle} />
+              tone={side === "mis" ? "full" : years.length > 1 && ahead ? "plan" : "aop"} notes={notes} open={open} onToggle={toggle} />
           ) : <p className="border-t border-[var(--border)] px-5 py-6 text-[13px] text-ink-muted">{nothing}</p>}
         </CardBody>
       </Card>
@@ -222,10 +211,11 @@ function Reconciliation({ dataset, fy, sheet, cost, estimated, onUse }: { datase
   const currency = useCurrency(), months = monthsIn(sheet).filter((m) => dataset !== "mis_actual" || m < (cost.books?.done ?? 0));
   if (!months.length) return null;
   const pl = getHeadValues(dataset, months, cost), inPL = OTHER.reduce((t, c) => t + (pl[c] ?? 0), 0), onSheets = months.reduce((t, m) => t + (sheet.months[m] ?? 0), 0), gap = inPL - onSheets;
+  const open = notFrozen(sheet, cost).filter((m) => months.includes(m)), note = dataset === "mis_actual" ? frozenNote(cost.books) : "";
   const tiles: [string, number, string][] = [
-    ["On the department sheets", onSheets, "Approved by the CFO"],
-    ["Administrative cost in the P&L", inPL, dataset === "mis_actual" ? "Posted to the ledger" : dataset === "mis_aop" ? `${fy} AOP in MIS` : estimated ? "With an estimate for what is not entered" : "Approved AOP"],
-    [gap < 0 ? "On the sheets, not in the P&L" : "In the P&L, not on the sheets", Math.abs(gap), Math.abs(gap) < 1 ? "The P&L agrees with the sheets" : gap < 0 ? "To be posted" : estimated ? "Estimate" : "Other administrative cost"],
+    ["On the department sheets", onSheets, dataset === "mis_actual" ? (open.length ? "Not all months are frozen" : "Frozen by Finance") : "Approved by the CFO"],
+    ["Administrative cost in the P&L", inPL, dataset === "mis_actual" ? (!open.length ? "As on the department sheets" : open.length < months.length ? "The ledger's in the months not frozen" : "Posted to the ledger") : dataset === "mis_aop" ? `${fy} AOP in MIS` : estimated ? "With an estimate for what is not entered" : "Approved AOP"],
+    [gap < 0 ? "On the sheets, not in the P&L" : "In the P&L, not on the sheets", Math.abs(gap), Math.abs(gap) < 1 ? "The P&L agrees with the sheets" : dataset === "mis_actual" ? "Agrees once every month is frozen" : gap < 0 ? "To be posted" : estimated ? "Estimate" : "Other administrative cost"],
   ];
   return (
     <Card>
@@ -244,6 +234,7 @@ function Reconciliation({ dataset, fy, sheet, cost, estimated, onUse }: { datase
             </div>
           ))}
         </div>
+        {note && <p className="mt-3 text-[12.5px] text-ink-muted">{note}</p>}
       </CardBody>
     </Card>
   );

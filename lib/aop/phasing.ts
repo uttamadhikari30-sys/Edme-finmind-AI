@@ -11,6 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { committedBrokerage, isCommitted } from "@/lib/aop/economics";
 import { readPlanCosts, type PlanCost } from "@/lib/aop/plan-costs";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
+import { monthIndex } from "@/lib/month-list";
 import { kindOf } from "@/lib/pl/kinds";
 import { rowsOf } from "@/lib/supabase/rows";
 
@@ -34,8 +35,6 @@ const EVEN = Array(12).fill(1) as number[];
 const n = (v: unknown) => Number(v) || 0;
 export const add = (a: number[], b: number[]) => a.map((v, i) => v + b[i]);
 const totalOf = (a: number[]) => a.reduce((t, v) => t + v, 0);
-/** April is 0. */
-export const monthIndex = (date: string) => (Number(date.slice(5, 7)) + 8) % 12;
 /** The lines of an AOP in MIS (aopLines) as the calculation takes them. */
 export const nowOf = (rows: any[]): (AopNow & { name: string })[] =>
   rows.map((r) => ({ unit: r.business_unit_id, code: r.chart_of_accounts.account_code, name: r.chart_of_accounts.account_name, type: r.chart_of_accounts.account_type, month: monthIndex(r.fiscal_periods.start_date), amount: n(r.amount) }));

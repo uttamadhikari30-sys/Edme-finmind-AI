@@ -11,6 +11,8 @@ export function monthChoices<T extends Month>(all: T[], today = istDate()): T[] 
 }
 /** "FY 2026-27", for a month by its first day. */
 export const yearOf = (start: string) => fyFor(0, new Date(`${start}T12:00:00Z`));
+/** Its place in that year: April is 0. */
+export const monthIndex = (date: string) => (Number(date.slice(5, 7)) + 8) % 12;
 /** Months that follow one another, in words: "Nov 2026", "Nov and Dec 2026", "May to Nov 2026" or "Dec 2026 to Feb 2027". */
 export function monthsInWords(labels: string[]): string {
   const from = labels[0] ?? "", to = labels.at(-1) ?? "", [m, y] = from.split(" ");

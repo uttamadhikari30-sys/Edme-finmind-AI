@@ -4,8 +4,7 @@ import PageHeader from "@/components/ui/page-header";
 import CashFlowClient from "@/components/cash-flow/cash-flow-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import NoMonthYet from "@/components/ui/no-month-yet";
-import { loadMonths } from "@/lib/periods";
-import { rowsOf } from "@/lib/supabase/rows";
+import { loadPerformance } from "@/lib/performance";
 
 export const dynamic = "force-dynamic";
 
@@ -23,28 +22,24 @@ export default async function CashFlowPage() {
   if (!membership) return null;
   const orgId = membership.org_id;
 
-  const month = (await loadMonths(supabase, orgId)).ended.at(-1);
+  const month = (await loadPerformance(supabase, orgId)).monthly.at(-1);
   if (!month) return <NoMonthYet title="Cash Flow" subtitle="Estimate from EBITDA" body="The estimate starts from the EBITDA of the latest month with its revenue and cost posted." />;
-  const [kpi] = rowsOf(await supabase.rpc("fn_dashboard_kpis", { p_org_id: orgId, p_period_id: month.id }));
-
-  const revenue = Number(kpi?.revenue ?? 0);
-  const expense = Number(kpi?.expense ?? 0);
-  const ebitda = revenue - expense;
+  const { revenue, expense } = month, ebitda = revenue - expense;
 
   return (
     <>
       <PageHeader
         title="Cash Flow"
-        subtitle={`Estimate from the EBITDA of ${month.period_label}, the latest posted month`}
+        subtitle={`Estimate from the EBITDA of ${month.label}, the latest posted month`}
       />
-      <CashFlowClient periodLabel={month.period_label} ebitda={ebitda} />
+      <CashFlowClient periodLabel={month.label} ebitda={ebitda} />
       <div className="mt-4">
         <AIInsightsCard
           page="cash-flow"
           density="wide"
           context={{
             org: "Edme Insurance Brokers Limited",
-            period: month.period_label,
+            period: month.label,
             revenue_inr: revenue,
             expense_inr: expense,
             ebitda_inr: ebitda,

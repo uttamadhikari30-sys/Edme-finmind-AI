@@ -4,11 +4,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { loadLines } from "@/lib/dashboard-year";
 import { loadVerticalShares } from "@/lib/pl/shares";
-import { fyFor } from "@/lib/dept-costs/model";
+import { fyFor, parseSheet } from "@/lib/dept-costs/model";
+import { monthIndex } from "@/lib/month-list";
 import { monthNames, yearBeside } from "@/lib/aop/plan-year";
-import { loadPlanned, monthIndex, nowOf, phasePlan, type Bucket } from "@/lib/aop/phasing";
+import { loadPlanned, nowOf, phasePlan, type Bucket } from "@/lib/aop/phasing";
 import { isOverhead, isOwn } from "@/lib/aop/plan-costs";
 import { KINDS, kindOf, type CostKind, type Kind } from "./kinds";
+import type { SheetCost } from "./month-cost";
 import type { Splits } from "@/lib/allocation/model";
 
 export { KINDS, kindOf };
@@ -34,6 +36,9 @@ export type UnitBook = {
   /** Last year's ledger and next year's plan, where there are any. */
   prior?: Amounts;
   next?: NextYear;
+  /** The department sheets by month: its own cost, and its part of what is shared. A frozen month is also in
+   *  `actual` or `prior`; one that is not frozen is here for Finance only. */
+  sheet?: Partial<Record<"actual" | "prior", (SheetCost | undefined)[]>>;
   /** Fraction of company revenue. */
   share: number;
   /** From the policy register: New as a fraction of brokerage, and brokerage as a fraction of premium. */
@@ -49,6 +54,8 @@ export type Books = {
   partial: number[];
   /** Months signed off in Month Close. */
   closed: number[];
+  /** Months whose non payroll cost Finance has frozen. The others have the ledger's. */
+  frozen: number[];
   units: UnitBook[];
   /** The year after `fy`, which `next` of a vertical is for. */
   nextFy: string;
@@ -155,6 +162,11 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUni
     const p = l.year.find((x) => x.period_label === e.month);
     if (p) (unit(e.unit).typed ??= Array(12).fill(null))[at.get(p.id)!] = e.revenue;
   }
+  const before = yearBeside(fy, -1);
+  for (const c of l.cost) {
+    const s = parseSheet(c.key), into = s.fy === l.fy ? "actual" : s.fy === before ? "prior" : null;
+    if (into && (units.has(c.unit) || c.direct || c.mid || c.support)) ((unit(c.unit).sheet ??= {})[into] ??= Array(12).fill(undefined))[s.month - 1] = { direct: c.direct, mid: c.mid, support: c.support, frozen: c.frozen };
+  }
 
   const kept = (category: string) => { const rows = planned.costs.filter((c) => c.shared && c.category === category), all = sumOf(rows.map((c) => c.amount)); return all > 0 ? Object.fromEntries(rows.map((c) => [c.business_unit_id, c.amount / all])) : undefined; };
   const list = [...units.values()];
@@ -165,6 +177,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, onlyUni
     done: l.endedIds.size,
     partial,
     closed: l.year.filter((p) => p.status === "closed").map((p) => at.get(p.id)!),
+    frozen: l.frozen.map((p) => at.get(p.id)!),
     units: list,
     nextFy, nextApproved, nextFixed, nextShared: nextFixed && !onlyUnit ? { mid: kept("mid_office"), support: kept("back_office") } : undefined,
     whole: !onlyUnit,

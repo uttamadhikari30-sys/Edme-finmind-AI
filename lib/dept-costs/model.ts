@@ -52,7 +52,7 @@ export type Line = {
   /** On next year's AOP: the current-year line it was carried forward from. */
   source_key?: string | null;
 };
-export type StoredLine = Line & { department: DeptId; fiscal_year: string };
+export type StoredLine = Line & { department: DeptId; fiscal_year: string; /** Known to Finance only, who edits a month line by line. */ id?: string };
 export type Vertical = { id: string; name: string };
 /** dept (enters), hod (approves first), finance (reviews), cfo = Owner / CFO
  *  (approves and freezes), ceo (reads). `departments` is what a dept or hod covers. */
@@ -61,6 +61,11 @@ export type Actor = { kind: "cfo" | "finance" | "ceo" | "dept" | "hod"; departme
 export const canEnter = (a: Actor, d: DeptId) => (a.kind === "dept" && a.department === d) || (a.kind === "finance" && d === "finance");
 /** Once a cost reaches them, Finance and the CFO can change, add or remove lines. */
 export const canRevise = (a: Actor, s: Status) => (a.kind === "finance" || a.kind === "cfo") && s === "hod_approved";
+/** In the current year the department itself and Finance may change a party name and add an expense, whatever
+ *  the status of next year's AOP. Kept in step with fn_dept_year_save (029). */
+export const canChangeYear = (a: Actor, d: DeptId) => (a.kind === "dept" && a.department === d) || a.kind === "finance" || a.kind === "cfo";
+/** The expenses month by month are for Finance, the CFO and the Owner. */
+export const seesMonths = (a: Pick<Actor, "kind">) => a.kind === "finance" || a.kind === "cfo";
 /** Finance, CFO and CEO see the detail only once the department's head approves. */
 export const isHidden = (a: Actor, d: DeptId, s: Status) =>
   ["cfo", "finance", "ceo"].includes(a.kind) && !canEnter(a, d) && !["hod_approved", "approved"].includes(s);

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { dbMessage } from "@/lib/supabase/message";
 import { aopLines } from "@/lib/dashboard-year";
-import { monthIndex } from "@/lib/aop/phasing";
+import { monthIndex } from "@/lib/month-list";
 import { buildAopFile, readAopFile, type AopAccount, type AopFileLine, type AopUnit } from "@/lib/ledger/aop-file";
 import { fyFor } from "@/lib/dept-costs/model";
 import { dayLabel, istDate } from "@/lib/dept-costs/timeline";

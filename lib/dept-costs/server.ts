@@ -3,9 +3,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { rowsOf } from "@/lib/supabase/rows";
-import { actualYears, fyFor, sheetKey, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
-import type { Estimate } from "@/lib/dept-costs/one-sheet";
+import { actualYears, fyFor, parseSheet, seesMonths, sheetKey, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import type { Added, Estimate, Renamed } from "@/lib/dept-costs/one-sheet";
+import type { Stand } from "@/lib/dept-costs/import-file";
 import { actualDue, aopDue, istDate, type Deadline, type MonthDays } from "@/lib/dept-costs/timeline";
+import { kindOf } from "@/lib/pl/kinds";
 
 export async function getActor(supabase: SupabaseClient): Promise<(Actor & { orgId: string; person: string }) | null> {
   const rows = rowsOf(await supabase.rpc("fn_dept_actor"));
@@ -31,10 +33,72 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, years: 
       .order("id")
       .range(from, to)
   );
-  return ((rows as any[]) ?? []).map((r) => ({
-    department: r.department, fiscal_year: r.fiscal_year, vendor_name: r.vendor_name, expense_head: r.expense_head, amount_inr: Number(r.amount_inr),
-    allocation: r.allocation, business_unit_id: r.business_unit_id, remarks: r.remarks, source_key: r.source_key ?? null,
-  }));
+  return ((rows as any[]) ?? []).map((r) => ({ ...stored(r), id: r.id }));
+}
+const stored = (r: any): StoredLine => ({
+  department: r.department, fiscal_year: r.fiscal_year, vendor_name: r.vendor_name, expense_head: r.expense_head, amount_inr: Number(r.amount_inr),
+  allocation: r.allocation, business_unit_id: r.business_unit_id, remarks: r.remarks, source_key: r.source_key ?? null,
+});
+
+/** Each line's actual to date, without its months: what a department, its head and the CEO see (029). */
+async function loadToDate(supabase: SupabaseClient, fy: string): Promise<StoredLine[]> {
+  const rows = await fetchAll((from, to) => supabase.rpc("fn_dept_year_actual", { p_fy: fy }).order("department").order("fiscal_year").order("sort").order("vendor_name").range(from, to));
+  return ((rows as any[]) ?? []).map(stored);
+}
+
+/** What was changed during a year: party names, and the expenses added to it. */
+export async function loadChanges(supabase: SupabaseClient, orgId: string, years: string[]): Promise<{ names: Renamed[]; added: Added[] }> {
+  const [names, added] = await Promise.all([
+    fetchAll((from, to) => supabase.from("dept_cost_names").select("department, fiscal_year, line_key, vendor_name").eq("org_id", orgId).in("fiscal_year", years).order("department").order("fiscal_year").order("line_key").range(from, to)),
+    fetchAll((from, to) => supabase.from("dept_cost_added").select("*").eq("org_id", orgId).in("fiscal_year", years).order("created_at").order("id").range(from, to)),
+  ]);
+  return {
+    names: (names as Renamed[]) ?? [],
+    added: ((added as any[]) ?? []).map((r) => ({
+      id: r.id, department: r.department, fiscal_year: r.fiscal_year, vendor_name: r.vendor_name, expense_head: r.expense_head, allocation: r.allocation, business_unit_id: r.business_unit_id, remarks: r.remarks,
+      rest_inr: r.rest_inr === null ? null : Number(r.rest_inr), rest_from: r.rest_from, by_name: r.by_name,
+    })),
+  };
+}
+
+/** The months Finance has frozen: from then on they are in the P&L. */
+export type Freeze = { fiscal_year: string; by_name: string | null; at: string };
+export const loadFreezes = async (supabase: SupabaseClient, orgId: string) =>
+  rowsOf<Freeze>((await supabase.from("dept_cost_freezes").select("fiscal_year, by_name, at").eq("org_id", orgId).order("fiscal_year")) as any);
+
+/** The months of these years, and whether Month Close has signed them off. */
+const loadPeriods = async (supabase: SupabaseClient, orgId: string, years: string[]) =>
+  rowsOf(await supabase.from("fiscal_periods").select("id, start_date, status").eq("org_id", orgId)).flatMap((p) => {
+    const day = new Date(`${p.start_date}T00:00:00Z`), fy = fyFor(0, day), month = ((day.getUTCMonth() + 9) % 12) + 1;
+    return years.includes(fy) ? [{ id: p.id as string, fy, month, closed: p.status === "closed" }] : [];
+  });
+
+/** What an import of this year's sheet finds here. */
+export async function loadStand(supabase: SupabaseClient, orgId: string, fy: string): Promise<Stand> {
+  const keys = Array.from({ length: 12 }, (_, i) => sheetKey(fy, i + 1));
+  const [lines, changes, freezes, periods, typed] = await Promise.all([
+    loadLines(supabase, orgId, [fy, ...keys]), loadChanges(supabase, orgId, [fy]), loadFreezes(supabase, orgId), loadPeriods(supabase, orgId, [fy]),
+    supabase.from("dept_cost_sheets").select("fiscal_year").eq("org_id", orgId).in("fiscal_year", keys).not("edited_at", "is", null),
+  ]);
+  const locked = new Set([...freezes.map((f) => f.fiscal_year), ...periods.filter((p) => p.closed).map((p) => sheetKey(fy, p.month))]), hand = new Set(rowsOf(typed).map((s) => s.fiscal_year));
+  const months = (of: Set<string>) => keys.flatMap((k, i) => (of.has(k) ? [i + 1] : []));
+  return { lines, ...changes, locked: months(locked), typed: months(hand) };
+}
+
+/** For Finance: the non-payroll cost in the ledger by month, which a freeze replaces in the P&L, and the months
+ *  signed off in Month Close. */
+export type Ledger = { cost: Record<string, number[]>; closed: string[] };
+async function loadLedger(supabase: SupabaseClient, orgId: string, years: string[]): Promise<Ledger> {
+  const periods = await loadPeriods(supabase, orgId, years);
+  const at = new Map(periods.map((p) => [p.id, p])), cost = Object.fromEntries(years.map((y) => [y, Array(12).fill(0) as number[]]));
+  const rows = periods.length ? await fetchAll<any>((from, to) =>
+    supabase.from("journal_entry_lines").select("id, debit_amount, credit_amount, chart_of_accounts!inner(account_name, account_type), journal_entries!inner(status, org_id, period_id)")
+      .eq("journal_entries.status", "posted").eq("journal_entries.org_id", orgId).eq("chart_of_accounts.account_type", "expense").in("journal_entries.period_id", periods.map((p) => p.id)).order("id").range(from, to)) : [];
+  for (const r of rows) {
+    const p = at.get(r.journal_entries.period_id);
+    if (p && kindOf(r.chart_of_accounts.account_name, "expense") === "other") cost[p.fy][p.month - 1] += (Number(r.debit_amount) || 0) - (Number(r.credit_amount) || 0);
+  }
+  return { cost, closed: periods.filter((p) => p.closed).map((p) => sheetKey(p.fy, p.month)) };
 }
 
 /** What departments typed for the months left of this year, kept with next year's AOP. */
@@ -53,16 +117,20 @@ const sheetKeys = () => {
   return [...new Set([y.current, y.next, ...y.actual.flatMap((a) => [a.fy, ...Array.from({ length: a.open }, (_, i) => sheetKey(a.fy, i + 1))])])];
 };
 
-export async function loadDeptCosts(supabase: SupabaseClient, orgId: string) {
-  const years = deptYears(), keys = sheetKeys();
-  const [lines, verticals, sheets, deadlines, estimates] = await Promise.all([
-    loadLines(supabase, orgId, keys),
+export async function loadDeptCosts(supabase: SupabaseClient, orgId: string, actor: Pick<Actor, "kind">) {
+  const years = deptYears(), keys = sheetKeys(), monthly = seesMonths(actor), yearly = keys.filter((k) => !parseSheet(k).month);
+  const [lines, toDate, verticals, sheets, deadlines, estimates, changes, freezes, ledger] = await Promise.all([
+    loadLines(supabase, orgId, monthly ? keys : yearly),
+    monthly ? [] : loadToDate(supabase, years.current),
     loadVerticals(supabase),
     supabase.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", keys),
     loadDeadlines(supabase, orgId),
     loadEstimates(supabase, orgId, years.next),
+    loadChanges(supabase, orgId, yearly),
+    loadFreezes(supabase, orgId),
+    monthly ? loadLedger(supabase, orgId, years.actual.map((y) => y.fy)) : undefined,
   ]);
-  return { lines, estimates, verticals, years, sheets: rowsOf<Sheet>(sheets as any), dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
+  return { lines: [...lines, ...toDate], estimates, ...changes, freezes, ledger, verticals, years, sheets: rowsOf<Sheet>(sheets as any), dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
 }
 
 async function loadDeadlines(supabase: SupabaseClient, orgId: string): Promise<{ deadlines: Deadline[]; monthDays?: MonthDays }> {

@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
-import { aopYears, controlRows, COST_CATS, monthsIn, SHARED, sharing } from "@/lib/pl/cost-control";
+import { aopYears, controlRows, COST_CATS, monthsIn, notFrozen, SHARED, sharing } from "@/lib/pl/cost-control";
+import { ADMIN_COST, frozenNote } from "@/lib/pl/month-cost";
 import { buildCostControlWorkbook, type Side } from "@/lib/pl/cost-control-workbook";
 import { monthsLabel, type Dataset } from "@/lib/pl/head-data";
 import { monthNames } from "@/lib/aop/plan-year";
-import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
+import { DEPT_COST_TITLE, monthsLabel as monthList } from "@/lib/dept-costs/model";
 import { PLATFORM } from "@/lib/scope";
 import { rowsOf } from "@/lib/supabase/rows";
 import { loadCostConfig } from "@/lib/pl/cost-config";
@@ -48,8 +49,10 @@ export async function GET(req: NextRequest) {
     { sheet: "Actual MIS", label: `Actual MIS ${fy}`, months: monthNames(fy), totalLabel: last >= 0 ? monthsLabel(cost, [0, last]) : "Total", tone: "full", cats: actual },
   ];
   const how = (dataset: Dataset, name: string) => `${name}: Mid Office cost is ${SHARED[sharing(dataset, "admin", "mid", cost)]}, Support cost is ${SHARED[sharing(dataset, "admin", "support", cost)]}.`;
+  const open = notFrozen(actual.find((c) => c.label === ADMIN_COST)?.rows[0], cost);
   const notes = [
-    `Administrative Cost comes from ${DEPT_COST_TITLE}, as approved by the CFO. Direct cost is with the vertical the department chose. Its AOP is spread evenly over the year.`,
+    `Administrative Cost comes from ${DEPT_COST_TITLE}. Direct cost is with the vertical the department chose. Its AOP is as approved by the CFO, spread evenly over the year.`,
+    ...(open.length ? [`Administrative Cost of ${monthList(fy, open.map((m) => m + 1))} is not frozen yet, so it is not in the P&L.`] : []), ...[frozenNote(cost.books)].filter(Boolean),
     how(aop.dataset, "Administrative Cost, AOP"), how("mis_actual", "Administrative Cost, Actual MIS"),
     "Payroll Cost and Travel Cost come from the ledger and the AOP.",
   ];

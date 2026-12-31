@@ -14,9 +14,9 @@ const shown = (r: MonthRow) => r.rows?.filter((x) => Math.abs(total(x)) >= 1) ??
 export const openable = (rows: MonthRow[]): string[] => rows.flatMap((r) => (shown(r).length ? [r.key, ...openable(shown(r))] : []));
 
 /** Twelve months and their total. A line with more behind it opens on a click. */
-export default function MonthTable({ first, sum, rows, totalLabel, tone, incomplete, open, onToggle }: {
+export default function MonthTable({ first, sum, rows, totalLabel, tone, notes, open, onToggle }: {
   /** Heading of the first column, and the company's line. */ first: string; sum: MonthRow; rows: MonthRow[]; totalLabel: string; tone: Tone;
-  /** Months in which a department's actual is still missing. */ incomplete: number[]; open: Set<string>; onToggle: (key: string) => void;
+  /** What to say under a month's name, April first. */ notes: (string | undefined)[]; open: Set<string>; onToggle: (key: string) => void;
 }) {
   const currency = useCurrency();
   const cells = (r: MonthRow) => (
@@ -51,7 +51,7 @@ export default function MonthTable({ first, sum, rows, totalLabel, tone, incompl
         <thead>
           <tr>
             <th className="pin min-w-[140px] sm:min-w-[190px]">{first}</th>
-            {ALL_MONTHS.map((m) => <th key={m} className="r">{monthName(m + 1)}{incomplete.includes(m) && <span className="block text-[11px] font-normal normal-case">not complete</span>}</th>)}
+            {ALL_MONTHS.map((m) => <th key={m} className="r">{monthName(m + 1)}{notes[m] && <span className="block text-[11px] font-normal normal-case">{notes[m]}</span>}</th>)}
             <th className={cn("r", tone)}>{totalLabel}</th>
           </tr>
         </thead>

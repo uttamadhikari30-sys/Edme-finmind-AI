@@ -12,12 +12,12 @@ export default async function DepartmentCostsPage() {
   const supabase = createClient();
   const actor = await getActor(supabase);
   if (!actor) redirect("/dashboard");
-  const data = await loadDeptCosts(supabase, actor.orgId);
+  const data = await loadDeptCosts(supabase, actor.orgId, actor);
   return (
     <DeptCostsClient
         title={DEPT_COST_TITLE}
         subtitle={
-          actor.kind === "dept" ? `${deptLabel(actor.department!)}: enter next year's AOP beside this year's cost, then submit to the ${headOf(actor.department!) ?? "CFO"}`
+          actor.kind === "dept" ? `${deptLabel(actor.department!)}: enter next year's AOP beside this year's cost, then submit to the ${headOf(actor.department!) ?? "CFO"}. You can also change a vendor or add an expense in this year`
           : actor.kind === "hod" ? `Review the cost submitted by ${actor.departments.map(deptLabel).join(", ")}, then approve it or return it for revision`
           : "Non-payroll costs by department. This year's AOP and actual are imported from Excel; next year's AOP is submitted by each department"
         }

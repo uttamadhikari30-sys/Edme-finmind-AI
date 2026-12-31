@@ -4,13 +4,15 @@
  * Every page that compares the ledger with the AOP reads from here, so they always
  * agree. "To date" means the months of this year that have ended and are posted, for the
  * actual and for the AOP alike: a part-year actual is never measured against a full-year AOP.
+ * In a month that Finance has frozen, non payroll cost is that of the department sheets.
  */
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { postedMonths, yearToDate } from "@/lib/periods";
 import { fyFor } from "@/lib/dept-costs/model";
+import { accountName, ADMIN_COST, costIn, frozenIn, isAdmin, loadMonthCost, withFrozen } from "@/lib/pl/month-cost";
 
 export type Perf = {
-  /** Posted to the ledger, months to date. */
+  /** Months to date. */
   revenue: number;
   expense: number;
   /** AOP for the same months. */
@@ -36,7 +38,7 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
   const all = (periodsQ.data as any[]) ?? [], past = yearToDate(all, undefined, undefined, fy).ended;
   const budgetId = budgetQ.data?.[0]?.id as string | undefined;
 
-  const [lines, plan] = await Promise.all([
+  const [lines, plan, cost] = await Promise.all([
     past.length
       ? fetchAll<any>((a, b) =>
           supabase
@@ -59,9 +61,11 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
             .range(a, b)
         )
       : [],
+    loadMonthCost(supabase),
   ]);
 
-  const { ended, endedIds, label, waiting } = yearToDate(all, undefined, posted, fy), ledger = lines.filter((r) => endedIds.has(r.journal_entries.period_id));
+  const { year, ended, endedIds, label, waiting } = yearToDate(all, undefined, posted, fy), ledger = lines.filter((r) => endedIds.has(r.journal_entries.period_id));
+  const frozen = frozenIn(ended, cost), grouped = frozenIn(year, cost).length > 0;
   const byBu = new Map<string, Perf>();
   const company = zero();
   const accounts = new Map<string, AccountPerf>();
@@ -73,20 +77,36 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
     fn(byBu.get(buId)!);
   };
   const account = (c: any): AccountPerf => {
-    if (!accounts.has(c.account_code)) accounts.set(c.account_code, { code: c.account_code, name: c.account_name, type: c.account_type, actual: 0, aop: 0 });
-    return accounts.get(c.account_code)!;
+    const name = accountName(c, grouped), key = name === ADMIN_COST ? name : c.account_code;
+    if (!accounts.has(key)) accounts.set(key, { code: c.account_code, name, type: c.account_type, actual: 0, aop: 0 });
+    // The line of the department sheets stands where the first of its accounts did.
+    const a = accounts.get(key)!;
+    if (c.account_code && (!a.code || c.account_code < a.code)) a.code = c.account_code;
+    return a;
   };
 
+  /** Each expense account as it is posted, and what the sheets have replaced. */
+  const booked: Record<string, number> = {}, frozenIds = new Set(frozen.map((p) => p.id));
+  let replaced = 0;
   for (const r of ledger) {
     const dr = Number(r.debit_amount) || 0, cr = Number(r.credit_amount) || 0, c = r.chart_of_accounts;
     debits += dr;
     credits += cr;
+    if (c.account_type !== "expense") continue;
+    booked[c.account_code] = (booked[c.account_code] ?? 0) + dr - cr;
+    if (frozenIds.has(r.journal_entries.period_id) && isAdmin(c)) replaced += dr - cr;
+  }
+  const months = new Map(ended.map((p) => [p.id, { label: p.period_label as string, revenue: 0, expense: 0 }]));
+  for (const r of withFrozen(ledger, ended, cost)) {
+    const net = (Number(r.credit_amount) || 0) - (Number(r.debit_amount) || 0), c = r.chart_of_accounts, m = months.get(r.journal_entries.period_id)!;
     if (c.account_type === "revenue") {
-      each(r.business_unit_id, (p) => { p.revenue += cr - dr; });
-      account(c).actual += cr - dr;
+      each(r.business_unit_id, (p) => { p.revenue += net; });
+      m.revenue += net;
+      account(c).actual += net;
     } else if (c.account_type === "expense") {
-      each(r.business_unit_id, (p) => { p.expense += dr - cr; });
-      account(c).actual += dr - cr;
+      each(r.business_unit_id, (p) => { p.expense -= net; });
+      m.expense -= net;
+      account(c).actual -= net;
     }
   }
   for (const r of plan) {
@@ -106,9 +126,13 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
     waiting: waiting.map((p) => p.period_label as string),
     of: (buId: string) => byBu.get(buId) ?? zero(),
     company,
+    /** The months to date one by one. */
+    monthly: [...months.values()],
     accounts: [...accounts.values()].sort((a, b) => a.code.localeCompare(b.code)),
     /** Posted without a vertical. */
     unallocated: { revenue: company.revenue - sum("revenue"), expense: company.expense - sum("expense") },
-    ledger: { debits, credits },
+    ledger: { debits, credits, booked },
+    /** Months to date with the cost Finance has frozen, and the ledger's non payroll cost it replaces. */
+    frozen: { months: frozen.map((p) => p.period_label as string), sheets: frozen.reduce((t, p) => t + costIn(p, cost).reduce((s, c) => s + c.direct + c.mid + c.support, 0), 0), ledger: replaced },
   };
 }

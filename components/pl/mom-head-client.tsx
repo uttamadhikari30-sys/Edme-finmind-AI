@@ -9,6 +9,7 @@ import HeadExportBar from "@/components/pl/head-export-bar";
 import { computeHead } from "@/lib/pl/head-structure";
 import { planSource, planYears, scopedValues, type CostOverride, type Dataset } from "@/lib/pl/head-data";
 import { MONTHLY, monthColumns, type HeadCol } from "@/lib/pl/head-render";
+import { frozenNote } from "@/lib/pl/month-cost";
 import { scopeIds, scopeName } from "@/lib/scope";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
@@ -80,6 +81,7 @@ export default function MomHeadClient({
       <div className="text-[11px] text-ink-subtle italic px-2">
         Numbers are in {currency.code}.{" "}
         {dataset === "aop_plan" ? `${planSource(cost)}. Renewals fall in the months each client's policies began, and the rest follows the months of the ${planYears(cost).basis} AOP. ` : dataset === "mis_actual" ? "As posted to the ledger. The year to date counts the months that have ended and are posted; a dash means nothing is posted yet. " : dataset === "mis_le" ? "Posted months are actual, and the rest are the Business Head's own estimate or the AOP at the achievement so far. " : ""}
+        {(dataset === "mis_actual" || dataset === "mis_le") && `${frozenNote(cost?.books)} `}
         Select a company or a vertical to view its P&amp;L. Refer to{" "}
         <a href="/aop-management-pl" className="text-navy font-semibold hover:underline not-italic">Management P&amp;L (Yearly)</a>{" "}
         for the annual AOP view.

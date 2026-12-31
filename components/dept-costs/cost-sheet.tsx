@@ -4,42 +4,31 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ALLOCATED_LABEL, canEnter, canRevise, deptLabel, EXPENSE_HEADS, headOf, isHidden, lineProblem, totals, type Actor, type DeptId, type Line, type Sheet, type StoredLine, type Vertical, type Allocation } from "@/lib/dept-costs/model";
-import { headings, sheetRows, sumYear, vendorBefore, type SheetRow, type YearRow } from "@/lib/dept-costs/one-sheet";
+import { ALLOCATED_LABEL, canChangeYear, canEnter, canRevise, deptLabel, EXPENSE_HEADS, headOf, isHidden, totals, type Actor, type DeptId, type Line, type Sheet, type StoredLine, type Vertical, type Allocation } from "@/lib/dept-costs/model";
+import { headings, sameName, sheetRows, sumYear, type YearRow } from "@/lib/dept-costs/one-sheet";
+import { blank, fromFile, inYear, isBlank, isOwn, keepVendor, nextPart, openVendor, planned, problemOf, thisYearOf, toRow, typeCost, typeVendor, yearPart, type Row, type Stored } from "@/lib/dept-costs/sheet-edit";
 import { Notice, statusOf, when } from "@/components/dept-costs/dept-costs-client";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import UploadSheet from "@/components/dept-costs/upload-sheet";
 import type { FileRow } from "@/lib/dept-costs/read-sheet";
 
-/** `amount_inr` is what is typed, `rest` what is typed for the months left (empty = the estimate). `open` = the vendor name is being changed. */
-type Row = Omit<SheetRow, "amount_inr"> & { amount_inr: string; rest: string; open: boolean; id: number };
-let seq = 0;
-const toRow = ({ amount_inr, left, ...l }: SheetRow): Row => ({ ...l, amount_inr: amount_inr === null ? "" : String(amount_inr), rest: l.first && l.base?.entered != null ? String(l.base.entered) : "", open: false, id: ++seq });
-const blank = (): Row => ({ vendor_name: "", expense_head: "", amount_inr: "", rest: "", allocation: "common", business_unit_id: null, remarks: null, base: null, first: false, open: false, id: ++seq });
-/** This year's figures of a row, with what is typed for the months left. */
-const thisYearOf = (r: Row): YearRow | null => {
-  if (!r.first || !r.base) return null;
-  const rest = r.rest.trim() === "" ? r.base.auto : Number(r.rest) || 0;
-  return { ...r.base, rest, total: r.base.ytd + rest };
-};
-const isBlank = (r: Row) => r.amount_inr.trim() === "";
-const edited = (r: Row) => !r.base || (["vendor_name", "expense_head", "allocation", "business_unit_id", "remarks"] as const).some((k) => (r[k] ?? "").toString().trim() !== (r.base![k] ?? "").toString().trim());
-/** A line of this year left without an AOP is not carried into next year; every other line has to be complete. */
-const problemOf = (r: Row) => (isBlank(r) && r.first && !edited(r) ? null : lineProblem(r));
 export const rs = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 export const field = "w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-2 text-[13px] text-ink focus:border-navy outline-none";
 
-/** One department's costs: this year beside next year's AOP, which it enters here, then its head's approval and the CFO's. */
-export default function CostSheet({ actor, department, current, fy, sheet, lines, year, verticals, onDirty, due }: {
-  actor: Actor; department: DeptId; current: string; fy: string; sheet?: Sheet; lines: StoredLine[]; year: { rows: YearRow[]; last: number };
+/** One department's costs: this year, in which a vendor can be renamed and an expense added, beside next year's AOP,
+ *  which the department enters here, then its head's approval and the CFO's. */
+export default function CostSheet({ actor, department, current, fy, sheet, thisSheet, lines, year, stored, frozen, verticals, onDirty, due }: {
+  actor: Actor; department: DeptId; current: string; fy: string; sheet?: Sheet; /** This year's. */ thisSheet?: Sheet; lines: StoredLine[]; year: { rows: YearRow[]; last: number };
+  /** What was changed this year so far. */ stored: Stored; /** The months of this year that Finance has frozen. */ frozen: number[];
   verticals: Vertical[]; onDirty: (d: boolean) => void; due?: React.ReactNode;
 }) {
   const router = useRouter();
-  const status = sheet?.status ?? "draft";
+  const status = sheet?.status ?? "draft", last = year.last;
   const enters = canEnter(actor, department) && (status === "draft" || status === "returned");
-  const revises = canRevise(actor, status);
+  const revises = canRevise(actor, status), changes = canChangeYear(actor, department);
   const [revising, setRevising] = useState(false);
-  const canEdit = enters || (revises && revising);
+  // The two parts of the sheet: next year's AOP has its approval steps, this year stays open to the department and Finance.
+  const nextEdit = enters || (revises && revising), yearEdit = changes && (enters || revising), canEdit = nextEdit || yearEdit, /** Only this year is edited, so next year takes less room. */ slim = yearEdit && !nextEdit;
   const head = headOf(department);
   const hidden = !!sheet && isHidden(actor, department, status);
   const next = head ?? "CFO";
@@ -48,9 +37,22 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
   const returns = decides || (status === "hod_approved" && actor.kind === "finance");
   // The version these rows came from. Saving moves it on; if anyone else saves
   // first, the database refuses ours instead of overwriting theirs.
-  const [version, setVersion] = useState(sheet?.version ?? 0);
-  const [rows, setRows] = useState<Row[]>(() => sheetRows(year.rows, lines).map(toRow));
+  const at = { next: sheet?.version ?? 0, year: thisSheet?.version ?? 0 };
+  const [version, setVersion] = useState(at);
+  const load = () => sheetRows(year.rows, lines).map(toRow);
+  const [rows, setRows] = useState<Row[]>(load);
   const [dirty, setDirtyState] = useState(false);
+  // A part goes with a save only when it differs from what was loaded.
+  const parts = (r: Row[]) => ({ year: yearPart(r, stored, last, nextEdit), next: nextPart(r, last) });
+  const asText = (p: ReturnType<typeof parts>) => ({ year: JSON.stringify(p.year), next: JSON.stringify(p.next) });
+  const [saved, setSaved] = useState(() => asText(parts(rows)));
+  // After a save, or a change by someone else, the page brings new figures. They replace the rows unless
+  // something is typed, or they are older than what was just saved.
+  const [seen, setSeen] = useState({ year, lines });
+  if (!dirty && (seen.year !== year || seen.lines !== lines) && at.next >= version.next && at.year >= version.year) {
+    const r = load();
+    setSeen({ year, lines }); setRows(r); setSaved(asText(parts(r))); setVersion(at);
+  }
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -62,36 +64,34 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
   useUnsaved(dirty);
 
   const [find, setFind] = useState("");
-  const h = headings(current, fy, year.last), was = useMemo(() => sumYear(rows.map(thisYearOf).filter((r): r is YearRow => !!r)), [rows]);
+  const h = headings(current, fy, last), was = useMemo(() => sumYear(rows.map((r) => thisYearOf(r, last)).filter((r): r is NonNullable<typeof r> => !!r)), [rows, last]);
+  // The actual of an added expense goes to the months Finance has not frozen.
+  const shut = !last ? `No actual is recorded yet. Enter the cost under ${h.rest}.` : Array.from({ length: last }, (_, i) => i + 1).every((m) => frozen.includes(m)) ? `The months ${h.notes.ytd} are frozen.${last < 12 ? ` Enter the cost under ${h.rest}.` : ""}` : null;
   const filled = rows.filter((r) => !isBlank(r)), empty = rows.length - filled.length;
   const t = totals(filled.map((r) => ({ ...r, amount_inr: Number(r.amount_inr) || 0 })));
   const [uplift, setUplift] = useState("0");
   const q = find.trim().toLowerCase();
-  const shown = rows.map((r, i) => ({ r, i })).filter(({ r }) => !q || [r.vendor_name, r.expense_head, r.remarks, r.base?.vendor_name].some((x) => x?.toLowerCase().includes(q)));
+  const shown = rows.map((r, i) => ({ r, i })).filter(({ r }) => !q || [r.vendor_name, r.party, r.expense_head, r.remarks, planned(r)].some((x) => x?.toLowerCase().includes(q)));
   const vName = (id: string | null) => verticals.find((v) => v.id === id)?.name ?? "—";
 
   const edit = (id: number, patch: Partial<Row>) => { setRows((r) => r.map((x) => (x.id === id ? { ...x, ...patch } : x))); setDirty(true); setDone(null); };
   const add = (r: Row[]) => { setRows((x) => [...x, ...r]); setDirty(true); setDone(null); };
-  const from = (r: Row) => thisYearOf(r)?.total ?? 0; // nothing spent this year: the department decides
+  // An added expense leaves this year; its AOP for next year stays when that is closed here.
+  const remove = (r: Row) => { setRows((x) => (nextEdit || isBlank(r) ? x.filter((y) => y.id !== r.id) : x.map((y) => (y.id === r.id ? { ...y, base: null, first: false, added: null, ytd: "", rest: "", open: null } : y)))); setDirty(true); setDone(null); };
+  const from = (r: Row) => thisYearOf(r, last)?.total ?? 0; // nothing spent this year: the department decides
   const fillable = rows.filter((r) => isBlank(r) && from(r) > 0).length;
   function fillRest() {
     const by = 1 + (Number(uplift) || 0) / 100;
     setRows((x) => x.map((r) => (isBlank(r) && from(r) > 0 ? { ...r, amount_inr: String(Math.round(from(r) * by)) } : r)));
     setDirty(true); setDone(null);
   }
-  function fromFile(list: FileRow[], note: string, leftHead: string | null) {
-    // Lines that continue one of this year's stay on its row, whatever they are called now.
-    // The file also carries our estimates: only a figure that differs is the department's own.
-    const typed = new Map(rows.filter((r) => r.first && r.base).map((r) => [r.base!.key, r.rest])), same = leftHead === h.rest.toLowerCase();
-    setRows(sheetRows(year.rows, list.map(({ amounts, ...l }) => ({ ...l, amount_inr: amounts[0] }))).map((s) => {
-      const r = toRow(s), b = s.first ? s.base : null;
-      if (b) r.rest = !same || s.left === undefined ? typed.get(b.key) ?? "" : s.left === null || Math.abs(s.left - b.auto) < 1 ? "" : String(s.left);
-      return r;
-    }));
-    setFind(""); setDirty(true); setDone(leftHead && !same && year.last < 12 ? `${note} Its ${leftHead === "jfm" ? "JFM" : leftHead.replace(/\b[a-z]{3}\b/g, (m) => m[0].toUpperCase() + m.slice(1))} column was not used, because this sheet needs ${h.rest}.` : note); setTried(false); setErr(null);
+  function onFile(list: FileRow[], note: string, { ytd, left }: { ytd: string | null; left: string | null }) {
+    const same = left === h.rest.toLowerCase();
+    setRows(fromFile(rows, list, year.rows, { ytd: !shut && ytd === h.ytd.toLowerCase(), left: same && last < 12 }));
+    setFind(""); setDirty(true); setDone(left && !same && last < 12 ? `${note} Its ${left === "jfm" ? "JFM" : left.replace(/\b[a-z]{3}\b/g, (m) => m[0].toUpperCase() + m.slice(1))} column was not used, because this sheet needs ${h.rest}.` : note); setTried(false); setErr(null);
   }
 
-  async function call(body: object): Promise<{ version: number } | null> {
+  async function call(body: object): Promise<{ version: number; year_version: number } | null> {
     try {
       const r = await fetch("/api/dept-costs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ department, fy, ...body }) });
       const j = await r.json().catch(() => ({}));
@@ -102,24 +102,37 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
     return null;
   }
 
-  async function save(): Promise<number | null> {
+  /** The first line that is not complete, in words. */
+  function incomplete(): string | null {
     setTried(true); setErr(null);
     const bad = rows.findIndex((r) => problemOf(r));
-    if (bad >= 0) { setFind(""); setErr(`Line ${bad + 1}: ${problemOf(rows[bad])!.toLowerCase()}.`); return null; }
-    const res = await call({ action: "save", version, estimates: rows.filter((r) => r.first && r.base && r.rest.trim() !== "").map((r) => ({ key: r.base!.key, from_month: year.last + 1, amount_inr: Number(r.rest) || 0 })), lines: filled.map(({ id: _id, base: _b, first: _f, open: _o, rest: _r, ...r }) => ({ ...r, amount_inr: Number(r.amount_inr), business_unit_id: r.allocation === "vertical" ? r.business_unit_id : null })) });
-    if (!res) return null;
+    if (bad < 0) return null;
+    setFind("");
+    return `Line ${bad + 1}: ${problemOf(rows[bad])!.toLowerCase()}.`;
+  }
+  /** Next year's version after the save, or null when it was refused. */
+  async function save(): Promise<number | null> {
+    const bad = incomplete();
+    if (bad) { setErr(bad); return null; }
+    const now = parts(rows), next = nextEdit && asText(now).next !== saved.next, thisYear = yearEdit && asText(now).year !== saved.year;
+    let v = version;
+    if (next || thisYear) {
+      const res = await call({ action: "save", version: version.next, lines: next ? now.next.lines : null, estimates: now.next.estimates, year: thisYear ? { fy: current, version: version.year, ...now.year } : null });
+      if (!res) return null;
+      v = { next: res.version, year: thisYear ? res.year_version : version.year };
+      setSaved(asText(now)); setVersion(v);
+    }
     setDirty(false);
-    setVersion(res.version);
-    return res.version;
+    return v.next;
   }
   async function onSave() {
     setBusy("save");
-    if ((await save()) !== null) { setDone(enters ? "Draft saved." : "Changes saved."); setRevising(false); router.refresh(); }
+    if ((await save()) !== null) { setDone(enters && filled.length ? "Draft saved." : "Changes saved."); setRevising(false); router.refresh(); }
     setBusy(null);
   }
   async function onSubmit() {
     setBusy("submit"); setErr(null);
-    const v = dirty || version === 0 ? await save() : version;
+    const v = dirty || version.next === 0 ? await save() : version.next;
     if (v !== null && (await call({ action: "submit", version: v }))) setAsk(null);
     // Refresh either way: a save may have landed even when the submit did not.
     router.refresh();
@@ -128,7 +141,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
   async function decide(action: "hod_approve" | "approve" | "return" | "reopen") {
     if ((action === "return" || action === "reopen") && !note.trim()) return setErr(action === "return" ? "Please specify the changes required." : "Please state the reason for unfreezing.");
     setBusy(action); setErr(null);
-    if (await call({ action, version, note: note.trim() || undefined })) setAsk(null);
+    if (await call({ action, version: version.next, note: note.trim() || undefined })) setAsk(null);
     router.refresh();
     setBusy(null);
   }
@@ -158,15 +171,15 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
         {!hidden && sheet?.edited_at && <p className="mt-2 text-[13px] text-ink"><b>Changed during review</b> by {sheet.edited_by_name}, {when(sheet.edited_at)}.{sheet.submitted_inr != null && ` The earlier amount was ${rs(Number(sheet.submitted_inr))}.`}</p>}
         {status === "returned" && <div className="mt-3 rounded-lg border border-edred/30 bg-edred/[0.06] px-4 py-2.5 text-[13px] text-ink"><b>{sheet!.reviewed_by_name} returned this for revision:</b> {sheet!.note}</div>}
 
-        {returns && !revising && (
+        {!canEdit && (returns || changes) && (
           <div className="mt-4 flex gap-2 flex-wrap">
             {decides && <Btn main onClick={() => { setAsk(actor.kind === "hod" ? "hod_approve" : "approve"); setErr(null); }}>{actor.kind === "hod" ? "Approve" : "Approve and freeze"}</Btn>}
-            <Btn onClick={() => { setAsk("return"); setNote(""); setErr(null); }}>Return for revision</Btn>
-            {revises && <Btn onClick={() => { setRevising(true); setAsk(null); setErr(null); setDone(null); }}>Edit costs</Btn>}
-            {actor.kind === "finance" && <span className="self-center text-[12.5px] text-ink-subtle">The CFO gives the final approval.</span>}
+            {returns && <Btn onClick={() => { setAsk("return"); setNote(""); setErr(null); }}>Return for revision</Btn>}
+            {changes && <Btn onClick={() => { setRevising(true); setAsk(null); setErr(null); setDone(null); }}>{revises ? "Edit costs" : `Edit ${current}`}</Btn>}
+            {actor.kind === "cfo" && status === "approved" && <Btn onClick={() => { setAsk("reopen"); setNote(""); setErr(null); }}>Unfreeze {h.next}</Btn>}
+            {returns && actor.kind === "finance" && <span className="self-center text-[12.5px] text-ink-subtle">The CFO gives the final approval.</span>}
           </div>
         )}
-        {actor.kind === "cfo" && status === "approved" && <div className="mt-4"><Btn onClick={() => { setAsk("reopen"); setNote(""); setErr(null); }}>Unfreeze</Btn></div>}
 
         {ask && (
           <div className="mt-4 rounded-xl border border-navy/25 bg-navy/[0.04] p-4">
@@ -191,9 +204,10 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
       <Card><CardBody className="p-0">
         {canEdit && (
           <div className="flex items-center gap-2 flex-wrap px-5 py-3.5 border-b border-[var(--border)]">
-            <Btn onClick={() => add([blank()])}>Add vendor</Btn>
-            {enters && <UploadSheet department={department} onRows={fromFile} onError={setErr} />}
-            {fillable > 0 && (
+            <Btn onClick={() => { setFind(""); add([blank()]); }}>Add expense</Btn>
+            {enters && <UploadSheet department={department} onRows={onFile} onError={setErr} />}
+            {!nextEdit && <span className="text-[12.5px] text-ink-muted">Change a vendor name in {current}, or add an expense that was not in its AOP.</span>}
+            {nextEdit && fillable > 0 && (
               <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
                 <Btn onClick={fillRest}>Fill {fillable} empty line{fillable === 1 ? "" : "s"} from {h.total}</Btn>
                 plus <input aria-label="Increase in percent" inputMode="numeric" value={uplift} onChange={(e) => setUplift(e.target.value.replace(/[^0-9.]/g, "").slice(0, 5))} className={cn(field, "w-14 text-right font-mono")} />%
@@ -201,34 +215,37 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
             )}
             <div className="flex-1" />
             {dirty && <span className="text-[12.5px] text-gold font-semibold">Unsaved changes</span>}
-            {revises && <Btn busy={!!busy} onClick={() => { setRows(sheetRows(year.rows, lines).map(toRow)); setDirty(false); setTried(false); setErr(null); setRevising(false); }}>Cancel</Btn>}
-            <Btn main={revises} busy={!!busy || !dirty || (revises && !filled.length)} onClick={onSave}>{busy === "save" ? "Saving…" : revises ? "Save changes" : "Save draft"}</Btn>
-            {enters && <Btn main busy={!!busy || !filled.length} onClick={() => { setTried(true); setErr(null); const i = rows.findIndex((r) => problemOf(r)); if (i >= 0) setErr(`Line ${i + 1}: ${problemOf(rows[i])!.toLowerCase()}.`); else setAsk("submit"); }}>Submit to {next}</Btn>}
+            {!enters && <Btn busy={!!busy} onClick={() => { setRows(load()); setDirty(false); setTried(false); setErr(null); setRevising(false); }}>Cancel</Btn>}
+            <Btn main={!enters} busy={!!busy || !dirty || (revises && !filled.length)} onClick={onSave}>{busy === "save" ? "Saving…" : enters ? "Save draft" : "Save changes"}</Btn>
+            {enters && <Btn main busy={!!busy || !filled.length} onClick={() => { const bad = incomplete(); if (bad) setErr(bad); else setAsk("submit"); }}>Submit to {next}</Btn>}
           </div>
         )}
         {rows.length > 12 && (
           <div className="flex items-center gap-3 border-b border-[var(--border)] px-5 py-2.5">
             <input type="search" aria-label="Find a line" placeholder="Find a vendor or expense" value={find} onChange={(e) => setFind(e.target.value)} className={cn(field, "max-w-[280px] py-1.5")} />
-            <span className="text-[12px] text-ink-subtle">{q ? `${shown.length} of ${rows.length} lines` : `${rows.length} lines`}{canEdit && empty > 0 ? `, ${empty} without ${h.next}. Leave it blank for a cost that will not continue.` : ""}</span>
+            <span className="text-[12px] text-ink-subtle">{q ? `${shown.length} of ${rows.length} lines` : `${rows.length} lines`}{nextEdit && empty > 0 ? `, ${empty} without ${h.next}. Leave it blank for a cost that will not continue.` : ""}</span>
           </div>
         )}
         {!rows.length ? (
           <div className="px-6 py-14 text-center">
             <p className="text-[15px] font-semibold text-ink">{hidden ? (status === "submitted" ? `Pending with the ${head}` : `${deptLabel(department)} has not submitted this cost`) : "No vendors added"}</p>
-            <p className="mt-1.5 text-[13px] text-ink-subtle">{canEdit ? "Add a vendor, or use Upload Excel. Use Download Excel for the template." : `No cost is recorded for ${current}.`}</p>
+            <p className="mt-1.5 text-[13px] text-ink-subtle">{enters ? "Add an expense, or use Upload Excel. Use Download Excel for the template." : `No cost is recorded for ${current}.`}</p>
           </div>
         ) : (
           <div className="max-h-[72vh] overflow-auto">
-            <table className="fm-table fm-sheet" style={{ minWidth: canEdit ? 1270 : 1120 }}>
+            <table className="fm-table fm-sheet" style={{ minWidth: nextEdit ? 1270 : slim ? 1090 : 1120 }}>
               <thead><tr>
-                {[["Vendor Name"], ["Expenses Head"], ["Charged To"], ["Nature of Expenses"]].map(([x], i) => <th key={x} className={i ? undefined : "pin"} style={{ minWidth: [190, 125, 130, 115][i] }}>{x}</th>)}
-                <th className="r aop">{h.aop}<Sub>Full year</Sub></th><th className="r">{h.ytd}<Sub>{h.notes.ytd}</Sub></th><th className="r" style={canEdit && year.last < 12 ? { minWidth: 110 } : undefined}>{h.rest}<Sub>{canEdit && year.last < 12 ? "Your figure, or the estimate" : h.notes.rest}</Sub></th><th className="r full">{h.total}<Sub>{h.notes.total}</Sub></th>
-                <th className="r plan" style={{ minWidth: canEdit ? 125 : 105 }}>{h.next}<Sub>{h.notes.next}</Sub></th><th className="r" style={{ minWidth: 105 }}>{h.up}<Sub>{h.notes.up}</Sub></th>{canEdit && <th style={{ width: 28 }} />}
+                {[["Vendor Name"], ["Expenses Head"], ["Charged To"], ["Nature of Expenses"]].map(([x], i) => <th key={x} className={i ? undefined : "pin"} style={{ minWidth: (slim ? [180, 118, 122, 104] : [190, 125, 130, 115])[i] }}>{x}</th>)}
+                <th className="r aop">{h.aop}<Sub>Full year</Sub></th><th className="r" style={canEdit ? { minWidth: slim ? 95 : 100 } : undefined}>{h.ytd}<Sub>{h.notes.ytd}</Sub></th><th className="r" style={canEdit && last < 12 ? { minWidth: slim ? 95 : 110 } : undefined}>{h.rest}<Sub>{nextEdit && last < 12 ? "Your figure, or the estimate" : h.notes.rest}</Sub></th><th className="r full">{h.total}<Sub>{h.notes.total}</Sub></th>
+                <th className="r plan" style={{ minWidth: nextEdit ? 125 : slim ? 88 : 105 }}>{h.next}<Sub>{h.notes.next}</Sub></th><th className="r" style={{ minWidth: slim ? 88 : 105 }}>{h.up}<Sub>{h.notes.up}</Sub></th>{canEdit && <th style={{ width: 28 }} />}
               </tr></thead>
               <tbody>
                 {shown.map(({ r, i }) => {
                   const need = tried && canEdit ? problemOf(r) : null, mark = (on: boolean) => (need && on ? "border-edred" : "");
-                  const before = vendorBefore(r), b = thisYearOf(r), typing = canEdit && (!r.base || !!before || r.open);
+                  const b = thisYearOf(r, last), own = isOwn(r), another = !!r.base && !sameName(r.party, r.vendor_name), renamed = r.first && !!r.base && !sameName(r.party, planned(r));
+                  // The fields belong to next year's AOP. An expense added this year has them too, until it has an AOP that is closed.
+                  const fields = nextEdit || (yearEdit && own && isBlank(r)), typing = r.base ? canEdit && !!r.open : fields;
+                  const vendor = r.open?.from === "year" ? r.party : r.vendor_name, removable = own ? (r.base ? yearEdit : nextEdit || (yearEdit && isBlank(r))) : nextEdit && !r.first;
                   return (
                     <tr key={r.id}>
                       <td className="pin">
@@ -236,16 +253,21 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
                           <span className="w-5 shrink-0 pt-px text-right text-[11px] text-ink-subtle">{i + 1}</span>
                           <div className="min-w-0 flex-1">
                             {typing
-                              ? <input aria-label={`Vendor, line ${i + 1}`} list="dc-vendors" placeholder="Vendor name" maxLength={200} autoFocus={r.open} value={r.vendor_name} onChange={(e) => edit(r.id, { vendor_name: e.target.value })} className={cn(field, "py-1.5", mark(!r.vendor_name.trim()))} />
+                              ? <input aria-label={`Vendor, line ${i + 1}`} list="dc-vendors" placeholder="Vendor name" maxLength={200} autoFocus={!!r.open || (!r.base && !r.vendor_name)} value={vendor} onChange={(e) => edit(r.id, typeVendor(r, e.target.value))} className={cn(field, "py-1.5", mark(!vendor.trim()))} />
                               : <div className="text-[13px] font-semibold leading-snug text-ink">{r.vendor_name}</div>}
-                            {before && <div className="mt-0.5 text-[11px] leading-snug text-ink-subtle">{current}: {before}</div>}
-                            {canEdit && r.base && (typing
-                              ? <button type="button" aria-label={`Keep the ${current} vendor, line ${i + 1}`} onClick={() => edit(r.id, { vendor_name: r.base!.vendor_name, open: false })} className="text-[11px] font-semibold text-navy hover:underline">Keep {current} vendor</button>
-                              : <button type="button" aria-label={`Change vendor, line ${i + 1}`} onClick={() => setRows((x) => x.map((y) => (y.id === r.id ? { ...y, open: true } : y)))} className="text-[11px] font-semibold text-navy hover:underline">Change vendor</button>)}
+                            {typing && r.open && (nextEdit && yearEdit && r.first
+                              ? <select aria-label={`The new vendor applies, line ${i + 1}`} value={r.open.from} onChange={(e) => edit(r.id, typeVendor(r, vendor, e.target.value as "year" | "next"))} className="mt-1 w-full rounded-md border border-[var(--border)] bg-card px-1 py-1 text-[11.5px] text-ink outline-none focus:border-navy"><option value="year">From {current}</option><option value="next">From {fy}</option></select>
+                              : <div className="mt-0.5 text-[11px] text-ink-subtle">From {r.open.from === "year" ? current : fy}</div>)}
+                            {another && <div className="mt-0.5 text-[11px] leading-snug text-ink-subtle">{current}: {r.party}</div>}
+                            {renamed && <div className="mt-0.5 text-[11px] leading-snug text-ink-subtle">Earlier: {planned(r)}</div>}
+                            {r.base?.added && r.first && <div className="mt-0.5 text-[11px] leading-snug text-ink-subtle">Added in {current}</div>}
+                            {canEdit && r.base && (nextEdit || r.first) && (r.open
+                              ? <button type="button" aria-label={`Keep the earlier vendor, line ${i + 1}`} onClick={() => edit(r.id, keepVendor(r, yearEdit, nextEdit))} className="text-[11px] font-semibold text-navy hover:underline">Keep earlier vendor</button>
+                              : <button type="button" aria-label={`Change vendor, line ${i + 1}`} onClick={() => setRows((x) => x.map((y) => (y.id === r.id ? { ...y, ...openVendor(y, yearEdit, nextEdit) } : y)))} className="text-[11px] font-semibold text-navy hover:underline">Change vendor</button>)}
                           </div>
                         </div>
                       </td>
-                      {canEdit ? (
+                      {fields ? (
                         <>
                           <td><input aria-label={`Expenses head, line ${i + 1}`} list="dc-heads" placeholder="Expenses head" maxLength={200} value={r.expense_head} title={r.expense_head} onChange={(e) => edit(r.id, { expense_head: e.target.value })} className={cn(field, "px-2 py-1.5 text-[12.5px]", mark(!r.expense_head.trim()))} /></td>
                           <td><ChargeTo compact label={`Charged to, line ${i + 1}`} row={r} verticals={verticals} onChange={(p) => edit(r.id, p)} /></td>
@@ -254,14 +276,18 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
                       ) : (
                         <><td className="text-[13px] text-ink-muted">{r.expense_head}</td><td className="text-[13px] text-ink-muted">{r.allocation === "vertical" ? vName(r.business_unit_id) : ALLOCATED_LABEL[r.allocation]}</td><td className="text-[12.5px] text-ink-muted">{r.remarks}</td></>
                       )}
-                      <td className="r aop text-ink">{b?.aop != null ? n0(b.aop) : "—"}</td><td className="r text-ink-muted">{b ? n0(b.ytd) : "—"}</td><td className="r text-ink-subtle">{!b ? "—" : canEdit && year.last < 12
-                        ? <input aria-label={`${h.rest}, line ${i + 1}`} inputMode="decimal" placeholder={n0(b.auto)} title={r.rest ? `Estimate: ${n0(b.auto)}. Clear to use it.` : "Estimate. Enter your own figure to replace it."} value={r.rest === "" || r.rest.endsWith(".") ? r.rest : grouped(r.rest)} onChange={(e) => { const v = typed(e.target.value); if (v !== null) edit(r.id, { rest: v }); }} className={cn(field, "px-2 py-1.5 text-right font-mono")} />
-                        : <>{r.rest ? <span className="text-ink">{n0(b.rest)}</span> : n0(b.rest)}{r.rest && <Sub>Entered</Sub>}</>}</td><td className="r full font-semibold text-ink">{b ? n0(b.total) : "—"}</td>
-                      <td className="r plan">{canEdit
-                        ? <input aria-label={`${h.next}, line ${i + 1}`} inputMode="decimal" placeholder="0" value={r.amount_inr === "" || r.amount_inr.endsWith(".") ? r.amount_inr : grouped(r.amount_inr)} onChange={(e) => { const v = typed(e.target.value); if (v !== null) edit(r.id, { amount_inr: v }); }} className={cn(field, "px-2 py-1.5 text-right font-mono", mark(isBlank(r)))} />
+                      <td className="r aop text-ink">{b?.aop != null ? n0(b.aop) : "—"}</td>
+                      <td className="r text-ink-muted" title={yearEdit && own && shut ? shut : undefined}>{yearEdit && own && !shut
+                        ? <input aria-label={`${h.ytd}, line ${i + 1}`} inputMode="decimal" placeholder="0" title={`The actual ${h.notes.ytd}. It is spread over the months that are not frozen.`} value={shownAs(r.ytd)} onChange={(e) => { const v = typed(e.target.value); if (v !== null) edit(r.id, typeCost(r, { ytd: v })); }} className={cn(field, "px-2 py-1.5 text-right font-mono", mark(!nextEdit && !inYear(r)))} />
+                        : b ? n0(b.ytd) : "—"}</td>
+                      <td className="r text-ink-subtle">{last < 12 && (own ? yearEdit : nextEdit && b)
+                        ? <input aria-label={`${h.rest}, line ${i + 1}`} inputMode="decimal" placeholder={n0(b?.auto ?? 0)} title={r.rest ? `Estimate: ${n0(b?.auto ?? 0)}. Clear to use it.` : "Estimate. Enter your own figure to replace it."} value={shownAs(r.rest)} onChange={(e) => { const v = typed(e.target.value); if (v !== null) edit(r.id, typeCost(r, { rest: v })); }} className={cn(field, "px-2 py-1.5 text-right font-mono", mark(!nextEdit && !inYear(r)))} />
+                        : !b ? "—" : <>{r.rest ? <span className="text-ink">{n0(b.rest)}</span> : n0(b.rest)}{r.rest && <Sub>Entered</Sub>}</>}</td><td className="r full font-semibold text-ink">{b ? n0(b.total) : "—"}</td>
+                      <td className="r plan">{nextEdit
+                        ? <input aria-label={`${h.next}, line ${i + 1}`} inputMode="decimal" placeholder="0" value={shownAs(r.amount_inr)} onChange={(e) => { const v = typed(e.target.value); if (v !== null) edit(r.id, { amount_inr: v }); }} className={cn(field, "px-2 py-1.5 text-right font-mono", mark(isBlank(r) && !inYear(r)))} />
                         : <b className="text-navy">{isBlank(r) ? "—" : n0(Number(r.amount_inr))}</b>}</td>
                       <td className="r">{isBlank(r) ? <span className="text-ink-subtle">—</span> : <Increase now={Number(r.amount_inr) || 0} was={b?.total ?? 0} fresh={!r.base} />}</td>
-                      {canEdit && <td>{!r.first && <button aria-label={`Remove line ${i + 1}`} title="Remove" onClick={() => { setRows((x) => x.filter((y) => y.id !== r.id)); setDirty(true); setDone(null); }} className="px-2 py-1 text-[15px] text-ink-subtle hover:text-edred">×</button>}</td>}
+                      {canEdit && <td>{removable && <button aria-label={`Remove line ${i + 1}`} title="Remove" onClick={() => remove(r)} className="px-2 py-1 text-[15px] text-ink-subtle hover:text-edred">×</button>}</td>}
                     </tr>
                   );
                 })}
@@ -281,6 +307,8 @@ export default function CostSheet({ actor, department, current, fy, sheet, lines
 }
 
 const n0 = (v: number) => Math.round(v).toLocaleString("en-IN");
+/** What is typed, with its commas. */
+export const shownAs = (v: string) => (v === "" || v.endsWith(".") ? v : grouped(v));
 const Sub = ({ children }: { children: React.ReactNode }) => <span className="block text-[10.5px] font-medium text-ink-subtle">{children}</span>;
 /** "+8.0%" */
 export const pct = (now: number, was: number) => { const p = ((now - was) / was) * 100; return `${p < 0 ? "−" : "+"}${Math.abs(p).toFixed(1)}%`; };

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
-import { deptLabel, upToLabel } from "@/lib/dept-costs/model";
+import { deptLabel, monthsLabel, upToLabel } from "@/lib/dept-costs/model";
 import type { Loaded } from "@/lib/dept-costs/import-file";
 import { Notice } from "@/components/dept-costs/dept-costs-client";
 import { Btn, rs } from "@/components/dept-costs/cost-sheet";
@@ -19,7 +19,6 @@ export default function LoadFile({ fy, onClose }: { fy: string; onClose: () => v
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const [final, setFinal] = useState(true);
 
   async function send(f: File, confirm: boolean) {
     setBusy(true); setErr(null);
@@ -28,26 +27,27 @@ export default function LoadFile({ fy, onClose }: { fy: string; onClose: () => v
       const r = await fetch("/api/dept-costs/load", { method: "POST", body: fd });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { setErr(j.error || "The file could not be uploaded. Please try again."); if (!confirm) setSum(null); }
-      else { setSum(j.summary); if (j.loaded) { setDone(true); setFinal(j.final); router.refresh(); } }
+      else { setSum(j.summary); if (j.loaded) { setDone(true); router.refresh(); } }
     } catch { setErr("The file could not be uploaded. Please check your connection and try again."); }
     setBusy(false);
     if (pick.current) pick.current.value = "";
   }
   const add = (l: { aop: number; actual: number }[], k: "aop" | "actual") => l.reduce((t, x) => t + x[k], 0);
+  const { open, frozen, typed, gone } = sum?.months ?? { open: [], frozen: [], typed: [], gone: [] }, label = (m: number[]) => monthsLabel(fy, m);
 
   return (
     <Card><CardBody className="py-4">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-[240px] flex-1">
           <h3 className="font-serif text-[16px] font-bold text-navy">Import the {fy} cost sheet from Excel</h3>
-          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Updates the {fy} AOP and actual of every department. Imported costs are included in the P&amp;L immediately, without approval. Totals are displayed for review before saving.</p>
+          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Updates the {fy} AOP and actual of every department, without approval. The actual of a month is included in the P&amp;L once the month is frozen. Totals are displayed for review before saving.</p>
         </div>
         {!done && <Btn main={!sum} busy={busy} onClick={() => pick.current?.click()}>{busy && !sum ? "Reading…" : sum ? "Choose another file" : "Choose file"}</Btn>}
         <Btn onClick={onClose}>Close</Btn>
         <input ref={pick} type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setSum(null); send(f, false); } }} />
       </div>
       {err && <div className="mt-3"><Notice ok={false}>{err}</Notice></div>}
-      {done && sum && <div className="mt-3"><Notice ok>Import complete. AOP {rs(add(sum.departments, "aop"))} and actual {rs(add(sum.departments, "actual"))} {final ? "are included in the P&L. Departments can prepare the next AOP on the same lines." : "are pending with the CFO."}</Notice></div>}
+      {done && sum && <div className="mt-3"><Notice ok>Import complete. AOP {rs(add(sum.departments, "aop"))} and actual {rs(add(sum.departments, "actual"))} are recorded. Departments can prepare the next AOP on the same lines. Review and freeze the months under Month on Month.</Notice></div>}
       {sum && !done && (
         <div className="mt-4 space-y-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -55,8 +55,12 @@ export default function LoadFile({ fy, onClose }: { fy: string; onClose: () => v
             <Table title="Cost centre mapping" head="In your file" upTo={upToLabel(sum.fy, sum.upTo)} rows={sum.centres.map((c) => ({ ...c, sub: c.to }))} />
           </div>
           {sum.leftOut.map((x) => <p key={x.reason} className="text-[13px] text-ink"><b>Excluded:</b> {x.lines} lines, AOP {rs(x.aop)}, actual {rs(x.actual)}. {x.reason}.</p>)}
-          <p className="text-[13px] text-ink-muted">The file has one actual figure per vendor, so it is distributed evenly over {upToLabel(sum.fy, sum.upTo)}. To correct it, update the file and import it again; this replaces the earlier import. Costs entered by a department are not replaced.</p>
-          <div className="flex gap-2"><Btn main busy={busy} onClick={() => file && send(file, true)}>{busy ? "Importing…" : "Import into the P&L"}</Btn><Btn onClick={onClose}>Cancel</Btn></div>
+          <p className="text-[13px] text-ink-muted">
+            {!frozen.length ? `The file has one actual figure per vendor, so it is distributed evenly over ${upToLabel(sum.fy, sum.upTo)}.` : open.length ? `${label(frozen)} is frozen and stays as it is. The rest of each vendor's actual is recorded in ${label(open)}.` : `${label(frozen)} is frozen and stays as it is. Only the AOP is updated.`} To correct it, update the file and import it again; this replaces the earlier import. Vendor names changed on screen and expenses added on screen are not replaced.
+          </p>
+          {typed.length > 0 && <p className="text-[13px] text-ink"><b>Figures edited on screen in {label(typed)} will be replaced by the file.</b> To keep them, close this and freeze the month first.</p>}
+          {gone.length > 0 && <p className="text-[13px] text-ink"><b>{label(gone)} is not in this file, so its imported expenses will be removed.</b></p>}
+          <div className="flex gap-2"><Btn main busy={busy} onClick={() => file && send(file, true)}>{busy ? "Importing…" : "Import"}</Btn><Btn onClick={onClose}>Cancel</Btn></div>
         </div>
       )}
     </CardBody></Card>

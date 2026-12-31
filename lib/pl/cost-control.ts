@@ -3,8 +3,9 @@
  * and as it reaches each vertical.
  *
  * Administrative cost is what the department sheets hold: direct cost at the vertical the department
- * chose, Mid Office and Support shared by the Allocation Rules. Payroll and travel are taken from the
- * ledger and the AOP. The screen and its Excel file both read these functions.
+ * chose, Mid Office and Support shared by the Allocation Rules. Its actual is in the P&L from the month
+ * Finance freezes it; Finance, the CFO and the Owner see it here before that. Payroll and travel are taken
+ * from the ledger and the AOP. The screen and its Excel file both read these functions.
  */
 
 import { HEAD_ROWS, COST_LEAVES, costBucket, type Vals } from "./head-structure";
@@ -79,6 +80,9 @@ const monthOf = (dataset: Dataset, cat: CostCat, m: number, cost?: CostOverride,
 export const companyCost = (dataset: Dataset, cat: CostCat, months: number[], cost?: CostOverride) =>
   months.reduce((t, m) => { const s = monthOf(dataset, cat, m, cost); return s ? t + s.direct + s.mid + s.support : t; }, 0);
 
+/** Months of the actual administrative cost that Finance has not frozen yet: not in the P&L, and seen by Finance only. */
+export const notFrozen = (company: MonthRow | undefined, cost?: CostOverride) => (company ? monthsIn(company).filter((m) => !cost?.books?.frozen.includes(m)) : []);
+
 /** The AOPs there are: this year's in MIS, and next year's as it is planned. Once the planned year has begun
  *  they are the same, and it is read from the plan until it is approved. */
 export function aopYears(cost?: CostOverride): { dataset: Dataset; fy: string }[] {
@@ -138,8 +142,8 @@ export const SHARED: Record<Sharing, string> = {
   frozen: "shared as frozen with the AOP", booked: "as booked to each vertical",
 };
 export function sharing(dataset: Dataset, cat: CostCat, bucket: "mid" | "support", cost?: CostOverride): Sharing {
-  const plan = dataset === "aop_plan", dept = cat === "admin", books = booksOf(dataset, cost), d = plan ? cost?.dept?.next : dataset === "mis_actual" ? cost?.dept?.actual?.find(Boolean) : cost?.dept?.aop;
+  const plan = dataset === "aop_plan", dept = cat === "admin", books = booksOf(dataset, cost), rule = plan ? cost?.dept?.next?.commonSplit : cost?.dept?.rule;
   if (plan && books?.nextFixed) return !dept || books.nextShared?.[bucket] ? "frozen" : "revenue";
-  if (dept && bucket === "support" && d?.commonSplit) return "rule";
+  if (dept && bucket === "support" && rule) return "rule";
   return cost?.splits?.[plan ? "aop" : "mis"]?.[bucket] ? "drivers" : dept ? "revenue" : "booked";
 }

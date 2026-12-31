@@ -8,6 +8,7 @@ import { istDate } from "@/lib/dept-costs/timeline";
 import { fyFor } from "@/lib/dept-costs/model";
 import { yearBeside } from "@/lib/aop/plan-year";
 import { enteredRevenue, estimateOf } from "@/lib/estimate";
+import { accountName, frozenIn, loadMonthCost, withFrozen } from "@/lib/pl/month-cost";
 
 /** due: the month has ended and its books are not posted yet. */
 export type YearMonth = { label: string; state: "done" | "due" | "running" | "ahead"; /** Signed off in Month Close. */ final?: boolean };
@@ -19,8 +20,9 @@ export type Sample = { rev: boolean[]; exp: boolean[] };
 export type Year = { fy: string; months: YearMonth[]; units: UnitYear[]; costs: CostYear[]; sample: Sample };
 
 /** The posted ledger lines, the AOP lines and the Business Heads' own estimates of this year.
- *  The dashboard and the P&L statements both start here, so they cannot disagree. `before` adds
- *  last year's ledger, where there is one. */
+ *  The dashboard and the P&L statements both start here, so they cannot disagree. A month that Finance has
+ *  frozen has the non payroll cost of the department sheets in the ledger's place (lib/pl/month-cost.ts).
+ *  `before` adds last year's ledger, where there is one. */
 export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUnit?: string, o: { /** Also the ledger of the year before. */ before?: boolean; /** Another year than the current one. */ fy?: string; /** Who is asking, when `supabase` is not theirs. */ asker?: SupabaseClient } = {}) {
   const fy = o.fy ?? fyFor(0);
   const [periodsQ, known, budgetQ] = await Promise.all([
@@ -51,11 +53,17 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, onlyUni
     const q = supabase.from("le_forecast_lines").select("id, business_unit_id, period_label, premium, brokerage_pct, conversion_pct, pipeline").eq("org_id", orgId).eq("fiscal_year", fy);
     return (onlyUnit ? q.eq("business_unit_id", onlyUnit) : q).order("id", { ascending: true }).range(a, b);
   });
-  const [ledger, plan, priorLedger, le] = await Promise.all([posted(year.map((p) => p.id)), aopLines(supabase, budgetQ.data?.[0]?.id, onlyUnit), posted(priorYear.map((p) => p.id)), estimates()]);
+  const [ledger, plan, priorLedger, le, cost] = await Promise.all([
+    posted(year.map((p) => p.id)), aopLines(supabase, budgetQ.data?.[0]?.id, onlyUnit), posted(priorYear.map((p) => p.id)), estimates(),
+    loadMonthCost(supabase, { onlyUnit, server: o.asker && orgId }),
+  ]);
   /** What Business Heads entered for a month, in rupees of revenue. */
   const entered = le.map((l) => ({ unit: l.business_unit_id as string, month: l.period_label as string, revenue: enteredRevenue(l) }));
   const { endedIds, current } = yearToDate(periods, istDate(), known, fy);
-  return { fy, year, endedIds, current, ledger, plan, entered, priorYear, priorLedger };
+  return {
+    fy, year, endedIds, current, plan, entered, priorYear, ledger: withFrozen(ledger, year, cost), priorLedger: withFrozen(priorLedger, priorYear, cost),
+    /** The department sheets by month, and the months of this year that are frozen. */ cost, frozen: frozenIn(year, cost),
+  };
 }
 
 /** The lines of an AOP in MIS. */
@@ -68,7 +76,7 @@ export const aopLines = (supabase: SupabaseClient, budgetId?: string, onlyUnit?:
     : Promise.resolve([]);
 
 export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit?: string, ofYear?: string): Promise<Year> {
-  const { fy, year, endedIds, current, ledger, plan, entered } = await loadLines(supabase, orgId, onlyUnit, { fy: ofYear }), today = istDate();
+  const { fy, year, endedIds, current, ledger, plan, entered, frozen } = await loadLines(supabase, orgId, onlyUnit, { fy: ofYear }), today = istDate();
   const at = new Map(year.map((p, i) => [p.id, i]));
 
   const none = () => year.map(() => 0);
@@ -77,8 +85,8 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit
     if (!units.has(id)) units.set(id, { id, rev: none(), exp: none(), planRev: none(), planExp: none() });
     return units.get(id)!;
   };
-  const cost = (id: string | null, name: string) => {
-    const k = `${id}|${name}`;
+  const cost = (id: string | null, account: { account_name: string; account_type: string }) => {
+    const name = accountName(account, frozen.length > 0), k = `${id}|${name}`;
     if (!costs.has(k)) costs.set(k, { unit: id, name, v: none(), plan: none() });
     return costs.get(k)!;
   };
@@ -90,7 +98,7 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit
     if (c.account_type === "revenue") unit(r.business_unit_id).rev[i] += net;
     else if (c.account_type === "expense") {
       unit(r.business_unit_id).exp[i] -= net;
-      cost(r.business_unit_id, c.account_name).v[i] -= net;
+      cost(r.business_unit_id, c).v[i] -= net;
     }
   }
   for (const r of plan) {
@@ -99,7 +107,7 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, onlyUnit
     if (t === "revenue") unit(r.business_unit_id).planRev[i] += Number(r.amount) || 0;
     else if (t === "expense") {
       unit(r.business_unit_id).planExp[i] += Number(r.amount) || 0;
-      cost(r.business_unit_id, r.chart_of_accounts.account_name).plan[i] += Number(r.amount) || 0;
+      cost(r.business_unit_id, r.chart_of_accounts).plan[i] += Number(r.amount) || 0;
     }
   }
   for (const e of entered) {

@@ -17,10 +17,11 @@ const MONTH_NOTE: Record<YearMonth["state"], string> = { done: "", running: "In 
 const pct = (v: number | null) => (v === null ? "—" : `${v.toFixed(1)}%`);
 const rate = (a: number, b: number) => (b > 0 ? (a / b) * 100 : null);
 
-export default function MoMTrackerClient({ months, accounts, units, tiers, bus, companies, vertical, company, lockVertical }: {
+export default function MoMTrackerClient({ months, accounts, note, units, tiers, bus, companies, vertical, company, lockVertical }: {
   months: YearMonth[];
   /** The accounts and the verticals of the scope chosen below. */
   accounts: MomAccount[]; units: UnitYear[];
+  /** Where the non payroll cost comes from, once Finance has frozen a month. */ note: string;
   tiers: Tier[];
   bus: FilterVertical[]; companies: FilterCompany[];
   /** "" when there is none: every vertical, every company. */
@@ -60,7 +61,7 @@ export default function MoMTrackerClient({ months, accounts, units, tiers, bus, 
         </CardBody>
       </Card>
 
-      <MoMDetailedPL months={months} accounts={accounts} />
+      <MoMDetailedPL months={months} accounts={accounts} note={note} />
 
       <MoMTrendChart revenue={points("revenue")} expense={points("expense")} />
 

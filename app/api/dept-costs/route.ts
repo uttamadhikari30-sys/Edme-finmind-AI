@@ -19,17 +19,28 @@ const Line = z.object({
   remarks: z.string().max(500).nullable(),
   source_key: z.string().max(600).nullish(),
 });
-const Actual = { department: Dept, fy: Base.fy };
-const Month = z.object({ month: z.number().int().min(1).max(12), version: z.number().int().min(0) });
-const Months = z.array(Month).min(1).max(12);
 const Note = z.string().max(500).optional();
-/** Actual cost: one or more months of a year at once. */
-const Monthly = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("save"), ...Actual, months: z.array(Month.extend({ lines: z.array(Line).max(2000) })).min(1).max(12) }),
-  z.object({ action: z.enum(["submit", "hod_approve", "approve", "return", "reopen"]), ...Actual, months: Months, note: Note }),
-]);
+const Amount = z.number().finite().min(0).max(1e12), Month = z.number().int().min(1).max(12), Key = z.string().min(1).max(600);
+const Estimates = z.array(z.object({ key: Key, from_month: Month, amount_inr: Amount })).max(2000);
+/** An expense that was not in this year's AOP. */
+const Expense = Line.omit({ amount_inr: true, source_key: true }).extend({ id: z.string().uuid() });
+/** This year's part of a sheet: party names changed, and expenses added. */
+const Year = z.object({
+  fy: Base.fy, version: Base.version, names: z.array(z.object({ key: Key, vendor_name: Line.shape.vendor_name })).max(2000),
+  added: z.array(Expense.extend({ ytd_inr: Amount, rest_inr: Amount.nullable(), rest_from: Month.nullable() })).max(500),
+});
+/** A month's figure: of a line that is there (id), or of one the month did not have. */
+const Cell = z.union([z.object({ month: Month, id: z.string().uuid(), amount_inr: Amount }), Line.omit({ source_key: true }).extend({ month: Month, key: Key.nullable() })]);
+/** Months to freeze or unfreeze, each with its total as it was on screen. */
+const Months = { fy: Base.fy, months: z.array(z.object({ month: Month, amount_inr: z.number().finite() })).min(1).max(12), note: Note };
 const Body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("save"), ...Base, lines: z.array(Line).max(2000), estimates: z.array(z.object({ key: z.string().min(1).max(600), from_month: z.number().int().min(1).max(12), amount_inr: z.number().finite().min(0).max(1e12) })).max(2000) }),
+  z.object({ action: z.literal("save"), ...Base, lines: z.array(Line).max(2000).nullable(), estimates: Estimates, year: Year.nullable() }),
+  z.object({
+    action: z.literal("months"), department: Dept, fy: Base.fy, versions: z.record(z.string().regex(/^\d{1,2}$/), Base.version),
+    cells: z.array(Cell).max(10000), added: z.array(Expense.extend({ months: z.array(z.object({ month: Month, amount_inr: Amount })).min(1).max(12) })).max(500),
+  }),
+  z.object({ action: z.literal("freeze"), ...Months }),
+  z.object({ action: z.literal("unfreeze"), ...Months }),
   z.object({ action: z.literal("submit"), ...Base }),
   z.object({ action: z.enum(["hod_approve", "approve", "return", "reopen"]), ...Base, note: Note }),
 ]);
@@ -40,25 +51,19 @@ export async function POST(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Your session has ended. Please sign in again." }, { status: 401 });
-  const body = await req.json().catch(() => null);
-  if (body?.months) {
-    const m = Monthly.safeParse(body);
-    if (!m.success) return NextResponse.json({ error: "Some lines are incomplete. Check vendor, expense head and cost." }, { status: 400 });
-    const { data, error } = await supabase.rpc("fn_dept_cost_months", { p_department: m.data.department, p_fy: m.data.fy, p_action: m.data.action, p_months: m.data.months, p_note: (m.data as { note?: string }).note ?? null });
-    if (error) return NextResponse.json({ error: plainError(error) }, { status: 400 });
-    revalidatePath("/", "layout");
-    return NextResponse.json({ ok: true, versions: data });
-  }
-  const parsed = Body.safeParse(body);
+  const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Some lines are incomplete. Check vendor, expense head and cost." }, { status: 400 });
   const b = parsed.data;
-  const key = { p_department: b.department, p_fy: b.fy, p_version: b.version };
-  const { data, error } =
-    b.action === "save" ? await supabase.rpc("fn_dept_cost_save_sheet", { ...key, p_lines: b.lines, p_estimates: b.estimates })
-    : b.action === "submit" ? await supabase.rpc("fn_dept_cost_submit", key)
-    : await supabase.rpc("fn_dept_cost_review", { ...key, p_action: b.action, p_note: (b as { note?: string }).note ?? null });
+  const { data, error } = await (b.action === "save" ? supabase.rpc("fn_dept_sheet_save", {
+      p_department: b.department, p_fy: b.fy, p_version: b.version, p_lines: b.lines, p_estimates: b.estimates,
+      p_year: b.year?.fy ?? null, p_year_version: b.year?.version ?? null, p_names: b.year?.names ?? null, p_added: b.year?.added ?? null,
+    })
+    : b.action === "months" ? supabase.rpc("fn_dept_months_save", { p_department: b.department, p_fy: b.fy, p_versions: b.versions, p_cells: b.cells, p_new: b.added })
+    : b.action === "freeze" || b.action === "unfreeze" ? supabase.rpc("fn_dept_months_freeze", { p_fy: b.fy, p_months: b.months, p_freeze: b.action === "freeze", p_note: b.note ?? null })
+    : b.action === "submit" ? supabase.rpc("fn_dept_cost_submit", { p_department: b.department, p_fy: b.fy, p_version: b.version })
+    : supabase.rpc("fn_dept_cost_review", { p_department: b.department, p_fy: b.fy, p_version: b.version, p_action: b.action, p_note: b.note ?? null }));
   if (error) return NextResponse.json({ error: plainError(error) }, { status: 400 });
-  // Approval and unfreezing change the P&L everywhere it is shown.
+  // Approval, a freeze and unfreezing change the P&L everywhere it is shown.
   revalidatePath("/", "layout");
-  return NextResponse.json({ ok: true, version: b.action === "save" ? data : b.version });
+  return NextResponse.json({ ok: true, ...(b.action === "save" ? data : b.action === "months" ? { versions: data } : {}) });
 }

@@ -1,5 +1,5 @@
-/** The cost on the department sheets that the CFO has approved, as every P&L, Cost Control
- *  and the AOP take it: direct cost to its vertical, Mid Office and Support to allocation. */
+/** The AOP of the departments that the CFO has approved, as every P&L, Cost Control and the AOP take it:
+ *  direct cost to its vertical, Mid Office and Support to allocation. The actual cost is in month-cost.ts. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DeptCost, DeptCosts } from "./head-data";
 import { loadVerticalShares } from "./shares";
@@ -47,23 +47,21 @@ function sum(mine: Approved[], commonSplit?: Record<string, number>): DeptCost |
   }
   return d;
 }
-/** month 0 is the AOP of the year, 1 to 12 its months from April. */
-const of = (rows: Approved[], fy: string, month = 0) => rows.filter((r) => { const s = parseSheet(r.fiscal_year); return s.fy === fy && s.month === month; });
+const of = (rows: Approved[], fy: string) => rows.filter((r) => r.fiscal_year === fy);
 
-/** The AOP and monthly actuals of a year (MIS), and the AOP in hand. */
+/** The AOP of a year, and the AOP in hand. */
 export async function loadDeptCost(supabase: SupabaseClient, orgId: string, year: string, planFy: string): Promise<DeptCosts | undefined> {
   const rows = await loadApproved(supabase);
   if (!rows.length) return undefined;
   const [mis, aop] = await Promise.all([fixedRule(supabase, orgId, "mis"), fixedRule(supabase, orgId, "aop")]);
-  const actual = Array.from({ length: 12 }, (_, i) => sum(of(rows, year, i + 1), mis));
-  return { aop: sum(of(rows, year), mis), next: sum(of(rows, planFy), aop), ...(actual.some(Boolean) ? { actual } : {}) };
+  return { aop: sum(of(rows, year), mis), next: sum(of(rows, planFy), aop), rule: mis };
 }
 
 /** One expense head of a department on its approved sheets. `to`: where it goes, a vertical's id, "mid" or "common". */
 export type DeptHead = { department: string; head: string; to: string[]; aop: number; next: number; /** By month, April first. */ actual: number[] };
 
-/** The approved sheets by department and expense head, for Cost Control, and the months in which a department's
- *  actual is still missing. Row security decides: a reader who may not see the lines gets none. */
+/** The sheets by department and expense head, for Cost Control, and the months in which the actual of a department
+ *  with an AOP is missing. Row security decides: a reader who may not see the lines gets none. */
 export async function loadDeptHeads(supabase: SupabaseClient, orgId: string, year: string, planFy: string): Promise<{ heads: DeptHead[]; incomplete: number[] }> {
   const months = Array.from({ length: 12 }, (_, i) => sheetKey(year, i + 1)), keys = [...new Set([year, planFy, ...months])];
   const [sheets, lines] = await Promise.all([
@@ -80,8 +78,8 @@ export async function loadDeptHeads(supabase: SupabaseClient, orgId: string, yea
     else { if (fy === year) h.aop += amount; if (fy === planFy) h.next += amount; }
     heads.set(key, h);
   }
-  // A month is complete once every department that has a sheet this year has its actual approved.
-  const all = new Set(approved.filter((s) => parseSheet(s.fiscal_year).fy === year).map((s) => s.department)), incomplete = months.flatMap((k, i) => { const n = approved.filter((s) => s.fiscal_year === k).length; return n > 0 && n < all.size ? [i] : []; });
+  const having = (k: string) => new Set(lines.filter((l) => l.fiscal_year === k && ready.has(`${l.department}|${k}`)).map((l) => l.department as string)), all = [...having(year)];
+  const incomplete = months.flatMap((k, i) => { const done = having(k); return done.size && all.some((d) => !done.has(d)) ? [i] : []; });
   return { heads: [...heads.values()], incomplete };
 }
 

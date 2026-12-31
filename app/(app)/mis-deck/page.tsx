@@ -25,11 +25,10 @@ export default async function MISDeckPage() {
   if ((member.role || "").toLowerCase() === "bh") redirect("/dashboard");
   const orgId = member.org_id;
 
-  const [unitsQ, perf, { ended, endedIds }, monthlyQ] = await Promise.all([
+  const [unitsQ, perf, { ended }] = await Promise.all([
     supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"),
     loadPerformance(supabase, orgId),
     loadMonths(supabase, orgId),
-    supabase.rpc("fn_monthly_pl", { p_org_id: orgId }),
   ]);
 
   const { revenue, expense: cost, revAOP: aopRevenue, expAOP: aopCost } = perf.company;
@@ -48,10 +47,7 @@ export default async function MISDeckPage() {
 
   const costLines = perf.accounts.filter((a) => a.type === "expense").map((a) => ({ name: a.name, aop: a.aop, actual: a.actual })).sort((a, b) => b.actual - a.actual);
 
-  // The database returns every month of every year; the deck holds the posted ones of this year.
-  const monthly = rowsOf(monthlyQ)
-    .filter((m) => endedIds.has(m.period_id))
-    .map((m) => ({ label: String(m.period_label), revenue: Number(m.revenue), expense: Number(m.expense) }));
+  const { monthly } = perf;
   const asAt = monthly.at(-1)?.label;
   if (!asAt) return <NoMonthYet title="MIS Presentation" subtitle={`Monthly MIS review, ${perf.fy}`} body="The presentation is prepared from the months that have their revenue and cost posted." />;
 

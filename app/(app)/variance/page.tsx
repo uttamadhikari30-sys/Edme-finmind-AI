@@ -9,6 +9,7 @@ import PeriodSelector from "@/components/ui/period-selector";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { begun, monthChoices, yearOf } from "@/lib/month-list";
 import { loadMonths } from "@/lib/periods";
+import { ADMIN_COST, costIn, isAdmin, loadMonthCost } from "@/lib/pl/month-cost";
 import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +59,8 @@ export default async function VariancePage({
   }
 
   const open = year.some((p) => p.id === month.id) && !endedIds.has(month.id); // of this year, and not posted yet
-  const rows = byAccount(rowsOf(await supabase.rpc("fn_variance_analysis", { p_org_id: orgId, p_period_id: month.id, p_budget_id: budget.id })));
+  const [posted, cost] = await Promise.all([supabase.rpc("fn_variance_analysis", { p_org_id: orgId, p_period_id: month.id, p_budget_id: budget.id }), loadMonthCost(supabase)]);
+  const rows = asFrozen(byAccount(rowsOf(posted)), costIn(month, cost).filter((c) => c.frozen).map((c) => c.direct + c.mid + c.support));
   const revenue = rows.filter((r) => r.account_type === "revenue");
   const expense = rows.filter((r) => r.account_type === "expense");
 
@@ -139,7 +141,16 @@ function byAccount(rows: any[]) {
     if (seen) seen.actual += Number(r.actual);
     else out.set(r.account_id, { ...r, actual: Number(r.actual), budget: Number(r.budget) });
   }
-  return [...out.values()].map((r) => ({ ...r, variance: r.actual - r.budget, variance_pct: r.budget ? ((r.actual - r.budget) / r.budget) * 100 : null }));
+  return [...out.values()].map(withVariance);
+}
+const withVariance = (r: any) => ({ ...r, variance: r.actual - r.budget, variance_pct: r.budget ? ((r.actual - r.budget) / r.budget) * 100 : null });
+
+/** A month that Finance has frozen: the non payroll accounts are one line, with the cost of the department sheets. */
+function asFrozen(rows: any[], sheets: number[]) {
+  if (!sheets.length) return rows;
+  const old = rows.filter(isAdmin), at = rows.findIndex(isAdmin), rest = rows.filter((r) => !isAdmin(r));
+  const line = withVariance({ account_id: "admin", account_code: old[0]?.account_code ?? "", account_name: ADMIN_COST, account_type: "expense", actual: sheets.reduce((t, v) => t + v, 0), budget: sum(old, "budget") });
+  return at < 0 ? [...rest, line] : [...rest.slice(0, at), line, ...rest.slice(at)];
 }
 
 function sum(rows: any[], key: "actual" | "budget") {
