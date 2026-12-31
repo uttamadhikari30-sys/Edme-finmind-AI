@@ -10,7 +10,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { COST_LEAVES } from "./head-structure";
-import { ALL_MONTHS, defaultCostPct, getHeadValues, profileBasis, profileRevenue, scopedValues, type CostProfile, type CostOverride, type Dataset, type DeptCosts } from "./head-data";
+import { ALL_MONTHS, defaultCostPct, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, DEPT_MID_LEAF, getHeadValues, profileBasis, profileRevenue, scopedValues, type CostProfile, type CostOverride, type Dataset, type DeptCosts } from "./head-data";
 import { loadBooks, type Books } from "./books";
 import { loadDeptCost } from "./dept-cost";
 import { costBucket } from "./head-structure";
@@ -54,18 +54,21 @@ export async function loadCostConfig(supabase: SupabaseClient, orgId: string, on
   cfg.books = books;
   if (ahead) cfg.ahead = ahead;
   cfg.splits = splitsFrom(shares);
-  if (onlyUnit && (cfg.splits.mis || cfg.splits.aop)) cfg.allocated = await allocatedTo(supabase, orgId, onlyUnit, cfg).catch((e) => { console.error("cost_config.allocated", e); return undefined; });
+  if (onlyUnit && (cfg.splits.mis || cfg.splits.aop || dept?.rule)) cfg.allocated = await allocatedTo(supabase, orgId, onlyUnit, cfg).catch((e) => { console.error("cost_config.allocated", e); return undefined; });
   return cfg;
 }
 
 const DATASETS: Dataset[] = ["mis_actual", "mis_aop", "mis_py", "mis_le", "aop_plan"];
-/** The Mid Office and Support cost of one vertical by month, where cost drivers share it: worked out from the
- *  whole company here, as the CFO sees it. Only the vertical's own amounts go to its Business Head. */
+const NON_PAYROLL = [DEPT_DIRECT_LEAF, DEPT_MID_LEAF, DEPT_COMMON_LEAF];
+/** The Mid Office and Support cost of one vertical by month, where cost drivers share it, and its non payroll cost
+ *  where a fixed percentage rule does: worked out from the whole company here, as the CFO sees it. Only the
+ *  vertical's own amounts go to its Business Head. */
 async function allocatedTo(asker: SupabaseClient, orgId: string, unit: string, cfg: CostConfig): Promise<CostConfig["allocated"]> {
   const all = createAdminClient(), whole: CostConfig = { ...cfg };
   [whole.books, whole.ahead] = await Promise.all([loadBooks(all, orgId, undefined, cfg.books!.fy, asker), cfg.ahead && loadBooks(all, orgId, undefined, cfg.ahead.fy, asker)]);
   return Object.fromEntries(DATASETS.map((d) => {
-    const split = cfg.splits?.[d === "aop_plan" ? "aop" : "mis"], leaves = COST_LEAVES.filter((c) => { const b = costBucket(c); return (b === "mid" || b === "support") && split?.[b]; });
+    const plan = d === "aop_plan", split = cfg.splits?.[plan ? "aop" : "mis"], rule = !plan && !!cfg.dept?.rule;
+    const leaves = COST_LEAVES.filter((c) => { const b = costBucket(c); return ((b === "mid" || b === "support") && split?.[b]) || (rule && NON_PAYROLL.includes(c)); });
     const by = leaves.length ? ALL_MONTHS.map((m) => scopedValues(d, [m], whole, [unit])) : [];
     return [d, Object.fromEntries(leaves.map((c) => [c, by.map((v) => v[c])]))];
   }));

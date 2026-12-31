@@ -38,8 +38,8 @@ export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> 
   dept?: DeptCosts; splits?: Splits; books?: Books;
   /** The books behind the AOP in hand, once its year has begun (lib/aop/plan-year.ts). Until then `books` has both. */
   ahead?: Books;
-  /** For a Business Head whose cost drivers are switched on: the vertical's Mid Office and Support cost by
-   *  month, shared from the whole company on the server. */
+  /** For a Business Head, where cost drivers or a fixed percentage rule share cost: the vertical's part by month,
+   *  worked out from the whole company on the server. */
   allocated?: Partial<Record<Dataset, Record<string, number[]>>>;
 };
 /** The books a dataset is read from. */
@@ -89,6 +89,15 @@ function frozenOf(dataset: Dataset, m: number, u: UnitBook, books: Books): Sheet
   const s = dataset === "mis_py" ? u.sheet?.prior?.[m] : dataset === "mis_actual" || (dataset === "mis_le" && m < books.done) ? u.sheet?.actual?.[m] : undefined;
   return s?.frozen ? s : undefined;
 }
+/** The part of the revenue that is posted to a vertical: all of it, unless some was posted without one. A Business
+ *  Head knows their own share only. */
+const assigned = (books?: Books) => (books?.whole ? sumOf(books.units.map((u) => (u.id ? u.share : 0))) : 1);
+/** What a fixed percentage rule finds of the departments' common cost in the AOP of a vertical. The verticals hold
+ *  it in full between them: by revenue, or in equal parts while there is none. */
+function commonIn(books: Books): (u: UnitBook) => number {
+  const all = assigned(books), n = books.units.filter((u) => u.id).length;
+  return (u) => (!u.id ? 0 : all > 0 ? u.share / all : 1 / n);
+}
 /** What the department sheets hold for a month: of the company, or of one vertical with its part of
  *  what is shared. null when there is nothing for it. */
 export function deptOf(dataset: Dataset, m: number, cost: CostOverride | undefined, unit?: string): Split | null {
@@ -100,8 +109,8 @@ export function deptOf(dataset: Dataset, m: number, cost: CostOverride | undefin
   if (!d) return null;
   if (unit === undefined) return { direct: d.direct, mid: d.mid, support: d.common };
   const plan = dataset === "aop_plan", split = cost?.splits?.[plan ? "aop" : "mis"], books = booksOf(dataset, cost), own = books?.units.find((u) => u.id === unit)?.share ?? 0, kept = plan ? books?.nextShared : undefined;
-  // Next year's is shared in full, as in the plans (lib/pl/dept-cost.ts). A Business Head knows their own share only.
-  const all = plan && books?.whole ? sumOf(books.units.map((u) => (u.id ? u.share : 0))) : 1, revenue = all > 0 ? own / all : 0;
+  // Next year's is shared in full, as in the plans (lib/pl/dept-cost.ts).
+  const all = plan ? assigned(books) : 1, revenue = all > 0 ? own / all : 0;
   return { direct: d.directByBu[unit] ?? 0, mid: d.mid * shareOf(unit, revenue, kept?.mid, split?.mid), support: d.common * shareOf(unit, revenue, kept?.support, d.commonSplit, split?.support) };
 }
 /** Department costs that the P&L of a dataset holds over the given months, in rupees. */
@@ -176,7 +185,7 @@ function booked(dataset: Dataset, months: number[], cost: CostOverride | undefin
   const out: Vals = Object.fromEntries(LEAF_CODES.map((c) => [c, 0]));
   const books = booksOf(dataset, cost);
   if (!books) return out;
-  const plan = dataset === "aop_plan", le = dataset === "mis_le" || plan ? estimate(books.done) : null;
+  const plan = dataset === "aop_plan", le = dataset === "mis_le" || plan ? estimate(books.done) : null, held = commonIn(books);
   for (const u of units) {
     const given = plan ? u.next : undefined;
     if (plan && books.nextApproved && !given) continue;
@@ -196,7 +205,7 @@ function booked(dataset: Dataset, months: number[], cost: CostOverride | undefin
       // What departments have approved for this vertical: its own, and its part of what is shared. Next year that
       // part is final here, and in the plan already once the cost is frozen; this year scopedValues moves it.
       const part = !plan || !dept ? null : given && books.nextFixed ? { mid: 0, support: 0 } : deptOf(dataset, m, cost, u.id ?? "")!;
-      const floor: Record<string, number> = dept ? { [DEPT_DIRECT_LEAF]: (u.id && dept.directByBu[u.id]) || 0, [DEPT_MID_LEAF]: part?.mid ?? dept.mid * u.share, [DEPT_COMMON_LEAF]: part?.support ?? dept.common * u.share } : {};
+      const floor: Record<string, number> = dept ? { [DEPT_DIRECT_LEAF]: (u.id && dept.directByBu[u.id]) || 0, [DEPT_MID_LEAF]: part?.mid ?? dept.mid * u.share, [DEPT_COMMON_LEAF]: part?.support ?? dept.common * (dept.commonSplit ? held(u) : u.share) } : {};
       const approved: Record<string, number> = dept ? { [DEPT_DIRECT_LEAF]: dept.direct, [DEPT_MID_LEAF]: dept.mid, [DEPT_COMMON_LEAF]: dept.common } : {};
       for (const k of COST_KINDS) {
         const heads = HEADS[k], sheet = k === "other" ? frozenOf(dataset, m, u, books) : undefined;
@@ -241,24 +250,26 @@ export function scopedValues(dataset: Dataset, months: number[], cost: CostOverr
   // One year is compared on one basis: this year's drivers also apply to its AOP
   // and to last year, so a variance is a change in cost and not in method. Next year's
   // cost stays with the verticals it was frozen for.
-  // A Business Head does not receive the company pool, only their part of it. Without that part it is
-  // taken from what was booked to the vertical.
+  // A Business Head does not receive the company pool, only what the server worked out for them. Without that
+  // it is taken from what was booked to the vertical.
   const plan = dataset === "aop_plan", splits = plan && books.nextFixed ? undefined : cost?.splits?.[plan ? "aop" : "mis"], given = books.whole ? undefined : cost?.allocated?.[dataset];
+  if (given) for (const [leaf, by] of Object.entries(given)) out[leaf] = months.reduce((t, m) => t + (by[m] ?? 0), 0);
   if (splits?.mid || splits?.support) {
     const pool = books.whole ? getHeadValues(dataset, months, cost) : null;
     const shared = (leaf: string, list: UnitBook[]) => (LEAF_OF[leaf] ? months.reduce((t, m) => t + addUp(list.map((u) => frozenOf(dataset, m, u, books)))[LEAF_OF[leaf]], 0) : 0);
     for (const leaf of COST_LEAVES) {
       const bucket = costBucket(leaf), split = bucket === "mid" || bucket === "support" ? splits[bucket] : undefined;
-      if (!split) continue;
+      if (!split || given?.[leaf]) continue;
       const own = shared(leaf, units);
-      out[leaf] = given ? months.reduce((t, m) => t + (given[leaf]?.[m] ?? 0), 0) : own + (pool ? pool[leaf] - shared(leaf, books.units) : share > 0 ? (out[leaf] - own) / share : 0) * mine(split);
+      out[leaf] = own + (pool ? pool[leaf] - shared(leaf, books.units) : share > 0 ? (out[leaf] - own) / share : 0) * mine(split);
     }
   }
   // A fixed percentage rule moves the approved common cost to the verticals it names. Next year it is there already,
   // unless the drivers have just shared it with the rest of Support. A part given by the server has it too.
+  const held = sumOf(units.map(commonIn(books)));
   if (!given?.[DEPT_COMMON_LEAF]) for (const m of months) {
     const d = deptFor(dataset, m, cost);
-    if (d?.commonSplit && (!plan || splits?.support)) out[DEPT_COMMON_LEAF] += d.common * (mine(d.commonSplit) - (splits?.support ? mine(splits.support) : share));
+    if (d?.commonSplit && (!plan || splits?.support)) out[DEPT_COMMON_LEAF] += d.common * (mine(d.commonSplit) - (splits?.support ? mine(splits.support) : held));
   }
   return out;
 }
