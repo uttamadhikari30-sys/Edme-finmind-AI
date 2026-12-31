@@ -87,8 +87,9 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
           </div>
           {answer && (!answer.understood || answer.unknown.length > 0 || answer.notes.length > 0) && (
             <div role="status" className="space-y-0.5 text-[13px] text-ink-muted">
-              {!answer.understood ? <p>Nothing in this question matches a business, a person, a period or a figure. The P&amp;L below has not changed.</p> : answer.unknown.length > 0 && <p>Not understood: {answer.unknown.join(", ")}. The rest is shown below.</p>}
+              {!answer.understood && !answer.notes.length ? <p>Nothing in this question matches a business, a person, a period or a figure. The P&amp;L below has not changed.</p> : answer.unknown.length > 0 && <p>Not understood: {answer.unknown.join(", ")}.{answer.understood && " The rest is shown below."}</p>}
               {answer.notes.map((n) => <p key={n}>{n}</p>)}
+              {!answer.understood && answer.notes.length > 0 && <p>The P&amp;L below has not changed.</p>}
             </div>
           )}
           {saved.length > 0 && (

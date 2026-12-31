@@ -35,7 +35,7 @@ export const clean = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[
 const list = (t: string) => t.split("|").map(clean);
 const MONTHS = ["april", "may", "june", "july", "august", "september", "october", "november", "december", "january", "february", "march"];
 const ALSO: Record<string, string> = { bengaluru: "bangalore", mumbai: "bombay", chennai: "madras", kolkata: "calcutta" };
-const PASS = new Set(list("show|me|the|a|an|and|p|l|pl|pnl|profit|loss|statement|of|for|in|on|please|give|want|need|i|we|us|my|our|see|like|this|that|these|those|with|vs|versus|v|against|to|by|wise|each|every|per|all|total|totals|make|create|build|prepare|get|give|will|now|then|only|just|also|as|is|are|from|at|it|its|report|figures|figure|numbers|number|table|view|include|including|included|combined|together|group|groups|side|between|compare|compared|comparison|both|same|plus|line|tag|tags|tagged|unit|units|team|teams|branch|office|which|what|how|do|does|can|you|know|let|main|cr|crore|crores|lakh|lakhs|rs|inr"));
+const PASS = new Set(list("show|me|the|a|an|and|p|l|pl|pnl|profit|loss|statement|of|for|in|on|please|give|want|need|i|we|us|my|our|see|like|this|that|these|those|with|vs|versus|v|against|to|by|wise|each|every|per|all|total|totals|make|create|build|prepare|get|give|will|now|then|only|just|also|as|is|are|from|at|it|its|report|figures|figure|numbers|number|table|view|include|including|included|combined|together|group|groups|side|between|compare|compared|comparison|both|same|plus|line|tag|tags|tagged|unit|units|team|teams|branch|office|which|what|how|do|does|can|you|know|let|main|kindly|share|send|tell|check|display|find|about|regarding|mr|mrs|ms|shri|smt|dr|head|cr|crore|crores|lakh|lakhs|rs|inr"));
 
 type Act = { names?: Named[]; /** What the names are told apart by, where not by their own. */ choices?: string[]; note?: string; branch?: string; by?: string; period?: string; month?: number; /** 0 the quarter in hand, 1 the one before. */ quarter?: number; show?: string; view?: View; /** Lines of the summary. */ line?: boolean; open?: boolean; except?: boolean; /** "start": from April on. */ link?: true | "start"; reset?: boolean; pass?: boolean; /** One word, which a longer phrase that begins with it goes before. */ part?: boolean };
 
@@ -143,12 +143,27 @@ export function ask(text: string, s: Structure, books: Books, now: Spec = START)
       if (fy === books.nextFy && fy !== books.fy) shows.add("next"); else if (fy === books.fy) shows.add("year"); else notes.push(`${fy} is not in this P&L. It has ${books.fy}${books.nextFy !== books.fy ? ` and the AOP of ${books.nextFy}` : ""}.`);
       return " ";
     });
-  const t = clean(plain).split(" ").filter(Boolean);
+  const parts = plain.replace(/\b([a-z])\./g, "$1 ").split(/[,;+&/\n]|\.\s/).map((x) => clean(x).split(" ").filter(Boolean)), t = parts.flat(), starts = new Set(parts.map((_, k) => parts.slice(0, k).flat().length));
+  // What stands directly before a surname: a word that is not known, or the first name of a person. With the surname of
+  // somebody else it is a third person, "Anil Rao" where only Meera Rao is known, and nobody's figures are shown for it.
+  let run: { typed: string[]; who: string[]; was: number[] } | null = null;
+  const begin = (who: string[]) => (run = { typed: [], who, was: [picks.length, left.length, notes.length, unknown.length, hits] });
+  const undo = () => { [picks.length, left.length, notes.length, unknown.length, hits] = run!.was; run = null; };
   for (let i = 0; i < t.length; ) {
-    const f = find(words, t, i);
+    if (starts.has(i)) run = null;
+    const f = find(words, t, i), typed = t[i];
     // The year after a month, and a loose number as in "3 businesses", say nothing new. "Asset 9" does.
-    if (!f) { if (!(/^\d{2,4}$/.test(t[i]) && afterMonth) && !(/^\d$/.test(t[i]) && !afterBy)) unknown.push(t[i]); i++; continue; }
-    const a = f.act; i += f.n;
+    if (!f) { const word = /^[a-z]+$/.test(typed); if (!word) run = null; else (run ?? begin([])).typed.push(typed); if (!(/^\d{2,4}$/.test(typed) && afterMonth) && !(/^\d$/.test(typed) && !afterBy)) unknown.push(typed); i++; continue; }
+    const a = f.act, who = a.part && f.n === 1 ? a.names ?? [] : [], at = who.map((n) => clean(n.name).split(" ").indexOf(f.meant)); i += f.n;
+    if (run && at.length && at.every((x) => x > 0) && !who.some((n) => run!.who.includes(n.name))) {
+      const own = who.filter((n) => run!.typed.length === 1 && run!.typed[0].length === 1 && clean(n.name).startsWith(run!.typed[0])); // "S Rao" is Sunil Rao
+      if (!own.length) {
+        const name = [...run.typed, typed].map((w) => w[0].toUpperCase() + w.slice(1)).join(" "), like = [...new Set([...run.who, ...who.map((n) => n.name)])].join(" or ");
+        undo(); notes.push(`There is no P&L for ${name}. For ${like}, write the full name.`); continue;
+      }
+      undo();
+    }
+    run = null; if (at.length && at.every((x) => x === 0)) begin(who.map((n) => n.name)).typed.push(typed);
     if (a.pass) { if (except && ["for", "in", "show", "with", "from"].includes(f.meant)) except = false; continue; }
     if (a.link) { link = a.link === "start" ? "start" : months.length > 0; continue; }
     hits++;
