@@ -21,7 +21,7 @@ export default async function UsersPage() {
   if (!membership) return null;
   const isAdmin = ["owner", "cfo"].includes(membership.role);
 
-  const [{ data: members }, { data: invites }, { data: bus }, { data: depts }] = await Promise.all([
+  const [{ data: members }, { data: invites }, { data: bus }, { data: depts }, { data: mds }] = await Promise.all([
     supabase
       .from("v_org_members_with_email")
       .select("*")
@@ -36,11 +36,14 @@ export default async function UsersPage() {
       : Promise.resolve({ data: [] as any[] }),
     supabase
       .from("business_units")
-      .select("id, code, name, manager_user_id, is_active")
+      .select("id, code, name, manager_user_id, managing_director_id, is_active")
       .eq("org_id", membership.org_id)
       .order("code"),
     isAdmin
       ? supabase.from("dept_users").select("user_id, department, approver, full_name, email, is_active").eq("org_id", membership.org_id).order("department")
+      : Promise.resolve({ data: [] as any[] }),
+    isAdmin
+      ? supabase.from("managing_directors").select("id, name").eq("org_id", membership.org_id).is("user_id", null).order("name")
       : Promise.resolve({ data: [] as any[] }),
   ]);
 
@@ -61,6 +64,7 @@ export default async function UsersPage() {
         members={members ?? []}
         invites={invites ?? []}
         bus={(bus as any[]) ?? []}
+        openMds={(mds as any[]) ?? []}
       />
       {isAdmin && <DeptLogins users={((depts as any[]) ?? []) as DeptLogin[]} />}
     </>

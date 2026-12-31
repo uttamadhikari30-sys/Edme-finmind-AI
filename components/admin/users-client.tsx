@@ -54,6 +54,7 @@ type BU = {
   code: string;
   name: string;
   manager_user_id: string | null;
+  managing_director_id?: string | null;
   is_active: boolean;
 };
 
@@ -64,6 +65,7 @@ export default function UsersClient({
   members,
   invites,
   bus,
+  openMds,
 }: {
   orgId: string;
   isAdmin: boolean;
@@ -71,6 +73,8 @@ export default function UsersClient({
   members: Member[];
   invites: Invite[];
   bus: BU[];
+  /** Managing Directors on Reporting Structure who have no login yet. */
+  openMds: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -84,8 +88,9 @@ export default function UsersClient({
     full_name: "",
     role: "finance",
     business_unit_id: "",
-    department: "", approver: "",
+    department: "", approver: "", md: "",
   });
+  const directors = bus.filter((b) => b.is_active && inv.md && b.managing_director_id === inv.md).map((b) => b.name).join(", ");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [success, setSuccess] = useState<{ email: string; link: string; emailSent: boolean } | null>(null);
@@ -194,6 +199,7 @@ export default function UsersClient({
         full_name: inv.full_name || null,
         role: inv.role,
         business_unit_id: inv.role === "bh" ? inv.business_unit_id : null,
+        managing_director_id: inv.role === "md" ? inv.md : null,
         department: inv.role === "dept" ? inv.department : null,
         approver: inv.role === "hod" ? inv.approver : null,
       }),
@@ -212,7 +218,8 @@ export default function UsersClient({
       email_sent: Boolean(data.email_sent),
       email_error: data.email_error ?? null,
     });
-    setInv({ email: "", full_name: "", role: "finance", business_unit_id: "", department: "", approver: "" });
+    setErr(data.warning ?? null);
+    setInv({ email: "", full_name: "", role: "finance", business_unit_id: "", department: "", approver: "", md: "" });
     router.refresh();
   }
 
@@ -269,7 +276,7 @@ export default function UsersClient({
       link,
       emailSent: !otpErr,
     });
-    setInv({ email: "", full_name: "", role: "finance", business_unit_id: "", department: "", approver: "" });
+    setInv({ email: "", full_name: "", role: "finance", business_unit_id: "", department: "", approver: "", md: "" });
     router.refresh();
   }
 
@@ -371,7 +378,7 @@ export default function UsersClient({
                 <button
                   onClick={() => {
                     setMode("invite-link");
-                    if (inv.role === "dept" || inv.role === "hod") setInv({ ...inv, role: "finance" });
+                    if (["dept", "hod", "md"].includes(inv.role)) setInv({ ...inv, role: "finance" });
                   }}
                   className={`flex-1 py-2 px-3 rounded-md text-[12.5px] font-semibold transition ${
                     mode === "invite-link" ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
@@ -423,6 +430,7 @@ export default function UsersClient({
                       {roles.map((r) => (
                         <option key={r.id} value={r.id}>{r.label} — {r.desc}</option>
                       ))}
+                      {mode === "direct" && openMds.length > 0 && <option value="md">Managing Director: approves the AOP of their directors</option>}
                       {mode === "direct" && <option value="dept">Department: enters its own costs only</option>}
                       {mode === "direct" && <option value="hod">Department Head: approves department costs only</option>}
                     </select>
@@ -453,6 +461,21 @@ export default function UsersClient({
                     </Field>
                     <div className="text-[12px] text-ink-muted mt-2">
                       This login approves or sends back those departments&apos; costs before they reach Finance and the CFO. It cannot see the P&amp;L or any other company data.
+                    </div>
+                  </div>
+                )}
+
+                {inv.role === "md" && (
+                  <div className="rounded-xl border-2 border-navy/30 bg-navy-50/40 px-4 py-3.5">
+                    <Field label="Managing Director">
+                      <select value={inv.md} onChange={(e) => setInv({ ...inv, md: e.target.value })} required className={inpCls}>
+                        <option value="">Select Managing Director</option>
+                        {openMds.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                      </select>
+                    </Field>
+                    <div className="text-[12px] text-ink-muted mt-2">
+                      {inv.md && !directors ? "No director reports to them yet. Assign the directors on Reporting Structure. " : `This login approves or sends back the AOP of ${directors || "the directors who report to them"} before it reaches Finance. `}
+                      Every Business Head keeps their own login and vertical.
                     </div>
                   </div>
                 )}

@@ -11,13 +11,14 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/admin/create-user
- * Body: { email, full_name, role, business_unit_id? }
+ * Body: { email, full_name, role, business_unit_id?, managing_director_id? }
  *
  * 1. Verifies the caller is an org admin (owner/cfo).
  * 2. Generates a random 10-char temp password.
  * 3. Uses Supabase service-role admin API to create the user with that password.
  *    - user_metadata.must_change_password = true → forces change on first login.
- * 4. Adds them to org_members with the requested role + assigns vertical if BH.
+ * 4. Adds them to org_members with the requested role + assigns vertical if BH. A Managing Director
+ *    ("md") is a Business Head without a vertical, linked to their name on Reporting Structure.
  * 5. AUTO-EMAILS the temp password to the new user (via Resend, if RESEND_API_KEY is set).
  * 6. Returns the temp password + email-delivery status so the admin UI can show
  *    confirmation, or fall back to manual share if the email failed.
@@ -60,19 +61,20 @@ export async function POST(req: NextRequest) {
     full_name?: string;
     role?: string;
     business_unit_id?: string;
+    managing_director_id?: string;
     department?: string;
     approver?: string;
   };
 
   const email = body.email?.trim().toLowerCase();
-  const fullName = body.full_name?.trim() ?? null;
+  let fullName = body.full_name?.trim() || null;
   const role = body.role?.trim() ?? "viewer";
   const buId = body.business_unit_id || null;
 
   if (!email || !email.includes("@")) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
-  if (!["owner", "cfo", "ceo", "finance", "bh", "viewer", "dept", "hod"].includes(role)) {
+  if (!["owner", "cfo", "ceo", "finance", "bh", "viewer", "dept", "hod", "md"].includes(role)) {
     return NextResponse.json({ error: "Select a valid role." }, { status: 400 });
   }
   if (role === "owner" && callerMember.role !== "owner") {
@@ -94,6 +96,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Choose which head this login is for." }, { status: 400 });
   }
   const portal = role === "dept" || role === "hod";
+
+  // The link to their name opens the AOP of the directors who report to them. Nobody else's vertical changes hands.
+  let md: { id: string; name: string } | null = null;
+  if (role === "md") {
+    const { data, error } = body.managing_director_id
+      ? await supabase.from("managing_directors").select("id, name, user_id").eq("org_id", callerMember.org_id).eq("id", body.managing_director_id).maybeSingle()
+      : { data: null, error: null };
+    if (error || !data) return NextResponse.json({ error: "Choose the Managing Director for this login." }, { status: 400 });
+    if (data.user_id) return NextResponse.json({ error: `${data.name} already has a login. It can be changed on Reporting Structure.` }, { status: 409 });
+    md = data;
+    fullName ??= data.name;
+  }
 
   // 2. Generate temp password — 10 chars, mixed case + digits + symbol
   const password = tempPassword();
@@ -143,7 +157,7 @@ export async function POST(req: NextRequest) {
       ? await Promise.all([admin.from("org_members").select("user_id").eq("user_id", found).limit(1), admin.from("dept_users").select("user_id").eq("user_id", found).limit(1)])
       : [null, null];
     if (!found || !m || !d || m.error || d.error || m.data.length || d.data.length) {
-      return NextResponse.json({ error: `${email} already has a login. Change their role or vertical in the Members list.` }, { status: 409 });
+      return NextResponse.json({ error: md ? `${email} already has a login. Please choose it for ${md.name} on Reporting Structure.` : `${email} already has a login. Change their role or vertical in the Members list.` }, { status: 409 });
     }
     const { error } = await admin.auth.admin.updateUserById(found, {
       password,
@@ -163,7 +177,7 @@ export async function POST(req: NextRequest) {
   const { error: memErr } =
     portal
       ? await admin.from("dept_users").insert({ org_id: callerMember.org_id, user_id: newUserId, department, approver, full_name: fullName, email, created_by: caller.id })
-      : await admin.from("org_members").insert({ org_id: callerMember.org_id, user_id: newUserId, role, full_name: fullName });
+      : await admin.from("org_members").insert({ org_id: callerMember.org_id, user_id: newUserId, role: md ? "bh" : role, full_name: fullName, ...(md && { designation: "Managing Director" }) });
   if (memErr) {
     // Roll back the orphaned auth user so the admin can retry cleanly.
     if (!existed) await fetch(`${supabaseUrl}/auth/v1/admin/users/${newUserId}`, {
@@ -176,11 +190,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let verticalNote = "";
+  let warning = "";
   // 5. Assign as vertical manager if BH (admin client — bypasses RLS)
   if (role === "bh" && buId) {
     const { data: set, error } = await admin.from("business_units").update({ manager_user_id: newUserId }).eq("id", buId).eq("org_id", callerMember.org_id).select("id");
-    if (error || !set?.length) verticalNote = " The vertical could not be assigned: set it in the Members list.";
+    if (error || !set?.length) warning = "The user was created, but the vertical could not be assigned. Please assign it on Business Verticals.";
+  }
+  if (md) {
+    const { data: set, error } = await admin.from("managing_directors").update({ user_id: newUserId }).eq("id", md.id).eq("org_id", callerMember.org_id).is("user_id", null).select("id");
+    if (error || !set?.length) warning = `The user was created, but the login could not be linked to ${md.name}. Please choose it on Reporting Structure.`;
   }
 
   // 6. Auto-email the temp password to the new user.
@@ -206,8 +224,8 @@ export async function POST(req: NextRequest) {
     role: callerMember.role,
     action: "user.create",
     entity: portal ? "dept_users" : "org_members",
-    summary: `Created ${role === "dept" ? `${department} department` : role === "hod" ? approverLabel(approver!) : role} user ${email}${fullName ? ` (${fullName})` : ""}`,
-    metadata: { email, full_name: fullName, role, department, approver, business_unit_id: buId, new_user_id: newUserId, email_sent: emailResult.sent },
+    summary: `Created ${role === "dept" ? `${department} department` : role === "hod" ? approverLabel(approver!) : md ? "Managing Director" : role} user ${email}${fullName ? ` (${fullName})` : ""}`,
+    metadata: { email, full_name: fullName, role, department, approver, business_unit_id: buId, managing_director_id: md?.id ?? null, new_user_id: newUserId, email_sent: emailResult.sent },
   });
 
   return NextResponse.json({
@@ -221,8 +239,9 @@ export async function POST(req: NextRequest) {
     email_sent: emailResult.sent,
     email_provider: emailResult.provider,
     email_error: emailResult.sent ? null : emailResult.reason ?? null,
-    note: (emailResult.sent
+    warning: warning || null,
+    note: emailResult.sent
       ? "The temporary password has been emailed to the user, who must change it at first sign-in."
-      : "Email delivery is not configured. Please share the temporary password securely; the user must change it at first sign-in.") + verticalNote,
+      : "Email delivery is not configured. Please share the temporary password securely; the user must change it at first sign-in.",
   });
 }

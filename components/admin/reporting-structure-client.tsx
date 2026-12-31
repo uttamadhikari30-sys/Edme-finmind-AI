@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -90,6 +91,9 @@ function Structure({ data, people, canEdit, saved, setSaved }: Props & { saved: 
                 ))}
               </tbody>
             </table>
+            {canEdit && data.mds.some((m) => !m.user_id) && (
+              <p className="px-5 py-3 text-[12.5px] text-ink-muted">To create a login, add a user with the role Managing Director on <Link href="/users" className="font-semibold text-navy hover:underline">Users &amp; Roles</Link>.</p>
+            )}
           </div>
         )}
       </Card>
