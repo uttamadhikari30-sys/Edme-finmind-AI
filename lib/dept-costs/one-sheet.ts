@@ -52,8 +52,9 @@ export function pair<R extends Named & { before?: string | null }>(rows: R[], li
  *  at each line's average monthly actual; with no actual at all, the AOP stands. A figure
  *  the department typed replaces the estimate. Actuals recorded after it was typed come off
  *  it, so the full year it stands for stays the same. `actual` is either the lines month by
- *  month (Finance) or each line's year to date (fn_dept_year_actual); both give the same rows. */
-export function thisYear(aop: Line[], actual: StoredLine[], over: number, typed: Estimate[] = [], { names = [], added = [] }: { names?: Renamed[]; added?: Added[] } = {}): { rows: YearRow[]; last: number } {
+ *  month (Finance) or each line's year to date (fn_dept_year_actual); both give the same rows.
+ *  `upTo`: the last month with an actual of the whole department, when these are only a part of its lines. */
+export function thisYear(aop: Line[], actual: StoredLine[], over: number, typed: Estimate[] = [], { names = [], added = [] }: { names?: Renamed[]; added?: Added[] } = {}, upTo = 0): { rows: YearRow[]; last: number } {
   const row = (l: Named, key: string, aop: number | null, of?: Added): YearRow => ({
     vendor_name: l.vendor_name, expense_head: l.expense_head, allocation: l.allocation, business_unit_id: l.business_unit_id, remarks: l.remarks,
     key, aop, ytd: 0, auto: 0, entered: null, rest: 0, total: 0, before: null, named: null, added: of?.id ?? null, by: of?.by_name ?? null, months: Array(12).fill(undefined),
@@ -62,7 +63,7 @@ export function thisYear(aop: Line[], actual: StoredLine[], over: number, typed:
   const said = new Map([...typed, ...added.flatMap((a) => (a.rest_inr === null ? [] : [{ line_key: addedKey(a.id), from_month: a.rest_from ?? 1, amount_inr: a.rest_inr }]))].map((e) => [e.line_key, e])), since = new Map<YearRow, number>();
   const months = new Map<number, StoredLine[]>(), extra = new Map<string, number>();
   for (const l of actual) { const m = parseSheet(l.fiscal_year).month; if (m > 0 && m <= over) months.set(m, [...(months.get(m) ?? []), l]); }
-  const last = Math.max(0, ...months.keys());
+  const last = Math.max(Math.min(upTo, over), 0, ...months.keys());
   const put = (m: number, l: StoredLine, to: YearRow | null | undefined) => {
     let r = to;
     if (!r) {

@@ -4,7 +4,7 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
 import { GROWTH_PROFILE, PLAN_STATUS } from "@/lib/aop/status";
-import { APPROVERS, DEPARTMENTS, DEPT_COST_TITLE } from "@/lib/dept-costs/model";
+import { APPROVERS, DEPARTMENTS, DEPT_COST_TITLE, deptLabel, unitOf } from "@/lib/dept-costs/model";
 import { dayLabel } from "@/lib/dept-costs/timeline";
 import { HEAD_ROWS } from "@/lib/pl/head-structure";
 import { ROLE_LABEL } from "@/lib/roles";
@@ -51,7 +51,7 @@ function valueOf(key: string, v: unknown): ReactNode {
   if (v === null || v === undefined || v === "" || (typeof v === "string" && ID.test(v))) return null;
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (typeof v === "number") return MONEY.test(key) ? <Money v={v} /> : v.toLocaleString("en-IN");
-  if (typeof v === "string") return CODE[key] ? CODE[key][v] ?? words(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? dayLabel(v) : /^\d{4}-\d\d-\d\dT/.test(v) ? when(v) : v;
+  if (typeof v === "string") return unitOf(v) ? deptLabel(v) : CODE[key] ? CODE[key][v] ?? words(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? dayLabel(v) : /^\d{4}-\d\d-\d\dT/.test(v) ? when(v) : v;
   if (Array.isArray(v)) {
     const all = [...new Set(v.map((x) => (x && typeof x === "object" ? (x as { name?: string }).name : valueOf(key, x))).filter(Boolean))];
     return all.length ? <>{list(all.slice(0, 12))}{all.length > 12 && ` and ${all.length - 12} more`}</> : null;

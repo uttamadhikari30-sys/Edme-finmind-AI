@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import DeptCostsClient from "@/components/dept-costs/dept-costs-client";
-import { DEPT_COST_TITLE, deptLabel, headOf } from "@/lib/dept-costs/model";
+import { DEPT_COST_TITLE, deptLabel, headOf, sheetLabel } from "@/lib/dept-costs/model";
 import { getActor, loadDeptCosts } from "@/lib/dept-costs/server";
 
 export const dynamic = "force-dynamic";
@@ -12,14 +12,14 @@ export default async function DepartmentCostsPage() {
   const supabase = createClient();
   const actor = await getActor(supabase);
   if (!actor) redirect("/dashboard");
-  const data = await loadDeptCosts(supabase, actor.orgId, actor);
+  const data = await loadDeptCosts(supabase, actor.orgId, actor), own = actor.departments.map((d) => sheetLabel(d, data.verticals)).join(" and ");
   return (
     <DeptCostsClient
         title={DEPT_COST_TITLE}
         subtitle={
-          actor.kind === "dept" ? `${deptLabel(actor.department!)}: enter next year's AOP beside this year's cost, then submit to the ${headOf(actor.department!) ?? "CFO"}. You can also change a vendor or add an expense in this year`
+          actor.kind === "dept" ? `${own}: enter next year's AOP beside this year's cost, then submit to the ${headOf(actor.departments[0]) ?? "CFO"}. You can also change a vendor or add an expense in this year`
           : actor.kind === "hod" ? `Review the cost submitted by ${actor.departments.map(deptLabel).join(", ")}, then approve it or return it for revision`
-          : "Non-payroll costs by department. This year's AOP and actual are imported from Excel; next year's AOP is submitted by each department"
+          : "Non-payroll costs by department. This year's AOP and actual are imported from Excel; next year's AOP is submitted by each department, and for the Sales Team by each Business Head"
         }
         actor={{ kind: actor.kind, department: actor.department, departments: actor.departments }} {...data}
     />

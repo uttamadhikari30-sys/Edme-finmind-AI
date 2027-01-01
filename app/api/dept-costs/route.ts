@@ -2,14 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { DEPARTMENTS } from "@/lib/dept-costs/model";
+import { DEPARTMENTS, isSheet } from "@/lib/dept-costs/model";
 import { plainError } from "@/lib/dept-costs/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const Dept = z.enum(DEPARTMENTS.map((d) => d.id) as [string, ...string[]]);
-const Base = { department: Dept, fy: z.string().regex(/^FY 20\d{2}-\d{2}$/), version: z.number().int().min(0) };
+/** A department, or the Sales Team sheet of a vertical. */
+const Sheet = z.string().refine(isSheet);
+const Base = { department: Sheet, fy: z.string().regex(/^FY 20\d{2}-\d{2}$/), version: z.number().int().min(0) };
 const Line = z.object({
   vendor_name: z.string().trim().min(1).max(200),
   expense_head: z.string().trim().min(1).max(200),

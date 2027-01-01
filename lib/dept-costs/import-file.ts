@@ -2,7 +2,7 @@
  *  year-to-date actual) into department AOP and monthly actual lines. No I/O here
  *  beyond parsing the workbook. */
 import ExcelJS from "exceljs";
-import { ALLOCATED_LABEL, DEPARTMENTS, monthsLabel, parseSheet, type DeptId, type Line, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, baseDept, DEPARTMENTS, monthsLabel, parseSheet, type DeptId, type Line, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import { nameOf, pair, sameName, thisYear, type Added, type Renamed, type YearRow } from "@/lib/dept-costs/one-sheet";
 
 export type LoadLine = Line & { department: DeptId };
@@ -54,7 +54,7 @@ function spread(all: FileLine[], fy: string, upTo: number, at: Stand): { lines: 
   const held = (r: YearRow | null) => (r ? frozen.reduce((t, m) => t + (r.months[m - 1]?.amount ?? 0), 0) : 0);
   const kept = new Map<FileLine, number>(), same = new Map<FileLine, Partial<FileLine>>(), off: { vendor: string; ytd: number; held: number }[] = [];
   for (const d of DEPARTMENTS) {
-    const of = (x: { department: string }) => x.department === d.id, file = all.filter(of), own = at.lines.filter(of);
+    const of = (x: { department: string }) => baseDept(x.department) === d.id, file = all.filter(of), own = at.lines.filter(of);
     const { rows } = thisYear(own.filter((l) => l.fiscal_year === fy), own.filter((l) => l.fiscal_year !== fy), 12, [], { names: at.names.filter(of), added: at.added.filter(of) });
     const to = pair(rows, file, () => true);
     file.forEach((l, i) => {

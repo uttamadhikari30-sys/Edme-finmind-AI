@@ -1,12 +1,12 @@
-/** Server-side reads for department costs. Row security decides what comes back:
- *  a department login receives its own department, a head the ones they approve. */
+/** Server-side reads for department costs. Row security decides what comes back: a department login receives its own
+ *  department, a head the ones they approve, and a Business Head the Sales Team cost of their vertical. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { rowsOf } from "@/lib/supabase/rows";
-import { actualYears, fyFor, parseSheet, seesMonths, sheetKey, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { actualYears, fyFor, parseSheet, seesMonths, sheetKey, unitOf, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import type { Added, Estimate, Renamed } from "@/lib/dept-costs/one-sheet";
 import type { Stand } from "@/lib/dept-costs/import-file";
-import { actualDue, aopDue, istDate, type Deadline, type MonthDays } from "@/lib/dept-costs/timeline";
+import { actualDue, aopDue, istDate, toSubmit, type Deadline, type MonthDays } from "@/lib/dept-costs/timeline";
 import { kindOf } from "@/lib/pl/kinds";
 
 export async function getActor(supabase: SupabaseClient): Promise<(Actor & { orgId: string; person: string }) | null> {
@@ -117,9 +117,13 @@ const sheetKeys = () => {
   return [...new Set([y.current, y.next, ...y.actual.flatMap((a) => [a.fy, ...Array.from({ length: a.open }, (_, i) => sheetKey(a.fy, i + 1))])])];
 };
 
-export async function loadDeptCosts(supabase: SupabaseClient, orgId: string, actor: Pick<Actor, "kind">) {
-  const years = deptYears(), keys = sheetKeys(), monthly = seesMonths(actor), yearly = keys.filter((k) => !parseSheet(k).month);
-  const [lines, toDate, verticals, sheets, deadlines, estimates, changes, freezes, ledger] = await Promise.all([
+/** Verticals without a Business Head login: nobody can enter their Sales Team cost yet. */
+const loadHeadless = async (supabase: SupabaseClient, orgId: string): Promise<string[]> =>
+  rowsOf(await supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true).is("manager_user_id", null)).map((b) => b.id);
+
+export async function loadDeptCosts(supabase: SupabaseClient, orgId: string, actor: Pick<Actor, "kind" | "departments">) {
+  const years = deptYears(), keys = sheetKeys(), monthly = seesMonths(actor), yearly = keys.filter((k) => !parseSheet(k).month), head = actor.departments.some(unitOf);
+  const [lines, toDate, verticals, sheets, deadlines, estimates, changes, freezes, ledger, last, headless] = await Promise.all([
     loadLines(supabase, orgId, monthly ? keys : yearly),
     monthly ? [] : loadToDate(supabase, years.current),
     loadVerticals(supabase),
@@ -129,8 +133,11 @@ export async function loadDeptCosts(supabase: SupabaseClient, orgId: string, act
     loadChanges(supabase, orgId, yearly),
     loadFreezes(supabase, orgId),
     monthly ? loadLedger(supabase, orgId, years.actual.map((y) => y.fy)) : undefined,
+    head ? supabase.rpc("fn_dept_last_month", { p_fy: years.current }) : null,
+    actor.departments.length ? [] : loadHeadless(supabase, orgId),
   ]);
-  return { lines: [...lines, ...toDate], estimates, ...changes, freezes, ledger, verticals, years, sheets: rowsOf<Sheet>(sheets as any), dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
+  if (last?.error) throw last.error;
+  return { lines: [...lines, ...toDate], estimates, ...changes, freezes, ledger, verticals, headless, salesLast: Number(last?.data) || 0, years, sheets: rowsOf<Sheet>(sheets as any), dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
 }
 
 async function loadDeadlines(supabase: SupabaseClient, orgId: string): Promise<{ deadlines: Deadline[]; monthDays?: MonthDays }> {
@@ -147,8 +154,8 @@ export async function countLate(supabase: SupabaseClient, orgId: string): Promis
   if (!deadlines.length && !monthDays) return 0;
   const { data, error } = await supabase.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", sheetKeys());
   if (error) return 0;
-  const sheets = (data as Sheet[]) ?? [], today = istDate();
-  return [...deadlines.flatMap((d) => aopDue(sheets, d, today)), ...(monthDays ? actualDue(sheets, monthDays, today) : [])].filter((x) => x.daysLeft < 0).length;
+  const sheets = (data as Sheet[]) ?? [], today = istDate(), ids = toSubmit(sheets, sheets.some((s) => unitOf(s.department)) ? await loadVerticals(supabase) : []);
+  return [...deadlines.flatMap((d) => aopDue(sheets, d, today, ids)), ...(monthDays ? actualDue(sheets, monthDays, today) : [])].filter((x) => x.daysLeft < 0).length;
 }
 
 /** Database messages are written for people; anything else gets a plain fallback. */

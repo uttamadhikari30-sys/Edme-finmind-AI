@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { isOf, ofUnits, type Only } from "@/lib/supabase/rows";
-import { deptLabel, headOf, type Status } from "@/lib/dept-costs/model";
+import { deptLabel, headOf, unitOf, type Status } from "@/lib/dept-costs/model";
 import { loadSharedCost } from "@/lib/pl/dept-cost";
 import { replaceRows } from "@/lib/replace-rows";
 
@@ -20,9 +20,9 @@ export const isOverhead = (c: Pick<PlanCost, "category">) => c.category === "mid
 export const isOwn = (c: Pick<PlanCost, "category">) => c.category === "hiring" || c.category === "direct";
 export const sumCost = (list: PlanCost[], keep: (c: PlanCost) => boolean = () => true) => list.reduce((t, c) => t + (keep(c) ? c.amount : 0), 0);
 
-/** Where a department's cost stands. */
+/** Where a department's cost stands. A vertical's Sales Team cost is with its Business Head until it is submitted. */
 export const deptStatus = (dept: string, s: Status) =>
-  ({ draft: `With ${deptLabel(dept)}`, returned: `With ${deptLabel(dept)}`, submitted: `With ${headOf(dept) ?? "Finance"}`, hod_approved: "With CFO", approved: "Approved" })[s];
+  ({ draft: `With ${unitOf(dept) ? "Business Head" : deptLabel(dept)}`, returned: `With ${unitOf(dept) ? "Business Head" : deptLabel(dept)}`, submitted: `With ${headOf(dept) ?? "Finance"}`, hod_approved: "With CFO", approved: "Approved" })[s];
 
 /** What departments charge to verticals. */
 const loadDept = (supabase: SupabaseClient, fy: string) =>

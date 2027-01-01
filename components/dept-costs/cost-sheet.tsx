@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ALLOCATED_LABEL, canChangeYear, canEnter, canRevise, deptLabel, EXPENSE_HEADS, headOf, isHidden, totals, type Actor, type DeptId, type Line, type Sheet, type StoredLine, type Vertical, type Allocation } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, canChangeYear, canEnter, canRevise, enteredBy, EXPENSE_HEADS, headOf, isHidden, sheetLabel, totals, unitOf, type Actor, type Line, type Sheet, type SheetId, type StoredLine, type Vertical, type Allocation } from "@/lib/dept-costs/model";
 import { headings, sameName, sheetRows, sumYear, type YearRow } from "@/lib/dept-costs/one-sheet";
-import { blank, fromFile, inYear, isBlank, isOwn, keepVendor, nextPart, openVendor, planned, problemOf, thisYearOf, toRow, typeCost, typeVendor, yearPart, type Row, type Stored } from "@/lib/dept-costs/sheet-edit";
+import { blank, fixedCharge, fromFile, inYear, isBlank, isOwn, keepVendor, nextPart, openVendor, planned, problemOf, thisYearOf, toRow, typeCost, typeVendor, yearPart, type Row, type Stored } from "@/lib/dept-costs/sheet-edit";
 import { Notice, statusOf, when } from "@/components/dept-costs/dept-costs-client";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import UploadSheet from "@/components/dept-costs/upload-sheet";
@@ -15,10 +15,10 @@ import type { FileRow } from "@/lib/dept-costs/read-sheet";
 export const rs = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 export const field = "w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-2 text-[13px] text-ink focus:border-navy outline-none";
 
-/** One department's costs: this year, in which a vendor can be renamed and an expense added, beside next year's AOP,
- *  which the department enters here, then its head's approval and the CFO's. */
+/** One sheet, of a department or of a vertical's Sales Team: this year, in which a vendor can be renamed and an expense added,
+ *  beside next year's AOP, which the department or the Business Head enters here, then its head's approval and the CFO's. */
 export default function CostSheet({ actor, department, current, fy, sheet, thisSheet, lines, year, stored, frozen, verticals, onDirty, due }: {
-  actor: Actor; department: DeptId; current: string; fy: string; sheet?: Sheet; /** This year's. */ thisSheet?: Sheet; lines: StoredLine[]; year: { rows: YearRow[]; last: number };
+  actor: Actor; department: SheetId; current: string; fy: string; sheet?: Sheet; /** This year's. */ thisSheet?: Sheet; lines: StoredLine[]; year: { rows: YearRow[]; last: number };
   /** What was changed this year so far. */ stored: Stored; /** The months of this year that Finance has frozen. */ frozen: number[];
   verticals: Vertical[]; onDirty: (d: boolean) => void; due?: React.ReactNode;
 }) {
@@ -29,7 +29,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
   const [revising, setRevising] = useState(false);
   // The two parts of the sheet: next year's AOP has its approval steps, this year stays open to the department and Finance.
   const nextEdit = enters || (revises && revising), yearEdit = changes && (enters || revising), canEdit = nextEdit || yearEdit, /** Only this year is edited, so next year takes less room. */ slim = yearEdit && !nextEdit;
-  const head = headOf(department);
+  const head = headOf(department), name = sheetLabel(department, verticals), /** A vertical's sheet is all charged to that vertical. */ fixed = fixedCharge(department), shared = department === "sales";
   const hidden = !!sheet && isHidden(actor, department, status);
   const next = head ?? "CFO";
   // Whose decision it is now.
@@ -152,22 +152,22 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
       <Card><CardBody className="py-4">
         <div className="flex items-start gap-x-8 gap-y-4 flex-wrap">
           <div className="min-w-[180px]">
-            <h3 className="font-serif text-[18px] font-semibold text-ink">{deptLabel(department)} · {fy} AOP</h3>
+            <h3 className="font-serif text-[18px] font-semibold text-ink">{name} · {fy} AOP</h3>
             {<span className={cn("pill mt-1.5 inline-block", st.pill)}>{filled.length || sheet ? st.label : "Not started"}</span>}
             {due}
           </div>
           {!hidden && <>
           <Stat label={h.next} value={filled.length ? rs(t.total) : "Not entered"} note={filled.length && was.total > 0 ? `${pct(t.total, was.total)} against ${h.total}` : undefined} strong />
           <Stat label={h.total} value={rs(was.total)} note={h.notes.total} />
-          <Stat label={h.aop} value={was.aop > 0 ? rs(was.aop) : "Not imported"} />
-          <Stat label={`Common cost, ${fy}`} value={rs(t.common)} note={t.mid > 0 ? `Mid Office ${rs(t.mid)}, Support ${rs(t.common - t.mid)}` : undefined} />
-          <Stat label={`Direct to verticals, ${fy}`} value={rs(t.vertical)} note={t.vertical > 0 ? "Shown in each vertical's AOP once saved" : undefined} />
+          <Stat label={h.aop} value={was.aop > 0 ? rs(was.aop) : fixed ? "None" : "Not imported"} />
+          {!fixed && <Stat label={`Common cost, ${fy}`} value={rs(t.common)} note={t.mid > 0 ? `Mid Office ${rs(t.mid)}, Support ${rs(t.common - t.mid)}` : undefined} />}
+          {!fixed && !shared && <Stat label={`Direct to verticals, ${fy}`} value={rs(t.vertical)} note={t.vertical > 0 ? "Shown in each vertical's AOP once saved" : undefined} />}
           </>}
         </div>
         {status === "submitted" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {actor.kind === "hod" ? "On approval it is forwarded to Finance and the CFO." : `It is locked during review by the ${head}, after which it is forwarded to Finance and the CFO.`}</p>}
         {status === "hod_approved" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{actor.kind === "cfo" ? "You may edit it, return it or approve it. On approval it is included in the P&L and frozen." : actor.kind === "finance" ? "You may edit it or return it for revision." : "It is locked while Finance and the CFO review it."}</p>}
-        {hidden && <p className="mt-3 text-[13px] text-ink-muted">{h.next} is displayed once the {head ?? "department"} {head ? "approves" : "submits"} it.</p>}
-        {status === "approved" && <p className="mt-3 text-[13px] text-ink-muted">{sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{sheet!.loaded ? `Imported from Excel by ${sheet!.submitted_by_name}, ${when(sheet!.submitted_at)}. To correct it, import the file again from All departments.` : `Final approval by ${sheet!.reviewed_by_name}, ${when(sheet!.reviewed_at)}.`} Direct cost is included in the respective vertical&apos;s P&amp;L; common cost is distributed through the Allocation Rules.</p>}
+        {hidden && <p className="mt-3 text-[13px] text-ink-muted">{h.next} is displayed once {head ? `the ${head} approves` : `${enteredBy(department)} submits`} it.</p>}
+        {status === "approved" && <p className="mt-3 text-[13px] text-ink-muted">{sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{sheet!.loaded ? `Imported from Excel by ${sheet!.submitted_by_name}, ${when(sheet!.submitted_at)}. To correct it, import the file again from All departments.` : `Final approval by ${sheet!.reviewed_by_name}, ${when(sheet!.reviewed_at)}.`} {fixed ? "It is included in the vertical's P&L." : shared ? "It is distributed through the Allocation Rules." : "Direct cost is included in the respective vertical's P&L; common cost is distributed through the Allocation Rules."}</p>}
         {!hidden && sheet?.edited_at && <p className="mt-2 text-[13px] text-ink"><b>Changed during review</b> by {sheet.edited_by_name}, {when(sheet.edited_at)}.{sheet.submitted_inr != null && ` The earlier amount was ${rs(Number(sheet.submitted_inr))}.`}</p>}
         {status === "returned" && <div className="mt-3 rounded-lg border border-edred/30 bg-edred/[0.06] px-4 py-2.5 text-[13px] text-ink"><b>{sheet!.reviewed_by_name} returned this for revision:</b> {sheet!.note}</div>}
 
@@ -185,8 +185,8 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
           <div className="mt-4 rounded-xl border border-navy/25 bg-navy/[0.04] p-4">
             <p className="text-[13.5px] font-semibold text-ink">
               {ask === "submit" && `Submit ${filled.length} line${filled.length === 1 ? "" : "s"} totalling ${rs(t.total)} to the ${next}? It cannot be edited unless it is returned.${empty ? ` ${empty} line${empty === 1 ? " has" : "s have"} no ${h.next} and will not be carried forward.` : ""}`}
-              {ask === "hod_approve" && `Approve ${rs(t.total)} for ${deptLabel(department)}? It will be forwarded to Finance and the CFO for final approval.`}
-              {ask === "approve" && `Approve ${rs(t.total)} for ${deptLabel(department)}? ${rs(t.vertical)} will be charged to the selected verticals and ${rs(t.common)} distributed through allocation.`}
+              {ask === "hod_approve" && `Approve ${rs(t.total)} for ${name}? It will be forwarded to Finance and the CFO for final approval.`}
+              {ask === "approve" && `Approve ${rs(t.total)} for ${name}? ${fixed ? "It will be charged to this vertical." : shared ? "It will be distributed through allocation." : `${rs(t.vertical)} will be charged to the selected verticals and ${rs(t.common)} distributed through allocation.`}`}
               {ask === "return" && "State the changes required."}
               {ask === "reopen" && "Once unfrozen, this cost is excluded from the P&L until it is approved again. State the reason."}
             </p>
@@ -204,7 +204,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
       <Card><CardBody className="p-0">
         {canEdit && (
           <div className="flex items-center gap-2 flex-wrap px-5 py-3.5 border-b border-[var(--border)]">
-            <Btn onClick={() => { setFind(""); add([blank()]); }}>Add expense</Btn>
+            <Btn onClick={() => { setFind(""); add([blank(department)]); }}>Add expense</Btn>
             {enters && <UploadSheet department={department} onRows={onFile} onError={setErr} />}
             {!nextEdit && <span className="text-[12.5px] text-ink-muted">Change a vendor name in {current}, or add an expense that was not in its AOP.</span>}
             {nextEdit && fillable > 0 && (
@@ -228,7 +228,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
         )}
         {!rows.length ? (
           <div className="px-6 py-14 text-center">
-            <p className="text-[15px] font-semibold text-ink">{hidden ? (status === "submitted" ? `Pending with the ${head}` : `${deptLabel(department)} has not submitted this cost`) : "No vendors added"}</p>
+            <p className="text-[15px] font-semibold text-ink">{hidden ? (status === "submitted" ? `Pending with the ${head}` : `${unitOf(department) ? "The Business Head" : name} has not submitted this cost`) : "No vendors added"}</p>
             <p className="mt-1.5 text-[13px] text-ink-subtle">{enters ? "Add an expense, or use Upload Excel. Use Download Excel for the template." : `No cost is recorded for ${current}.`}</p>
           </div>
         ) : (
@@ -236,7 +236,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
             <table className="fm-table fm-sheet" style={{ minWidth: nextEdit ? 1270 : slim ? 1090 : 1120 }}>
               <thead><tr>
                 {[["Vendor Name"], ["Expenses Head"], ["Charged To"], ["Nature of Expenses"]].map(([x], i) => <th key={x} className={i ? undefined : "pin"} style={{ minWidth: (slim ? [180, 118, 122, 104] : [190, 125, 130, 115])[i] }}>{x}</th>)}
-                <th className="r aop">{h.aop}<Sub>Full year</Sub></th><th className="r" style={canEdit ? { minWidth: slim ? 95 : 100 } : undefined}>{h.ytd}<Sub>{h.notes.ytd}</Sub></th><th className="r" style={canEdit && last < 12 ? { minWidth: slim ? 95 : 110 } : undefined}>{h.rest}<Sub>{nextEdit && last < 12 ? "Your figure, or the estimate" : h.notes.rest}</Sub></th><th className="r full">{h.total}<Sub>{h.notes.total}</Sub></th>
+                <th className="r aop"><span className="whitespace-nowrap">{h.aop}</span><Sub>Full year</Sub></th><th className="r" style={canEdit ? { minWidth: slim ? 95 : 100 } : undefined}>{h.ytd}<Sub>{h.notes.ytd}</Sub></th><th className="r" style={canEdit && last < 12 ? { minWidth: slim ? 95 : 110 } : undefined}>{h.rest}<Sub>{nextEdit && last < 12 ? "Your figure, or the estimate" : h.notes.rest}</Sub></th><th className="r full">{h.total}<Sub>{h.notes.total}</Sub></th>
                 <th className="r plan" style={{ minWidth: nextEdit ? 125 : slim ? 88 : 105 }}>{h.next}<Sub>{h.notes.next}</Sub></th><th className="r" style={{ minWidth: slim ? 88 : 105 }}>{h.up}<Sub>{h.notes.up}</Sub></th>{canEdit && <th style={{ width: 28 }} />}
               </tr></thead>
               <tbody>
@@ -270,7 +270,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
                       {fields ? (
                         <>
                           <td><input aria-label={`Expenses head, line ${i + 1}`} list="dc-heads" placeholder="Expenses head" maxLength={200} value={r.expense_head} title={r.expense_head} onChange={(e) => edit(r.id, { expense_head: e.target.value })} className={cn(field, "px-2 py-1.5 text-[12.5px]", mark(!r.expense_head.trim()))} /></td>
-                          <td><ChargeTo compact label={`Charged to, line ${i + 1}`} row={r} verticals={verticals} onChange={(p) => edit(r.id, p)} /></td>
+                          {fixed ? <td className="text-[13px] text-ink-muted">{vName(fixed.business_unit_id)}</td> : <td><ChargeTo compact label={`Charged to, line ${i + 1}`} row={r} verticals={shared ? [] : verticals} onChange={(p) => edit(r.id, p)} /></td>}
                           <td><input aria-label={`Nature of expenses, line ${i + 1}`} value={r.remarks ?? ""} maxLength={500} title={r.remarks ?? undefined} onChange={(e) => edit(r.id, { remarks: e.target.value || null })} className={cn(field, "px-2 py-1.5 text-[12.5px]")} /></td>
                         </>
                       ) : (
@@ -328,7 +328,7 @@ export function ChargeTo({ compact, label, row, verticals, onChange }: { compact
   return (
     <select aria-label={label} value={row.allocation === "vertical" ? row.business_unit_id ?? "" : row.allocation} onChange={(e) => onChange(e.target.value in ALLOCATED_LABEL ? { allocation: e.target.value as Allocation, business_unit_id: null } : { allocation: "vertical", business_unit_id: e.target.value })} className={cn(field, compact && "px-1.5 py-1.5 text-[12.5px]")}>
       <optgroup label="Allocated"><option value="common">{ALLOCATED_LABEL.common}</option><option value="mid">{ALLOCATED_LABEL.mid}</option></optgroup>
-      <optgroup label="Direct to one vertical">{verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
+      {verticals.length > 0 && <optgroup label="Direct to one vertical">{verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>}
     </select>
   );
 }

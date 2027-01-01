@@ -5,8 +5,8 @@ import { authAdmin } from "@/lib/supabase/auth-admin";
 import { sendTempPasswordEmail } from "@/lib/email/send-temp-password";
 import { logAudit } from "@/lib/audit";
 import { tempPassword } from "@/lib/temp-password";
-import { approverLabel, isApprover, isDept } from "@/lib/dept-costs/model";
-import { EMAIL, MIN_PASSWORD } from "@/lib/users/logins";
+import { approverLabel, isApprover } from "@/lib/dept-costs/model";
+import { EMAIL, hasLogin, MIN_PASSWORD } from "@/lib/users/logins";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
 
   // Department logins see the department cost page and nothing else.
   const department = role === "dept" ? body.department : null;
-  if (role === "dept" && !isDept(department)) {
+  if (role === "dept" && !hasLogin(department)) {
     return NextResponse.json({ error: "Choose the department for this login." }, { status: 400 });
   }
 

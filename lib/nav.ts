@@ -204,13 +204,13 @@ export const NAV_SECTIONS: NavSection[] = [
 
 /** Business Heads only see pages fully scoped to their own vertical, and Managing Directors to theirs. The
  *  middleware enforces the same list on the server. */
-export const BH_ALLOWED = ["/dashboard", "/pl", "/pl-builder", "/mom", "/vertical", "/clients", "/client-movement", "/aop-builder", "/le-forecast", "/renewal-radar", "/market-to-target", "/md-review"];
+export const BH_ALLOWED = ["/dashboard", "/pl", "/pl-builder", "/mom", "/vertical", "/clients", "/client-movement", "/aop-builder", "/department-costs", "/le-forecast", "/renewal-radar", "/market-to-target", "/md-review"];
 
 /** What decides the menu besides the role. */
-export type Viewer = { /** Directors report to this person. */ isMd?: boolean; /** Runs no vertical, so there is no AOP for them to build. */ noPlan?: boolean; /** Has more than one vertical. */ structure?: unknown };
+export type Viewer = { /** Directors report to this person. */ isMd?: boolean; /** Runs no vertical, so there is no AOP and no Sales Team cost for them to enter. */ noPlan?: boolean; /** Has more than one vertical. */ structure?: unknown };
 /** The menu as this login sees it. Empty items and sections are dropped. */
 export function navFor(role: string, { isMd, noPlan, structure }: Viewer = {}): NavSection[] {
-  const r = (role || "").toLowerCase(), not = [!isMd && "/md-review", noPlan && "/aop-builder", !structure && "/pl-builder"];
+  const r = (role || "").toLowerCase(), not = [!isMd && "/md-review", noPlan && "/aop-builder", noPlan && "/department-costs", !structure && "/pl-builder"];
   if (r !== "bh") return NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => !i.hideFrom?.includes(r)) }));
   return NAV_SECTIONS.map((s) => ({
     ...s,

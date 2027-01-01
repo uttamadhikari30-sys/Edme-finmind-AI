@@ -5,20 +5,19 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { DEPARTMENTS, headOf, type Actor, type DeptId, type Sheet } from "@/lib/dept-costs/model";
-import { aopDue, dayLabel, dueLabel, dueOf, leftLabel, type Deadline } from "@/lib/dept-costs/timeline";
+import { headOf, unitOf, type Actor, type Sheet, type SheetId, type Vertical } from "@/lib/dept-costs/model";
+import { aopDue, dayLabel, dueLabel, leftLabel, toSubmit, type Deadline, type Due } from "@/lib/dept-costs/timeline";
 
 export type Dates = { deadlines: Deadline[]; today: string; emailOn: boolean };
 
-/** One line under a department's status: when its current step is due. */
-export function DueLine({ department, sheet, deadline, today, className }: { department: DeptId; sheet?: Sheet; deadline?: Deadline; today: string; className?: string }) {
-  const x = deadline ? dueOf(department, sheet, deadline, today) : null;
+/** One line under a status: when the current step is due. */
+export function DueLine({ at: x, className }: { at: Due | null | undefined; className?: string }) {
   if (!x) return null;
   return <div className={cn("text-[11.5px]", x.daysLeft < 0 ? "font-semibold text-edred" : x.daysLeft <= 3 ? "font-semibold text-gold" : "text-ink-subtle", className)}>{dueLabel(x)}</div>;
 }
 
 /** The three dates for a year. Finance and the CFO can change them. */
-export default function Timeline({ actor, fy, sheets, deadline, today, emailOn }: { actor: Actor; fy: string; sheets: Sheet[]; deadline?: Deadline; today: string; emailOn: boolean }) {
+export default function Timeline({ actor, fy, sheets, verticals, deadline, today, emailOn }: { actor: Actor; fy: string; sheets: Sheet[]; verticals: Vertical[]; deadline?: Deadline; today: string; emailOn: boolean }) {
   const router = useRouter();
   const manage = actor.kind === "cfo" || actor.kind === "finance";
   const [edit, setEdit] = useState(false);
@@ -27,15 +26,15 @@ export default function Timeline({ actor, fy, sheets, deadline, today, emailOn }
   const [err, setErr] = useState<string | null>(null);
   if (!deadline && !manage) return null;
 
-  const all = DEPARTMENTS.filter((d) => !actor.departments.length || actor.departments.includes(d.id));
-  const st = (d: DeptId) => sheets.find((s) => s.department === d && s.fiscal_year === fy)?.status ?? "draft";
-  const withHead = all.filter((d) => headOf(d.id));
+  const all = actor.departments.length ? actor.departments : toSubmit(sheets, verticals);
+  const st = (d: SheetId) => sheets.find((s) => s.department === d && s.fiscal_year === fy)?.status ?? "draft";
+  const withHead = all.filter(headOf);
   const steps = [
-    { key: "submit_by" as const, label: "Departments submit", done: all.filter((d) => !["draft", "returned"].includes(st(d.id))).length, of: all.length },
-    { key: "head_by" as const, label: "Department heads approve", done: withHead.filter((d) => ["hod_approved", "approved"].includes(st(d.id))).length, of: withHead.length },
-    { key: "cfo_by" as const, label: "CFO approves and freezes", done: all.filter((d) => st(d.id) === "approved").length, of: all.length },
-  ];
-  const late = deadline ? aopDue(sheets, deadline, today).filter((x) => x.daysLeft < 0 && all.some((d) => d.id === x.department)).length : 0;
+    { key: "submit_by" as const, label: !actor.departments.length ? "Departments and verticals submit" : actor.departments.some(unitOf) ? "Business Head submits" : "Departments submit", done: all.filter((d) => !["draft", "returned"].includes(st(d))).length, of: all.length },
+    { key: "head_by" as const, label: "Department heads approve", done: withHead.filter((d) => ["hod_approved", "approved"].includes(st(d))).length, of: withHead.length },
+    { key: "cfo_by" as const, label: "CFO approves and freezes", done: all.filter((d) => st(d) === "approved").length, of: all.length },
+  ].filter((s) => manage || s.of > 0);
+  const late = deadline ? aopDue(sheets, deadline, today, all).filter((x) => x.daysLeft < 0).length : 0;
 
   async function save(v: { submit_by: string | null; head_by: string | null; cfo_by: string | null }) {
     setBusy(true); setErr(null);
@@ -58,7 +57,7 @@ export default function Timeline({ actor, fy, sheets, deadline, today, emailOn }
       </div>
 
       {(deadline || edit) && (
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className={cn("mt-3 grid grid-cols-1 gap-3", steps.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
           {steps.map((s, i) => {
             const n = deadline ? Math.round((Date.parse(deadline[s.key]) - Date.parse(today)) / 86400e3) : 0;
             const done = s.done >= s.of;
@@ -86,7 +85,7 @@ export default function Timeline({ actor, fy, sheets, deadline, today, emailOn }
 
       {manage && (
         <p className="mt-3 text-[12px] leading-relaxed text-ink-subtle">
-          {deadline || edit ? "Reminders are sent to the responsible person 3 days before, 1 day before, on the due date, and while the cost is overdue. An overdue department is escalated to its head after 1 day, to Finance and the CFO after 3, and to the CEO and Owner after 5." : "No dates have been set for this year, so reminders are inactive."}
+          {deadline || edit ? "Reminders are sent to the responsible person 3 days before, 1 day before, on the due date, and while the cost is overdue. An overdue department is escalated to its head after 1 day, to Finance and the CFO after 3, and to the CEO and Owner after 5. Sales Team and Finance cost has no department head: it goes to the CFO after 1 day, and to the CEO and Owner after 3." : "No dates have been set for this year, so reminders are inactive."}
           {!emailOn && <b className="block text-gold">Reminder emails are not active. Dates and overdue costs are shown on screen only.</b>}
         </p>
       )}

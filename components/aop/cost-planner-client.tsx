@@ -9,7 +9,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
 import { costed, mergeCosts, newCost, type CostLine } from "@/lib/aop/cost-line";
 import { deptStatus, sumCost, type PlanCost } from "@/lib/aop/plan-costs";
-import { deptLabel } from "@/lib/dept-costs/model";
+import { DEPT_COST_TITLE, deptLabel } from "@/lib/dept-costs/model";
 import { downloadBlob } from "@/lib/export";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import { cn } from "@/lib/utils";
@@ -141,7 +141,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
             </table>
           </Section>
 
-          <Section title="Direct Costs from Departments" subtitle="Added as soon as a department marks a cost direct to this vertical. Only the department can change it." total={fromDepts}>
+          <Section title="Direct Costs from Departments" subtitle="The Sales Team cost of this vertical, and cost that departments mark direct to it. Each is changed on its own sheet." total={fromDepts}>
             <table className="fm-table" style={{ minWidth: 640 }}>
               <thead><tr><th>Department</th><th>Vendor</th><th>Expense Head</th><th>Approval</th><th className="r">Annual Amount</th></tr></thead>
               <tbody>
@@ -161,7 +161,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
         </CardBody>
       </Card>
       <p className="text-[12px] text-ink-muted">
-        {canEdit ? "Leave out anything a department has already charged to this vertical. Mid office and support cost is entered by Finance." : "The Business Head enters these costs. Finance adds mid office and support cost after the plan is submitted."}
+        {canEdit ? <>Enter the Sales Team cost of this vertical on <a href="/department-costs" className="font-semibold text-navy hover:underline">{DEPT_COST_TITLE}</a>; it is added here by itself. Leave out anything a department has already charged to this vertical. Mid office and support cost is entered by Finance.</> : "The Business Head enters these costs. Finance adds mid office and support cost after the plan is submitted."}
       </p>
     </div>
   );

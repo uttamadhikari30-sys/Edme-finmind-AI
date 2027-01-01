@@ -5,7 +5,7 @@ import type { DeptCost, DeptCosts } from "./head-data";
 import { loadVerticalShares } from "./shares";
 import { shareOf, shareOut, splitsFrom, type Purpose } from "@/lib/allocation/model";
 import { loadShareRows } from "@/lib/allocation/server";
-import { parseSheet, sheetKey } from "@/lib/dept-costs/model";
+import { baseDept, parseSheet, sheetKey } from "@/lib/dept-costs/model";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { rowsOf } from "@/lib/supabase/rows";
 
@@ -66,7 +66,7 @@ export async function loadDeptCost(supabase: SupabaseClient, orgId: string, year
   return { aop: sum(of(rows, year), mis), next: sum(of(rows, planFy), aop), rule: mis };
 }
 
-/** One expense head of a department on its approved sheets. `to`: where it goes, a vertical's id, "mid" or "common". */
+/** One expense head of a department on its approved sheets, the Sales Team's of all verticals together. `to`: where it goes, a vertical's id, "mid" or "common". */
 export type DeptHead = { department: string; head: string; to: string[]; aop: number; next: number; /** By month, April first. */ actual: number[] };
 
 /** The sheets by department and expense head, for Cost Control, and the months in which the actual of a department
@@ -80,14 +80,15 @@ export async function loadDeptHeads(supabase: SupabaseClient, orgId: string, yea
   const approved = rowsOf<{ department: string; fiscal_year: string }>(sheets as any), ready = new Set(approved.map((s) => `${s.department}|${s.fiscal_year}`)), heads = new Map<string, DeptHead>();
   for (const l of lines) {
     if (!ready.has(`${l.department}|${l.fiscal_year}`)) continue;
-    const head = String(l.expense_head ?? "").trim().replace(/\s+/g, " "), key = `${l.department}|${head.toLowerCase()}`, { fy, month } = parseSheet(l.fiscal_year), amount = Number(l.amount_inr) || 0;
-    const h = heads.get(key) ?? { department: l.department, head, to: [], aop: 0, next: 0, actual: Array(12).fill(0) }, to = l.allocation === "vertical" ? l.business_unit_id ?? "" : l.allocation;
+    const department = baseDept(l.department), head = String(l.expense_head ?? "").trim().replace(/\s+/g, " "), key = `${department}|${head.toLowerCase()}`, { fy, month } = parseSheet(l.fiscal_year), amount = Number(l.amount_inr) || 0;
+    const h = heads.get(key) ?? { department, head, to: [], aop: 0, next: 0, actual: Array(12).fill(0) }, to = l.allocation === "vertical" ? l.business_unit_id ?? "" : l.allocation;
     if (!h.to.includes(to)) h.to.push(to);
     if (month) h.actual[month - 1] += amount;
     else { if (fy === year) h.aop += amount; if (fy === planFy) h.next += amount; }
     heads.set(key, h);
   }
-  const having = (k: string) => new Set(lines.filter((l) => l.fiscal_year === k && ready.has(`${l.department}|${k}`)).map((l) => l.department as string)), all = [...having(year)];
+  // The verticals' Sales Team AOP is on their own sheets, its actual on the department's.
+  const having = (k: string) => new Set<string>(lines.filter((l) => l.fiscal_year === k && ready.has(`${l.department}|${k}`)).map((l) => baseDept(l.department))), all = [...having(year)];
   const incomplete = months.flatMap((k, i) => { const done = having(k); return done.size && all.some((d) => !done.has(d)) ? [i] : []; });
   return { heads: [...heads.values()], incomplete };
 }

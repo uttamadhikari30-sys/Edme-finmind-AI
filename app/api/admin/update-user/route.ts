@@ -4,8 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { authAdmin } from "@/lib/supabase/auth-admin";
 import { dbMessage } from "@/lib/supabase/message";
 import { logAudit } from "@/lib/audit";
-import { approverLabel, deptLabel, isApprover, isDept } from "@/lib/dept-costs/model";
-import { accessBody, EMAIL, MIN_PASSWORD, ROLES } from "@/lib/users/logins";
+import { approverLabel, deptLabel, isApprover } from "@/lib/dept-costs/model";
+import { accessBody, EMAIL, hasLogin, MIN_PASSWORD, ROLES } from "@/lib/users/logins";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
     if (newEmail) row.email = newEmail;
     if (body.access !== undefined) {
       const to = accessBody(body.access), department = to.role === "dept" ? to.department : null, approver = to.role === "hod" ? to.approver : null;
-      if (!isDept(department) && !isApprover(approver)) return no("Choose what the login is for.", 400);
+      if (!hasLogin(department) && !isApprover(approver)) return no("Choose what the login is for.", 400);
       if (department !== d.department || approver !== d.approver) { row.department = department; row.approver = approver; }
     }
   }

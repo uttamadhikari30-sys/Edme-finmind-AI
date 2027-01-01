@@ -15,7 +15,21 @@ export const DEPARTMENTS = [
 ] as const;
 export type DeptId = (typeof DEPARTMENTS)[number]["id"];
 export const isDept = (v: unknown): v is DeptId => DEPARTMENTS.some((d) => d.id === v);
-export const deptLabel = (id: string) => DEPARTMENTS.find((d) => d.id === id)?.label ?? id;
+
+/** A sheet: a department's, or "sales:<vertical>", the Sales Team cost of one vertical, which its Business Head enters.
+ *  "sales" alone is the Sales Team cost of no vertical, which Finance enters. Kept in step with migration 032. */
+export type SheetId = DeptId | `sales:${string}`;
+/** The vertical of a Sales Team sheet; null for every other. */
+export const unitOf = (id: string): string | null => /^sales:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(id)?.[1] ?? null;
+export const isSheet = (v: unknown): v is SheetId => isDept(v) || (typeof v === "string" && !!unitOf(v));
+export const baseDept = (id: string) => (unitOf(id) ? "sales" : id) as DeptId;
+export const deptLabel = (id: string) => DEPARTMENTS.find((d) => d.id === baseDept(id))?.label ?? id;
+/** A sheet among those of its department: the vertical, or what the Sales Team sheet of no vertical holds. */
+export const partLabel = (id: string, verticals: Vertical[]) => { const u = unitOf(id); return u ? verticals.find((v) => v.id === u)?.name ?? "Closed vertical" : id === "sales" ? "Mid Office and Support" : deptLabel(id); };
+/** One sheet by its full name: "HR", "Sales Team, Retail". */
+export const sheetLabel = (id: string, verticals: Vertical[]) => (baseDept(id) === "sales" ? `${deptLabel(id)}, ${partLabel(id, verticals)}` : deptLabel(id));
+/** Who enters next year's AOP on a sheet. */
+export const enteredBy = (id: string) => (unitOf(id) ? "the Business Head" : id === "sales" || id === "finance" ? "Finance" : "the department");
 
 /** The head who approves a department's cost before it reaches Finance and the
  *  CFO. Sales Team and Finance have none. Kept in step with private.dept_approver (017). */
@@ -34,7 +48,7 @@ export const headOf = (d: string): string | null => APPROVERS.find((a) => (a.dep
 export type Status = "draft" | "submitted" | "hod_approved" | "returned" | "approved";
 export type Sheet = {
   /** fiscal_year holds the sheet key, see sheetKey(). */
-  department: DeptId; fiscal_year: string; status: Status; version: number;
+  department: SheetId; fiscal_year: string; status: Status; version: number;
   submitted_by_name: string | null; submitted_at: string | null;
   hod_by_name: string | null; hod_at: string | null;
   reviewed_by_name: string | null; reviewed_at: string | null; note: string | null;
@@ -52,22 +66,22 @@ export type Line = {
   /** On next year's AOP: the current-year line it was carried forward from. */
   source_key?: string | null;
 };
-export type StoredLine = Line & { department: DeptId; fiscal_year: string; /** Known to Finance only, who edits a month line by line. */ id?: string };
+export type StoredLine = Line & { department: SheetId; fiscal_year: string; /** Known to Finance only, who edits a month line by line. */ id?: string };
 export type Vertical = { id: string; name: string };
-/** dept (enters), hod (approves first), finance (reviews), cfo = Owner / CFO
- *  (approves and freezes), ceo (reads). `departments` is what a dept or hod covers. */
-export type Actor = { kind: "cfo" | "finance" | "ceo" | "dept" | "hod"; department: DeptId | null; departments: DeptId[] };
-/** Each department enters its own cost; Finance staff enter Finance's. */
-export const canEnter = (a: Actor, d: DeptId) => (a.kind === "dept" && a.department === d) || (a.kind === "finance" && d === "finance");
+/** dept (enters: a department, or a Business Head for the own vertical), hod (approves first), finance (reviews), cfo = Owner /
+ *  CFO (approves and freezes), ceo (reads). `departments` is what a dept or hod covers; `department` when it is one. */
+export type Actor = { kind: "cfo" | "finance" | "ceo" | "dept" | "hod"; department: SheetId | null; departments: SheetId[] };
+/** Each department enters its own cost; Finance staff enter Finance's, and the Sales Team cost of no vertical. */
+export const canEnter = (a: Actor, d: SheetId) => (a.kind === "dept" && a.departments.includes(d)) || (a.kind === "finance" && (d === "finance" || d === "sales"));
 /** Once a cost reaches them, Finance and the CFO can change, add or remove lines. */
 export const canRevise = (a: Actor, s: Status) => (a.kind === "finance" || a.kind === "cfo") && s === "hod_approved";
 /** In the current year the department itself and Finance may change a party name and add an expense, whatever
  *  the status of next year's AOP. Kept in step with fn_dept_year_save (029). */
-export const canChangeYear = (a: Actor, d: DeptId) => (a.kind === "dept" && a.department === d) || a.kind === "finance" || a.kind === "cfo";
+export const canChangeYear = (a: Actor, d: SheetId) => (a.kind === "dept" && a.departments.includes(d)) || a.kind === "finance" || a.kind === "cfo";
 /** The expenses month by month are for Finance, the CFO and the Owner. */
 export const seesMonths = (a: Pick<Actor, "kind">) => a.kind === "finance" || a.kind === "cfo";
 /** Finance, CFO and CEO see the detail only once the department's head approves. */
-export const isHidden = (a: Actor, d: DeptId, s: Status) =>
+export const isHidden = (a: Actor, d: SheetId, s: Status) =>
   ["cfo", "finance", "ceo"].includes(a.kind) && !canEnter(a, d) && !["hod_approved", "approved"].includes(s);
 
 /** Suggestions only; a department can type its own head. */

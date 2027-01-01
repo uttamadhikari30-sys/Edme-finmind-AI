@@ -1,6 +1,6 @@
 /** What is typed on a department's sheet, and what one Save sends. This year's part (vendor names, and
  *  expenses that are not in the AOP) and next year's AOP share the same rows. No I/O here. */
-import { lineProblem } from "@/lib/dept-costs/model";
+import { lineProblem, unitOf, type Line } from "@/lib/dept-costs/model";
 import { addedKey, nameOf, sameName, sheetRows, type Added, type Renamed, type SheetRow, type YearRow } from "@/lib/dept-costs/one-sheet";
 import type { FileRow } from "@/lib/dept-costs/read-sheet";
 
@@ -20,7 +20,9 @@ export const toRow = ({ amount_inr, ytd: _ytd, left: _left, ...l }: SheetRow): R
   ...l, id: ++seq, amount_inr: text(amount_inr), rest: l.first ? text(l.base?.entered) : "", ytd: l.first && l.base?.added ? text(l.base.ytd || null) : "",
   party: l.base?.vendor_name ?? l.vendor_name, added: l.first ? l.base?.added ?? null : null, open: null,
 });
-export const blank = (): Row => toRow({ vendor_name: "", expense_head: "", amount_inr: null, allocation: "common", business_unit_id: null, remarks: null, base: null, first: false });
+/** What every line of a sheet is charged to, when that is not chosen: a vertical's Sales Team sheet is its own cost. */
+export const fixedCharge = (sheet: string): Pick<Line, "allocation" | "business_unit_id"> | null => { const unit = unitOf(sheet); return unit ? { allocation: "vertical", business_unit_id: unit } : null; };
+export const blank = (sheet: string): Row => toRow({ vendor_name: "", expense_head: "", amount_inr: null, ...(fixedCharge(sheet) ?? { allocation: "common", business_unit_id: null }), remarks: null, base: null, first: false });
 
 /** No AOP for next year. */
 export const isBlank = (r: Row) => r.amount_inr.trim() === "";

@@ -1,6 +1,6 @@
 /** When each step of a department cost is due, and who hears about it when it is
  *  late. The screens and the daily email job both read this. No I/O here. */
-import { actualYears, DEPARTMENTS, headOf, monthsLabel, sheetKey, type DeptId, type Sheet, type Status } from "@/lib/dept-costs/model";
+import { actualYears, DEPARTMENTS, headOf, monthsLabel, sheetKey, unitOf, type Sheet, type SheetId, type Status } from "@/lib/dept-costs/model";
 
 export type Deadline = { fiscal_year: string; submit_by: string; head_by: string; cfo_by: string };
 /** Actual months fall due on these days of the following month. Months already over
@@ -23,19 +23,19 @@ export const dayLabel = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateSt
 export const stepOf = (s: Status): Step | null => (s === "approved" ? null : s === "submitted" ? "head" : s === "hod_approved" ? "cfo" : "submit");
 
 /** Who is told when a step is late, and after how many days. */
-export function escalation(d: DeptId, step: Step): { after: number; who: Who[] }[] {
+export function escalation(d: SheetId, step: Step): { after: number; who: Who[] }[] {
   if (step === "head") return [{ after: 1, who: ["finance"] }, { after: 3, who: ["cfo"] }, { after: 5, who: ["leaders"] }];
   if (step === "cfo") return [{ after: 1, who: ["finance"] }, { after: 3, who: ["leaders"] }];
   return headOf(d)
     ? [{ after: 1, who: ["head"] }, { after: 3, who: ["finance", "cfo"] }, { after: 5, who: ["leaders"] }]
     : [{ after: 1, who: ["cfo"] }, { after: 3, who: ["leaders"] }];
 }
-export const whoLabel = (w: Who, d: DeptId) => ({ dept: "the department", head: headOf(d) ?? "CFO", finance: "Finance", cfo: "CFO", leaders: "CEO and Owner" }[w]);
+export const whoLabel = (w: Who, d: SheetId) => ({ dept: unitOf(d) ? "the Business Head" : "the department", head: headOf(d) ?? "CFO", finance: "Finance", cfo: "CFO", leaders: "CEO and Owner" }[w]);
 
-export type Due = { department: DeptId; step: Step; due: string; daysLeft: number; escalatedTo: Who[] };
+export type Due = { department: SheetId; step: Step; due: string; daysLeft: number; escalatedTo: Who[] };
 
 /** The step a department is on and how it stands against its date; null when approved. */
-export function dueOf(d: DeptId, sheet: SheetDates | undefined, dl: Deadline, today: string): Due | null {
+export function dueOf(d: SheetId, sheet: SheetDates | undefined, dl: Deadline, today: string): Due | null {
   const status = sheet?.status ?? "draft";
   const step = stepOf(status);
   if (!step) return null;
@@ -50,8 +50,14 @@ export function dueOf(d: DeptId, sheet: SheetDates | undefined, dl: Deadline, to
 /** One thing to chase. `label` names it: "FY 2026-27 AOP" or "Apr to Nov 2026 actual". */
 export type Item = Due & { fiscal_year: string; label: string; months: number[]; remind: boolean };
 
-export const aopDue = (sheets: Sheet[], dl: Deadline, today: string): Item[] =>
-  DEPARTMENTS.map((d) => dueOf(d.id, sheets.find((s) => s.department === d.id && s.fiscal_year === dl.fiscal_year), dl, today))
+/** The sheets that have to be submitted for a year: every department's, and that of each active vertical with Sales Team cost. */
+export const toSubmit = (sheets: Pick<Sheet, "department">[], verticals: { id: string }[]): SheetId[] => {
+  const has = new Set(sheets.map((s) => s.department));
+  return DEPARTMENTS.flatMap((d): SheetId[] => (d.id === "sales" ? [...verticals.map((v) => `sales:${v.id}` as const).filter((id) => has.has(id)), d.id] : [d.id]));
+};
+/** `ids` from toSubmit(). */
+export const aopDue = (sheets: Sheet[], dl: Deadline, today: string, ids: SheetId[]): Item[] =>
+  ids.map((id) => dueOf(id, sheets.find((s) => s.department === id && s.fiscal_year === dl.fiscal_year), dl, today))
     .filter((x): x is Due => !!x)
     .map((x) => ({ ...x, fiscal_year: dl.fiscal_year, label: `${dl.fiscal_year} AOP`, months: [], remind: remindToday(x.daysLeft) }));
 

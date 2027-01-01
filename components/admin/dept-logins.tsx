@@ -7,7 +7,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import EditUser from "@/components/admin/edit-user";
 import { createClient } from "@/lib/supabase/client";
 import { dbMessage } from "@/lib/supabase/message";
-import { ROLES } from "@/lib/users/logins";
+import { hasLogin, ROLES } from "@/lib/users/logins";
 import { APPROVERS, approverLabel, DEPARTMENTS, deptLabel } from "@/lib/dept-costs/model";
 
 /** Departments in their usual order, then the heads. */
@@ -20,8 +20,8 @@ export default function DeptLogins({ users }: { users: DeptLogin[] }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [editing, setEditing] = useState<DeptLogin | null>(null);
-  // Finance's own cost is entered by the Finance users among the members.
-  const none = DEPARTMENTS.filter((d) => d.id !== "finance" && !users.some((u) => u.department === d.id && u.is_active)).map((d) => d.label);
+  // Finance's own cost is entered by the Finance users among the members, and the Sales Team's by the Business Heads.
+  const none = DEPARTMENTS.filter((d) => hasLogin(d.id) && d.id !== "finance" && !users.some((u) => u.department === d.id && u.is_active)).map((d) => d.label);
   const noHead = APPROVERS.filter((a) => !users.some((u) => u.approver === a.id && u.is_active)).map((a) => a.label);
 
   async function toggle(u: DeptLogin) {

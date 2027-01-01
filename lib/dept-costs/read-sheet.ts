@@ -1,15 +1,16 @@
 /** Reads a department's own Excel for one sheet: the file from Download Excel, or any
  *  list with the headings Vendor Name, Expense Head and Cost. Nothing is stored. */
 import ExcelJS from "exceljs";
-import { deptLabel, keyed, monthLabel, monthName, type DeptId, type Line, type Vertical } from "@/lib/dept-costs/model";
+import { baseDept, monthLabel, monthName, sheetLabel, unitOf, type Line, type SheetId, type Vertical } from "@/lib/dept-costs/model";
 import { REST_HEAD } from "@/lib/dept-costs/one-sheet";
+import { fixedCharge } from "@/lib/dept-costs/sheet-edit";
 import { chargeOf, DEPT, paise, plain, text } from "@/lib/dept-costs/import-file";
 
 /** One row of the file, with an amount per month asked for (one for an AOP). null = left blank. */
 export type FileRow = Omit<Line, "amount_inr"> & { amounts: (number | null)[]; /** This year: the actual to date, and the months left. */ ytd: number | null; left: number | null };
 
-export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; fy: string; months: number[]; verticals: Vertical[] }): Promise<{ rows: FileRow[]; ignored: number; /** Headings of these two columns, such as "ytd nov 2026 actual" and "jfm". */ ytdHead: string | null; leftHead: string | null } | { error: string }> {
-  const { department, fy, months, verticals } = o, actual = months[0] > 0;
+export async function readDeptSheet(buf: ArrayBuffer, o: { department: SheetId; fy: string; months: number[]; verticals: Vertical[] }): Promise<{ rows: FileRow[]; ignored: number; /** Headings of these two columns, such as "ytd nov 2026 actual" and "jfm". */ ytdHead: string | null; leftHead: string | null } | { error: string }> {
+  const { department, fy, months, verticals } = o, actual = months[0] > 0, own = fixedCharge(department), unit = verticals.find((v) => v.id === unitOf(department))?.name ?? "this vertical";
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as any); } catch { return { error: "This file could not be read as Excel (.xlsx)." }; }
 
@@ -46,7 +47,7 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; f
       continue;
     }
     const d = cell(dep);
-    if (d && (DEPT[d.toLowerCase()] ?? "") !== department) {
+    if (d && (DEPT[d.toLowerCase()] ?? "") !== baseDept(department)) {
       if (!DEPT[d.toLowerCase()]) return { error: `Row ${n}: "${d}" is not a department in the system.` };
       ignored++; continue;
     }
@@ -57,11 +58,14 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: DeptId; f
       if (a !== null && (!Number.isFinite(a) || a < 0 || a > 1e12)) return { error: `Row ${n}: "${cell(c)}" is not a valid cost.` };
       amounts.push(a === null ? null : paise(a));
     }
-    const to = chargeOf(cell(charge), verticals);
-    if (!to) return { error: `Row ${n}: "${cell(charge)}" is not a vertical or a common cost in the system.` };
+    // A vertical's Sales Team sheet holds its own cost only, and the Sales Team sheet of Finance what is charged to no vertical.
+    const named = cell(charge), to = own && !named ? own : chargeOf(named, verticals);
+    if (own && to?.business_unit_id !== own.business_unit_id) return { error: `Row ${n}: "${named}" cannot be used here. This sheet is for the cost of ${unit} only.` };
+    if (!to) return { error: `Row ${n}: "${named}" is not a vertical or a common cost in the system.` };
+    if (department === "sales" && to.allocation === "vertical") return { error: `Row ${n}: the Sales Team cost of ${named} is entered by its Business Head.` };
     rows.push({ vendor_name: v.slice(0, 200), expense_head: h.slice(0, 200), ...to, remarks: (nature && nature !== head ? cell(nature).slice(0, 500) : "") || null, source_key: cell(ref) || null, left: amounts.pop() ?? null, ytd: amounts.pop() ?? null, amounts });
   }
   if (rows.length > 2000) return { error: "A sheet can hold up to 2,000 lines." };
-  if (!rows.length) return { error: ignored ? `The file has no lines for ${deptLabel(department)}.` : "No cost lines were found under the headings." };
+  if (!rows.length) return { error: ignored ? `The file has no lines for ${sheetLabel(department, verticals)}.` : "No cost lines were found under the headings." };
   return { rows, ignored, ytdHead: ytd ? heads[ytd - 1] : null, leftHead: left ? heads[left - 1] : null };
 }

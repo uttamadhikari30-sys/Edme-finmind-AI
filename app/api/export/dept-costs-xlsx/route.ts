@@ -2,42 +2,51 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
-import { canEnter, DEPARTMENTS, deptLabel, isDept, parseSheet, seesMonths } from "@/lib/dept-costs/model";
-import { headings, sheetRows, thisYear } from "@/lib/dept-costs/one-sheet";
+import { ALLOCATED_LABEL, baseDept, canEnter, DEPARTMENTS, deptLabel, isSheet, parseSheet, partLabel, seesMonths, sheetLabel, unitOf, type SheetId } from "@/lib/dept-costs/model";
+import { headings, sheetRows } from "@/lib/dept-costs/one-sheet";
+import { openSheets } from "@/lib/dept-costs/sheets";
 import { getActor, loadDeptCosts } from "@/lib/dept-costs/server";
 import { buildDeptCostWorkbook } from "@/lib/dept-costs/workbook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET ?dept=hr, or every department without it. Row security decides what is in it. */
+/** GET ?sheet=hr, one sheet; ?dept=sales, a department with a sheet for each vertical; every department without either.
+ *  Row security decides what is in it. */
 export async function GET(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return new NextResponse("Your session has ended. Please sign in again.", { status: 401 });
   const actor = await getActor(supabase);
   if (!actor) return new NextResponse("You do not have access to this.", { status: 403 });
-  const want = actor.department ?? req.nextUrl.searchParams.get("dept"), dept = isDept(want) ? want : null;
-  const { lines, verticals, estimates, names, added, freezes, ledger, sheets, years } = await loadDeptCosts(supabase, actor.orgId, actor), over = years.actual.find((y) => y.fy === years.current)?.over ?? 0;
-  // A department that can still enter next year's AOP gets a file to fill in and upload.
-  const fill = !!dept && canEnter(actor, dept) && ["draft", "returned"].includes(sheets.find((s) => s.department === dept && s.fiscal_year === years.next)?.status ?? "draft");
+  const ask = req.nextUrl.searchParams, one = actor.department ?? ask.get("sheet"), want = one ?? ask.get("dept"), dept = isSheet(want) ? want : null;
+  if (dept && actor.departments.length && !actor.departments.includes(dept)) return new NextResponse("You do not have access to this.", { status: 403 });
+  const data = await loadDeptCosts(supabase, actor.orgId, actor), { lines, verticals, freezes, ledger, sheets, years } = data, book = openSheets(data);
+  const team = dept === "sales" && !one, sheet = team ? null : dept;
+  // Whoever can still enter next year's AOP on a sheet gets a file to fill in and upload.
+  const fill = !!sheet && canEnter(actor, sheet) && ["draft", "returned"].includes(sheets.find((s) => s.department === sheet && s.fiscal_year === years.next)?.status ?? "draft");
+  const own: SheetId[] = actor.departments.length ? actor.departments : DEPARTMENTS.map((d) => d.id);
+  const list: SheetId[] = sheet ? [sheet] : team ? book.of("sales") : own, split = !!dept || list.every(unitOf); // one tab for each of these sheets, not for a whole department
+  const parts = list.map((id) => (split ? { label: partLabel(id, verticals), title: sheetLabel(id, verticals), ids: [id] } : { label: deptLabel(id), ids: book.of(id) }))
+    .filter((d) => dept || d.ids.some((id) => { const s = book.sheet(id); return s.year.rows.length || s.plan.length; }));
   let last = 0;
-  const departments = DEPARTMENTS.filter((d) => (dept ? d.id === dept : lines.some((l) => l.department === d.id))).map((d) => {
-    const own = lines.filter((l) => l.department === d.id), mine = (x: { department: string; fiscal_year: string }) => x.department === d.id && x.fiscal_year === years.current, month = (k: string) => { const s = parseSheet(k); return s.fy === years.current && s.month > 0; };
-    const year = thisYear(own.filter((l) => l.fiscal_year === years.current), own.filter((l) => month(l.fiscal_year)), over, estimates.filter((e) => e.department === d.id), { names: names.filter(mine), added: added.filter(mine) });
-    last = Math.max(last, year.last);
-    return { department: d.id, year: year.rows, rows: sheetRows(year.rows, own.filter((l) => l.fiscal_year === years.next)) };
+  const departments = parts.map(({ ids, ...d }) => {
+    const all = ids.map((id) => book.sheet(id));
+    last = Math.max(last, ...all.map((s) => s.year.last));
+    return { ...d, year: all.flatMap((s) => s.year.rows), rows: all.flatMap((s) => sheetRows(s.year.rows, s.plan)) };
   });
   // The expenses by month are for Finance, the CFO and the Owner.
   const inYear = (keys: string[]) => keys.map(parseSheet).filter((k) => k.fy === years.current).map((k) => k.month);
   const months = seesMonths(actor) && last ? { fy: years.current, last, frozen: inYear(freezes.map((f) => f.fiscal_year)), closed: inYear(ledger?.closed ?? []) } : undefined;
+  const charges = !sheet || (sheet !== "sales" && !unitOf(sheet)) ? undefined : unitOf(sheet) ? [partLabel(sheet, verticals)] : [ALLOCATED_LABEL.common, ALLOCATED_LABEL.mid];
   let logo: Buffer | undefined;
   try { logo = readFileSync(join(process.cwd(), "public", "edme-logo.png")); } catch { /* no logo */ }
-  const wb = buildDeptCostWorkbook({ next: years.next, heads: headings(years.current, years.next, last), departments, verticals, logo, fill, summary: !dept, months });
+  const wb = buildDeptCostWorkbook({ next: years.next, heads: headings(years.current, years.next, last), departments, verticals, charges, by: list.every((id) => baseDept(id) === "sales") ? "Vertical" : "Department", logo, fill, summary: !sheet, months });
+  const name = (sheet ? sheetLabel(sheet, verticals) : team ? deptLabel("sales") : "Department wise").replace(/[^A-Za-z0-9]+/g, "-");
   return new NextResponse(await wb.xlsx.writeBuffer(), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="${dept ? deptLabel(dept).replace(/[^A-Za-z]+/g, "-") : "Department-wise"}-Non-Payroll-Cost-${years.next.replace(/\s/g, "-")}-AOP.xlsx"`,
+      "Content-Disposition": `attachment; filename="${name}-Non-Payroll-Cost-${years.next.replace(/\s/g, "-")}-AOP.xlsx"`,
       "Cache-Control": "no-store",
     },
   });

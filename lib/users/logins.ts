@@ -1,4 +1,4 @@
-import { APPROVERS, DEPARTMENTS, DEPT_COST_TITLE, deptLabel, type DeptId } from "@/lib/dept-costs/model";
+import { APPROVERS, DEPARTMENTS, DEPT_COST_TITLE, deptLabel, isDept, type DeptId } from "@/lib/dept-costs/model";
 
 /** What a login opens, in one value: "dept:hr", "hod:chro", "bh:<vertical>", "md:<director>" or "role:finance". */
 export type Access = string;
@@ -17,9 +17,11 @@ export const ROLES = [
 ];
 
 export type AccessGroup = { label: string; options: { id: Access; label: string }[] };
+/** A department with logins of its own. The Sales Team has none: each Business Head enters the cost of their vertical. */
+export const hasLogin = (d: unknown): d is DeptId => isDept(d) && d !== "sales";
 /** The logins of the department cost page: who enters it, and who approves it first. */
 export const DEPT_ACCESS: AccessGroup[] = [
-  { label: "Department: enters its own cost", options: DEPARTMENTS.map((d) => ({ id: `dept:${d.id}`, label: `${d.label} department` })) },
+  { label: "Department: enters its own cost", options: DEPARTMENTS.filter((d) => hasLogin(d.id)).map((d) => ({ id: `dept:${d.id}`, label: `${d.label} department` })) },
   { label: "Department Head: approves department cost", options: APPROVERS.map((a) => ({ id: `hod:${a.id}`, label: `${a.label}, approves ${a.departments.map(deptLabel).join(", ")}` })) },
 ];
 export const accessGroups = (o: Choices): AccessGroup[] => [
@@ -45,7 +47,7 @@ export function accessNotes(list: Access[], o: Choices): string[] {
   if (hod) out.push("A Department Head approves or returns the cost of their departments before it reaches Finance and the CFO.");
   if (dept || hod) out.push(`${dept && hod ? "Neither sees" : dept ? "It does not show" : "They do not see"} the P&L, other departments or any other company data.`);
   const taken = of("bh").map((id) => o.verticals.find((v) => v.id === id)).filter((v) => v?.head).map((v) => `${v!.name} (today ${v!.head})`);
-  if (of("bh").length) out.push(`A Business Head sees and submits their own vertical only.${taken.length ? ` This replaces the Business Head of ${taken.join(", ")}.` : ""}`);
+  if (of("bh").length) out.push(`A Business Head sees and submits their own vertical only, its AOP and its Sales Team cost.${taken.length ? ` This replaces the Business Head of ${taken.join(", ")}.` : ""}`);
   for (const id of of("md")) {
     const d = o.directors.find((x) => x.id === id);
     if (d) out.push(d.verticals ? `${d.name} will see ${d.verticals}, and approve or return their AOP before it reaches Finance.` : `No director reports to ${d.name} yet. Assign the directors on Reporting Structure.`);

@@ -2,12 +2,12 @@
 
 import { useRef, useState } from "react";
 import type { FileRow } from "@/lib/dept-costs/read-sheet";
-import type { DeptId } from "@/lib/dept-costs/model";
+import type { SheetId } from "@/lib/dept-costs/model";
 import { Btn } from "@/components/dept-costs/cost-sheet";
 
-/** Fills next year's AOP from the department's Excel. Nothing is saved until they save. */
+/** Fills next year's AOP from the sheet's own Excel. Nothing is saved until they save. */
 export default function UploadSheet({ department, onRows, onError }: {
-  department: DeptId; onRows: (rows: FileRow[], note: string, heads: { ytd: string | null; left: string | null }) => void; onError: (m: string | null) => void;
+  department: SheetId; onRows: (rows: FileRow[], note: string, heads: { ytd: string | null; left: string | null }) => void; onError: (m: string | null) => void;
 }) {
   const pick = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
