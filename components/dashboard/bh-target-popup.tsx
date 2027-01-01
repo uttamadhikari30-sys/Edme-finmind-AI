@@ -44,7 +44,7 @@ export default function BhTargetPopup({
 
   if (!row || !open) return null;
 
-  const pct = Number(row.rev_attainment_pct), ahead = pct >= 100, near = Math.abs(pct - 100) < 1 ? 1 : 0;
+  const pct = Number(row.rev_attainment_pct), ahead = pct >= 100;
   const gap = Number(row.aop_revenue) - Number(row.actual_revenue), ebitdaGap = Number(row.aop_profit) - Number(row.actual_profit);
 
   const Stat = ({ label, actual, aop, lower }: { label: string; actual: number | string; aop: number | string; /** Below the AOP is good. */ lower?: boolean }) => {
@@ -69,8 +69,8 @@ export default function BhTargetPopup({
           <h2 className="mt-1 font-serif text-[24px] font-semibold leading-snug text-ink">Welcome, {name.split(" ")[0]}</h2>
           <p className="mt-1 text-[14.5px] leading-relaxed text-ink-muted">
             {ahead
-              ? <>{unit ? `${unit} is` : "You are"} <b className="font-semibold text-ink">{(pct - 100).toFixed(near)}% above</b> {unit ? "its" : "your"} AOP revenue.</>
-              : <>{unit ? `${unit} is` : "You are"} <b className="font-semibold text-ink">{(100 - pct).toFixed(near)}% below</b> AOP, a shortfall of <b className="font-semibold text-ink">{L(gap)}</b> of revenue.</>}
+              ? <>{unit ? `${unit} is` : "You are"} <b className="font-semibold text-ink">{(pct - 100).toFixed(1)}% above</b> {unit ? "its" : "your"} AOP revenue.</>
+              : <>{unit ? `${unit} is` : "You are"} <b className="font-semibold text-ink">{(100 - pct).toFixed(1)}% below</b> AOP, a shortfall of <b className="font-semibold text-ink">{L(gap)}</b> of revenue.</>}
           </p>
         </div>
 
@@ -84,7 +84,7 @@ export default function BhTargetPopup({
           <p className="text-[13.5px] leading-relaxed text-ink-muted">
             {ahead
               ? "Variable pay: on track, at or above 100% of AOP."
-              : <>Variable pay: {pct.toFixed(near)}% of AOP. A further {L(gap)} of revenue{ebitdaGap > 0 && <> and {L(ebitdaGap)} of EBITDA</>} is required to meet the AOP.</>}
+              : <>Variable pay: {pct.toFixed(1)}% of AOP. A further {L(gap)} of revenue{ebitdaGap > 0 && <> and {L(ebitdaGap)} of EBITDA</>} is required to meet the AOP.</>}
           </p>
           <button type="button" autoFocus onClick={() => setOpen(false)} className="mt-4 w-full rounded-lg bg-navy py-2.5 text-[13.5px] font-semibold text-white hover:bg-navy-800">View dashboard</button>
         </div>

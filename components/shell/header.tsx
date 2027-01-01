@@ -16,7 +16,7 @@ import { tool } from "@/lib/ui/drop";
 import type { Task } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
-/** The top bar. In its middle are the tabs of the page, or its name; the dashboard puts its lists there. */
+/** The top bar. In its middle are the tabs of the page, or its name. */
 export default function Header({ tasks }: { tasks: Task[] }) {
   const org = useOrg(), pathname = usePathname(), hit = locate(navFor(org.role, org), pathname);
   const home = pathname === HOME.href, page = hit?.page ?? (home ? HOME : null), pinned = useMyPages().pins.includes(page?.href ?? ""), fit = hit && fitOf(hit.item.pages);
@@ -37,9 +37,8 @@ export default function Header({ tasks }: { tasks: Task[] }) {
         <span className="hidden border-l border-[var(--border)] py-1.5 pl-3.5 text-[14px] font-bold text-ink xl:block">FINMIND AI</span>
       </Link>
 
-      <div id="bar" className="hidden min-w-0 items-center gap-2 2xl:flex" />
       {fit && <PageTabs at="bar" />}
-      <nav aria-label="You are here" className={cn("flex min-w-0 items-center gap-1.5 text-[14px]", home ? "2xl:hidden" : fit?.[1])}>
+      <nav aria-label="You are here" className={cn("flex min-w-0 items-center gap-1.5 text-[14px]", fit?.[1])}>
         {hit && <span className="hidden items-center gap-1.5 whitespace-nowrap text-ink-subtle md:flex lg:hidden">{hit.section.label}<ChevronRight className="h-3.5 w-3.5" aria-hidden /></span>}
         <span className="truncate font-semibold text-ink">{page?.label ?? "FINMIND AI"}</span>
       </nav>

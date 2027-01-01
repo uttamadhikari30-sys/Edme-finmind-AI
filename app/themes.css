@@ -4,17 +4,18 @@
 :root {
   --red:#af321a; --red-rgb:175 50 26; --edred-50-rgb:254 231 226;
   --green:#007548; --green-rgb:0 117 72; --edgreen-50-rgb:221 243 229;
-  --gold:#855c04; --gold-rgb:133 92 4; --gold-50-rgb:248 235 215;
+  --gold:#855c04; --amber:#dd9a1e; --gold-rgb:133 92 4; --gold-50-rgb:248 235 215;
   --orange:#9c4a00; --orange-rgb:156 74 0; --edorange-50-rgb:254 232 219;
   --purple:#734bac; --purple-rgb:115 75 172; --edpurple-50-rgb:240 233 255;
   --teal:#097378; --teal-rgb:9 115 120; --edteal-50-rgb:215 243 245;
   --edme-blue:#1c3687; --edme-red:#ed1b2f; --edme-blue-lit:#3d63d8; /* the logo's own colours; lit is the blue on deep ink */
+  --lit:#ffd580; --lit-up:#7fe3b4; --lit-down:#ffb3a7; /* on deep ink: the name in the greeting, a good and a bad variance */
   --red-2:var(--red); --red-3:rgb(var(--edred-50-rgb)); --gold-2:rgb(var(--gold-50-rgb)); --green-2:rgb(var(--edgreen-50-rgb));
 }
 [data-mode="dark"] {
   --red:#fea28e; --red-rgb:185 61 36; --edred-50-rgb:70 38 32;
   --green:#75d5a0; --green-rgb:18 129 82; --edgreen-50-rgb:24 56 38;
-  --gold:#e8b45e; --gold-rgb:144 100 5; --gold-50-rgb:62 45 16;
+  --gold:#e8b45e; --amber:#dca445; --gold-rgb:144 100 5; --gold-50-rgb:62 45 16;
   --orange:#fba773; --orange-rgb:168 81 4; --edorange-50-rgb:68 41 23;
   --purple:#c9acff; --purple-rgb:124 84 182; --edpurple-50-rgb:52 42 70;
   --teal:#71d0d5; --teal-rgb:5 125 130; --edteal-50-rgb:5 56 58;

@@ -2,26 +2,30 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useGroupings, useTeamName } from "@/components/shell/org-context";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
+import Choice from "@/components/ui/choice";
 import ExportButtons from "@/components/ui/export-buttons";
 import Money from "@/components/ui/money";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import Band, { figures, type Running } from "@/components/dashboard/bands";
 import Decisions from "@/components/dashboard/decisions";
-import Kpis from "@/components/dashboard/kpis";
+import Hero from "@/components/dashboard/hero";
+import Kpis, { Facts, type Fact } from "@/components/dashboard/kpis";
+import MarginTrend from "@/components/dashboard/margin";
 import { percent, type Look } from "@/components/dashboard/measure";
-import { added, CostHeads, ProductMix } from "@/components/dashboard/mixes";
+import { added, ProductMix } from "@/components/dashboard/mixes";
 import Months, { type Trial } from "@/components/dashboard/months";
-import Path from "@/components/dashboard/path";
 import PeriodPicker from "@/components/dashboard/period-picker";
 import StatesMap from "@/components/dashboard/states-map";
 import Variance, { Fives } from "@/components/dashboard/variance";
 import Verticals from "@/components/dashboard/verticals";
+import Waterfall from "@/components/dashboard/waterfall";
+import WhatIf from "@/components/dashboard/what-if";
 import { formatCurrencyLakhs, unitOf, useCurrency } from "@/lib/currency";
 import { monthsInWords } from "@/lib/month-list";
-import { addUp, aopDays, byMonth, enteredMonths, inPeriod, ebitda, expected, headline, outlook, mixOf, profitLine, share, toReachAop, whatIf, type Book, type Span, type Totals, type UnitYear, type Year } from "@/lib/dashboard-year";
+import { addUp, aopDays, byMonth, enteredMonths, inPeriod, ebitda, expected, headline, outlook, mixOf, profitLine, share, spanLabel, toReachAop, whatIf, type Book, type Span, type Totals, type UnitYear, type Year } from "@/lib/dashboard-year";
 import { causes, decide } from "@/lib/dashboard-decisions";
 import { groupAt } from "@/lib/groups";
 import type { Renewal } from "@/lib/path-to-aop";
@@ -29,9 +33,10 @@ import { scopeIds } from "@/lib/scope";
 import type { Task } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
-/** The dashboard, on one screen: the figures on top, the chosen one by month and by vertical below them, and the open
- *  decisions beside them. The lists and the months of the chart pick the period and the part of the business, and every
- *  figure follows. Nothing is fetched again. */
+/** The dashboard. First the greeting with where the year stands, then two bands through which the year to date and the
+ *  latest month run. Below them are the figures of the chosen period, the chosen one by month, the decisions, the
+ *  verticals and what the revenue and the cost consist of. The lists and the months of the chart pick the period and the
+ *  part of the business, and every figure follows. Nothing is fetched again. */
 export default function Cockpit({ year, book, bookLabel, verticals, companies, locked, person, org, tasks, renewals, today, open = "", sampleBook }: {
   year: Year; book: Book; /** The months the policies cover. */ bookLabel: string; verticals: (FilterVertical & { /** Vertical head. */ head?: string | null })[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[]; /** This year's, less those renewed. */ renewals: Renewal[]; today: string; /** A vertical to start on, from a link. */ open?: string;
   /** The policy list is still the sample one. */ sampleBook?: boolean;
@@ -47,7 +52,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const [span, setSpan] = useState<Span | null>(start);
   // One month; the same month again goes back; with Shift the period runs up to it.
   const pick = (i: number, extend?: boolean) => setSpan(extend && span ? [Math.min(span[0], i), Math.max(span[1], i)] : span && span[0] === i && span[1] === i ? start : [i, i]);
-  const monthTable = useRef<HTMLDivElement>(null), bar = useBar();
+  const monthTable = useRef<HTMLDivElement>(null);
   // The same vertical again goes back to all of them.
   const showUnit = (id: string) => { setUnit(id === unit ? "" : id); window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   const [figure, setLook] = useState<Look>("rev");
@@ -79,8 +84,8 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   if (!year.months.length) return <Card><CardBody className="py-14 text-center text-[14px] text-ink-muted">The fiscal periods for this year have not been set up.</CardBody></Card>;
 
   const base = expected(units, done), entered = enteredMonths(units, done).entered;
-  const look = figure === "year" && !end ? "rev" : figure, n = months.length, trying = look === "year" && done < n;
-  const row = (u: UnitYear, t: Totals) => ({ id: u.id ?? "", name: u.id ? names.get(u.id) ?? "Closed vertical" : "Not assigned", ...t }), inMonths = (u: UnitYear) => addUp(at.map((i) => byMonth([u], n)[i]));
+  const look = figure === "year" && !end ? "rev" : figure, n = months.length, trying = look === "year" && done < n, last = Math.max(0, done - 1);
+  const row = (u: UnitYear, t: Totals) => ({ id: u.id ?? "", name: u.id ? names.get(u.id) ?? "Closed vertical" : "Not assigned", ...t }), inMonths = (u: UnitYear, then = at) => { const m = byMonth([u], n); return addUp(then.map((i) => m[i])); };
   const parts = units.map((u) => row(u, inMonths(u)));
   const ids = new Set(units.flatMap((u) => (u.id ? [u.id] : [])));
 
@@ -97,7 +102,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   // Every vertical of the company or the group stays in the table when one of them is chosen.
   const beside = year.units.filter((u) => (one ? (u.id ? !company || verticals.some((v) => v.id === u.id && v.company_id === company) : !company) : inScope(u.id)));
   const table = beside.map((u) => row(u, look === "year" ? addUp(expected([u], done)) : inMonths(u))).filter((r) => r.rev || r.exp || r.planRev || r.planExp);
-  const ranked = parts.filter((r) => r.id && r.planRev > 0).sort((a, b) => share(b.rev, b.planRev) - share(a.rev, a.planRev)), fives = !locked && !one && mode === "actual" && ranked.length > 1;
+  const rank = (rows: typeof parts) => rows.filter((r) => r.id && r.planRev > 0).sort((a, b) => share(b.rev, b.planRev) - share(a.rev, a.planRev)), ranked = rank(parts), fives = !locked && !one && mode === "actual" && ranked.length > 1;
   // What each vertical still has to earn a month to finish the full-year AOP.
   const still = (id: string) => { const all = byMonth(year.units.filter((u) => u.id === id), n); return Math.max(0, addUp(all).planRev - addUp(all.slice(0, done)).rev) / Math.max(1, n - done); };
 
@@ -106,57 +111,77 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const decisions = decide({ tasks, places, renewals, today, narrowed: !locked && !!(unit || company), mine: locked, team: !!team, gap: end ? end.planRev - end.rev : 0 });
 
   const trialOf: Trial = { changed: trial, set: (i, v) => setTrial((t) => ({ ...t, [i]: v })), back: (i) => setTrial(({ [i]: _, ...t }) => t), reach: () => setTrial(toReachAop(base, done)), reset: () => setTrial({}), moves, setMoves }, tried = whatIf(base, done, trial, moves);
-  const lists = (
-    <>
-      {!locked && <CompanyVerticalFilter companies={companies} verticals={verticals} value={unit} company={company} onChange={setUnit} onCompanyChange={setCompany} />}
-      <PeriodPicker fy={year.fy} months={year.months} span={span} onChange={setSpan} />
-      {!empty && <ExportButtons reportName={`Dashboard ${scope} ${year.fy}`} containerRef={monthTable} />}
-    </>
-  );
+  // The two bands: the year to date and its latest month, or the month in progress before the first one has ended.
+  const ended = year.months.map((_, i) => i).slice(0, done), ytd = addUp(ended.map((i) => months[i])), month = months[last], before = months[last - 1], name = year.months[last].label;
+  const best = rank(units.map((u) => row(u, inMonths(u, ended)))), peak = ended.reduce((a, i) => (months[i].rev > months[a].rev ? i : a), 0), grown = done > 1 && before.rev > 0 ? (month.rev / before.rev - 1) * 100 : null;
+  const place = (title: string, r: (typeof best)[number]): Running => ({ label: title, value: `${r.name}, ${share(r.rev, r.planRev).toFixed(1)}% of AOP` });
+  const bands = {
+    ytd: [...figures("YTD", ytd, money), ...(best.length > 1 ? [place("Highest", best[0]), place("Lowest", best[best.length - 1])] : done > 1 ? [{ label: "Highest month", value: `${year.months[peak].label}, ${money(months[peak].rev)}` }] : [])],
+    mtd: [...figures("MTD", done ? month : { ...month, planRev: 0, planExp: 0 }, money), ...(grown !== null ? [{ label: `Revenue on ${year.months[last - 1].label}`, value: `${grown < 0 ? "−" : "+"}${Math.abs(grown).toFixed(1)}%` }] : [])],
+  };
+  // Where the year stands, whichever period is shown.
+  const all = addUp(months), left = n - done, rest = left ? spanLabel(year.months, [done, n - 1]) : "", days = done && ytd.planRev > 0 ? aopDays(year.months, ended, ytd.rev, months.map((t) => t.planRev)) : null, apart = days && Math.round(Math.abs(days.days));
+  const facts: Fact[] = [
+    ...(done ? [{ name: "Average revenue a month", value: money(ytd.rev / done), note: spanLabel(year.months, [0, last]) }] : []),
+    ...(left && all.planRev > 0 ? [{ name: "Required a month for the AOP", value: all.planRev > ytd.rev ? money((all.planRev - ytd.rev) / left) : "AOP achieved", note: rest }] : []),
+    ...(now.rev > 0 ? [{ name: "Cost to revenue", value: `${share(now.exp, now.rev).toFixed(1)}%`, note: compared && now.planExp > 0 ? `AOP ${share(now.planExp, now.planRev).toFixed(1)}%` : period }] : []),
+    ...(days && apart !== null ? [{ name: "Revenue against the AOP in days", value: apart ? `${apart} day${apart > 1 ? "s" : ""} ${days.days < 0 ? "behind" : "ahead"}` : "On the day", note: `The AOP ${days.days < 0 ? "reached" : "reaches"} it on ${days.date}`, tone: apart ? (days.days < 0 ? "text-edred" : "text-edgreen") : undefined }] : []),
+  ];
   // A period that is not compared with the AOP has no variance of its own, so it shows that of the year to date.
   const todate = compared || !done ? { at, label: period } : inPeriod(year.months, null);
   const variance = (of: Look, most?: number) => <Variance look={of} now={addUp(todate.at.map((i) => months[i]))} compared={compared || done > 0} period={todate.label} other={todate.label !== period} accounts={headsOf(todate.at)} lost={(by) => causes(renewals, ids, todate.at, year.fy, today, by)} most={most} />;
-  // A short table of verticals leaves room for the variance below it; otherwise it comes further down.
-  const few = !locked && table.length < 10, below = !locked && !few;
   const states = map && <States book={mix} time={mixTime} money={money} sample={sampleBook} />;
+  const note = ahead ? "" : sample.rev ? "Sample data" : sample.exp ? "Sample cost data" : mode === "actual" ? (at.every((i) => year.months[i].final) ? "Final" : "Provisional") : "", choose = (l: Look) => setLook(l);
 
   return (
-    <div className="flex flex-col gap-3">
-      {bar && createPortal(lists, bar)}
-      <div className="flex flex-wrap items-center gap-2 2xl:hidden print:hidden">{lists}</div>
-
-      {empty ? <Card><CardBody className="py-14 text-center"><p className="font-serif text-[22px] font-semibold text-ink">{chosen}</p><p className="mt-2 text-[14px] text-ink-muted">No revenue, cost or AOP has been entered for {group ? "these verticals" : "this company"} in {year.fy}.</p></CardBody></Card> : <>
-      {/* What is seen without scrolling: the window less the top bar and the margins. */}
-      <div className="flex min-w-0 flex-col gap-3 min-[1700px]:min-h-[calc(100vh-60px-1.75rem)]">
-      <Head person={person} chosen={locked ? "" : chosen} period={period} note={ahead ? "" : sample.rev ? "Sample data" : sample.exp ? "Sample cost data" : mode === "actual" ? (at.every((i) => year.months[i].final) ? "Final" : "Provisional") : ""}>
-        <b className="font-semibold text-ink">{ahead ? <>AOP revenue of <span className="whitespace-nowrap">{money(now.planRev)}</span> for {period}</> : compared ? headline(now, one ? at.map((i) => ({ name: year.months[i].label, ...months[i] })) : parts, one ? "month" : "vertical") : <>Revenue earned <span className="whitespace-nowrap">{money(now.rev)}</span>, with {ebitda(now) < 0 ? "an EBITDA loss" : "EBITDA"} of <span className="whitespace-nowrap">{money(Math.abs(ebitda(now)))}</span></>}.</b>{" "}
+    <div className="fm-home">
+      <Hero person={person} chosen={locked ? "" : chosen} fy={year.fy} note={note} aop={all.planRev} earned={ytd.rev} open={left ? year.months[n - 1].label : undefined} money={money}>
+        {empty ? <>No revenue, cost or AOP has been entered for {group ? "these verticals" : "this company"} in {year.fy}.</> : <>
+        <b className="font-semibold text-white">{ahead ? <>AOP revenue of <span className="whitespace-nowrap">{money(now.planRev)}</span> for {period}</> : compared ? headline(now, one ? at.map((i) => ({ name: year.months[i].label, ...months[i] })) : parts, one ? "month" : "vertical") : <>Revenue earned <span className="whitespace-nowrap">{money(now.rev)}</span>, with {ebitda(now) < 0 ? "an EBITDA loss" : "EBITDA"} of <span className="whitespace-nowrap">{money(Math.abs(ebitda(now)))}</span></>}.</b>{" "}
         {blank ? "Nothing has been posted yet; the figures shown are the AOP." : ahead ? `${at.length > 1 ? "These months have" : "This month has"} not commenced; the figures shown are the AOP.` : running ? (at.some((i) => year.months[i].state === "due") ? `The books of ${period} are not complete, so it is not compared with the AOP.` : `${period} is in progress, so it is not compared with the full-month AOP.`) : compared ? profitLine(now) : "No AOP is available for this period."}
-        {waiting && ` ${waiting} ${/ to /.test(waiting) ? "have" : "has"} not closed and ${/ to /.test(waiting) ? "are" : "is"} excluded.`}{!span && due && ` ${due} will be included once revenue and cost are posted.`}
-      </Head>
+        {waiting && ` ${waiting} ${/ to /.test(waiting) ? "have" : "has"} not closed and ${/ to /.test(waiting) ? "are" : "is"} excluded.`}{!span && due && ` ${due} will be included once revenue and cost are posted.`}</>}
+      </Hero>
 
-      <Kpis look={look} choose={setLook} now={now} end={end} base={end ? base : months} at={at} done={done} mode={mode} open={blank ? "Nothing posted yet" : "Not commenced"} />
-
-      <div className="fm-board flex-1">
-        <div className="min-w-0 [grid-area:months]"><Months look={look} months={year.months} totals={months} base={base} tried={tried} now={now} at={at} mode={mode} span={span} pick={pick} reset={span && done ? () => setSpan(null) : undefined} end={end} entered={entered} trial={trialOf} /></div>
-        <div className="flex min-w-0 flex-col gap-3 [grid-area:units]">{locked ? <><div className="flex-auto">{variance(look, 6)}</div><div className="flex-auto">{variance(look === "rev" || look === "year" ? "exp" : "rev", 6)}</div></> : <><div className={few ? "" : "flex-1"}><Verticals look={look} rows={table} mode={mode} period={look === "year" ? year.fy : period} unit={one} pick={showUnit} whole={group?.name ?? (company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "Total" : team ? "All my verticals" : "All verticals")}
-          days={(id) => aopDays(year.months, at, addUp(at.map((i) => byMonth(beside.filter((u) => !id || u.id === id), n)[i])).rev, byMonth(beside.filter((u) => !id || u.id === id), n).map((t) => t.planRev))?.days} /></div>{few && <div className="flex-1">{variance(look, Math.min(8, Math.max(2, 11 - table.length)))}</div>}</>}</div>
-        {/* On a wide screen the what-if takes the place of the decisions while it is open. */}
-        <div className={cn("min-w-0 [grid-area:decisions]", trying && "min-[1700px]:hidden")}><Decisions list={decisions} sample={!!sampleBook} show={showUnit} /></div>
-        <div className={cn("min-w-0 [grid-area:path]", trying && "min-[1700px]:[grid-area:1/3/3/4]")}><Path fy={year.fy} months={year.months} totals={months} base={base} tried={look === "year" ? tried : base} end={end} trial={trialOf} on={trying} open={(v) => setLook(v ? "year" : "rev")} /></div>
-        <div className="grid min-w-0 gap-3 [grid-area:mixes] sm:grid-cols-2">
-          <ProductMix book={mix} note={ahead ? `Policies of ${mixTime}` : sampleBook ? "Sample policies" : undefined} />
-          <CostHeads costs={accounts.map((a) => [a.name, ahead ? a.plan : a.now])} revenue={ahead ? now.planRev : now.rev} plan={ahead} />
+      {!empty && (done > 0 || month.rev !== 0 || month.exp !== 0) && (
+        <div className="flex flex-col gap-2.5 print:hidden">
+          {done > 0 && <Band name="YTD" title="Year to date" period={spanLabel(year.months, [0, last])} items={bands.ytd} deep on={!span} choose={() => setSpan(null)} />}
+          <Band name="MTD" title={done ? "Latest month" : "Month in progress"} period={name} items={bands.mtd} on={!!span && span[0] === last && span[1] === last} choose={() => setSpan([last, last])} />
         </div>
-      </div>
+      )}
+
+      {/* The choices stay in view on the way down the page. */}
+      <div className="fm-choices flex flex-wrap items-center gap-2 print:hidden">
+        {done > 0 && <Choice<"mtd" | "ytd" | ""> big label="Period" value={!span ? "ytd" : span[0] === last && span[1] === last ? "mtd" : ""} onChange={(v) => setSpan(v === "ytd" ? null : [last, last])} options={[{ id: "mtd", label: "MTD", title: name }, { id: "ytd", label: "YTD", title: spanLabel(year.months, [0, last]) }]} />}
+        <PeriodPicker fy={year.fy} months={year.months} span={span} onChange={setSpan} />
+        {!locked && <CompanyVerticalFilter companies={companies} verticals={verticals} value={unit} company={company} onChange={setUnit} onCompanyChange={setCompany} />}
+        {!empty && <span className="ml-auto"><ExportButtons reportName={`Dashboard ${scope} ${year.fy}`} containerRef={monthTable} /></span>}
       </div>
 
-      {/* Three beside each other on a wide screen; on a smaller one the best and the weakest verticals come first. */}
-      <div className={cn("grid gap-3 lg:grid-cols-2", fives && (below || states) && "min-[1700px]:grid-cols-3")}>
-        {below && <div className={cn("min-w-0", fives && "max-[1699px]:order-1", !states && (fives ? "lg:max-[1699px]:col-span-2" : "lg:col-span-2"))}>{variance(look)}</div>}
-        {fives && <Fives ranked={ranked} still={still} period={period} pick={showUnit} open={done < n} fy={year.fy} />}
-        {states && <div className={cn("order-2 min-w-0", !below && (fives ? "lg:max-[1699px]:col-span-2" : "lg:col-span-2"))}>{states}</div>}
-        <div ref={monthTable} className={cn("order-3 min-w-0 lg:col-span-2", fives && !!states !== below && "min-[1700px]:col-span-3")}><MonthTable months={months} year={year} span={span} pick={pick} /></div>
+      {empty ? <Card><CardBody className="py-14 text-center"><p className="font-serif text-[22px] font-semibold text-ink">{chosen}</p><p className="mt-2 text-[14px] text-ink-muted">Nothing has been entered in {year.fy} yet.</p></CardBody></Card> : <>
+      <Kpis look={look} choose={choose} now={now} end={end} base={end ? base : months} at={at} done={done} mode={mode} open={blank ? "Nothing posted yet" : "Not commenced"} />
+      <Facts list={facts} />
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0"><Months look={look} months={year.months} totals={months} base={base} tried={tried} now={now} at={at} mode={mode} span={span} pick={pick} reset={span && done ? () => setSpan(null) : undefined} end={end} entered={entered} trial={trialOf} estimate={end && left ? () => setLook("year") : undefined} /></div>
+        <div className="min-w-0">{trying ? <WhatIf months={year.months} done={done} earned={ytd.rev} base={base} tried={tried} trial={trialOf} close={() => setLook("rev")} /> : <Waterfall costs={accounts.map((a) => [a.name, ahead ? a.plan : a.now])} revenue={ahead ? now.planRev : now.rev} plan={ahead} period={period} />}</div>
       </div>
+
+      <Decisions list={decisions} sample={!!sampleBook} show={showUnit} />
+
+      {fives && <div className="grid gap-4 lg:grid-cols-2"><Fives ranked={ranked} still={still} period={period} pick={showUnit} open={done < n} fy={year.fy} /></div>}
+      {!locked && <Verticals look={look} choose={choose} year={!!end} rows={table} mode={mode} period={look === "year" ? year.fy : period} unit={one} pick={showUnit} whole={group?.name ?? (company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "Total" : team ? "All my verticals" : "All verticals")}
+        days={(id) => aopDays(year.months, at, addUp(at.map((i) => byMonth(beside.filter((u) => !id || u.id === id), n)[i])).rev, byMonth(beside.filter((u) => !id || u.id === id), n).map((t) => t.planRev))?.days} />}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="min-w-0"><MarginTrend months={year.months} base={end ? base : months} done={done} on={(i) => at.includes(i)} /></div>
+        <div className="min-w-0"><ProductMix book={mix} note={ahead ? `Policies of ${mixTime}` : sampleBook ? "Sample policies" : undefined} /></div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className={cn("min-w-0", !states && !locked && "lg:col-span-2")}>{variance(look)}</div>
+        {locked && <div className="min-w-0">{variance(look === "rev" || look === "year" ? "exp" : "rev")}</div>}
+        {states && <div className="min-w-0">{states}</div>}
+      </div>
+      <div ref={monthTable} className="min-w-0"><MonthTable months={months} year={year} span={span} pick={pick} /></div>
 
       <AIInsightsCard page="dashboard" density="wide" context={{
         org, period, scope, revenue_inr: now.rev, expense_inr: now.exp, ebitda_inr: ebitda(now), ebitda_margin_pct: share(ebitda(now), now.rev), aop_revenue_inr: now.planRev, aop_expense_inr: now.planExp, currency: "INR",
@@ -164,28 +189,6 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
       }} />
       </>}
     </div>
-  );
-}
-
-/** The place in the top bar for the lists of the page. There is none while the server builds it. */
-function useBar() {
-  const [bar, setBar] = useState<HTMLElement | null>(null);
-  useEffect(() => setBar(document.getElementById("bar")), []);
-  return bar;
-}
-
-/** The greeting, or the vertical or company on show, and the finding in two sentences. The greeting depends on the
- *  clock, so it is filled in once the page is running. */
-function Head({ person, period, note, chosen, children }: { person: string; chosen: string; period: string; /** Shown after the period. */ note?: string; children: React.ReactNode }) {
-  const [part, setPart] = useState("");
-  useEffect(() => { const h = new Date(Date.now() + 5.5 * 3600e3).getUTCHours(); setPart(h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"); }, []);
-  const day = part && new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
-  return (
-    <header className="flex flex-wrap items-center gap-x-7 gap-y-1 px-1 xl:min-h-[44px]">
-      <h1 className="min-h-[33px] font-serif text-[27px] font-semibold leading-[1.2] text-ink">{chosen || (part && `${part}, ${person}`)}</h1>
-      <p className="min-w-[min(100%,440px)] flex-1 text-[15px] leading-snug text-ink-muted max-xl:order-last max-xl:basis-full">{children}</p>
-      <p className="text-[13.5px] text-ink-subtle xl:ml-auto">{day && [day, period, note].filter(Boolean).join(" · ")}</p>
-    </header>
   );
 }
 

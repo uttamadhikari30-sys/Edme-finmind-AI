@@ -6,6 +6,7 @@ import CommandPalette from "@/components/shell/command-palette";
 import FinmindCopilot from "@/components/ai/finmind-copilot";
 import PageTabs from "@/components/shell/page-tabs";
 import DeptShell from "@/components/shell/dept-shell";
+import Arrive from "@/components/shell/arrive";
 import { OrgProvider } from "@/components/shell/org-context";
 import { teamOf } from "@/lib/aop/managing-directors";
 import { loadStructureFor } from "@/lib/groups-load";
@@ -35,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // Department logins are not company members; they get their own small shell.
     const { data: d, error } = await supabase.from("dept_users").select("department, approver, full_name, email, is_active").eq("user_id", user.id).maybeSingle();
     if (error) throw error;
-    if (d) return <DeptShell user={d as any}>{(d as any).is_active ? children : null}</DeptShell>;
+    if (d) return <><Arrive /><DeptShell user={d as any}>{(d as any).is_active ? children : null}</DeptShell></>;
     redirect("/onboarding");
   }
 
@@ -70,6 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <AskBox />
       <CommandPalette />
       <FinmindCopilot />
+      <Arrive />
     </OrgProvider>
   );
 }

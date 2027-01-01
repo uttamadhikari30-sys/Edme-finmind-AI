@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
-export function Card({ className, children, hover }: { className?: string; children: React.ReactNode; hover?: boolean }) {
+export function Card({ className, children, hover, style }: { className?: string; children: React.ReactNode; hover?: boolean; style?: React.CSSProperties }) {
   return (
-    <div className={cn("fm-glass rounded-[10px] overflow-hidden", hover && "fm-glass-hover", className)}>
+    <div className={cn("fm-glass rounded-[10px] overflow-hidden", hover && "fm-glass-hover", className)} style={style}>
       {children}
     </div>
   );

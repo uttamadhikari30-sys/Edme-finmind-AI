@@ -7,7 +7,7 @@ import Money from "@/components/ui/money";
 import { compactLakhs, unitOf, useCurrency } from "@/lib/currency";
 import type { Cause } from "@/lib/dashboard-decisions";
 import { share, type Totals } from "@/lib/dashboard-year";
-import { MEASURE, withSign, type Look } from "@/components/dashboard/measure";
+import { MEASURE, reached, withSign, type Look } from "@/components/dashboard/measure";
 import type { Row } from "@/components/dashboard/verticals";
 import { cn } from "@/lib/utils";
 
@@ -70,34 +70,31 @@ export function Fives({ ranked, still, period, pick, open, fy }: { /** With an A
   const five = Math.min(5, Math.ceil(ranked.length / 2)), low = ranked.slice(five).slice(-5).reverse();
   return (
     <>
-      <Five title={`Top ${count(five)} verticals`} rows={ranked.slice(0, five)} last="Variance" of={(r) => <Money v={r.rev - r.planRev} plus bare />} period={period} pick={pick} />
-      <Five title={`Bottom ${count(low.length)}: improvement required`} rows={low} last="Required a month" of={(r) => (still(r.id) > 0 ? <Money v={still(r.id)} bare /> : "AOP met")} period={period} pick={pick} foot={open ? `Required a month: the average monthly revenue needed over the remaining months to achieve the ${fy} AOP.` : undefined} />
+      <Five title={`Top ${count(five)} verticals`} rows={ranked.slice(0, five)} under={(r) => <><Money v={r.rev - r.planRev} plus /> to AOP</>} period={period} pick={pick} good />
+      <Five title={`Bottom ${count(low.length)}: improvement required`} rows={low} under={(r) => (!open ? <><Money v={r.rev - r.planRev} plus /> to AOP</> : still(r.id) > 0 ? <><Money v={still(r.id)} /> required a month</> : "Full-year AOP met")} period={period} pick={pick} foot={open ? `Required a month: the average monthly revenue needed over the remaining months to achieve the ${fy} AOP.` : undefined} />
     </>
   );
 }
 
-function Five({ title, rows, last, of, period, pick, foot }: { title: string; rows: Row[]; last: string; of: (r: Row) => React.ReactNode; period: string; pick: (id: string) => void; foot?: string }) {
-  const cur = useCurrency(), long = rows.some((r) => compactLakhs(r.planRev, cur).length > 10), pace = (r: Row) => share(r.rev, r.planRev);
+function Five({ title, rows, under, period, pick, good, foot }: { title: string; rows: Row[]; /** Below the share of the AOP. */ under: (r: Row) => React.ReactNode; period: string; pick: (id: string) => void; good?: boolean; foot?: string }) {
   return (
     <Card className="flex h-full flex-col">
-      <CardHeader title={title} right={<span className="text-[12.5px] text-ink-subtle">{unitOf(cur)} · {period}</span>} />
-      <div className="overflow-x-auto">
-        <table className={cn("fm-table", long && "whitespace-nowrap")}>
-          <thead><tr><th className="!pl-5">Vertical</th><th className="r">Actual</th><th className="r">AOP</th><th className="r">% of AOP</th><th className="r !pr-5">{last}</th></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} onClick={() => pick(r.id)} className="cursor-pointer">
-                <td className="!pl-5"><button type="button" className="text-left text-[13.5px] text-ink">{r.name}</button></td>
-                <td className="r"><Money v={r.rev} bare /></td>
-                <td className="r text-ink-muted"><Money v={r.planRev} bare /></td>
-                <td className={cn("r font-semibold", pace(r) >= 100 ? "text-edgreen" : "text-edred")}>{pace(r).toFixed(1)}</td>
-                <td className="r !pr-5">{of(r)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {foot && <p className="mt-auto px-5 py-2.5 text-[12.5px] leading-snug text-ink-subtle">{foot}</p>}
+      <CardHeader title={title} right={<span className="text-[12.5px] text-ink-subtle">Revenue, {period}</span>} />
+      <ol className="flex flex-1 flex-col divide-y divide-[var(--border-2)]">
+        {rows.map((r, i) => {
+          const pace = share(r.rev, r.planRev);
+          return (
+            <li key={r.id} className="flex flex-1">
+              <button type="button" onClick={() => pick(r.id)} title={`Show ${r.name} only`} className="flex w-full items-center gap-4 px-5 py-2.5 text-left hover:bg-navy/[0.04] focus-visible:![outline-offset:-3px]">
+                <span aria-hidden className={cn("grid h-8 w-8 flex-shrink-0 place-items-center rounded-full font-mono text-[14px] font-semibold", good ? "bg-edgreen-50 text-edgreen" : "bg-edred-50 text-edred")}>{i + 1}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold text-ink">{r.name}</span><span className="block text-[13px] text-ink-muted"><Money v={r.rev} /> against <Money v={r.planRev} /></span></span>
+                <span className="text-right"><span className={cn("block font-mono text-[18px] font-semibold leading-tight", reached(pace / 100).text)}>{pace.toFixed(1)}%</span><span className="block whitespace-nowrap text-[12.5px] text-ink-subtle">{under(r)}</span></span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {foot && <p className="border-t border-[var(--border-2)] px-5 py-2.5 text-[12.5px] leading-snug text-ink-subtle">{foot}</p>}
     </Card>
   );
 }

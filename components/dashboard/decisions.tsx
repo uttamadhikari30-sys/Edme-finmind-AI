@@ -8,32 +8,29 @@ import Money from "@/components/ui/money";
 import type { Decision } from "@/lib/dashboard-decisions";
 import { cn } from "@/lib/utils";
 
-/** Three decisions, each a line that leads to where it is made, with the rest one click away. */
+/** Three decisions beside each other, each one a way to where it is made, with the rest one click away. */
 export default function Decisions({ list, sample, show }: { list: Decision[]; /** The policy list is still the sample one. */ sample: boolean; show: (unit: string) => void }) {
-  const [all, setAll] = useState(false), row = "group flex w-full items-center gap-3 px-5 py-2.5 text-left hover:bg-navy/[0.05] focus-visible:![outline-offset:-3px]";
+  const [all, setAll] = useState(false), cell = "group flex w-full flex-col px-5 py-4 text-left hover:bg-navy/[0.04] focus-visible:![outline-offset:-3px]";
   return (
-    <Card className="flex h-full flex-col">
-      <CardHeader title="Decisions today" right={<span className="text-[12.5px] text-ink-subtle">{sample ? "Sample policies" : list.length || ""}</span>} />
+    <Card>
+      <CardHeader title="Decisions today" right={<>{sample && <span className="text-[12.5px] text-ink-subtle">Sample policies</span>}{list.length > 3 && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="text-[13px] font-semibold text-navy hover:underline">{all ? "Show the first three" : `Show all ${list.length}`}</button>}</>} />
       {!list.length ? <p className="px-5 py-4 text-[13.5px] text-ink-muted">No decision is pending.</p> : (
-        <ol className="flex flex-1 flex-col divide-y divide-[var(--border-2)]">
-          {(all ? list : list.slice(0, 3)).map((d) => {
+        <ol className={cn("grid", list.length > 1 && (list.length === 2 ? "lg:grid-cols-2" : "lg:grid-cols-3"))}>
+          {(all ? list : list.slice(0, 3)).map((d, i) => {
             const body = (
               <>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-semibold leading-snug text-ink">{d.title}</span>
-                  <span className="mt-0.5 flex items-start justify-between gap-3">
-                    <span className="min-w-0 text-[13px] leading-snug text-ink-muted">{d.detail && <span className={cn(d.urgent && "font-medium text-edred")}>{d.detail.replace(/[^.]$/, "$&.")} </span>}{d.owner && <span className="text-ink-subtle">Owner: {d.owner}</span>}</span>
-                    {!!d.amount && <span className="max-w-[120px] flex-shrink-0 text-right leading-snug"><span className="block font-mono text-[15px] font-semibold text-ink"><Money v={d.amount} /></span><span className="block text-[12.5px] text-ink-subtle">{d.what}</span></span>}
-                  </span>
+                <span className="flex w-full items-start justify-between gap-3"><span className="text-[15px] font-semibold leading-snug text-ink">{d.title}</span><ChevronRight className="mt-0.5 h-4 w-4 flex-shrink-0 text-ink-subtle group-hover:text-navy" aria-hidden /></span>
+                {d.detail && <span className={cn("mt-1 text-[13px] leading-snug", d.urgent ? "font-medium text-edred" : "text-ink-muted")}>{d.detail.replace(/[^.]$/, "$&.")}</span>}
+                <span className="mt-auto flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 pt-3">
+                  {!!d.amount && <span className="whitespace-nowrap"><span className="font-mono text-[19px] font-semibold text-navy"><Money v={d.amount} /></span> <span className="text-[13px] text-ink-muted">{d.what}</span></span>}
+                  {d.owner && <span className="text-[13px] text-ink-subtle">Owner: {d.owner}</span>}
                 </span>
-                <ChevronRight className="h-4 w-4 flex-shrink-0 text-ink-subtle group-hover:text-navy" aria-hidden />
               </>
             );
-            return <li key={d.id} className="flex flex-1">{d.unit ? <button type="button" title={d.clients ?? d.button} onClick={() => show(d.unit!)} className={row}>{body}</button> : <Link href={d.href ?? "#"} title={d.clients ?? d.button} className={row}>{body}</Link>}</li>;
+            return <li key={d.id} className={cn("flex border-[var(--border-2)]", i > 0 && "border-t", i < 3 && "lg:border-t-0", i % 3 > 0 && "lg:border-l")}>{d.unit ? <button type="button" title={d.clients ?? d.button} onClick={() => show(d.unit!)} className={cell}>{body}</button> : <Link href={d.href ?? "#"} title={d.clients ?? d.button} className={cell}>{body}</Link>}</li>;
           })}
         </ol>
       )}
-      {list.length > 3 && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="w-full border-t border-[var(--border-2)] py-2 text-[13px] font-semibold text-navy hover:bg-navy/[0.05]">{all ? "Show the first three" : `Show ${list.length - 3} more`}</button>}
     </Card>
   );
 }

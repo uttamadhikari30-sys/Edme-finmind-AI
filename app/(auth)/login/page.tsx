@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -14,7 +14,9 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPwd, setShowPwd] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [sending, setLoading] = useState(false), [opening, open] = useTransition(), loading = sending || opening;
+  // The button stays busy until the first page is there.
+  const enter = () => open(() => { router.push("/dashboard"); router.refresh(); });
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   useEffect(() => {
@@ -55,8 +57,7 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       setLoading(false);
       if (error) return setError(error.message);
-      router.push("/dashboard");
-      router.refresh();
+      enter();
     } else {
       // OTP: step 1 send the 6-digit code, step 2 verify it
       if (!otpSent) {
@@ -76,8 +77,7 @@ export default function LoginPage() {
         });
         setLoading(false);
         if (error) return setError(error.message);
-        router.push("/dashboard");
-        router.refresh();
+        enter();
       }
     }
   }

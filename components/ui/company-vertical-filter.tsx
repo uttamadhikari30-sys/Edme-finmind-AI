@@ -56,7 +56,7 @@ export default function CompanyVerticalFilter({
   const verticalOption = (v: FilterVertical) => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>;
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 [#bar_&]:flex-nowrap">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       {!team && (
         <Pick label="Company" value={company} onChange={pickCompany} disabled={disabled}>
           <option value="">All companies</option>

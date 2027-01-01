@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSignInGround } from "@/components/shell/arrive";
 import { MARK, MARK_BLUE, MARK_RED } from "@/lib/brand/edme-mark";
 import { startScene, type Look, type Scene } from "./scene/engine";
 
@@ -21,6 +22,7 @@ function lookNow(): Look {
 export default function AuthBackground() {
   const host = useRef<HTMLDivElement>(null), place = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState(false);
+  useSignInGround();
 
   useEffect(() => {
     let scene: Scene | null = null, timer = 0, again = 0, spare = 2;

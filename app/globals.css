@@ -135,10 +135,37 @@ html, body {
   .fm-sheet:not(.fm-split) tfoot td.plan { z-index: 4; }
 }
 
-/* The dashboard: on a wide screen everything fits the window, side by side. */
-.fm-board { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "months" "units" "decisions" "path" "mixes"; }
-@media (min-width: 1280px) { .fm-board { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 1fr auto auto; grid-template-areas: "months units" "mixes units" "decisions path"; } }
-@media (min-width: 1700px) { .fm-board { grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr) 400px; grid-template-rows: 1fr auto; grid-template-areas: "months units decisions" "mixes units path"; } }
+/* The dashboard. It begins on the ground of the sign-in page, so that there is no break in colour. */
+.fm-home { display: flex; flex-direction: column; gap: 16px; }
+.fm-home .fm-glass, .fm-hero, .fm-kpi, .fm-band { border-radius: 14px; }
+.fm-hero { background: var(--hero-grad); border: 1px solid rgb(255 255 255 / 0.08); }
+/* A band of running figures. The list stands in it twice, each time at least as wide as the band, and moves on by its own
+   width, so there is no seam. It rests under the mouse and while its name has the focus. */
+.fm-band { display: flex; height: 50px; overflow: hidden; background: rgb(var(--surface-rgb)); border: 1px solid var(--border); --good: var(--green); --bad: var(--red); --name: var(--text); --quiet: var(--text-2); --dot: var(--amber); }
+.fm-band.deep { background: linear-gradient(90deg, var(--deep-1), var(--deep-2) 45%, var(--deep-3)); border-color: rgb(255 255 255 / 0.08); --good: var(--lit-up); --bad: var(--lit-down); --name: #fff; --quiet: rgb(255 255 255 / 0.72); --dot: var(--lit-up); }
+.fm-band-name { display: flex; flex: none; align-items: center; gap: 10px; padding: 0 20px; border-right: 1px solid color-mix(in srgb, var(--name) 16%, transparent); color: var(--quiet); font-size: 13px; }
+.fm-band-name b { color: var(--name); font-size: 15px; font-weight: 700; letter-spacing: 0.02em; }
+.fm-band-name i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); animation: fm-blink 2s infinite; }
+.fm-band-name:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.fm-band-name:focus-visible { outline-offset: -4px; }
+.fm-band-view { flex: 1; min-width: 0; overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+.fm-band-run { display: flex; width: max-content; min-width: 200%; height: 100%; animation: fm-run 64s linear infinite; }
+.fm-band-run ul { display: flex; flex: none; min-width: 50%; align-items: center; justify-content: space-around; }
+.fm-band-run li { display: flex; align-items: baseline; gap: 9px; padding: 0 24px; white-space: nowrap; border-right: 1px solid color-mix(in srgb, var(--name) 12%, transparent); font-size: 13px; color: var(--quiet); }
+.fm-band-run b { color: var(--name); font-family: var(--font-jetbrains), ui-monospace, monospace; font-size: 17px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums lining-nums; }
+.fm-band-run em { display: inline-flex; align-items: baseline; gap: 5px; font-style: normal; font-weight: 600; }
+.fm-band-run em.good { color: var(--good); }
+.fm-band-run em.bad { color: var(--bad); }
+.fm-band:hover .fm-band-run, .fm-band:focus-within .fm-band-run { animation-play-state: paused; }
+@keyframes fm-run { to { transform: translateX(-50%); } }
+@keyframes fm-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+/* The five figures, each in its own colour (--c). */
+.fm-kpi { position: relative; overflow: hidden; border: 1px solid color-mix(in srgb, var(--c) 24%, rgb(var(--surface-rgb))); background: linear-gradient(165deg, color-mix(in srgb, var(--c) 10%, rgb(var(--surface-rgb))), rgb(var(--surface-rgb)) 70%); box-shadow: var(--shadow); }
+.fm-kpi::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--f); }
+.fm-kpi:enabled:hover { border-color: var(--c); }
+.fm-kpi[aria-pressed="true"] { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), var(--shadow); }
+.fm-chip { background: color-mix(in srgb, var(--c) 14%, rgb(var(--surface-rgb))); color: var(--c); }
+@media (min-width: 1024px) { .fm-choices { position: sticky; top: 60px; z-index: 40; margin: -8px -1.25rem; padding: 8px 1.25rem; background: var(--bg); } }
 
 /* Pills */
 .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; white-space: nowrap; }
@@ -155,7 +182,10 @@ html, body {
 
 /* Behind the sign-in card: the Edme mark afloat in the space beside it (--side), on engraved ink. */
 .auth-scene { --side: calc((100vw - 1040px) / 2); position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.auth-scene > .fm-engraved { position: absolute; inset: 0; background: var(--hero-grad); --engrave: rgb(255 255 255 / 0.08); }
+.auth-scene > .fm-engraved, .fm-arrive > .fm-engraved { position: absolute; inset: 0; background: var(--hero-grad); --engrave: rgb(255 255 255 / 0.08); }
+/* The same ground over the first page after signing in, from which that page appears. */
+.fm-arrive { position: fixed; inset: 0; z-index: 500; pointer-events: none; background: var(--deep-2); animation: fm-arrive 0.7s ease-in-out 0.1s both; }
+@keyframes fm-arrive { from { opacity: 1; } to { opacity: 0; } }
 .auth-mark { --w: clamp(150px, calc(var(--side) * .5 + 76px), 520px); display: none; position: absolute; top: 50%; left: max(8px, calc(var(--side) - var(--w) - 26px)); width: var(--w); aspect-ratio: 573 / 406.2; transform: translateY(-50%); }
 .auth-mark svg { width: 100%; height: 100%; overflow: visible; }
 .auth-scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s ease; }
@@ -227,7 +257,13 @@ button, a, .fm-sb-item, .pill {
 .fm-table thead th.left-0 { z-index: 5; } /* the first heading, over the others */
 
 /* Respect reduced-motion. */
-@media (prefers-reduced-motion: reduce) { .page-in { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .page-in, .fm-band-run, .fm-band-name i { animation: none; }
+  .fm-arrive { display: none; }
+  .fm-band-run { min-width: 100%; }
+  .fm-band-run ul[aria-hidden] { display: none; }
+  .fm-band-view { overflow-x: auto; }
+}
 
 /* An amount and its unit stay on one line. */
 .fm-table td.r.font-mono { white-space: nowrap; }
