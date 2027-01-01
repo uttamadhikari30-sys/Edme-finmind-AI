@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { KpiStrip, type Kpi } from "@/components/ui/kpi-card";
 import { Figure } from "@/components/ui/stat";
-import IndiaSalesMap, { type StateVal } from "@/components/geo/india-sales-map";
+import IndiaMap, { STATES, type Tip } from "@/components/geo/india-map";
 import { COVERAGE } from "@/components/sales/dimension-perf-client";
 import { NOT_TAGGED } from "@/lib/sales/data-cuts";
 import type { Rollup } from "@/lib/sales/policy-rollups";
@@ -18,6 +19,7 @@ export default function SalesMapClient({
   total,
   totals,
   period,
+  open = "",
 }: {
   byState: Rollup[];
   drill: Drill;
@@ -25,15 +27,23 @@ export default function SalesMapClient({
   totals: Rollup;
   /** The months covered, such as "Apr to Nov 2026". */
   period: string;
+  /** The state to start on. */
+  open?: string;
 }) {
   const currency = useCurrency();
   const C = (v: number) => formatCurrencyLakhs(v, currency);
-  const [selected, setSelected] = useState<string>(byState[0]?.key ?? "");
+  const [selected, setSelected] = useState<string>(STATES.includes(open) ? open : byState[0]?.key ?? "");
 
-  const values: Record<string, StateVal> = useMemo(
-    () => Object.fromEntries(byState.map((s) => [s.key, { revenue: s.revenue, gwp: s.gwp, growthPct: s.growthPct, clients: s.clients }])),
-    [byState]
-  );
+  const values = useMemo(() => Object.fromEntries(byState.map((s) => [s.key, s.revenue])), [byState]);
+  const cr = (n: number) => `₹${(n / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 0 })} Cr`;
+  const tip = (name: string): Tip => {
+    const v = byState.find((s) => s.key === name);
+    if (!v) return { title: name, note: "Untapped · no business placed" };
+    return { title: name, rows: [
+      { label: "Revenue", value: cr(v.revenue) }, { label: "GWP", value: cr(v.gwp) }, { label: "Share", value: `${total > 0 ? ((v.revenue / total) * 100).toFixed(1) : "0"}%` },
+      { label: "Growth", value: `${v.growthPct >= 0 ? "+" : ""}${v.growthPct.toFixed(1)}%`, tone: v.growthPct >= 0 ? "text-edgreen" : "text-edred" }, { label: "Clients", value: String(v.clients) },
+    ] };
+  };
 
   const sel = byState.find((s) => s.key === selected);
   const d = drill[selected];
@@ -58,7 +68,7 @@ export default function SalesMapClient({
               <h3 className="flex-1 font-serif text-[17px] font-semibold text-ink">Revenue by state</h3>
               <span className="pill pill-navy">Brokerage · {period}</span>
             </div>
-            <IndiaSalesMap values={values} selected={selected} onSelect={setSelected} total={total} />
+            <IndiaMap label="India sales map" values={values} tip={tip} selected={selected} onSelect={setSelected} hint="Each state colour-coded · point to a state for revenue" none="Untapped (no business placed)" />
           </CardBody>
         </Card>
 
@@ -82,6 +92,7 @@ export default function SalesMapClient({
                 <DrillList title="Top sales heads" rows={d?.verticals ?? []} C={C} />
               </>
             )}
+            {!sel && selected && <p className="mt-3 border-t border-[var(--border-2)] pt-3 text-[13px] text-ink-muted">Untapped: no business has been placed in this state, {period}. <Link href="/market-opportunity" className="font-semibold text-navy hover:underline">View Market Opportunity</Link></p>}
           </CardBody>
         </Card>
       </div>

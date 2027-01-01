@@ -8,7 +8,7 @@ import { loadSalesData, rollup, totals, type Rollup } from "@/lib/sales/policy-r
 
 export const dynamic = "force-dynamic";
 
-export default async function SalesMapPage() {
+export default async function SalesMapPage({ searchParams }: { searchParams: { /** A state to start on, from a link. */ state?: string } }) {
   await requireUser();
   const supabase = createClient();
   const {
@@ -48,7 +48,7 @@ export default async function SalesMapPage() {
         title="Sales Map"
         subtitle={`Revenue (brokerage) by state, ${data.label} · Select a state to view its branches, industries and sales heads`}
       />
-      <SalesMapClient byState={byState} drill={drill} total={tot.revenue} totals={tot} period={data.label} />
+      <SalesMapClient key={searchParams.state ?? ""} open={searchParams.state} byState={byState} drill={drill} total={tot.revenue} totals={tot} period={data.label} />
     </>
   );
 }

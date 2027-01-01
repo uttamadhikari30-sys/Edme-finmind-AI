@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { useGroupings, useTeamName } from "@/components/shell/org-context";
+import { useGroupings, useOrg, useTeamName } from "@/components/shell/org-context";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
 import Choice from "@/components/ui/choice";
 import ExportButtons from "@/components/ui/export-buttons";
@@ -61,7 +61,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const [moves, setMoves] = useState(true);
   useEffect(() => setTrial({}), [unit, company]);
 
-  const names = useMemo(() => new Map(verticals.map((v) => [v.id, v.name])), [verticals]);
+  const names = useMemo(() => new Map(verticals.map((v) => [v.id, v.name])), [verticals]), stateOrder = useMemo(() => added(book, "state").map(([n]) => n), [book]);
   // A group of verticals is chosen in the same list; `one` is a single vertical.
   const group = groupAt(groupings, unit), one = group ? "" : unit, picked = scopeIds(verticals, company, unit, groupings);
   const inScope = (id: string | null) => !picked || picked.includes(id ?? "");
@@ -130,7 +130,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   // A period that is not compared with the AOP has no variance of its own, so it shows that of the year to date.
   const todate = compared || !done ? { at, label: period } : inPeriod(year.months, null);
   const variance = (of: Look, most?: number) => <Variance look={of} now={addUp(todate.at.map((i) => months[i]))} compared={compared || done > 0} period={todate.label} other={todate.label !== period} accounts={headsOf(todate.at)} lost={(by) => causes(renewals, ids, todate.at, year.fy, today, by)} most={most} />;
-  const states = map && <States book={mix} time={mixTime} money={money} sample={sampleBook} />;
+  const states = map && <States book={mix} order={stateOrder} names={names} time={mixTime} money={money} sample={sampleBook} />;
   const note = ahead ? "" : sample.rev ? "Sample data" : sample.exp ? "Sample cost data" : mode === "actual" ? (at.every((i) => year.months[i].final) ? "Final" : "Provisional") : "", choose = (l: Look) => setLook(l);
 
   return (
@@ -168,16 +168,16 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
 
       <Decisions list={decisions} sample={!!sampleBook} show={showUnit} />
 
-      {fives && <div className="grid gap-4 lg:grid-cols-2"><Fives ranked={ranked} still={still} period={period} pick={showUnit} open={done < n} fy={year.fy} /></div>}
+      {fives && <div className="grid gap-4 xl:grid-cols-2"><Fives ranked={ranked} still={still} period={period} pick={showUnit} open={done < n} fy={year.fy} /></div>}
       {!locked && <Verticals look={look} choose={choose} year={!!end} rows={table} mode={mode} period={look === "year" ? year.fy : period} unit={one} pick={showUnit} whole={group?.name ?? (company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "Total" : team ? "All my verticals" : "All verticals")}
         days={(id) => aopDays(year.months, at, addUp(at.map((i) => byMonth(beside.filter((u) => !id || u.id === id), n)[i])).rev, byMonth(beside.filter((u) => !id || u.id === id), n).map((t) => t.planRev))?.days} />}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         <div className="min-w-0"><MarginTrend months={year.months} base={end ? base : months} done={done} on={(i) => at.includes(i)} /></div>
         <div className="min-w-0"><ProductMix book={mix} note={ahead ? `Policies of ${mixTime}` : sampleBook ? "Sample policies" : undefined} /></div>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className={cn("min-w-0", !states && !locked && "lg:col-span-2")}>{variance(look)}</div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <div className={cn("min-w-0", !states && !locked && "xl:col-span-2")}>{variance(look, states ? 11 : undefined)}</div>
         {locked && <div className="min-w-0">{variance(look === "rev" || look === "year" ? "exp" : "rev")}</div>}
         {states && <div className="min-w-0">{states}</div>}
       </div>
@@ -192,12 +192,12 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   );
 }
 
-function States({ book, time, money, sample }: { book: Book; time: string; money: (v: number) => string; sample?: boolean }) {
-  const states = added(book, "state");
+function States({ sample, ...of }: { book: Book; order: string[]; names: Map<string, string>; time: string; money: (v: number) => string; sample?: boolean }) {
+  const { time } = of, full = useOrg().role !== "bh"; // the Sales Map shows the company
   return (
     <Card className="h-full">
-      <CardHeader title="Revenue by state" right={<span className="flex items-center gap-3 text-[12.5px] text-ink-subtle">{sample && "Sample policies, "}{sample ? time : time[0]?.toUpperCase() + time.slice(1)}<Link href="/sales-map" className="font-semibold text-navy hover:underline">View map</Link></span>} />
-      <CardBody><StatesMap states={states} money={money} /></CardBody>
+      <CardHeader title="Revenue by state" right={<span className="flex items-center gap-3 text-[12.5px] text-ink-subtle">{sample && "Sample policies, "}{sample ? time : time[0]?.toUpperCase() + time.slice(1)}{full && <Link href="/sales-map" className="font-semibold text-navy hover:underline">View map</Link>}</span>} />
+      <CardBody><StatesMap {...of} full={full} /></CardBody>
     </Card>
   );
 }

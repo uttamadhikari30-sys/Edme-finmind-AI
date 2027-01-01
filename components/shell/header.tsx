@@ -1,7 +1,5 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Menu, Search, Star } from "lucide-react";
@@ -28,15 +26,10 @@ export default function Header({ tasks }: { tasks: Task[] }) {
   }, [page?.href]);
 
   return (
-    <header className="fixed left-0 right-0 top-0 z-[90] flex h-[60px] items-center gap-1 border-b border-[var(--border)] bg-card px-2 sm:px-5 lg:left-[104px] print:hidden">
+    <header className="fixed left-0 right-0 top-0 z-[90] flex h-[60px] items-center gap-1 border-b border-[var(--border)] bg-card px-2 sm:px-5 lg:left-[256px] print:hidden">
       <button type="button" aria-label="Open the menu" onClick={() => window.dispatchEvent(new Event("fm:menu"))} className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg text-ink-muted hover:text-navy lg:hidden">
         <Menu className="h-5 w-5" aria-hidden />
       </button>
-      <Link href={HOME.href} className="mr-4 hidden flex-shrink-0 items-center gap-3.5 lg:flex">
-        <Image src="/edme-logo.png" alt="Edme Insurance Brokers" width={167} height={40} priority style={{ height: "40px", width: "auto" }} />
-        <span className="hidden border-l border-[var(--border)] py-1.5 pl-3.5 text-[14px] font-bold text-ink xl:block">FINMIND AI</span>
-      </Link>
-
       {fit && <PageTabs at="bar" />}
       <nav aria-label="You are here" className={cn("flex min-w-0 items-center gap-1.5 text-[14px]", fit?.[1])}>
         {hit && <span className="hidden items-center gap-1.5 whitespace-nowrap text-ink-subtle md:flex lg:hidden">{hit.section.label}<ChevronRight className="h-3.5 w-3.5" aria-hidden /></span>}

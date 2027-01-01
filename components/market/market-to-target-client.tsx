@@ -7,7 +7,7 @@ import Money from "@/components/ui/money";
 import Range from "@/components/ui/range";
 import Stat, { Figure, Stats } from "@/components/ui/stat";
 import { ATTAINMENT_NOTE, ATTAINMENT_PILL, type Attainment } from "@/lib/attainment";
-import { formatCurrencyLakhs } from "@/lib/currency";
+import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
 
 export type MTTRow = {
   id: string;
@@ -284,13 +284,14 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
 /* ---------- chart bars ---------- */
 
 function TargetBar({ r, maxVal, pace }: { r: MTTRow; maxVal: number; pace: number }) {
+  const cur = useCurrency();
   return (
     <div className="flex items-center gap-3">
       <div className="relative h-5 flex-1">
         {/* the full-year AOP, with what has been earned on it */}
         <div className="absolute inset-y-1 left-0 rounded-sm bg-bg-alt" style={{ width: pctW((r.target / maxVal) * 100) }} />
         <div className="absolute inset-y-1 left-0 rounded-sm" style={{ width: pctW((r.actual / maxVal) * 100), background: "var(--actual)" }} />
-        {r.target > 0 && <div className="absolute inset-y-0 w-[2px] -translate-x-full" style={{ left: pctW((r.target / maxVal) * 100), background: "var(--aop)" }} title={`AOP ${formatCurrencyLakhs(r.target)}`} />}
+        {r.target > 0 && <div className="absolute inset-y-0 w-[2px] -translate-x-full" style={{ left: pctW((r.target / maxVal) * 100), background: "var(--aop)" }} title={`AOP ${formatCurrencyLakhs(r.target, cur)}`} />}
         {r.target > 0 && <div className="absolute inset-y-0 w-[2px] bg-[var(--ink-text)]" style={{ left: pctW((r.target * pace) / maxVal * 100) }} title={`Pace target ${(pace * 100).toFixed(0)}%`} />}
       </div>
       <span className="w-[118px] flex-shrink-0 whitespace-nowrap text-right font-mono text-[12.5px] font-semibold text-ink">{L(r.actual)}{r.target > 0 ? `, ${r.attain.toFixed(0)}%` : ""}</span>
@@ -299,14 +300,15 @@ function TargetBar({ r, maxVal, pace }: { r: MTTRow; maxVal: number; pace: numbe
 }
 
 function PnlBar({ r, maxRev }: { r: MTTRow; maxRev: number }) {
+  const cur = useCurrency();
   const barW = (r.actual / maxRev) * 100;
   const costPct = r.actual > 0 ? (r.expense / r.actual) * 100 : 0;
   const profitPct = r.actual > 0 ? Math.max(0, (r.profit / r.actual) * 100) : 0;
   return (
     <div className="flex items-center gap-2.5">
       <div className="flex h-3 gap-px overflow-hidden rounded-sm" style={{ width: pctW(barW), minWidth: "16px" }}>
-        <div className="h-full" style={{ width: pctW(costPct), background: "var(--cost-b)" }} title={`Cost ${formatCurrencyLakhs(r.expense)}`} />
-        <div className="h-full" style={{ width: pctW(profitPct), background: "var(--profit)" }} title={`EBITDA ${formatCurrencyLakhs(r.profit)}`} />
+        <div className="h-full" style={{ width: pctW(costPct), background: "var(--cost-b)" }} title={`Cost ${formatCurrencyLakhs(r.expense, cur)}`} />
+        <div className="h-full" style={{ width: pctW(profitPct), background: "var(--profit)" }} title={`EBITDA ${formatCurrencyLakhs(r.profit, cur)}`} />
       </div>
       <span className="whitespace-nowrap font-mono text-[12.5px] text-ink-muted">{L(r.actual)}, <b className="font-semibold text-ink">{r.margin.toFixed(0)}%</b></span>
     </div>

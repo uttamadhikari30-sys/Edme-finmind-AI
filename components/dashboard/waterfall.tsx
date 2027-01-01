@@ -25,8 +25,8 @@ export default function Waterfall({ costs, revenue, plan, period }: { costs: [st
           <tbody>
             {rows.map((r) => (
               <tr key={r.name} className={cn("border-b border-[var(--border-2)] last:border-0", r.strong && "font-semibold")}>
-                <td className="w-[38%] max-w-0 py-1.5 pl-5 pr-3 leading-tight sm:w-[30%] sm:truncate" title={r.name}>{r.name}</td>
-                <td className="w-[28%] p-0 sm:w-[42%]" aria-hidden><span className="relative block h-full min-h-[26px]"><i className="absolute top-1/2 h-4 -translate-y-1/2 rounded-[3px]" style={{ left: `${((r.from - low) / wide) * 100}%`, width: `max(2px, ${((r.to - r.from) / wide) * 100}%)`, background: r.fill }} /></span></td>
+                <td className="w-[38%] max-w-0 py-1.5 pl-5 pr-3 leading-tight sm:w-[30%] sm:truncate xl:max-2xl:w-[38%]" title={r.name}>{r.name}</td>
+                <td className="w-[28%] p-0 sm:w-[42%] xl:max-2xl:w-[32%]" aria-hidden><span className="relative block h-full min-h-[26px]"><i className="absolute top-1/2 h-4 -translate-y-1/2 rounded-[3px]" style={{ left: `${((r.from - low) / wide) * 100}%`, width: `max(2px, ${((r.to - r.from) / wide) * 100}%)`, background: r.fill }} /></span></td>
                 <td className="whitespace-nowrap py-1.5 pl-3 text-right font-mono"><Money v={r.v} bare /></td>
                 <td className={cn("whitespace-nowrap py-1.5 pl-3 pr-5 text-right font-mono", !r.strong && "text-ink-subtle")}>{revenue > 0 ? `${r.v < 0 && r.strong ? "−" : ""}${share(Math.abs(r.v), revenue).toFixed(1)}%` : "—"}</td>
               </tr>

@@ -61,7 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[400] focus:rounded-lg focus:bg-navy focus:px-4 focus:py-2 focus:text-white">Skip to the page</a>
       <Sidebar userName={fullName} userRole={role} tasks={tasks} />
       <Header tasks={tasks} />
-      <main id="content" className="min-h-screen pt-[60px] lg:ml-[104px] print:ml-0 print:pt-0">
+      <main id="content" className="min-h-screen pt-[60px] lg:ml-[256px] print:ml-0 print:pt-0">
         <div className="page-in mx-auto max-w-[1880px] p-4 pb-24 sm:px-5">
           <PageTabs />
           {children}

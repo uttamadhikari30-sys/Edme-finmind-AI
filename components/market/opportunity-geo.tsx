@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Stat, { Figure, Stats } from "@/components/ui/stat";
-import IndiaChoropleth from "@/components/geo/india-choropleth";
+import IndiaMap from "@/components/geo/india-map";
 import { HEAD, Untapped } from "@/components/market/parts";
 import { distributeOpportunity, type SegEcon } from "@/lib/sales/geo";
 
@@ -68,7 +68,7 @@ export default function OpportunityGeo({
             <h4 className={`${HEAD} flex-1`}>Opportunity by state</h4>
             <span className="pill pill-navy">Captured brokerage · {sharePct}</span>
           </div>
-          <IndiaChoropleth values={values} tooltip={tooltip} selected={sel} onSelect={setSel} scale="violet" legendLow="Low" legendHigh="High opportunity" />
+          <IndiaMap label="India opportunity map" width={620} values={values} tip={tooltip} selected={sel} onSelect={setSel} hint="Each state colour-coded · point to a state for details" none="Untapped market" />
         </div>
 
         <div className="lg:col-span-2 lg:border-l lg:border-[var(--border-2)] lg:pl-6">

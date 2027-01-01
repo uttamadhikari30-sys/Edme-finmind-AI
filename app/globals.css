@@ -50,11 +50,6 @@ html, body {
 .fm-sidebar {
   background: color-mix(in oklab, var(--deep-1) 60%, var(--deep-2));
 }
-/* A tile of the slim menu. */
-.fm-tile { color: rgb(255 255 255 / .82); }
-.fm-tile:hover, .fm-tile[aria-expanded="true"] { background: rgb(255 255 255 / .1); color: #fff; }
-.fm-tile.active { background: rgb(var(--surface-rgb)); color: var(--ink-text); font-weight: 600; }
-[data-mode="dark"] .fm-tile.active { background: rgb(255 255 255 / .16); color: #fff; }
 .fm-sb-item {
   position: relative;
   transition: all 0.16s;
@@ -257,8 +252,11 @@ button, a, .fm-sb-item, .pill {
 .fm-table thead th.left-0 { z-index: 5; } /* the first heading, over the others */
 
 /* Respect reduced-motion. */
+/* The chosen state of the dashboard's map comes up. */
+.fm-rise { animation: fm-rise .2s ease-out; }
+@keyframes fm-rise { from { transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) {
-  .page-in, .fm-band-run, .fm-band-name i { animation: none; }
+  .page-in, .fm-band-run, .fm-band-name i, .fm-rise { animation: none; }
   .fm-arrive { display: none; }
   .fm-band-run { min-width: 100%; }
   .fm-band-run ul[aria-hidden] { display: none; }

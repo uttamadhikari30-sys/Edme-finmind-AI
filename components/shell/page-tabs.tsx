@@ -8,7 +8,7 @@ import { locate, navFor, type NavPage } from "@/lib/nav";
 
 /** From which width of the window the tabs have room in the top bar: shown there, and gone from the page. */
 const FIT: [room: number, inBar: string, inPage: string][] = [
-  [335, "xl:flex", "xl:hidden"], [500, "min-[1440px]:flex", "min-[1440px]:hidden"], [600, "2xl:flex", "2xl:hidden"], [860, "min-[1800px]:flex", "min-[1800px]:hidden"],
+  [530, "xl:flex", "xl:hidden"], [690, "min-[1440px]:flex", "min-[1440px]:hidden"], [790, "2xl:flex", "2xl:hidden"], [1050, "min-[1800px]:flex", "min-[1800px]:hidden"],
 ];
 /** The classes for these tabs, or null where they stay in the page (one page, or too many names). */
 export function fitOf(pages: NavPage[]): [inBar: string, inPage: string] | null {

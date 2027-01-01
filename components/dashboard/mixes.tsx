@@ -5,14 +5,14 @@ import Money from "@/components/ui/money";
 import { unitOf, useCurrency } from "@/lib/currency";
 import { share, type Book } from "@/lib/dashboard-year";
 
-/** Revenue by product line or by state, the largest first. */
-export const added = (book: Book, k: "product" | "state") => {
+/** Revenue by product line, by state or by vertical, the largest first. */
+export const added = (book: Book, k: "product" | "state" | "unit") => {
   const m = new Map<string, number>();
   for (const b of book) if (b[k]) m.set(b[k]!, (m.get(b[k]!) ?? 0) + b.revenue);
   return [...m].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
 };
 /** A name without what it has in brackets, where the others still differ from it. */
-const brief = (name: string, all: string[]) => { const cut = (t: string) => t.replace(/\s*\(.*\)\s*$/, "") || t; return all.filter((t) => cut(t) === cut(name)).length > 1 ? name : cut(name); };
+export const brief = (name: string, all: string[]) => { const cut = (t: string) => t.replace(/\s*\(.*\)\s*$/, "") || t; return all.filter((t) => cut(t) === cut(name)).length > 1 ? name : cut(name); };
 /** The first `n`, with the others as one line. */
 export const few = (all: [string, number][], n: number, rest: string): [string, number][] => (all.length > n ? [...all.slice(0, n - 1), [rest, all.slice(n - 1).reduce((t, [, v]) => t + v, 0)]] : all);
 

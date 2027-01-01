@@ -31,7 +31,7 @@ export default function Hero({ person, chosen, fy, note, aop, earned, open, mone
           {tiles.map((t) => (
             <div key={t.name} className="flex min-w-[150px] flex-col rounded-[10px] border border-white/15 bg-white/[0.07] px-4 py-3 max-sm:first:col-span-2 max-sm:min-w-0" style={{ borderLeft: `3px solid ${t.edge}` }}>
               <dt className="text-[13px] text-white/75">{t.name}</dt>
-              <dd className="mt-1.5 whitespace-nowrap font-mono text-[22px] font-semibold leading-none text-white min-[1700px]:text-[26px]"><Amount text={t.value} /></dd>
+              <dd className="mt-1.5 whitespace-nowrap font-mono text-[22px] font-semibold leading-none text-white min-[1850px]:text-[26px]"><Amount text={t.value} /></dd>
               <dd className="mt-auto pt-2.5 text-[12.5px] leading-tight text-white/65">{t.under}</dd>
             </div>
           ))}
