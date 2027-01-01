@@ -7,7 +7,8 @@ import AopPl, { firstView, type PlView } from "@/components/aop/pl-view";
 import { AmountInput, PercentInput } from "@/components/ui/amount-input";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
-import { costed, mergeCosts, newCost, type CostLine } from "@/lib/aop/cost-line";
+import { costed, hiringCost, mergeCosts, newCost, type CostLine } from "@/lib/aop/cost-line";
+import { monthNames } from "@/lib/aop/plan-year";
 import { deptStatus, sumCost, type PlanCost } from "@/lib/aop/plan-costs";
 import { DEPT_COST_TITLE, deptLabel } from "@/lib/dept-costs/model";
 import { downloadBlob } from "@/lib/export";
@@ -34,7 +35,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
   const edit = (f: (ls: CostLine[]) => CostLine[], say: typeof msg = null) => { setLines(f); setMsg(say); };
   const set = (at: number, patch: Partial<CostLine>) => edit((ls) => ls.map((l, i) => (i === at ? costed({ ...l, ...patch }) : l)));
 
-  const of = (category: CostLine["category"]) => lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === category), hiring = of("hiring"), direct = of("direct");
+  const months = monthNames(fiscalYear), of = (category: CostLine["category"]) => lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === category), hiring = of("hiring"), direct = of("direct");
   const sum = (list: { l: CostLine }[], f: (l: CostLine) => number = (l) => l.amount) => list.reduce((t, x) => t + f(x.l), 0), fromDepts = sumCost(deptCosts);
 
   async function download() {
@@ -46,7 +47,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
   }
   async function upload(f: File) {
     setBusy("file"); setMsg(null);
-    const body = new FormData(); body.append("file", f);
+    const body = new FormData(); body.append("file", f); body.append("fiscal_year", fiscalYear);
     const res = await fetch("/api/aop/cost-file", { method: "POST", body }).catch(() => null), out = res ? await read(res) : { error: "The file could not be sent. Please try again." };
     setBusy(""); if (file.current) file.current.value = "";
     if (!out.ok) return setMsg({ ok: false, text: out.errors ? "The file was not used. Correct these rows and upload it again." : out.error, list: out.errors });
@@ -105,22 +106,29 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
           </div>
         )}
         <CardBody className="space-y-5">
-          <Section title="New Hiring" subtitle="Head count multiplied by the yearly CTC of one person" total={sum(hiring)} add={canEdit && { label: "Add role", go: () => edit((ls) => [...ls, newCost("hiring")]) }}>
-            <table className="fm-table" style={{ minWidth: 760 }}>
-              <thead><tr><th>Role</th><th className="r">Head Count</th><th className="r">Fixed CTC</th><th className="r">Variable CTC</th><th className="r">Total CTC</th><th className="r">Annual Cost</th>{canEdit && <th aria-label="Remove" style={{ width: 46 }} />}</tr></thead>
+          <Section title="New Hiring" subtitle="Head count × yearly CTC of one person, from the month they join" total={sum(hiring)} add={canEdit && { label: "Add role", go: () => edit((ls) => [...ls, newCost("hiring")]) }}>
+            <table className="fm-table" style={{ minWidth: 880 }}>
+              <thead><tr><th>Role</th><th className="r">Head Count</th><th>Joining Month</th><th className="r">Fixed CTC</th><th className="r">Variable CTC</th><th className="r">Total CTC</th><th className="r">{fiscalYear} Cost</th>{canEdit && <th aria-label="Remove" style={{ width: 46 }} />}</tr></thead>
               <tbody>
                 {hiring.map(({ l, i }) => (
                   <tr key={i}>
                     <td className="min-w-[200px]">{name(l, i, "Role", "Relationship Manager")}</td>
                     <td className="r">{canEdit ? <PercentInput label={`Head count, ${l.label || "new line"}`} value={l.headcount} max={1e5} onChange={(v) => set(i, { headcount: Math.round(v) })} /> : l.headcount}</td>
+                    <td>
+                      {canEdit ? (
+                        <select aria-label={`Joining month, ${l.label || "new line"}`} value={l.start_month} onChange={(e) => set(i, { start_month: Number(e.target.value) })} className="rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-ink outline-none focus:border-navy">
+                          {months.map((m, x) => <option key={m} value={x + 1}>{m}</option>)}
+                        </select>
+                      ) : months[l.start_month - 1]}
+                    </td>
                     <td className="r">{amount(l, i, "ctc_fixed", "Fixed CTC")}</td>
                     <td className="r">{amount(l, i, "ctc_variable", "Variable CTC")}</td>
                     <td className="r text-ink-muted"><Money v={l.ctc_annual} /></td>
-                    <td className="r font-semibold"><Money v={l.amount} /></td>
+                    <td className="r font-semibold"><Money v={l.amount} />{l.start_month > 1 && l.amount > 0 && <span className="block font-sans text-[11.5px] font-normal text-ink-subtle">Full year <Money v={hiringCost(l.headcount, l.ctc_annual, 1)} /></span>}</td>
                     {remove(l, i)}
                   </tr>
                 ))}
-                {hiring.length === 0 && <EmptyRow cols={canEdit ? 7 : 6} text="No new hiring planned." />}
+                {hiring.length === 0 && <EmptyRow cols={canEdit ? 8 : 7} text="No new hiring planned." />}
               </tbody>
             </table>
           </Section>

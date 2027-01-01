@@ -8,7 +8,7 @@
 
 import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
 
-export type NavPage = { href: string; label: string; kw?: string };
+export type NavPage = { href: string; label: string; kw?: string; hideFrom?: string[] };
 export type NavItem = { id: string; label: string; pages: NavPage[]; hideFrom?: string[] };
 export type NavSection = { id: string; label: string; items: NavItem[] };
 
@@ -79,6 +79,7 @@ export const NAV_SECTIONS: NavSection[] = [
         pages: [
           { href: "/aop-targets", label: "AOP Targets", kw: "company target top down stretch growth allocate new business required" },
           { href: "/aop-builder", label: "AOP Builder", kw: "aop annual operating plan" },
+          { href: "/aop-phasing", label: "Monthly Phasing", kw: "percentage new business by month break annual aop months seasonality joining month renewal date", hideFrom: ["ceo", "viewer"] },
           { href: "/aop-costs", label: "Cost Planner", kw: "aop cost finance" },
           { href: "/allocation-rules", label: "Allocation Rules", kw: "cost allocation" },
         ],
@@ -211,7 +212,7 @@ export type Viewer = { /** Directors report to this person. */ isMd?: boolean; /
 /** The menu as this login sees it. Empty items and sections are dropped. */
 export function navFor(role: string, { isMd, noPlan, structure }: Viewer = {}): NavSection[] {
   const r = (role || "").toLowerCase(), not = [!isMd && "/md-review", noPlan && "/aop-builder", noPlan && "/department-costs", !structure && "/pl-builder"];
-  if (r !== "bh") return NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => !i.hideFrom?.includes(r)) }));
+  if (r !== "bh") return NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => !i.hideFrom?.includes(r)).map((i) => ({ ...i, pages: i.pages.filter((p) => !p.hideFrom?.includes(r)) })) }));
   return NAV_SECTIONS.map((s) => ({
     ...s,
     items: s.items

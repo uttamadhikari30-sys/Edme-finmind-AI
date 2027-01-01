@@ -3,11 +3,13 @@
  * month, the AOP P&L reads it, and approving the AOP writes it into MIS, so all three agree.
  * The rules are those of lib/aop/months.ts. A renewal falls in the month the client's own policies are
  * due; for a client that is not in the policy list, in the months typed for it, else as the vertical's
- * other renewals do.
+ * other renewals do. New business follows the percentages of Monthly Phasing, and new hiring costs from
+ * the joining month.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { committedBrokerage, isCommitted } from "@/lib/aop/economics";
-import { add, dueMonth, EVEN, pattern, renewalMonths, spread, totalOf, type Due } from "@/lib/aop/months";
+import { loadMonthSplit, splitFor, type MonthSplit } from "@/lib/aop/month-split";
+import { add, dueMonth, EVEN, pattern, renewalMonths, since, spread, totalOf, type Due } from "@/lib/aop/months";
 import { readPlanCosts, type PlanCost } from "@/lib/aop/plan-costs";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { monthIndex } from "@/lib/month-list";
@@ -21,11 +23,13 @@ export type PhasedCost = { bucket: Bucket; account: Account; m: number[] };
 /** A vertical that has a saved plan. Twelve amounts each, April first, in rupees. */
 export type PhasedUnit = {
   id: string; revenue: number[]; /** The part of revenue that is new business. */ fresh: number[]; cost: PhasedCost[];
+  /** The part of cost that is new hiring. */ joiners: number[];
+  /** Renewals of the year without a due date of their own. They fall as the vertical's other renewals do. */ undated: number;
   /** Brokerage as a fraction of premium. */ yield: number;
   /** Fraction of the payroll in its own cost that is fixed; null where it has none. */ fixed: number | null;
 };
 /** A saved plan as it is read from the database. */
-export type Planned = { lines: any[]; costs: PlanCost[]; accounts: Account[]; /** Mid office and support cost is frozen. */ fixed?: boolean };
+export type Planned = { lines: any[]; costs: PlanCost[]; accounts: Account[]; /** The percentages new business follows. */ split?: MonthSplit; /** Mid office and support cost is frozen. */ fixed?: boolean };
 /** A policy of the last twelve months, and a line of this year's AOP (`month`: April is 0). */
 export type Policy = Due & { business_unit_id: string | null; client_id: string | null; product_line_id: string | null; premium: unknown; brokerage_amt?: unknown };
 export type AopNow = { unit: string | null; code: string; type: string; month: number; amount: number };
@@ -49,7 +53,7 @@ const KINDS: [RegExp, RegExp][] = [
 const USUAL: Record<string, RegExp> = { admin: KINDS[5][1], it: KINDS[2][1], marketing: KINDS[3][1], hr: KINDS[4][1], legal: KINDS[4][1], finance: KINDS[4][1], strategy: KINDS[4][1] };
 
 /** One entry for each vertical with a saved plan line or cost. */
-export function phasePlan({ lines, costs, accounts }: Planned, policies: Policy[], now: AopNow[]): PhasedUnit[] {
+export function phasePlan({ lines, costs, accounts, split }: Planned, policies: Policy[], now: AopNow[]): PhasedUnit[] {
   const expense = accounts.filter((a) => a.type === "expense"), pay = expense.find((a) => PAYROLL.test(a.name));
   // Department cost is neither payroll nor travel: it is Administrative Cost in the P&L.
   const office = expense.filter((a) => kindOf(a.name, a.type) === "other"), other = office.length ? office : expense;
@@ -88,27 +92,30 @@ export function phasePlan({ lines, costs, accounts }: Planned, policies: Policy[
 
   const ids = [...new Set([...committed.map((l) => l.business_unit_id), ...costs.filter((c) => c.amount).map((c) => c.business_unit_id)])].filter(Boolean) as string[];
   return ids.map((id) => {
-    let renewed = Array(12).fill(0) as number[], fresh = Array(12).fill(0) as number[], premium = 0;
+    let renewed = Array(12).fill(0) as number[], fresh = Array(12).fill(0) as number[], joiners = Array(12).fill(0) as number[], premium = 0, undated = 0;
     for (const l of committed) {
       if (l.business_unit_id !== id) continue;
       const amount = committedBrokerage(l);
-      if (l.basis === "renewal") renewed = add(renewed, spread(amount, pattern(due.get(`${id}|${l.client_id}|${l.product_line_id}`), typed(l), renewals.get(id), falls(id))));
-      else fresh = add(fresh, spread(amount, falls(id)));
+      if (l.basis === "renewal") {
+        const own = [due.get(`${id}|${l.client_id}|${l.product_line_id}`), typed(l)].find((w) => w?.some((v) => v > 0));
+        renewed = add(renewed, spread(amount, pattern(own, renewals.get(id), falls(id))));
+        if (!own) undated += amount;
+      } else fresh = add(fresh, spread(amount, pattern(splitFor(split, id), falls(id))));
       premium += n(l.planned_premium);
     }
     const cost = new Map<string, PhasedCost>(), own = { fixed: 0, all: 0 };
     for (const c of costs) {
       if (c.business_unit_id !== id || !c.amount) continue;
-      const bucket: Bucket = c.category === "mid_office" ? "mid" : c.category === "back_office" ? "support" : "direct";
+      const bucket: Bucket = c.category === "mid_office" ? "mid" : c.category === "back_office" ? "support" : "direct", by = c.category === "hiring" ? since(c.start_month ?? 1) : EVEN;
       for (const [account, part] of accountsOf(c)) {
         const key = `${bucket}|${account.code}`, was = cost.get(key);
-        cost.set(key, { bucket, account, m: add(was?.m ?? Array(12).fill(0), spread(c.amount * part, EVEN)) });
+        cost.set(key, { bucket, account, m: add(was?.m ?? Array(12).fill(0), spread(c.amount * part, by)) });
       }
       const ctc = c.ctc_fixed + c.ctc_variable;
-      if (c.category === "hiring") { own.all += c.amount; own.fixed += c.amount * (ctc > 0 ? c.ctc_fixed / ctc : 1); }
+      if (c.category === "hiring") { joiners = add(joiners, spread(c.amount, by)); own.all += c.amount; own.fixed += c.amount * (ctc > 0 ? c.ctc_fixed / ctc : 1); }
     }
     const revenue = add(renewed, fresh), total = totalOf(revenue);
-    return { id, revenue, fresh, cost: [...cost.values()], yield: premium > 0 && total > 0 ? total / premium : 0, fixed: own.all > 0 ? own.fixed / own.all : null };
+    return { id, revenue, fresh, joiners, undated, cost: [...cost.values()], yield: premium > 0 && total > 0 ? total / premium : 0, fixed: own.all > 0 ? own.fixed / own.all : null };
   });
 }
 
@@ -130,12 +137,13 @@ export function misLines(units: PhasedUnit[], accounts: Account[]): AopLine[] {
 
 /** The saved plans of a year, of every active vertical or of some. `live` as in loadPlanCosts. */
 export async function loadPlanned(supabase: SupabaseClient, orgId: string, fy: string, only?: Only, live = true): Promise<Planned> {
-  const [lines, { costs, fixed }, units, accounts] = await Promise.all([
+  const [lines, { costs, fixed }, split, units, accounts] = await Promise.all([
     loadPlanLines(supabase, orgId, fy, only),
     readPlanCosts(supabase, orgId, fy, only, live),
+    loadMonthSplit(supabase, orgId, fy),
     supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true),
     supabase.from("chart_of_accounts").select("account_code, account_name, account_type").eq("org_id", orgId).in("account_type", ["revenue", "expense"]).order("account_code"),
   ]);
   const active = new Set(rowsOf(units).map((u) => u.id)), kept = <T extends { business_unit_id: string | null }>(l: T[]) => l.filter((x) => x.business_unit_id && active.has(x.business_unit_id));
-  return { fixed, lines: kept(lines), costs: kept(costs), accounts: rowsOf(accounts).map((a) => ({ code: a.account_code, name: a.account_name, type: a.account_type })) };
+  return { fixed, split, lines: kept(lines), costs: kept(costs), accounts: rowsOf(accounts).map((a) => ({ code: a.account_code, name: a.account_name, type: a.account_type })) };
 }

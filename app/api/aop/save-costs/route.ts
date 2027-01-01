@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { hiringCost } from "@/lib/aop/cost-line";
 import { IN_REVIEW } from "@/lib/aop/status";
 import { logAudit } from "@/lib/audit";
 import { ownVertical } from "@/lib/own-vertical";
@@ -11,9 +12,9 @@ export const dynamic = "force-dynamic";
 const KINDS = ["hiring", "direct"];
 const no = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
-/** POST { fiscal_year, business_unit_id?, lines: [{ category, label, headcount, ctc_fixed, ctc_variable, amount }] }:
- *  a Business Head saves the vertical's own cost, in place of the lines saved before: new hiring (head count × CTC)
- *  and direct cost. Mid office and support cost is entered by Finance. */
+/** POST { fiscal_year, business_unit_id?, lines: [{ category, label, headcount, ctc_fixed, ctc_variable, start_month, amount }] }:
+ *  a Business Head saves the vertical's own cost, in place of the lines saved before: new hiring (head count × CTC, from
+ *  the joining month) and direct cost. Mid office and support cost is entered by Finance. */
 export async function POST(req: NextRequest) {
   const supabase = createClient(), { data: { user } } = await supabase.auth.getUser();
   if (!user) return no("Your session has ended. Please sign in again.", 401);
@@ -42,17 +43,19 @@ export async function POST(req: NextRequest) {
   if (["frozen", "approved"].includes((ver.data as any)?.status)) return no(`The ${fy} AOP is locked.`, 409);
 
   // Check every line before anything is written.
-  const rows: { category: string; label: string; headcount: number; ctc_fixed: number; ctc_variable: number; ctc_annual: number; amount: number }[] = [];
+  const rows: { category: string; label: string; headcount: number; ctc_fixed: number; ctc_variable: number; ctc_annual: number; start_month: number; amount: number }[] = [];
   for (const l of body.lines) {
     if (!l || !KINDS.includes(l.category)) return no("The cost plan could not be read. Please refresh the page and try again.");
     const hiring = l.category === "hiring", label = String(l.label ?? "").trim().slice(0, 200), who = label || (hiring ? "a hiring line" : "a direct cost");
     const v = [l.headcount, l.ctc_fixed, l.ctc_variable, l.amount].map((x) => Math.round(Number(x ?? 0) * 100) / 100), [heads, typed, variable, given] = v;
     if (v.some((x) => !(x >= 0 && x <= 1e12))) return no(`Check the amounts of ${who}. Each must be between ₹0 and ₹1,00,000 Cr.`);
     if (hiring && (!Number.isInteger(heads) || heads > 1e5)) return no(`Enter the head count of ${who} as a whole number.`);
-    const fixed = typed || variable ? typed : Number(l.ctc_annual) || 0, ctc = hiring ? fixed + variable : 0, amount = hiring ? heads * ctc : given; // older lines hold only the total CTC
+    const start = hiring ? Number(l.start_month ?? 1) : 1;
+    if (!Number.isInteger(start) || start < 1 || start > 12) return no(`Choose the joining month of ${who}.`);
+    const fixed = typed || variable ? typed : Number(l.ctc_annual) || 0, ctc = hiring ? fixed + variable : 0, amount = hiring ? hiringCost(heads, ctc, start) : given; // older lines hold only the total CTC
     if (amount > 1e12) return no(`Check the amounts of ${who}. The cost must be below ₹1,00,000 Cr.`);
     if (!label && amount) return no(hiring ? "Enter a role for each hiring line." : "Enter a cost head for each direct cost.");
-    if (label) rows.push({ category: l.category, label, headcount: hiring ? heads : 0, ctc_fixed: hiring ? fixed : 0, ctc_variable: hiring ? variable : 0, ctc_annual: ctc, amount });
+    if (label) rows.push({ category: l.category, label, headcount: hiring ? heads : 0, ctc_fixed: hiring ? fixed : 0, ctc_variable: hiring ? variable : 0, ctc_annual: ctc, start_month: start, amount });
   }
 
   const failed = await replaceRows(supabase, "aop_cost_lines", (q) => q.eq("org_id", orgId).eq("business_unit_id", unit).eq("fiscal_year", fy).in("category", KINDS),

@@ -17,17 +17,17 @@ export async function POST(req: NextRequest) {
   if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
 
   if ((req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
-    const file = (await req.formData()).get("file");
+    const form = await req.formData(), file = form.get("file"), fy = String(form.get("fiscal_year") ?? "");
     if (!(file instanceof File)) return NextResponse.json({ error: "Please choose an Excel file." }, { status: 400 });
     if (file.size > 5e6) return NextResponse.json({ error: "The file is larger than 5 MB." }, { status: 400 });
-    const read = await readCostFile(await file.arrayBuffer());
+    const read = await readCostFile(await file.arrayBuffer(), /^FY \d{4}-\d{2}$/.test(fy) ? fy : undefined);
     return "errors" in read ? NextResponse.json({ errors: read.errors }, { status: 422 }) : NextResponse.json({ ok: true, rows: read.rows });
   }
 
   const body = (await req.json().catch(() => ({}))) as { vertical?: string; fiscal_year?: string; lines?: CostLine[] };
   const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 500).filter((l) => l && (l.label || l.amount)).map((l) => costed({
-    category: l.category === "hiring" ? "hiring" : "direct", label: String(l.label ?? "").slice(0, 200), headcount: n(l.headcount), ctc_fixed: n(l.ctc_fixed), ctc_variable: n(l.ctc_variable), ctc_annual: 0, amount: n(l.amount),
+    category: l.category === "hiring" ? "hiring" : "direct", label: String(l.label ?? "").slice(0, 200), headcount: n(l.headcount), ctc_fixed: n(l.ctc_fixed), ctc_variable: n(l.ctc_variable), ctc_annual: 0, start_month: Math.min(12, Math.max(1, Math.round(n(l.start_month)) || 1)), amount: n(l.amount),
   }));
   const vertical = String(body.vertical ?? "Vertical").slice(0, 100), fy = /^FY \d{4}-\d{2}$/.test(String(body.fiscal_year)) ? String(body.fiscal_year) : "";
   const logo = await readFile(path.join(process.cwd(), "public", "edme-logo.png")).catch(() => undefined);

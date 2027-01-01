@@ -86,7 +86,7 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
   const costLines: CostLine[] = costs.filter((c) => !c.dept && (c.category === "hiring" || c.category === "direct")).map((c) => {
     // Older rows hold only the total CTC, which is shown as fixed so that nothing is lost.
     const fixed = c.ctc_fixed || c.ctc_variable ? c.ctc_fixed : c.ctc_annual;
-    return { category: c.category as CostLine["category"], label: c.label, headcount: c.headcount, ctc_fixed: fixed, ctc_variable: c.ctc_variable, ctc_annual: fixed + c.ctc_variable, amount: c.amount };
+    return { category: c.category as CostLine["category"], label: c.label, headcount: c.headcount, ctc_fixed: fixed, ctc_variable: c.ctc_variable, ctc_annual: fixed + c.ctc_variable, start_month: c.start_month ?? 1, amount: c.amount };
   });
   // Mid office and support stay with Finance until they are frozen.
   const frozen = !!(overheadQ.data as any)?.frozen, seen = frozen || role !== "bh";

@@ -14,13 +14,13 @@ export default function AopByMonth({ units, note }: { units: PhasedUnit[]; note:
       <CardHeader title="AOP by month" />
       <div className="overflow-x-auto">
         <table className="fm-table fm-sheet">
-          <thead><tr><th className="pin">All verticals</th>{MONTHS.map((m) => <th key={m} className="r">{m}</th>)}<th className="r">Year</th></tr></thead>
+          <thead><tr><th className="pin">All verticals</th>{MONTHS.map((m) => <th key={m} className="r">{m}</th>)}<th className="r hi">Full Year</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.label} className={r.strong ? "font-semibold" : ""}>
                 <td className="pin text-[13px] text-ink">{r.label}</td>
                 {r.v.map((v, i) => <td key={MONTHS[i]} className="r whitespace-nowrap"><Money v={v} /></td>)}
-                <td className="r whitespace-nowrap bg-navy/[0.07] font-semibold"><Money v={total(r.v)} /></td>
+                <td className="r hi whitespace-nowrap font-semibold"><Money v={total(r.v)} /></td>
               </tr>
             ))}
           </tbody>

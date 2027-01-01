@@ -5,7 +5,6 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PercentInput } from "@/components/ui/amount-input";
 import { grouped, readAmount } from "@/lib/amount";
 import { computeFinancials, type Opening, type AopInputs } from "@/lib/aop-financials";
-import { monthNote } from "@/lib/aop/months";
 import type { AopSummary } from "@/lib/aop/summary";
 import { beforeCost } from "@/lib/aop/status";
 import EngineStatementTable from "@/components/aop/engine-statement-table";
@@ -51,23 +50,26 @@ const OPENING_FIELDS: { key: keyof Opening; label: string; group: "asset" | "lia
 
 export default function FinancialsClient({
   fiscalYear,
-  basisYear,
+  monthNote,
   aop,
   paper = 0,
   initialOpening,
   weights,
+  joiners,
   uncosted,
   canEdit,
   version,
   view,
 }: {
   fiscalYear: string;
-  basisYear: string;
+  /** How revenue and cost fall over the months, in words. */
+  monthNote: string;
   aop: AopInputs;
   /** Part of revenue that comes from the consultation paper. */
   paper?: number;
   initialOpening: Opening;
-  weights: number[];
+  /** Revenue and new hiring by month. */
+  weights: number[]; joiners: number[];
   /** Plans still without mid office and support cost. */
   uncosted: number;
   canEdit: boolean;
@@ -82,9 +84,9 @@ export default function FinancialsClient({
   const [achievement, setAchievement] = useState(100);
 
   // Target-achievement scaling: revenue flexes with achievement %, cost stays at plan.
-  const after = useMemo(() => computeFinancials({ ...aop, revenue: aop.revenue * (achievement / 100) }, o, fiscalYear, weights), [aop, achievement, o, fiscalYear, weights]);
+  const after = useMemo(() => computeFinancials({ ...aop, revenue: aop.revenue * (achievement / 100) }, o, fiscalYear, weights, joiners), [aop, achievement, o, fiscalYear, weights, joiners]);
   // The same plan without the consultation paper. Only the P&L page offers it.
-  const before = useMemo(() => computeFinancials({ ...aop, revenue: (aop.revenue - paper) * (achievement / 100) }, o, fiscalYear, weights), [aop, paper, achievement, o, fiscalYear, weights]);
+  const before = useMemo(() => computeFinancials({ ...aop, revenue: (aop.revenue - paper) * (achievement / 100) }, o, fiscalYear, weights, joiners), [aop, paper, achievement, o, fiscalYear, weights, joiners]);
   const [plView, setPlView] = useState(firstView(paper));
   const showPaper = view === "pl" && plView === "paper", fin = view === "pl" && plView === "normal" ? before : after;
 
@@ -207,7 +209,7 @@ export default function FinancialsClient({
 
       <p className="text-[11px] text-ink-muted">
         Prepared from {version === "approved" ? "the approved AOP" : version === "frozen" ? "the frozen AOP" : "the plans entered so far (the AOP is still open for entry)"} and the opening balance sheet above.
-        Receivables and payables follow the days entered, and cash is the balancing figure. {monthNote(basisYear)}
+        Receivables and payables follow the days entered, and cash is the balancing figure. {monthNote}
         {after.pl.commission + after.pl.vpb > 0 && <> EBITDA here is after fees and commission and variable pay of {L(after.pl.commission + after.pl.vpb)} from the schedules, which Board Review does not include.</>}
       </p>
     </div>

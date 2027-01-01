@@ -22,6 +22,7 @@ import { KINDS, sumOf, type Amounts, type Books, type CostKind, type Kind, type 
 import type { SheetCost, Split } from "./month-cost";
 import { shareOf, type Splits } from "@/lib/allocation/model";
 import { atPace, paceOf } from "@/lib/estimate";
+import { splitFor } from "@/lib/aop/month-split";
 import { add, pattern, spread } from "@/lib/aop/months";
 
 export type Dataset = "mis_actual" | "mis_aop" | "mis_py" | "mis_le" | "aop_plan";
@@ -167,9 +168,9 @@ function estimate(done: number): (u: UnitBook, k: Kind, m: number) => number {
 
 /** Next year of a vertical that has saved no plan: its Latest Estimate plus growth, by month as every AOP falls. Advisory
  *  fees keep the months they have this year. */
-function grown(u: UnitBook, le: (u: UnitBook, k: Kind, m: number) => number) {
+function grown(u: UnitBook, le: (u: UnitBook, k: Kind, m: number) => number, books: Books) {
   const by = Object.fromEntries(KINDS.map((k) => [k, ALL_MONTHS.map((m) => le(u, k, m) * PLAN_GROWTH)])) as Amounts, year = sumOf(by.sales);
-  const falls = pattern(ALL_MONTHS.map((m) => revenueOf(u.aop, m)), by.sales), fresh = spread(year * u.newShare, falls);
+  const falls = pattern(ALL_MONTHS.map((m) => revenueOf(u.aop, m)), by.sales), fresh = spread(year * u.newShare, pattern(splitFor(books.split, u.id), falls));
   return { fresh, sales: add(fresh, spread(year * (1 - u.newShare), pattern(u.renews, falls))), consult: by.consult, cost: (k: CostKind) => sumOf(by[k]) / 12 };
 }
 
@@ -199,7 +200,7 @@ function booked(dataset: Dataset, months: number[], cost: CostOverride | undefin
   for (const u of units) {
     const given = plan ? u.next : undefined;
     if (plan && books.nextApproved && !given) continue;
-    const ahead = plan ? grown(u, le!) : null, sold = given?.revenue ?? ahead?.sales, newly = given?.fresh ?? ahead?.fresh, earned = ahead ? sumOf(sold!) + (given ? 0 : sumOf(ahead.consult)) : 0;
+    const ahead = plan ? grown(u, le!, books) : null, sold = given?.revenue ?? ahead?.sales, newly = given?.fresh ?? ahead?.fresh, earned = ahead ? sumOf(sold!) + (given ? 0 : sumOf(ahead.consult)) : 0;
     const amount = (k: Kind, m: number): number =>
       ahead ? (k === "sales" ? sold![m] : k === "consult" ? (given ? 0 : ahead.consult[m]) : ahead.cost(k))
       : dataset === "mis_actual" ? u.actual[k][m]

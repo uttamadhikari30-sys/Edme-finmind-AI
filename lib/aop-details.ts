@@ -28,6 +28,7 @@ export type AopCost = {
   label: string;
   headcount: number;
   amount: number;
+  start?: number; // new hiring that joins after April: the month, April being 1
   from?: string; // the department that charged it, and where its approval stands
   shared?: boolean; // its part of the Mid Office or Support cost on the department sheets
 };
@@ -101,7 +102,7 @@ export async function fetchAopDetails(
   costs.forEach((c) => {
     const d = ensure(c.business_unit_id);
     const amount = c.amount;
-    d.costs.push({ category: c.category, label: c.label || c.category, headcount: c.headcount, amount, ...(c.dept && { from: `${deptLabel(c.dept.id)} · ${deptStatus(c.dept.id, c.dept.status)}` }), ...(c.shared && { shared: true }) });
+    d.costs.push({ category: c.category, label: c.label || c.category, headcount: c.headcount, amount, ...((c.start_month ?? 1) > 1 && { start: c.start_month }), ...(c.dept && { from: `${deptLabel(c.dept.id)} · ${deptStatus(c.dept.id, c.dept.status)}` }), ...(c.shared && { shared: true }) });
     if (isOverhead(c) && !c.shared) d.costed = true;
     if (c.category === "hiring") d.hiring += amount;
     if (c.dept) d.dept += amount;

@@ -4,7 +4,7 @@ import { DEFAULT_OPENING, OPENING_KEYS, type Opening, type AopInputs } from "@/l
 import { planYear } from "@/lib/aop/plan-year";
 import { EMPTY_DETAIL, fetchAopDetails } from "@/lib/aop-details";
 import { awaitsCost } from "@/lib/aop/status";
-import { add } from "@/lib/aop/months";
+import { add, monthNote } from "@/lib/aop/months";
 import { loadPhased } from "@/lib/aop/phased";
 import type { AopSummary } from "@/lib/aop/summary";
 
@@ -14,13 +14,13 @@ export type AopFinancialsData = {
   canEdit: boolean;
   /** draft, frozen or approved. */
   version: AopSummary["version"];
-  planFy: string; basisFy: string;
+  planFy: string;
   aop: AopInputs;
   /** Part of revenue that comes from the consultation paper. */
   paper: number;
   opening: Opening;
-  /** Revenue of the plans by month, April first. */
-  weights: number[];
+  /** Revenue and new hiring of the plans by month, April first, and the rules they follow in words. */
+  weights: number[]; joiners: number[]; note: string;
   /** Plans still without mid office and support cost. */
   uncosted: number;
 };
@@ -63,8 +63,9 @@ export async function loadAopFinancials(): Promise<AopFinancialsData | null> {
   const hiring = sum((d) => d.hiring);
   const aop: AopInputs = { revenue: sum((d) => d.brokerage), hiring, direct: sum((d) => d.ownCost) - hiring, overhead: sum((d) => d.overhead) };
 
+  const byMonth = (k: "revenue" | "joiners") => phased.units.reduce((t, u) => add(t, u[k]), Array(12).fill(0) as number[]);
   return {
-    role, isBH, version, canEdit: version === "draft" && ["owner", "cfo", "ceo", "finance"].includes(role), planFy, basisFy,
-    aop, paper: sum((d) => d.paper), opening, weights: phased.units.reduce((t, u) => add(t, u.revenue), Array(12).fill(0) as number[]), uncosted: plans.filter(awaitsCost).length,
+    role, isBH, version, canEdit: version === "draft" && ["owner", "cfo", "ceo", "finance"].includes(role), planFy,
+    aop, paper: sum((d) => d.paper), opening, weights: byMonth("revenue"), joiners: byMonth("joiners"), note: monthNote(basisFy, phased.split), uncosted: plans.filter(awaitsCost).length,
   };
 }

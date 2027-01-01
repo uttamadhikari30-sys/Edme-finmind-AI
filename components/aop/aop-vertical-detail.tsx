@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AopDetail } from "@/lib/aop-details";
 import { AOP_CONV_THRESHOLD } from "@/lib/aop/economics";
+import { MONTH_NAMES } from "@/lib/aop/months";
 import Money from "@/components/ui/money";
 import AopPl, { firstView, type PlView } from "@/components/aop/pl-view";
 import Popup from "@/components/ui/popup";
@@ -66,7 +67,7 @@ export default function AopVerticalDetail({ title, subtitle, detail, onClose }: 
                 {detail.costs.map((c, i) => (
                   <tr key={i}>
                     <td className="font-semibold text-ink">{CATEGORY[c.label] ?? c.label}</td>
-                    <td><span className="pill pill-navy">{CATEGORY[c.category] ?? c.category}</span>{c.from && <span className="ml-2 text-ink-muted">{c.from}</span>}</td>
+                    <td><span className="pill pill-navy">{CATEGORY[c.category] ?? c.category}</span>{(c.from || c.start) && <span className="ml-2 text-ink-muted">{c.from ?? `Joins in ${MONTH_NAMES[c.start! - 1]}`}</span>}</td>
                     <td className="r">{c.headcount || "—"}</td>
                     <td className="r font-semibold"><Money v={c.amount} /></td>
                   </tr>

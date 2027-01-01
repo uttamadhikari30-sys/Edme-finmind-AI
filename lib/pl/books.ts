@@ -8,6 +8,7 @@ import { loadVerticalShares } from "@/lib/pl/shares";
 import { fyFor, parseSheet } from "@/lib/dept-costs/model";
 import { monthIndex } from "@/lib/month-list";
 import { monthNames, yearBeside } from "@/lib/aop/plan-year";
+import type { MonthSplit } from "@/lib/aop/month-split";
 import { renewalMonths } from "@/lib/aop/months";
 import { loadPlanned, nowOf, phasePlan, type Bucket } from "@/lib/aop/phasing";
 import { isOverhead, isOwn } from "@/lib/aop/plan-costs";
@@ -25,6 +26,8 @@ export type NextYear = {
   revenue: number[];
   /** The part of revenue that is new business. */
   fresh: number[];
+  /** The part of its own cost that is new hiring, and renewals without a due date of their own. */
+  joiners: number[]; undated: number;
   /** Brokerage as a fraction of premium, and fixed pay of its payroll. */
   yield: number; fixed: number | null;
   /** Its own cost, Mid Office and Support. One that nobody has entered yet is missing. */
@@ -48,8 +51,9 @@ export type UnitBook = {
   /** From the policy register: New as a fraction of brokerage, and brokerage as a fraction of premium. */
   newShare: number;
   yield: number;
-  /** What its policies earn by the month they are due for renewal, April first. Missing where it has none. */
-  renews?: number[];
+  /** What its policies earn by the month they are due for renewal, and its new business of the last twelve months by the
+   *  month it began, April first. Missing where it has none. */
+  renews?: number[]; sells?: number[];
 };
 export type Books = {
   fy: string;
@@ -65,6 +69,8 @@ export type Books = {
   units: UnitBook[];
   /** The year after `fy`, which `next` of a vertical is for. */
   nextFy: string;
+  /** The percentages its new business falls by. */
+  split?: MonthSplit;
   /** Its AOP is approved: a vertical without a plan has none, and nothing is estimated. */
   nextApproved: boolean;
   /** Its Mid Office and Support cost is frozen. The plans then hold their part of the departments' shared cost. */
@@ -117,6 +123,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
   const nextApproved = (version.data as any)?.status === "approved", nextFixed = planned.fixed, shares = given ?? sharesIn(l.ledger, l.priorLedger);
 
   const register = new Map<string, { brokerage: number; premium: number; fresh: number; tagged: number }>(), renews = renewalMonths(policies);
+  const sells = renewalMonths(policies.filter((p) => p.business_type === "new").map(({ business_unit_id, brokerage_amt, inception_date }) => ({ business_unit_id, brokerage_amt, inception_date }))); // by the month they began
   for (const p of policies) {
     if (!p.business_unit_id) continue;
     const r = register.get(p.business_unit_id) ?? { brokerage: 0, premium: 0, fresh: 0, tagged: 0 }, v = Number(p.brokerage_amt) || 0;
@@ -135,7 +142,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
         id, actual: blank(), aop: blank(), share: id ? shares[id] ?? 0 : 0,
         newShare: r && r.tagged > 0 ? r.fresh / r.tagged : NO_POLICIES.newShare,
         yield: r && r.brokerage > 0 && r.premium > 0 ? r.brokerage / r.premium : NO_POLICIES.yield,
-        renews: id ? renews.get(id) : undefined,
+        renews: id ? renews.get(id) : undefined, sells: id ? sells.get(id) : undefined,
       });
     }
     return units.get(id)!;
@@ -164,7 +171,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
       for (const c of p.cost) if (c.bucket === b) c.m.forEach((v, i) => { by[(kindOf(c.account.name, "expense") ?? "other") as CostKind][i] += v; });
       cost[b] = by;
     }
-    if (p.revenue.some((v) => v) || nextApproved) unit(p.id).next = { revenue: p.revenue, fresh: p.fresh, yield: p.yield, fixed: p.fixed, cost };
+    if (p.revenue.some((v) => v) || nextApproved) unit(p.id).next = { revenue: p.revenue, fresh: p.fresh, joiners: p.joiners, undated: p.undated, yield: p.yield, fixed: p.fixed, cost };
   }
   for (const e of l.entered) {
     const p = l.year.find((x) => x.period_label === e.month);
@@ -187,7 +194,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
     closed: l.year.filter((p) => p.status === "closed").map((p) => at.get(p.id)!),
     frozen: l.frozen.map((p) => at.get(p.id)!),
     units: list,
-    nextFy, nextApproved, nextFixed, nextShared: nextFixed && !only ? { mid: kept("mid_office"), support: kept("back_office") } : undefined,
+    nextFy, split: planned.split, nextApproved, nextFixed, nextShared: nextFixed && !only ? { mid: kept("mid_office"), support: kept("back_office") } : undefined,
     whole: !only, mine: only && [only].flat(),
   };
 }

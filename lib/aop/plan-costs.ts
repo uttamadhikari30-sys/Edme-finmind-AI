@@ -11,6 +11,7 @@ import { replaceRows } from "@/lib/replace-rows";
 export type PlanCost = {
   business_unit_id: string; category: string; label: string; headcount: number;
   ctc_fixed: number; ctc_variable: number; ctc_annual: number; amount: number;
+  /** New hiring: the month they join, April being 1. `amount` is the cost from then to March. */ start_month?: number;
   dept?: { id: string; vendor: string | null; head: string | null; status: Status };
   shared?: boolean;
 };
@@ -65,7 +66,7 @@ export const loadPlanCosts = async (supabase: SupabaseClient, orgId: string, fy:
 export async function readPlanCosts(supabase: SupabaseClient, orgId: string, fy: string, only?: Only, live = true): Promise<{ costs: PlanCost[]; fixed: boolean }> {
   const [typed, dept, fixed, now] = await Promise.all([
     fetchAll<any>((a, b) => {
-      const q = supabase.from("aop_cost_lines").select("id, business_unit_id, category, label, headcount, ctc_fixed, ctc_variable, ctc_annual, amount, entered_by").eq("org_id", orgId).eq("fiscal_year", fy);
+      const q = supabase.from("aop_cost_lines").select("id, business_unit_id, category, label, headcount, ctc_fixed, ctc_variable, ctc_annual, start_month, amount, entered_by").eq("org_id", orgId).eq("fiscal_year", fy);
       return ofUnits(q, only).order("id").range(a, b);
     }),
     loadDept(supabase, fy),
@@ -76,7 +77,7 @@ export async function readPlanCosts(supabase: SupabaseClient, orgId: string, fy:
   return { fixed, costs: [
     ...typed.filter((c) => fixed || c.entered_by !== SHARED).map((c): PlanCost => ({
       business_unit_id: c.business_unit_id, category: c.category, label: c.label ?? "", headcount: n(c.headcount),
-      ctc_fixed: n(c.ctc_fixed), ctc_variable: n(c.ctc_variable), ctc_annual: n(c.ctc_annual), amount: n(c.amount), ...(c.entered_by === SHARED && { shared: true }),
+      ctc_fixed: n(c.ctc_fixed), ctc_variable: n(c.ctc_variable), ctc_annual: n(c.ctc_annual), amount: n(c.amount), ...(c.category === "hiring" && { start_month: n(c.start_month) || 1 }), ...(c.entered_by === SHARED && { shared: true }),
     })),
     ...(fixed ? [] : now.filter((c) => isOf(only, c.business_unit_id))),
     ...dept.filter((d) => isOf(only, d.business_unit_id)).map((d): PlanCost => ({

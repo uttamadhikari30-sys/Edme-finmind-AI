@@ -19,10 +19,10 @@ export function AmountInput({ label, value, onChange, disabled, className, max =
   );
 }
 
-/** A percentage, applied once it is complete. null shows "Varies". */
-export function PercentInput({ label, value, onChange, disabled, className, min = 0, max = 100 }: { label: string; value: number | null; onChange: (v: number) => void; disabled?: boolean; className?: string; min?: number; max?: number }) {
+/** A percentage, applied once it is complete. null shows "Varies". `blank` is what an emptied box means; left out, it keeps its value. */
+export function PercentInput({ label, value, onChange, disabled, className, min = 0, max = 100, blank }: { label: string; value: number | null; onChange: (v: number) => void; disabled?: boolean; className?: string; min?: number; max?: number; blank?: number }) {
   const [text, setText] = useState<string | null>(null), typed = text === null || !text.trim() ? null : Number(text.replace("−", "-").replace("%", "")), bad = typed !== null && !(typed >= min && typed <= max) && !/^[-−]$/.test(text!.trim());
-  const commit = () => { if (typed !== null && !bad && Number.isFinite(typed) && typed !== value) onChange(typed); setText(null); };
+  const commit = () => { const v = text === "" ? blank ?? null : typed; if (v !== null && !bad && Number.isFinite(v) && v !== value) onChange(v); setText(null); };
   return (
     <input inputMode="decimal" autoComplete="off" aria-label={label} aria-invalid={bad || undefined} placeholder={value === null ? "Varies" : "0"} disabled={disabled}
       value={text ?? (value === null ? "" : String(value))} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}

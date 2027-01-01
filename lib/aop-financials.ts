@@ -132,9 +132,9 @@ function normalizeWeights(weights?: number[]): number[] {
 }
 
 /** `fy` is the plan year, as in "FY 2027-28". `weights` is how revenue falls over its months, April first, and what is
- *  worked out from revenue with it. Other cost is the same every month (lib/aop/months.ts). */
-export function computeFinancials(aop: AopInputs, o: Opening, fy: string, weights?: number[]): Financials {
-  const w = normalizeWeights(weights), year = Number(fy.slice(3, 7));
+ *  worked out from revenue with it. `joiners` is how new hiring does. Other cost is the same every month (lib/aop/months.ts). */
+export function computeFinancials(aop: AopInputs, o: Opening, fy: string, weights?: number[], joiners?: number[]): Financials {
+  const w = normalizeWeights(weights), hired = normalizeWeights(joiners), year = Number(fy.slice(3, 7));
   const revenue = aop.revenue;
   const commission = (revenue * o.commission_pct) / 100;
   const vpb = (revenue * o.vpb_pct) / 100;
@@ -218,7 +218,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, fy: string, weight
     const rev = revenue * w[i];
     const comm = commission * w[i];
     const vpbM = vpb * w[i];
-    const emp = aop.hiring / 12 + vpbM;
+    const emp = aop.hiring * hired[i] + vpbM;
     const oth = other / 12;
     const texp = comm + emp + oth;
     const eb = rev - texp;

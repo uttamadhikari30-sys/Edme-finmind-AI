@@ -3,6 +3,7 @@
 import ExcelJS from "exceljs";
 import { norm, text } from "@/lib/policies/file";
 import { readAmount } from "@/lib/amount";
+import { MONTH_NAMES } from "@/lib/aop/months";
 import type { CostLine, FileCost } from "@/lib/aop/cost-line";
 
 const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF5D6576", INK = "FF1B2234", GOLD = "FF9A6B00", GOLD_CELL = "FFFFF6DD";
@@ -11,16 +12,26 @@ const fill = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid
 const TYPE = { hiring: "Hiring", direct: "Direct cost" };
 
 type Num = "headcount" | "ctc_fixed" | "ctc_variable" | "amount";
-const COLS: { key: "category" | "label" | "cost" | Num; head: string; width: number; also: string[] }[] = [
+const COLS: { key: "category" | "label" | "start_month" | "cost" | Num; head: string; width: number; also: string[] }[] = [
   { key: "category", head: "Type", width: 14, also: ["category", "cost type"] },
   { key: "label", head: "Role or Cost Head", width: 42, also: ["label", "role", "cost head", "expense head", "role / label"] },
   { key: "headcount", head: "Head Count", width: 12, also: ["headcount", "heads"] },
+  { key: "start_month", head: "Joining Month", width: 15, also: ["joining", "month of joining", "joining date", "date of joining", "start month"] },
   { key: "ctc_fixed", head: "Fixed CTC", width: 17, also: ["fixed", "ctc"] },
   { key: "ctc_variable", head: "Variable CTC", width: 17, also: ["variable"] },
   { key: "amount", head: "Annual Amount", width: 18, also: ["amount"] },
-  { key: "cost", head: "Annual Cost", width: 19, also: [] },
+  { key: "cost", head: "Cost in the Year", width: 19, also: [] },
 ];
-const HIRING: Num[] = ["headcount", "ctc_fixed", "ctc_variable"];
+const HIRING: Num[] = ["headcount", "ctc_fixed", "ctc_variable"], LEFT = ["category", "label", "start_month"];
+
+const SHORT = MONTH_NAMES.map((m) => m.slice(0, 3));
+/** "Oct", "October 2027", Oct-27 or a date, as its place in the year of the plan, April being 1. A month of another year is none. */
+export function readMonth(s: string, fy?: string): number | null {
+  const day = /^(\d{4})-(\d{2})-\d{2}$/.exec(s), word = /^([a-z]{3,9})\.?[ ,'/-]*(\d{4}|\d{2})?$/i.exec(s), from = Number(fy?.slice(3, 7)) || 0;
+  const at = day ? (Number(day[2]) + 8) % 12 : word ? MONTH_NAMES.findIndex((m) => m.toLowerCase().startsWith(word[1].toLowerCase()) || (m === "September" && /^sept$/i.test(word[1]))) : -1;
+  const year = day ? Number(day[1]) : word?.[2] ? Number(word[2]) % 100 + 2000 : 0;
+  return at < 0 || (year && from && year !== from + (at > 8 ? 1 : 0)) ? null : at + 1;
+}
 
 export function buildCostFile(o: { vertical: string; fy: string; lines: CostLine[]; logo?: Buffer }): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
@@ -30,12 +41,12 @@ export function buildCostFile(o: { vertical: string; fy: string; lines: CostLine
   ws.getRow(1).height = 32;
   const put = (at: string, v: string, font: Partial<ExcelJS.Font>) => { ws.getCell(at).value = v; ws.getCell(at).font = font; };
   put("C1", `${o.vertical} · ${o.fy} AOP cost plan`, { bold: true, size: 14, color: { argb: NAVY } });
-  put("A2", "One row for each role to be hired and each direct cost, in rupees (₹). Hiring: fill Head Count, and the yearly CTC of one person. Direct cost: fill Annual Amount.", { size: 10, color: { argb: GREY } });
-  put("A3", "Annual Cost is worked out for you. Upload the file in AOP Builder. A blank cell, or a row you leave out, keeps what the plan already has.", { size: 10, color: { argb: GREY } });
+  put("A2", "One row for each role to be hired and each direct cost, in rupees (₹). Hiring: fill Head Count, Joining Month and the yearly CTC of one person. Direct cost: fill Annual Amount.", { size: 10, color: { argb: GREY } });
+  put("A3", "Cost in the Year is worked out for you; new hiring costs from the joining month to March. Upload the file in AOP Builder. A blank cell, or a row you leave out, keeps what the plan already has.", { size: 10, color: { argb: GREY } });
   ws.getRow(HEAD).height = 26;
   COLS.forEach((c, i) => {
     const x = ws.getCell(HEAD, i + 1);
-    x.value = c.head; x.fill = fill(c.key === "cost" ? NAVY : GOLD); x.font = { bold: true, color: { argb: WHITE } }; x.alignment = { horizontal: i > 1 ? "right" : "left", vertical: "middle", wrapText: true };
+    x.value = c.head; x.fill = fill(c.key === "cost" ? NAVY : GOLD); x.font = { bold: true, color: { argb: WHITE } }; x.alignment = { horizontal: LEFT.includes(c.key) ? "left" : "right", vertical: "middle", wrapText: true };
     ws.getColumn(i + 1).width = c.width;
   });
   const L = (key: string) => ws.getColumn(COLS.findIndex((c) => c.key === key) + 1).letter, end = HEAD + o.lines.length + ROOM, at = (key: string) => `${L(key)}${HEAD + 1}:${L(key)}${end}`;
@@ -43,12 +54,12 @@ export function buildCostFile(o: { vertical: string; fy: string; lines: CostLine
     const l = o.lines[n - HEAD - 1];
     COLS.forEach((c, i) => {
       const x = ws.getCell(n, i + 1);
-      if (c.key === "cost") x.value = { formula: `IF(${L("category")}${n}="${TYPE.hiring}",${L("headcount")}${n}*(${L("ctc_fixed")}${n}+${L("ctc_variable")}${n}),${L("amount")}${n})`, result: l?.amount ?? 0 };
-      else if (l) x.value = c.key === "category" ? TYPE[l.category] : c.key === "label" ? l.label : HIRING.includes(c.key) === (l.category === "hiring") ? l[c.key] : null;
+      if (c.key === "cost") x.value = { formula: `IF(${L("category")}${n}="${TYPE.hiring}",${L("headcount")}${n}*(${L("ctc_fixed")}${n}+${L("ctc_variable")}${n})*(13-IFERROR(MATCH(LEFT(${L("start_month")}${n},3),{${SHORT.map((m) => `"${m}"`).join(",")}},0),1))/12,${L("amount")}${n})`, result: l?.amount ?? 0 };
+      else if (l) x.value = c.key === "category" ? TYPE[l.category] : c.key === "label" ? l.label : c.key === "start_month" ? (l.category === "hiring" ? MONTH_NAMES[l.start_month - 1] : null) : HIRING.includes(c.key) === (l.category === "hiring") ? l[c.key] : null;
       x.font = { color: { argb: INK }, bold: c.key === "label" || c.key === "cost" };
       x.border = { top: hair, bottom: hair, left: hair, right: hair };
       if (c.key !== "cost") x.fill = fill(GOLD_CELL);
-      if (i > 1) x.numFmt = "#,##0;-#,##0;-";
+      if (!LEFT.includes(c.key)) x.numFmt = "#,##0;-#,##0;-";
     });
   }
   const foot = ws.getRow(end + 1);
@@ -60,14 +71,15 @@ export function buildCostFile(o: { vertical: string; fy: string; lines: CostLine
   });
   const rule = (key: string, v: object) => (ws as any).dataValidations.add(at(key), { allowBlank: true, showErrorMessage: true, ...v });
   rule("category", { type: "list", formulae: [`"${TYPE.hiring},${TYPE.direct}"`], errorTitle: "Type", error: "Choose from the list." });
+  rule("start_month", { type: "list", formulae: [`"${MONTH_NAMES.join(",")}"`], errorTitle: "Joining Month", error: "Choose the month from the list." });
   rule("headcount", { type: "whole", operator: "greaterThanOrEqual", formulae: [0], errorTitle: "Head Count", error: "Enter a whole number." });
   ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
   return wb;
 }
 
 const SHOW = 12;
-/** Reads that file, or any list with the headings Type and Role or Cost Head. */
-export async function readCostFile(buf: ArrayBuffer): Promise<{ rows: FileCost[] } | { errors: string[] }> {
+/** Reads that file, or any list with the headings Type and Role or Cost Head, for the AOP of a year. */
+export async function readCostFile(buf: ArrayBuffer, fy?: string): Promise<{ rows: FileCost[] } | { errors: string[] }> {
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as any); } catch { return { errors: ["This file could not be read as Excel (.xlsx)."] }; }
   let ws: ExcelJS.Worksheet | undefined, at = 0; const col = new Map<string, number>();
@@ -89,7 +101,11 @@ export async function readCostFile(buf: ArrayBuffer): Promise<{ rows: FileCost[]
     if (!category) { bad(n, type ? `Type is "${get("category")}". Enter Hiring or Direct cost.` : "choose the type, Hiring or Direct cost."); continue; }
     if (!label) { bad(n, category === "hiring" ? "enter the role." : "enter the cost head."); continue; }
     if (label.length > 200) { bad(n, "the name is longer than 200 characters."); continue; }
-    const row: FileCost = { n, category, label };
+    const row: FileCost = { n, category, label }, joins = get("start_month");
+    if (joins && category === "hiring") {
+      const m = readMonth(joins, fy);
+      if (m) row.start_month = m; else bad(n, `Joining Month is "${joins}". Enter a month${fy ? ` of ${fy}` : ""}, such as October.`);
+    }
     for (const k of typed) {
       const s = get(k), v = readAmount(s), head = COLS.find((c) => c.key === k)!.head;
       if (v === null || v < 0 || v > 1e12 || (k === "headcount" && (!Number.isInteger(v) || v > 1e5))) { bad(n, `${head} is "${s}". Enter ${k === "headcount" ? "a whole number" : "an amount in rupees"}.`); continue; }

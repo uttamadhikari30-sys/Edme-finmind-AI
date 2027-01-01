@@ -19,10 +19,11 @@ export default async function AOPCFSPage() {
       />
       <FinancialsClient
         fiscalYear={d.planFy}
-        basisYear={d.basisFy}
+        monthNote={d.note}
         aop={d.aop}
         initialOpening={d.opening}
         weights={d.weights}
+        joiners={d.joiners}
         uncosted={d.uncosted}
         canEdit={d.canEdit}
         version={d.version}

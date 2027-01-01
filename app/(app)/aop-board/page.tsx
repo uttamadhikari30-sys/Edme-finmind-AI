@@ -68,7 +68,7 @@ export default async function AopBoardPage() {
       </Stats>
 
       <AopBoardTable fiscalYear={planFy} basisYear={basisFy} rows={rows} details={details} total={total} />
-      {total.planned > 0 && <AopByMonth units={months.units} note={`${monthNote(basisFy)} These are the figures MIS compares actuals with once the ${planFy} AOP is approved.`} />}
+      {total.planned > 0 && <AopByMonth units={months.units} note={`${monthNote(basisFy, months.split)} These are the figures MIS compares actuals with once the ${planFy} AOP is approved.`} />}
 
       <div className="mt-4">
         <AIInsightsCard
