@@ -6,7 +6,7 @@ import PageHeader from "@/components/ui/page-header";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { askToLeave } from "@/lib/ui/unsaved";
-import { ALLOCATED_LABEL, DEPARTMENTS, enteredHere, headOf, isHidden, opensWhen, parseSheet, partLabel, seesMonths, sheetKey, sheetLabel, totals, unitOf, type Actor, type DeptId, type Sheet, type SheetId, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, canEnter, DEPARTMENTS, enteredHere, headOf, isHidden, opensWhen, parseSheet, partLabel, seesMonths, sheetKey, sheetLabel, totals, unitOf, type Actor, type DeptId, type Sheet, type SheetId, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import { headings, sumYear, type Added, type Estimate, type Renamed } from "@/lib/dept-costs/one-sheet";
 import { openSheets, type Sheets } from "@/lib/dept-costs/sheets";
 import type { Was } from "@/lib/dept-costs/review";
@@ -14,6 +14,7 @@ import { dueOf } from "@/lib/dept-costs/timeline";
 import type { MonthState } from "@/lib/dept-costs/month-edit";
 import type { Freeze, Ledger } from "@/lib/dept-costs/server";
 import Choice from "@/components/ui/choice";
+import Pick from "@/components/ui/pick";
 import CostSheet, { Increase } from "@/components/dept-costs/cost-sheet";
 import MonthSheet, { MonthOverview } from "@/components/dept-costs/month-sheet";
 import LoadFile from "@/components/dept-costs/load-file";
@@ -28,9 +29,9 @@ export const statusOf = (s: Status, d: SheetId, loaded?: boolean): { label: stri
   approved: { label: loaded ? "Imported from Excel" : "Approved and frozen", pill: "pill-green" },
 }[s]);
 
-export default function DeptCostsClient({ title, subtitle, actor, years, lines, estimates, names, added, freezes, ledger, submitted, sheets, verticals, headless, salesLast, dates }: {
+export default function DeptCostsClient({ title, subtitle, actor, years, lines, estimates, names, added, freezes, ledger, submitted, sheets, verticals, headless, heads, salesLast, dates }: {
   title: string; subtitle: string; actor: Actor; years: Years; lines: StoredLine[]; estimates: Estimate[]; /** Changed this year: vendor names, and expenses added. */ names: Renamed[]; added: Added[];
-  freezes: Freeze[]; /** For Finance only. */ ledger?: Ledger; /** Next year's AOP of each sheet as it was submitted. */ submitted: Record<string, Was[]>; sheets: Sheet[]; verticals: Vertical[]; /** Verticals without a Business Head login. */ headless: string[]; /** See openSheets(). */ salesLast: number; dates: Dates;
+  freezes: Freeze[]; /** For Finance only. */ ledger?: Ledger; /** Next year's AOP of each sheet as it was submitted. */ submitted: Record<string, Was[]>; sheets: Sheet[]; verticals: Vertical[]; /** Verticals without a Business Head login. */ headless: string[]; /** Department heads with one, see submitsTo(). */ heads: string[]; /** See openSheets(). */ salesLast: number; dates: Dates;
 }) {
   const [dept, setDept] = useState<SheetId | null>(actor.department);
   /** The Sales Team has a sheet for each vertical: the one that is open. */
@@ -127,7 +128,7 @@ export default function DeptCostsClient({ title, subtitle, actor, years, lines, 
         <>
           {team && <button type="button" onClick={() => leave(() => setPart(null))} className="text-[12.5px] font-semibold text-navy hover:underline">Back to all verticals</button>}
           <CostSheet key={`${open}-${sheetOf(open)?.status ?? "draft"}`} actor={actor} department={open} current={current} fy={next} sheet={sheetOf(open)} thisSheet={sheets.find((s) => s.department === open && s.fiscal_year === current)} lines={book.sheet(open).plan} submitted={submitted[open]} year={book.sheet(open).year}
-            stored={book.sheet(open).stored} frozen={freezes.map((f) => parseSheet(f.fiscal_year)).filter((f) => f.fy === current).map((f) => f.month)} verticals={verticals} onDirty={setDirty} due={due([open], "mt-1.5")} />
+            stored={book.sheet(open).stored} frozen={freezes.map((f) => parseSheet(f.fiscal_year)).filter((f) => f.fy === current).map((f) => f.month)} verticals={verticals} heads={heads} onDirty={setDirty} due={due([open], "mt-1.5")} />
         </>
       )}
     </div>
@@ -166,6 +167,8 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
   const last = Math.max(0, ...rows.map((r) => r.last)), h = headings(years.current, years.next, last), byUnit = of === "team" || list.some((d) => unitOf(d.id));
   const was = sumYear(rows.flatMap((r) => r.year)), plan = totals(rows.flatMap((r) => r.plan)).total;
   const entered = rows.filter((r) => r.plan.length).length, part = rows.find((r) => r.plan.length && !r.full);
+  /** Verticals that are not listed yet: whoever enters for all of them can start one. */
+  const others = of === "team" && canEnter(actor, "sales") ? verticals.filter((v) => !list.some((d) => d.id === `sales:${v.id}`)) : [];
 
   // Where each cost goes: directly to one vertical, or to Mid Office and Support for allocation.
   const charged = useMemo(() => {
@@ -180,9 +183,12 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
   return (
     <div className="space-y-4">
       <Card><CardBody className="p-0 overflow-x-auto">
-        {of === "team" && <div className="px-5 py-3.5">
-          <h3 className="font-serif text-[17px] font-semibold text-ink">Sales Team by vertical</h3>
-          <p className="mt-0.5 text-[12.5px] text-ink-subtle">Each Business Head enters the Sales Team cost of their own vertical. Finance enters what belongs to no single vertical, Mid Office and Support. A vertical is listed once it has Sales Team cost in either year.</p>
+        {of === "team" && <div className="flex flex-wrap items-start gap-x-6 gap-y-2 px-5 py-3.5">
+          <div className="min-w-[260px] flex-1">
+            <h3 className="font-serif text-[17px] font-semibold text-ink">Sales Team by vertical</h3>
+            <p className="mt-0.5 text-[12.5px] text-ink-subtle">Each Business Head enters the Sales Team cost of their own vertical; Finance, the CFO and the Owner can enter it as well, and what belongs to no single vertical, Mid Office and Support. A vertical is listed once it has Sales Team cost in either year.</p>
+          </div>
+          {others.length > 0 && <Pick label="Enter the Sales Team cost of another vertical" value="" onChange={(id) => id && open(id as SheetId)}><option value="">Enter for another vertical</option>{others.map((v) => <option key={v.id} value={`sales:${v.id}`}>{v.name}</option>)}</Pick>}
         </div>}
         <table className="fm-table fm-sheet" style={{ minWidth: 1120 }}>
           <thead><tr>
@@ -192,7 +198,9 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
           <tbody>
             {rows.map(({ d, year, last: to, was: w, plan: p, have, full }) => {
               const one = d.ids.length === 1, s = one ? sheetOf(d.ids[0]) : undefined, st = one ? { ...statusOf(s?.status ?? "draft", d.id, s?.loaded), note: undefined } : standing(d.ids.map((id) => sheetOf(id)?.status ?? "draft"), d.id);
-              const hide = !p.length && !!s && isHidden(actor, d.id, s.status), v = totals(p).total, review = waits(d.ids), head = headOf(d.id);
+              const hide = !p.length && !!s && isHidden(actor, s.status), v = totals(p).total, review = waits(d.ids), head = headOf(d.id);
+              // Next year's AOP can be entered on this sheet; the Sales Team opens its verticals first.
+              const fill = one && (of !== "company" || d.id !== "sales") && canEnter(actor, d.id) && (!s || s.status === "draft" || s.status === "returned"), act = review ? "Review" : fill ? "Enter AOP" : "Open";
               return (
                 <tr key={d.id}>
                   <td className="pin text-[13px] font-semibold text-ink">{d.label}{d.note && <div className={cn("text-[12px] font-medium", d.note.startsWith("No ") ? "text-gold" : "text-ink-subtle")}>{d.note}</div>}{to < last && year.length > 0 && <div className="text-[12px] font-medium text-gold">{to ? `Actual to ${headings(years.current, years.next, to).ytd.slice(4, -7)}` : "No actual recorded"}</div>}</td>
@@ -201,13 +209,13 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
                   <td>
                     <span className={cn("pill", st.pill)}>{p.length || d.ids.some(sheetOf) ? st.label : "Not started"}</span>
                     {st.note && <div className="mt-1 text-[12px] text-ink-subtle">{st.note}</div>}
-                    {hide && <div className="mt-1 text-[12px] text-ink-subtle">Displayed once {opensWhen(actor, d.id)}</div>}
+                    {hide && <div className="mt-1 text-[12px] text-ink-subtle">Displayed once {opensWhen(d.id)}</div>}
                     {s?.status === "submitted" && <div className="mt-1 text-[12px] text-ink-subtle">Submitted by {s.submitted_by_name}, {when(s.submitted_at)}</div>}
                     {s?.status === "hod_approved" && <div className="mt-1 text-[12px] text-ink-subtle">{s.hod_at ? `${head} approved: ${s.hod_by_name}, ${when(s.hod_at)}` : `Submitted by ${s.submitted_by_name}, ${when(s.submitted_at)}`}</div>}
                     {s?.edited_at && !hide && <div className="mt-1 text-[12px] text-ink-subtle">Changed during review by {s.edited_by_name}, {when(s.edited_at)}</div>}
                     {due(d.ids)}
                   </td>
-                  <td className="text-right"><button onClick={() => open(d.id)} aria-label={`${review ? "Review" : "Open"} ${d.label}`} className={cn("px-3 py-1.5 rounded-lg text-[12.5px] font-semibold", review ? "bg-navy text-white" : "text-navy hover:underline")}>{review ? "Review" : "Open"}</button></td>
+                  <td className="text-right"><button onClick={() => open(d.id)} aria-label={`${act}, ${d.label}`} className={cn("whitespace-nowrap rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold", review ? "border-navy bg-navy text-white" : fill ? "border-[var(--border)] text-navy hover:border-navy" : "border-transparent text-navy hover:underline")}>{act}</button></td>
                 </tr>
               );
             })}

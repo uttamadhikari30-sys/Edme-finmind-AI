@@ -62,7 +62,7 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: SheetId; 
     const named = cell(charge), to = own && !named ? own : chargeOf(named, verticals);
     if (own && to?.business_unit_id !== own.business_unit_id) return { error: `Row ${n}: "${named}" cannot be used here. This sheet is for the cost of ${unit} only.` };
     if (!to) return { error: `Row ${n}: "${named}" is not a vertical or a common cost in the system.` };
-    if (department === "sales" && to.allocation === "vertical") return { error: `Row ${n}: the Sales Team cost of ${named} is entered by its Business Head.` };
+    if (department === "sales" && to.allocation === "vertical") return { error: `Row ${n}: the Sales Team cost of ${named} belongs on the sheet of ${named}.` };
     rows.push({ vendor_name: v.slice(0, 200), expense_head: h.slice(0, 200), ...to, remarks: (nature && nature !== head ? cell(nature).slice(0, 500) : "") || null, source_key: cell(ref) || null, left: amounts.pop() ?? null, ytd: amounts.pop() ?? null, amounts });
   }
   if (rows.length > 2000) return { error: "A sheet can hold up to 2,000 lines." };

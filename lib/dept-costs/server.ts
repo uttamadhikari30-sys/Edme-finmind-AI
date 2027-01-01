@@ -127,9 +127,12 @@ const sheetKeys = () => {
 const loadHeadless = async (supabase: SupabaseClient, orgId: string): Promise<string[]> =>
   rowsOf(await supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true).is("manager_user_id", null)).map((b) => b.id);
 
+/** The department heads who can sign in, for those who submit on a department's behalf. */
+const loadHeads = async (supabase: SupabaseClient): Promise<string[]> => rowsOf<any>((await supabase.rpc("fn_dept_heads")) as any);
+
 export async function loadDeptCosts(supabase: SupabaseClient, orgId: string, actor: Pick<Actor, "kind" | "departments">) {
   const years = deptYears(), keys = sheetKeys(), monthly = seesMonths(actor), yearly = keys.filter((k) => !parseSheet(k).month), head = actor.departments.some(unitOf);
-  const [lines, toDate, verticals, sheets, deadlines, estimates, changes, freezes, ledger, last, headless, submitted] = await Promise.all([
+  const [lines, toDate, verticals, sheets, deadlines, estimates, changes, freezes, ledger, last, headless, submitted, heads] = await Promise.all([
     loadLines(supabase, orgId, monthly ? keys : yearly),
     monthly ? [] : loadToDate(supabase, years.current),
     loadVerticals(supabase),
@@ -142,9 +145,10 @@ export async function loadDeptCosts(supabase: SupabaseClient, orgId: string, act
     head ? supabase.rpc("fn_dept_last_month", { p_fy: years.current }) : null,
     actor.departments.length ? [] : loadHeadless(supabase, orgId),
     loadSubmitted(supabase, orgId, years.next),
+    monthly ? loadHeads(supabase) : [],
   ]);
   if (last?.error) throw last.error;
-  return { lines: [...lines, ...toDate], estimates, ...changes, freezes, ledger, submitted, verticals, headless, salesLast: Number(last?.data) || 0, years, sheets: rowsOf<Sheet>(sheets as any), dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
+  return { lines: [...lines, ...toDate], estimates, ...changes, freezes, ledger, submitted, verticals, headless, heads, salesLast: Number(last?.data) || 0, years, sheets: rowsOf<Sheet>(sheets as any), dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
 }
 
 async function loadDeadlines(supabase: SupabaseClient, orgId: string): Promise<{ deadlines: Deadline[]; monthDays?: MonthDays }> {

@@ -28,7 +28,7 @@ export const deptLabel = (id: string) => DEPARTMENTS.find((d) => d.id === baseDe
 export const partLabel = (id: string, verticals: Vertical[]) => { const u = unitOf(id); return u ? verticals.find((v) => v.id === u)?.name ?? "Closed vertical" : id === "sales" ? "Mid Office and Support" : deptLabel(id); };
 /** One sheet by its full name: "HR", "Sales Team, Retail". */
 export const sheetLabel = (id: string, verticals: Vertical[]) => (baseDept(id) === "sales" ? `${deptLabel(id)}, ${partLabel(id, verticals)}` : deptLabel(id));
-/** Who enters next year's AOP on a sheet. */
+/** Whose sheet it is: who enters next year's AOP on it first of all. */
 export const enteredBy = (id: string) => (unitOf(id) ? "the Business Head" : id === "sales" || id === "finance" ? "Finance" : "the department");
 
 /** The head who approves a department's cost before it reaches Finance and the
@@ -41,8 +41,13 @@ export const APPROVERS = [
 ] as const;
 export const isApprover = (v: unknown) => APPROVERS.some((a) => a.id === v);
 export const approverLabel = (id: string) => APPROVERS.find((a) => a.id === id)?.label ?? id;
+const headFor = (d: string) => APPROVERS.find((a) => (a.departments as readonly string[]).includes(d));
 /** "CHRO" for HR; null for Sales Team and Finance. */
-export const headOf = (d: string): string | null => APPROVERS.find((a) => (a.departments as readonly string[]).includes(d))?.label ?? null;
+export const headOf = (d: string): string | null => headFor(d)?.label ?? null;
+/** To whom a sheet goes when this person submits it: the department's head, or the CFO. What Finance, the CFO or the Owner
+ *  submits goes to the CFO as well while that head has no login. `heads` are those who have one. Kept in step with
+ *  fn_dept_cost_submit (035). */
+export const submitsTo = (a: Pick<Actor, "kind">, d: string, heads: string[]) => { const h = headFor(d); return h && (a.kind === "dept" || heads.includes(h.id)) ? h.label : "CFO"; };
 
 /** submitted = with the department's head; hod_approved = with Finance and the CFO. */
 export type Status = "draft" | "submitted" | "hod_approved" | "returned" | "approved";
@@ -81,21 +86,19 @@ export function enteredHere(sheets: Pick<Sheet, "department" | "fiscal_year" | "
     return !own.some((s) => s.department === id && s.loaded) && own.some((s) => s.status !== "draft" || filled.has(s.department));
   });
 }
-/** Each department enters its own cost; Finance staff enter Finance's, and the Sales Team cost of no vertical. */
-export const canEnter = (a: Actor, d: SheetId) => (a.kind === "dept" && a.departments.includes(d)) || (a.kind === "finance" && (d === "finance" || d === "sales"));
+/** Each department enters its own cost, and a Business Head that of the own Sales Team. Finance, the CFO and the Owner enter
+ *  any of them: next year's AOP until it is approved, and in the current year a party name or an added expense at any time.
+ *  Kept in step with fn_dept_cost_save (035) and fn_dept_year_save (032). */
+export const canEnter = (a: Actor, d: SheetId) => (a.kind === "dept" && a.departments.includes(d)) || a.kind === "finance" || a.kind === "cfo";
 /** From its submission until the CFO approves it, Finance and the CFO can change, add or remove lines. Kept in step with
- *  fn_dept_cost_save (034). */
+ *  fn_dept_cost_save (035). */
 export const canRevise = (a: Actor, s: Status) => (a.kind === "finance" || a.kind === "cfo") && (s === "submitted" || s === "hod_approved");
-/** In the current year the department itself and Finance may change a party name and add an expense, whatever
- *  the status of next year's AOP. Kept in step with fn_dept_year_save (029). */
-export const canChangeYear = (a: Actor, d: SheetId) => (a.kind === "dept" && a.departments.includes(d)) || a.kind === "finance" || a.kind === "cfo";
 /** The expenses month by month are for Finance, the CFO and the Owner. */
 export const seesMonths = (a: Pick<Actor, "kind">) => a.kind === "finance" || a.kind === "cfo";
-/** Finance and the CFO see the detail once it is submitted, the CEO once the department's head approves. */
-export const isHidden = (a: Actor, d: SheetId, s: Status) =>
-  ["cfo", "finance", "ceo"].includes(a.kind) && !canEnter(a, d) && !(s === "hod_approved" || s === "approved" || (s === "submitted" && a.kind !== "ceo"));
+/** The CEO sees the detail once the department's head approves, or where there is none once it is submitted. */
+export const isHidden = (a: Actor, s: Status) => a.kind === "ceo" && s !== "hod_approved" && s !== "approved";
 /** What has to happen first: "the CHRO approves", "the department submits". */
-export const opensWhen = (a: Actor, d: SheetId) => (headOf(d) && a.kind === "ceo" ? `the ${headOf(d)} approves` : `${enteredBy(d)} submits`);
+export const opensWhen = (d: SheetId) => (headOf(d) ? `the ${headOf(d)} approves` : `${enteredBy(d)} submits`);
 
 /** Suggestions only; a department can type its own head. */
 export const EXPENSE_HEADS = [
