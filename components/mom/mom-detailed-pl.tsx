@@ -23,14 +23,14 @@ export default function MoMDetailedPL({ months, accounts, note }: { months: Year
 
   // PAT to date is taxed on the year to date as a whole.
   const row = (l: Line, toDate = sum(l.actual), aop = sum(l.aop)) => {
-    const variance = toDate - aop, planned = Math.abs(aop) >= 1, good = l.cost ? variance <= 0 : variance >= 0, tone = l.head ? "text-navy" : "text-ink"; // green and red are for the variance
+    const variance = toDate - aop, planned = Math.abs(aop) >= 1, good = l.cost ? variance <= 0 : variance >= 0; // green and red are for the variance
     return (
       <tr key={l.label} className={l.head ? "bg-bg-alt font-bold border-t border-[var(--border-2)]" : undefined}>
-        <td className={cn("sticky left-0 z-10", l.head ? "bg-bg-alt text-navy text-[12px]" : "bg-card text-ink-muted")}>{l.label}</td>
+        <td className={cn("sticky left-0 z-10", l.head ? "bg-bg-alt text-ink" : "bg-card text-ink-muted")}>{l.label}</td>
         {months.map((m, i) => (
-          <td key={m.label} className={cn("r font-mono", l.head && "font-bold", m.state === "done" ? tone : "text-ink-subtle")}>{m.state === "ahead" || (m.state !== "done" && !l.actual[i]) ? "—" : compactLakhs(l.actual[i], currency)}</td>
+          <td key={m.label} className={cn("r font-mono", l.head && "font-bold", m.state === "done" ? "text-ink" : "text-ink-subtle")}>{m.state === "ahead" || (m.state !== "done" && !l.actual[i]) ? "—" : compactLakhs(l.actual[i], currency)}</td>
         ))}
-        <td className={cn("r font-mono", l.head && "font-bold", tone)}>{formatCurrencyLakhs(toDate, currency)}</td>
+        <td className={cn("r font-mono text-ink", l.head && "font-bold")}>{formatCurrencyLakhs(toDate, currency)}</td>
         <td className="r font-mono text-ink-subtle">{planned ? formatCurrencyLakhs(aop, currency) : "—"}</td>
         <td className={cn("r font-mono", l.head && "font-bold", !planned ? "text-ink-subtle" : good ? "text-edgreen" : "text-edred")}>{planned ? `${variance > 0 ? "+" : ""}${formatCurrencyLakhs(variance, currency)}` : "—"}</td>
       </tr>
@@ -49,16 +49,16 @@ export default function MoMDetailedPL({ months, accounts, note }: { months: Year
   );
 
   return (
-    <div className="bg-card rounded-[14px] border border-[var(--border)] shadow-soft overflow-hidden">
+    <div className="fm-glass overflow-hidden rounded-[10px]">
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)]">
-        <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">Month-on-Month Detailed P&amp;L</h3>
+        <h3 className="font-serif text-[17px] font-semibold text-ink flex-1">Month-on-Month Detailed P&amp;L</h3>
         <ExportButtons reportName="Month-on-Month Detailed P&L" containerRef={tableRef} />
       </div>
       <div ref={tableRef} className="overflow-x-auto">
         <table className="fm-table">
           <thead>
             <tr>
-              <th className="sticky left-0 bg-navy z-10" style={{ minWidth: 160 }}>Metric</th>
+              <th className="left-0" style={{ minWidth: 160 }}>Metric</th>
               {months.map((m) => (
                 <th key={m.label} className="r">
                   {m.label.split(" ")[0]}
@@ -71,15 +71,15 @@ export default function MoMDetailedPL({ months, accounts, note }: { months: Year
             </tr>
           </thead>
           <tbody>
-            {row({ label: "TOTAL REVENUE", actual: rev, aop: revAOP, head: true })}
+            {row({ label: "Total revenue", actual: rev, aop: revAOP, head: true })}
             {of("revenue")}
-            {row({ label: "TOTAL EXPENSE", actual: exp, aop: expAOP, cost: true, head: true })}
+            {row({ label: "Total expense", actual: exp, aop: expAOP, cost: true, head: true })}
             {of("expense")}
             {row({ label: "EBITDA", actual: ebitda, aop: ebitdaAOP, head: true })}
             <tr>
-              <td className="sticky left-0 z-10 bg-card font-semibold text-navy">EBITDA margin</td>
-              {months.map((m, i) => <td key={m.label} className={cn("r font-mono font-semibold", m.state === "done" ? "text-navy" : "text-ink-subtle")}>{m.state === "ahead" ? "—" : margin(rev[i], ebitda[i])}</td>)}
-              <td className="r font-mono font-semibold text-navy">{margin(sum(rev), sum(ebitda))}</td>
+              <td className="sticky left-0 z-10 bg-card font-semibold text-ink">EBITDA margin</td>
+              {months.map((m, i) => <td key={m.label} className={cn("r font-mono font-semibold", m.state === "done" ? "text-ink" : "text-ink-subtle")}>{m.state === "ahead" ? "—" : margin(rev[i], ebitda[i])}</td>)}
+              <td className="r font-mono font-semibold text-ink">{margin(sum(rev), sum(ebitda))}</td>
               <td className="r font-mono text-ink-subtle">{margin(sum(revAOP), sum(ebitdaAOP))}</td>
               <td className="r font-mono text-ink-subtle">—</td>
             </tr>

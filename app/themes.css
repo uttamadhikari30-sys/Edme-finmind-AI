@@ -3,12 +3,11 @@
 /* What a colour means never changes with the theme. */
 :root {
   --red:#af321a; --red-rgb:175 50 26; --edred-50-rgb:254 231 226;
-  --green:#00784a; --green-rgb:0 120 74; --edgreen-50-rgb:221 243 229;
+  --green:#007548; --green-rgb:0 117 72; --edgreen-50-rgb:221 243 229;
   --gold:#855c04; --gold-rgb:133 92 4; --gold-50-rgb:248 235 215;
   --orange:#9c4a00; --orange-rgb:156 74 0; --edorange-50-rgb:254 232 219;
   --purple:#734bac; --purple-rgb:115 75 172; --edpurple-50-rgb:240 233 255;
   --teal:#097378; --teal-rgb:9 115 120; --edteal-50-rgb:215 243 245;
-  --loss-deep:#ffab9c; /* a loss, on the dark panels */
   --edme-blue:#1c3687; --edme-red:#ed1b2f; --edme-blue-lit:#3d63d8; /* the logo's own colours; lit is the blue on deep ink */
   --red-2:var(--red); --red-3:rgb(var(--edred-50-rgb)); --gold-2:rgb(var(--gold-50-rgb)); --green-2:rgb(var(--edgreen-50-rgb));
 }
@@ -26,8 +25,8 @@
 [data-mode="dark"] .text-edorange { color:var(--orange); }
 [data-mode="dark"] .text-edpurple { color:var(--purple); }
 [data-mode="dark"] .text-edteal { color:var(--teal); }
-/* In the charts: what was earned or spent, and the line of the AOP. */
-:root, [data-theme] { --actual:var(--navy); --aop:var(--brand); }
+/* In the charts: what was earned or spent, what is still to come, and the line of the AOP. */
+:root, [data-theme] { --actual:var(--navy); --actual-2:color-mix(in srgb, var(--actual) 40%, transparent); --aop:var(--brand); }
 [data-mode="dark"] { --actual:color-mix(in oklab, var(--navy-3) 78%, var(--navy)); --aop:var(--target); }
 /* edme */
 :root, [data-theme="edme"] {
@@ -35,7 +34,7 @@
   --bg:#eff2f9; --bg-2:#e5eaf3; --text:#1b2234; --text-2:#444d61; --text-3:#5d6576;
   --navy:#1c3687; --navy-2:#0c1d52; --navy-3:#486dd1; --navy-4:#dfe8fb; --navy-rgb:28 54 135; --navy-3-rgb:72 109 209; --navy-50-rgb:223 232 251;
   --border:rgb(27 34 52 / .15); --border-2:rgb(27 34 52 / .08); --ink-text:#1c3687;
-  --deep-1:#040c2a; --deep-2:#0c1d52; --deep-3:#1c3687; --on-deep:#a3bdf9; --cost-deep:#7d9ce6; --earn:#ffffff; --target:#ff6367; --brand:#ed1b2f;
+  --deep-1:#040c2a; --deep-2:#0c1d52; --deep-3:#1c3687; --on-deep:#a3bdf9; --target:#ff6367; --brand:#ed1b2f;
   --cost-a:#5070c0; --cost-b:#a9bdec; --profit:#1c3687;
   --pattern:url(/engraving.svg); --pattern-size:360px 180px; --round:1;
 }
@@ -52,7 +51,7 @@
   --bg:#f5f3e9; --bg-2:#edeadc; --text:#11281f; --text-2:#3b5349; --text-3:#556a61;
   --navy:#034934; --navy-2:#00281b; --navy-3:#2d8667; --navy-4:#d7eee4; --navy-rgb:3 73 52; --navy-3-rgb:45 134 103; --navy-50-rgb:215 238 228;
   --border:rgb(17 40 31 / .15); --border-2:rgb(17 40 31 / .08); --ink-text:#034934;
-  --deep-1:#00130b; --deep-2:#00281b; --deep-3:#024531; --on-deep:#87d0b1; --cost-deep:#72ad94; --earn:#ffffff; --target:#dfb956; --brand:#b48e23;
+  --deep-1:#00130b; --deep-2:#00281b; --deep-3:#024531; --on-deep:#87d0b1; --target:#dfb956; --brand:#b48e23;
   --cost-a:#3c8469; --cost-b:#92cdb3; --profit:#003726;
   --pattern:url(/fans.svg); --pattern-size:88px 44px; --round:0.75;
 }
@@ -69,7 +68,7 @@
   --bg:#f7f0f4; --bg-2:#f0e6ec; --text:#2c1d2a; --text-2:#584756; --text-3:#6e5f6d;
   --navy:#5f1d5b; --navy-2:#360a34; --navy-3:#a2519c; --navy-4:#f3e2f0; --navy-rgb:95 29 91; --navy-3-rgb:162 81 156; --navy-50-rgb:243 226 240;
   --border:rgb(44 29 42 / .15); --border-2:rgb(44 29 42 / .08); --ink-text:#5f1d5b;
-  --deep-1:#1b041a; --deep-2:#360a34; --deep-3:#591b56; --on-deep:#dfa9da; --cost-deep:#c486be; --earn:#ffffff; --target:#f69c8d; --brand:#d27c6e;
+  --deep-1:#1b041a; --deep-2:#360a34; --deep-3:#591b56; --on-deep:#dfa9da; --target:#f69c8d; --brand:#d27c6e;
   --cost-a:#9c5797; --cost-b:#d8aed3; --profit:#4b1048;
   --pattern:url(/rosette.svg); --pattern-size:200px 200px; --round:1.4;
 }
@@ -86,7 +85,7 @@
   --bg:#f2f2f4; --bg-2:#e8e9eb; --text:#212326; --text-2:#4b4d51; --text-3:#636568;
   --navy:#23272c; --navy-2:#1e2125; --navy-3:#70757d; --navy-4:#e6e8eb; --navy-rgb:35 39 44; --navy-3-rgb:112 117 125; --navy-50-rgb:230 232 235;
   --border:rgb(33 35 38 / .15); --border-2:rgb(33 35 38 / .08); --ink-text:#23272c;
-  --deep-1:#0d0e11; --deep-2:#1e2125; --deep-3:#36393f; --on-deep:#b9bec6; --cost-deep:#9b9fa5; --earn:#ffffff; --target:#2ad7d7; --brand:#07a4a4;
+  --deep-1:#0d0e11; --deep-2:#1e2125; --deep-3:#36393f; --on-deep:#b9bec6; --target:#2ad7d7; --brand:#07a4a4;
   --cost-a:#71757c; --cost-b:#b9bec6; --profit:#2b2e33;
   --pattern:url(/ledger.svg); --pattern-size:56px 56px; --round:0.35;
 }
@@ -103,7 +102,7 @@
   --bg:#ebf5f7; --bg-2:#dfecef; --text:#0b272d; --text-2:#365259; --text-3:#51696f;
   --navy:#04515e; --navy-2:#00252d; --navy-3:#048397; --navy-4:#d4edf3; --navy-rgb:4 81 94; --navy-3-rgb:4 131 151; --navy-50-rgb:212 237 243;
   --border:rgb(11 39 45 / .15); --border-2:rgb(11 39 45 / .08); --ink-text:#04515e;
-  --deep-1:#001116; --deep-2:#00252d; --deep-3:#00414c; --on-deep:#79ccdf; --cost-deep:#67aaba; --earn:#ffffff; --target:#fa9d6b; --brand:#d67c4a;
+  --deep-1:#001116; --deep-2:#00252d; --deep-3:#00414c; --on-deep:#79ccdf; --target:#fa9d6b; --brand:#d67c4a;
   --cost-a:#298193; --cost-b:#88cad9; --profit:#00343e;
   --pattern:url(/waves.svg); --pattern-size:240px 72px; --round:1.5;
 }
@@ -120,7 +119,7 @@
   --bg:#f9f1e7; --bg-2:#f2e8d9; --text:#311e14; --text-2:#5d483d; --text-3:#746056;
   --navy:#5c2f16; --navy-2:#351707; --navy-3:#9e6446; --navy-4:#f9e3d8; --navy-rgb:92 47 22; --navy-3-rgb:158 100 70; --navy-50-rgb:249 227 216;
   --border:rgb(49 30 20 / .15); --border-2:rgb(49 30 20 / .08); --ink-text:#5c2f16;
-  --deep-1:#1a0903; --deep-2:#351707; --deep-3:#562c15; --on-deep:#e7b094; --cost-deep:#c0937c; --earn:#ffffff; --target:#edb161; --brand:#c28836;
+  --deep-1:#1a0903; --deep-2:#351707; --deep-3:#562c15; --on-deep:#e7b094; --target:#edb161; --brand:#c28836;
   --cost-a:#99674d; --cost-b:#e4b197; --profit:#48220b;
   --pattern:url(/lattice.svg); --pattern-size:64px 64px; --round:0.6;
 }

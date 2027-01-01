@@ -57,7 +57,7 @@ export default function AIInsightsCard({
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)]">
         <span className="font-serif text-[17px] font-semibold text-ink flex-1">{title}</span>
         {source === "claude" && <span className="pill pill-green">Live</span>}
-        {source && source !== "claude" && <span className="pill pill-gold">General guidance</span>}
+        {source && source !== "claude" && <span className="pill pill-plain">General guidance</span>}
         <button type="button" onClick={load} title="Refresh the insights" aria-label="Refresh the insights" className="rounded p-1 text-navy hover:bg-navy/[0.08] disabled:opacity-60" disabled={loading}>
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} aria-hidden />
         </button>
@@ -88,7 +88,7 @@ export default function AIInsightsCard({
 
 const ICONS: Record<string, LucideIcon> = { good: TrendingUp, warn: AlertTriangle, info: BarChart3, opportunity: Target, protective: ShieldCheck, cash: Wallet };
 
-const TONE: Record<string, string> = { good: "text-edgreen", warn: "text-edred", info: "text-navy", opportunity: "text-gold", protective: "text-edpurple", cash: "text-edteal" };
+const TONE: Record<string, string> = { good: "text-edgreen", warn: "text-edred" }; // the others say nothing of better or worse
 
 function Point({ insight }: { insight: Insight }) {
   const Icon = ICONS[insight.tone] ?? BarChart3;

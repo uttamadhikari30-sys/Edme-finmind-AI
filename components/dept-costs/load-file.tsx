@@ -39,7 +39,7 @@ export default function LoadFile({ fy, onClose }: { fy: string; onClose: () => v
     <Card><CardBody className="py-4">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-[240px] flex-1">
-          <h3 className="font-serif text-[16px] font-bold text-navy">Import the {fy} cost sheet from Excel</h3>
+          <h3 className="font-serif text-[17px] font-semibold text-ink">Import the {fy} cost sheet from Excel</h3>
           <p className="mt-0.5 text-[12.5px] text-ink-subtle">Updates the {fy} AOP and actual of every department, without approval. The actual of a month is included in the P&amp;L once the month is frozen. Totals are displayed for review before saving.</p>
         </div>
         {!done && <Btn main={!sum} busy={busy} onClick={() => pick.current?.click()}>{busy && !sum ? "Reading…" : sum ? "Choose another file" : "Choose file"}</Btn>}
@@ -77,7 +77,7 @@ function Table({ title, head, upTo, rows, total }: { title: string; head: string
           <thead><tr><th>{head}</th><th className="r">AOP (₹)</th><th className="r">{upTo} (₹)</th></tr></thead>
           <tbody>
             {rows.map((r) => <tr key={r.name}><td className="text-[13px] text-ink">{r.name}<div className="text-[11.5px] text-ink-subtle">{r.sub}</div></td><td className="r">{n(r.aop)}</td><td className="r">{n(r.actual)}</td></tr>)}
-            {total && <tr className="font-bold"><td className="text-[13px] text-navy">Total</td><td className="r text-navy">{n(rows.reduce((t, r) => t + r.aop, 0))}</td><td className="r text-navy">{n(rows.reduce((t, r) => t + r.actual, 0))}</td></tr>}
+            {total && <tr className="font-bold"><td className="text-[13px] text-ink">Total</td><td className="r">{n(rows.reduce((t, r) => t + r.aop, 0))}</td><td className="r">{n(rows.reduce((t, r) => t + r.actual, 0))}</td></tr>}
           </tbody>
         </table>
       </div>

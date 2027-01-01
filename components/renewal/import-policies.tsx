@@ -40,7 +40,7 @@ export default function ImportPolicies({ sample, last }: { /** Sample policies s
       <CardBody className="py-5">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-[260px] flex-1">
-            <h2 className="font-serif text-[18px] font-bold text-navy">Import policy list</h2>
+            <h2 className="font-serif text-[18px] font-semibold text-ink">Import policy list</h2>
             <p className="mt-1 max-w-[72ch] text-[13.5px] text-ink-muted">New policies are added, and policies already in the list are updated by policy number. To update renewals, two columns are enough: Policy Number and Renewal Status.
               {sample > 0 ? ` The first import replaces the ${num(sample)} sample policies.` : last && ` Last imported on ${last}.`}</p>
           </div>

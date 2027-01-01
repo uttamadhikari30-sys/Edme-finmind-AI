@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Choice, { pickCard } from "@/components/ui/choice";
 import EmptyState from "@/components/ui/empty-state";
 import Money from "@/components/ui/money";
 import Range from "@/components/ui/range";
 import PageHeader from "@/components/ui/page-header";
+import Stat from "@/components/ui/stat";
 import { SCENARIOS, assumes, scenarioOf, scenarioText, underScenario, withLevers, type Figures, type ScenarioKey } from "@/lib/aop/scenarios";
 import { beforeCost } from "@/lib/aop/status";
 import type { PlanRow } from "@/lib/aop/summary";
@@ -32,7 +34,7 @@ export default function AopPresentationClient({ planFy, basisFy, status, rows }:
       <div className="flex flex-wrap items-center justify-end gap-2">
         <span className={cn("pill", STATUS[status].pill)}>{STATUS[status].label}</span>
         <button type="button" onClick={reset} disabled={!text} className="rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[12.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy disabled:opacity-50">Reset to the plan</button>
-        <Link href={`/aop-board-pack?scenario=${key}&brokUplift=${brokerage}&costAdj=${cost}`} className="rounded-lg bg-edred px-3 py-1.5 text-[12.5px] font-semibold text-white">Open as Board Presentation</Link>
+        <Link href={`/aop-board-pack?scenario=${key}&brokUplift=${brokerage}&costAdj=${cost}`} className="rounded-lg bg-navy px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-navy-800">Open as Board Presentation</Link>
       </div>
     } />
   );
@@ -42,31 +44,27 @@ export default function AopPresentationClient({ planFy, basisFy, status, rows }:
     <>
       {head}
       <div className="space-y-4">
-        <section aria-label="Headline figures" className="rounded-2xl p-5 text-white sm:p-6" style={{ background: "var(--hero-grad)" }}>
-          <p role="status" className="mb-3 text-[13px] font-semibold text-white/75">{text ? `${text}. Not the saved AOP.` : `The ${planFy} AOP as saved`}</p>
-          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Hero label="Committed brokerage" value={<Money v={now.revenue} />} by={now.revenue - plan.revenue} />
-            <Hero label="EBITDA" value={<Money v={now.ebitda} />} by={now.ebitda - plan.ebitda} loss={now.ebitda < 0} />
-            <Hero label="EBITDA margin" value={`${now.margin.toFixed(1)}%`} points={now.margin - plan.margin} />
-            <Hero label={`Growth on the ${basisFy} Latest Estimate`} value={now.growth === null ? "—" : pct(now.growth)} points={now.growth === null || plan.growth === null ? 0 : now.growth - plan.growth} />
-          </dl>
-          {text && <p className="mt-4 text-[12.5px] text-white/65">The plan: brokerage <Money v={plan.revenue} />, EBITDA <Money v={plan.ebitda} />, EBITDA margin {plan.margin.toFixed(1)}%.</p>}
-          {uncosted > 0 && <p className="mt-3 text-[12.5px] text-white/65">EBITDA is {beforeCost(uncosted).toLowerCase()}, which Finance has not added yet.</p>}
+        <section aria-label="Headline figures" className="fm-glass overflow-hidden rounded-[10px]">
+          <p role="status" className="border-b border-[var(--border-2)] px-4 py-3 text-[13px] font-semibold text-ink sm:px-5">{text ? `${text}. Not the saved AOP.` : `The ${planFy} AOP as saved`}</p>
+          <div className="grid grid-cols-1 gap-px bg-[var(--border-2)] sm:grid-cols-2 lg:grid-cols-4">
+            <Against label="Committed brokerage" value={<Money v={now.revenue} />} by={now.revenue - plan.revenue} />
+            <Against label="EBITDA" value={<Money v={now.ebitda} />} by={now.ebitda - plan.ebitda} loss={now.ebitda < 0} />
+            <Against label="EBITDA margin" value={`${now.margin.toFixed(1)}%`} points={now.margin - plan.margin} />
+            <Against label={`Growth on the ${basisFy} Latest Estimate`} value={now.growth === null ? "—" : pct(now.growth)} points={now.growth === null || plan.growth === null ? 0 : now.growth - plan.growth} />
+          </div>
+          {(text || uncosted > 0) && (
+            <div className="space-y-1 border-t border-[var(--border-2)] px-4 py-3 text-[12.5px] text-ink-muted sm:px-5">
+              {text && <p>The plan: brokerage <Money v={plan.revenue} />, EBITDA <Money v={plan.ebitda} />, EBITDA margin {plan.margin.toFixed(1)}%.</p>}
+              {uncosted > 0 && <p>EBITDA is {beforeCost(uncosted).toLowerCase()}, which Finance has not added yet.</p>}
+            </div>
+          )}
         </section>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
           <Card className="lg:col-span-2">
             <CardHeader title="Levers" />
             <CardBody>
-              <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Scenario">
-                {SCENARIOS.map((s) => (
-                  <button key={s.key} type="button" aria-pressed={key === s.key} onClick={() => setKey(s.key)}
-                    className={cn("rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold transition", key === s.key ? "text-white" : "border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy")}
-                    style={key === s.key ? { background: s.tone, borderColor: s.tone } : undefined}>
-                    {s.label}
-                  </button>
-                ))}
-              </div>
+              <div className="mb-4"><Choice label="Scenario" value={key} options={SCENARIOS.map((s) => ({ id: s.key, label: s.label }))} onChange={(k) => setKey(k)} /></div>
               <Slider label="Further change in brokerage" value={brokerage} min={-20} max={30} onChange={setBrokerage} />
               <Slider label="Further change in cost" value={cost} min={-20} max={20} cost onChange={setCost} />
               <p className="mt-3 text-[12.5px] text-ink-subtle">The levers apply on top of the scenario, to every vertical.</p>
@@ -77,8 +75,8 @@ export default function AopPresentationClient({ planFy, basisFy, status, rows }:
             <CardHeader title="Range for the Board" />
             <CardBody className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {range.map((s) => (
-                <button key={s.key} type="button" aria-pressed={key === s.key} onClick={() => setKey(s.key)} className="flex flex-col rounded-xl border p-3 text-left transition hover:border-navy" style={key === s.key ? { borderColor: s.tone, boxShadow: `inset 0 0 0 1px ${s.tone}` } : { borderColor: "var(--border)" }}>
-                  <span className="flex items-center gap-2 text-[13px] font-semibold text-ink"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: s.tone }} />{s.label}{key === s.key && <span className="ml-auto text-[11.5px] font-normal text-ink-subtle">On view</span>}</span>
+                <button key={s.key} type="button" aria-pressed={key === s.key} onClick={() => setKey(s.key)} className={cn("flex flex-col", pickCard(key === s.key))}>
+                  <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">{s.label}{key === s.key && <span className="ml-auto text-[11.5px] font-normal text-ink-subtle">On view</span>}</span>
                   <Row label="Committed brokerage"><Money v={s.t.revenue} /></Row>
                   <Row label="EBITDA" strong><Money v={s.t.ebitda} /></Row>
                   <Row label="EBITDA margin">{s.t.margin.toFixed(1)}%</Row>
@@ -102,7 +100,7 @@ export default function AopPresentationClient({ planFy, basisFy, status, rows }:
                 <div key={v.id}>
                   <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 text-[12.5px]">
                     <span className="font-semibold text-ink">{v.name}</span>
-                    <span className="text-ink-muted">Brokerage <b className="font-mono text-ink"><Money v={v.revenue} /></b>, EBITDA <b className="font-mono text-navy"><Money v={v.ebitda} /></b></span>
+                    <span className="text-ink-muted">Brokerage <b className="font-mono text-ink"><Money v={v.revenue} /></b>, EBITDA <b className="font-mono text-ink"><Money v={v.ebitda} /></b></span>
                   </div>
                   <div className="flex h-4 overflow-hidden rounded-sm transition-[width] duration-500" style={{ width: `${Math.max((v.revenue / widest) * 100, 0.5)}%` }}>
                     <i className="h-full" style={{ width: `${Math.min((v.cost / v.revenue) * 100, 100)}%`, background: "var(--cost-b)" }} />
@@ -127,19 +125,16 @@ export default function AopPresentationClient({ planFy, basisFy, status, rows }:
   );
 }
 
-function Hero({ label, value, by, points, loss }: { label: string; value: React.ReactNode; by?: number; points?: number; loss?: boolean }) {
+function Against({ label, value, by, points, loss }: { label: string; value: React.ReactNode; by?: number; points?: number; loss?: boolean }) {
   const v = by ?? points ?? 0, moved = Math.abs(v) >= (by === undefined ? 0.05 : 1);
   return (
-    <div>
-      <dt className="text-[12.5px] font-semibold text-white/65">{label}</dt>
-      <dd className="mt-1 whitespace-nowrap font-mono text-[26px] font-bold leading-none" style={{ color: loss ? "var(--loss-deep)" : "var(--earn)" }}>{value}</dd>
-      <dd className="mt-1.5 h-5 text-[12.5px]" style={{ color: v < 0 ? "var(--loss-deep)" : "var(--on-deep)" }}>{moved && <>{by === undefined ? `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} points` : <Money v={by} plus />} against the plan</>}</dd>
-    </div>
+    <Stat big label={label} value={value} tone={loss ? "red" : undefined}
+      sub={<span className={cn("block min-h-[18px] font-medium", v < 0 ? "text-edred" : "text-edgreen")}>{moved && <>{by === undefined ? `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} points` : <Money v={by} plus />} against the plan</>}</span>} />
   );
 }
 
 function Row({ label, strong, children }: { label: string; strong?: boolean; children: React.ReactNode }) {
-  return <span className="mt-1 flex items-baseline justify-between text-[12.5px] text-ink-muted">{label}<b className={cn("font-mono", strong ? "text-[14.5px] text-navy" : "font-semibold text-ink")}>{children}</b></span>;
+  return <span className="mt-1 flex items-baseline justify-between text-[12.5px] text-ink-muted">{label}<b className={cn("font-mono font-semibold text-ink", strong && "text-[14.5px]")}>{children}</b></span>;
 }
 
 function Slider({ label, value, min, max, cost, onChange }: { label: string; value: number; min: number; max: number; cost?: boolean; onChange: (v: number) => void }) {
@@ -147,7 +142,7 @@ function Slider({ label, value, min, max, cost, onChange }: { label: string; val
     <label className="mb-3 block">
       <span className="mb-1 flex items-baseline justify-between">
         <span className="text-[13px] font-semibold text-ink">{label}</span>
-        <span className={cn("font-mono text-[14px] font-bold", value === 0 ? "text-ink-subtle" : (cost ? value < 0 : value > 0) ? "text-edgreen" : "text-gold")}>{value > 0 ? "+" : value < 0 ? "−" : ""}{Math.abs(value)}%</span>
+        <span className={cn("font-mono text-[14px] font-bold", value === 0 ? "text-ink-subtle" : (cost ? value < 0 : value > 0) ? "text-edgreen" : "text-edred")}>{value > 0 ? "+" : value < 0 ? "−" : ""}{Math.abs(value)}%</span>
       </span>
       <Range label={label} min={min} max={max} value={value} onChange={onChange} />
       <span className="mt-0.5 flex justify-between text-[11.5px] text-ink-subtle"><span>−{-min}%</span><span>+{max}%</span></span>
@@ -159,9 +154,9 @@ function Waterfall({ t }: { t: Figures }) {
   const bars = [
     { label: "Committed brokerage", from: 0, to: t.revenue, v: t.revenue, color: "var(--navy)", sub: true },
     { label: "Own cost", from: t.cm1, to: t.revenue, v: -t.ownCost, color: "var(--cost-b)" },
-    { label: "Contribution Margin 1", from: 0, to: t.cm1, v: t.cm1, color: "rgb(var(--teal-rgb))", sub: true },
+    { label: "Contribution Margin 1", from: 0, to: t.cm1, v: t.cm1, color: "var(--navy)", sub: true },
     { label: "Mid office cost", from: t.cm2, to: t.cm1, v: -t.midOffice, color: "var(--cost-b)" },
-    { label: "Contribution Margin 2", from: 0, to: t.cm2, v: t.cm2, color: "rgb(var(--teal-rgb))", sub: true },
+    { label: "Contribution Margin 2", from: 0, to: t.cm2, v: t.cm2, color: "var(--navy)", sub: true },
     { label: "Support expenses", from: t.ebitda, to: t.cm2, v: -t.support, color: "var(--cost-b)" },
     { label: "EBITDA", from: 0, to: t.ebitda, v: t.ebitda, color: "var(--profit)", sub: true },
   ];
@@ -176,7 +171,7 @@ function Waterfall({ t }: { t: Figures }) {
             <i className="absolute inset-y-0 rounded-sm transition-all duration-500" style={{ left: `${((Math.min(b.from, b.to) - lo) / size) * 100}%`, width: `${(Math.abs(b.to - b.from) / size) * 100}%`, background: b.color }} />
             {lo < 0 && <i className="absolute inset-y-0 w-px bg-[var(--text-3)]" style={{ left: `${(-lo / size) * 100}%` }} />}
           </div>
-          <div className={cn("w-[116px] text-right font-mono text-[13px]", b.sub ? "font-bold text-navy" : "text-ink-muted")}><Money v={b.v} /></div>
+          <div className={cn("w-[116px] text-right font-mono text-[13px]", b.sub ? "font-semibold text-ink" : "text-ink-muted")}><Money v={b.v} /></div>
         </div>
       ))}
     </div>

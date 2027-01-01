@@ -6,7 +6,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useGroupings, useTeamName } from "@/components/shell/org-context";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
 import ExportButtons from "@/components/ui/export-buttons";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
 import { accuracyOf, addUp, costLines, ebitda, enteredMonths, expected, planEbitda, share, spanLabel, type Totals, type UnitYear, type Year } from "@/lib/dashboard-year";
@@ -66,13 +66,13 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
         <Key className={TYPED}>Entered by the Business Head</Key>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Stats>
         <Stat big label={`Latest Estimate revenue, ${year.fy}`} value={money(full.rev)} sub={against(full.rev, full.planRev)} />
-        <Stat big label={`Latest Estimate EBITDA, ${year.fy}`} value={money(ebitda(full))} tone="green" sub={against(ebitda(full), planEbitda(full))} />
+        <Stat big label={`Latest Estimate EBITDA, ${year.fy}`} value={money(ebitda(full))} sub={against(ebitda(full), planEbitda(full))} />
         <Stat big label={done ? `Actual revenue, ${actualSpan}` : "Actual revenue"} value={money(actual.rev)} sub={done ? against(actual.rev, actual.planRev) : "No month has been posted yet"} />
         <Stat big label={openSpan ? `Estimated revenue, ${openSpan}` : "Estimated revenue"} value={money(open.rev)}
           sub={done === n ? "Every month is actual" : entered ? `${entered} of ${of} vertical months entered by Business Heads; the rest at the achievement so far` : done ? "At the AOP achievement so far" : "At the AOP until a month is posted"} />
-      </div>
+      </Stats>
 
       {children}
 
@@ -188,9 +188,9 @@ function Chart({ months, labels, done, money }: { months: Totals[]; labels: stri
   return (
     <>
       <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ink-muted">
-        <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm" style={{ background: "var(--navy-3)" }} />Actual</span>
-        <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm" style={{ background: "var(--navy-3)", opacity: 0.4 }} />Latest Estimate</span>
-        <span className="flex items-center gap-1.5"><i className="w-4 border-t-2 border-dashed" style={{ borderColor: "var(--text-3)" }} />AOP</span>
+        <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm" style={{ background: "var(--actual)" }} />Actual</span>
+        <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm" style={{ background: "var(--actual-2)" }} />Latest Estimate</span>
+        <span className="flex items-center gap-1.5"><i className="h-0.5 w-4" style={{ background: "var(--aop)" }} />AOP</span>
       </div>
       <div className="h-[300px]">
         <ResponsiveContainer width="100%" height="100%">
@@ -199,9 +199,9 @@ function Chart({ months, labels, done, money }: { months: Totals[]; labels: stri
             <XAxis dataKey="month" tick={axisTick} tickLine={false} axisLine={{ stroke: gridStroke }} />
             <YAxis tick={axisTick} tickLine={false} axisLine={false} width={78} tickFormatter={(v) => money(v).replace(/\.\d+/, "")} />
             <Tooltip cursor={tooltipCursor} contentStyle={tooltipStyle} labelFormatter={(_l, x) => x?.[0]?.payload?.label ?? ""} formatter={(v: number) => money(v)} />
-            <Bar dataKey="actual" stackId="r" name="Actual" fill="var(--navy-3)" radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-            <Bar dataKey="open" stackId="r" name="Latest Estimate" fill="var(--navy-3)" fillOpacity={0.4} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-            <Line dataKey="aop" name="AOP" stroke="var(--text-3)" strokeWidth={1.5} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+            <Bar dataKey="actual" stackId="r" name="Actual" fill="var(--actual)" radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
+            <Bar dataKey="open" stackId="r" name="Latest Estimate" fill="var(--actual-2)" radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
+            <Line dataKey="aop" name="AOP" stroke="var(--aop)" strokeWidth={1.5} dot={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

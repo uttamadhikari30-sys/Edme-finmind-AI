@@ -4,7 +4,8 @@ import { useRef } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import ExportButtons from "@/components/ui/export-buttons";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
+import { SECTION } from "@/components/ui/statement";
 
 export default function CashFlowClient({
   periodLabel,
@@ -37,12 +38,12 @@ export default function CashFlowClient({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-        <Stat label="Operating" value={<Money v={totalOperating} />} tone={totalOperating >= 0 ? "green" : "red"} />
+      <Stats>
+        <Stat label="Operating" value={<Money v={totalOperating} />} tone={totalOperating < 0 ? "red" : undefined} />
         <Stat label="Investing" value={<Money v={totalInvesting} />} />
         <Stat label="Financing" value={<Money v={totalFinancing} />} />
-        <Stat label="Net cash flow" value={<Money v={netCash} />} tone={netCash >= 0 ? "green" : "red"} sub="Estimate" />
-      </div>
+        <Stat label="Net cash flow" value={<Money v={netCash} />} tone={netCash < 0 ? "red" : undefined} sub="Estimate" />
+      </Stats>
 
       {/* Detailed Cash Flow table */}
       <Card>
@@ -62,31 +63,28 @@ export default function CashFlowClient({
               </thead>
               <tbody>
                 {/* A. OPERATING */}
-                <SectionRow label="A. OPERATING ACTIVITIES" />
-                <DataRow desc="Total Operating CF" amount={totalOperating} bold colorBold />
-                <DataRow desc="EBITDA (Cash)" amount={ebitdaCash} indent />
-                <DataRow desc="Working Capital Changes" amount={workingCapital} indent />
-                <DataRow desc="Tax Paid" amount={taxPaid} indent />
+                <SectionRow label="A. Operating activities" />
+                <DataRow desc="Total Operating CF" amount={totalOperating} bold />
+                <DataRow desc="EBITDA (Cash)" amount={ebitdaCash} />
+                <DataRow desc="Working Capital Changes" amount={workingCapital} />
+                <DataRow desc="Tax Paid" amount={taxPaid} />
 
                 {/* B. INVESTING */}
-                <SectionRow label="B. INVESTING ACTIVITIES" />
-                <DataRow desc="Total Investing" amount={totalInvesting} bold colorBold />
-                <DataRow desc="Capital Expenditure" amount={capex} indent />
-                <DataRow desc="Investments" amount={investments} indent />
+                <SectionRow label="B. Investing activities" />
+                <DataRow desc="Total Investing" amount={totalInvesting} bold />
+                <DataRow desc="Capital Expenditure" amount={capex} />
+                <DataRow desc="Investments" amount={investments} />
 
                 {/* C. FINANCING */}
-                <SectionRow label="C. FINANCING ACTIVITIES" />
-                <DataRow desc="Total Financing" amount={totalFinancing} bold colorBold />
-                <DataRow desc="Loan Repayment" amount={loanRepayment} indent />
-                <DataRow desc="Dividend" amount={dividend} indent />
+                <SectionRow label="C. Financing activities" />
+                <DataRow desc="Total Financing" amount={totalFinancing} bold />
+                <DataRow desc="Loan Repayment" amount={loanRepayment} />
+                <DataRow desc="Dividend" amount={dividend} />
 
                 {/* NET CASH FLOW */}
-                <tr className="bg-edgreen-50/60 border-y-2 border-edgreen/40 font-bold">
-                  <td colSpan={2} className="uppercase tracking-[1.5px] text-[12px] text-edgreen pl-4">
-                    <span className="inline-block w-1 h-5 bg-edgreen rounded mr-2 align-middle" />
-                    NET CASH FLOW
-                  </td>
-                  <td className={`r font-mono text-[14px] ${netCash >= 0 ? "text-edgreen" : "text-edred"}`}>
+                <tr className="bg-navy-50 border-y border-navy/25 font-bold text-ink">
+                  <td colSpan={2}>Net cash flow</td>
+                  <td className={`r font-mono ${netCash < 0 ? "text-edred" : ""}`}>
                     <Money v={netCash} />
                   </td>
                 </tr>
@@ -106,43 +104,18 @@ export default function CashFlowClient({
 function SectionRow({ label }: { label: string }) {
   return (
     <tr>
-      <td colSpan={3} className="bg-navy-50/60 text-[11px] font-bold uppercase tracking-[1.5px] text-navy py-2 pl-3">
-        {label}
-      </td>
+      <td colSpan={3} className={SECTION}>{label}</td>
     </tr>
   );
 }
 
-function DataRow({
-  desc,
-  amount,
-  bold,
-  colorBold,
-  indent,
-}: {
-  desc: string;
-  amount: number;
-  bold?: boolean;
-  colorBold?: boolean;
-  indent?: boolean;
-}) {
+/** A total of its part, or one of the lines that make it up. */
+function DataRow({ desc, amount, bold }: { desc: string; amount: number; bold?: boolean }) {
   return (
     <tr>
       <td></td>
-      <td className={`${bold ? "font-bold text-navy" : indent ? "pl-6 text-ink-muted" : "text-ink-muted"}`}>{desc}</td>
-      <td
-        className={`r font-mono ${
-          colorBold
-            ? amount >= 0
-              ? "text-edgreen font-bold"
-              : "text-edred font-bold"
-            : amount >= 0
-            ? "text-navy"
-            : "text-edred"
-        }`}
-      >
-        <Money v={amount} />
-      </td>
+      <td className={bold ? "font-semibold text-ink" : "!pl-7 text-ink-muted"}>{desc}</td>
+      <td className={`r font-mono text-ink ${bold ? "font-semibold" : ""}`}><Money v={amount} /></td>
     </tr>
   );
 }

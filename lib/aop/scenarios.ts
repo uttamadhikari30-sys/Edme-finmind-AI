@@ -13,12 +13,12 @@ export type Drivers = { rev: number; irdai: number; cost: number; overhead: numb
 export const NO_CHANGE: Drivers = { rev: 0, irdai: 0, cost: 0, overhead: 0 };
 
 export type ScenarioKey = "cons" | "base" | "mod" | "aggr";
-export type Scenario = { key: ScenarioKey; label: string; tone: string; d: Drivers };
+export type Scenario = { key: ScenarioKey; label: string; d: Drivers };
 export const SCENARIOS: Scenario[] = [
-  { key: "cons", label: "Conservative", tone: "var(--navy)", d: { rev: -8, irdai: -2, cost: 2, overhead: 2 } },
-  { key: "base", label: "Base plan", tone: "rgb(var(--teal-rgb))", d: NO_CHANGE },
-  { key: "mod", label: "Moderate", tone: "rgb(var(--green-rgb))", d: { rev: 6, irdai: 0, cost: 4, overhead: 3 } },
-  { key: "aggr", label: "Ambitious", tone: "rgb(var(--gold-rgb))", d: { rev: 15, irdai: 1, cost: 8, overhead: 6 } },
+  { key: "cons", label: "Conservative", d: { rev: -8, irdai: -2, cost: 2, overhead: 2 } },
+  { key: "base", label: "Base plan", d: NO_CHANGE },
+  { key: "mod", label: "Moderate", d: { rev: 6, irdai: 0, cost: 4, overhead: 3 } },
+  { key: "aggr", label: "Ambitious", d: { rev: 15, irdai: 1, cost: 8, overhead: 6 } },
 ];
 export const scenarioOf = (key: unknown): Scenario => SCENARIOS.find((s) => s.key === key) ?? SCENARIOS[1];
 

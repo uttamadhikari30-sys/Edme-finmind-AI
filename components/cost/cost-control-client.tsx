@@ -8,7 +8,7 @@ import { ASSISTANT } from "@/lib/ui/assistant";
 import { Card, CardBody } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
 import Money from "@/components/ui/money";
-import Stat, { type StatTone } from "@/components/ui/stat";
+import Stat, { Figure, Stats } from "@/components/ui/stat";
 import HeadEditor from "@/components/cost/head-editor";
 import MonthTable, { openable } from "@/components/cost/month-table";
 import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
@@ -154,7 +154,7 @@ export default function CostControlClient({ bus, cost, heads, incomplete, canEdi
           </>
         )}
         <a href={`/api/export/cost-control-xlsx${ahead && years.length > 1 ? "?aop=next" : ""}`} download title="AOP and Actual MIS by month, with a sheet for each vertical"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-edgreen/40 bg-edgreen/[0.06] text-[11.5px] font-semibold text-edgreen hover:bg-edgreen/[0.12]">
+          className={button}>
           Excel
         </a>
       </div>
@@ -169,20 +169,20 @@ export default function CostControlClient({ bus, cost, heads, incomplete, canEdi
       )}
 
       {company && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stats>
           <Stat label={`${meta.label} · ${side === "aop" ? name : `Actual ${monthsLabel(live, months)}`}`} value={<Money v={sum} />} sub={planned >= 1 ? <>AOP for these months <Money v={planned} /></> : <>Average <Money v={sum / months.length} /> a month</>} />
-          {([["Direct", "green"], ["Mid Office", "gold"], ["Support", "navy"]] as [string, StatTone][]).map(([label, tone], i) => {
+          {["Direct", "Mid Office", "Support"].map((label, i) => {
             const v = total(company.rows![i]);
-            return <Stat key={label} label={label} tone={tone} value={<Money v={v} />} sub={`${sum > 0 ? ((v / sum) * 100).toFixed(1) : "0.0"}% of the total`} />;
+            return <Stat key={label} label={label} value={<Money v={v} />} sub={`${sum > 0 ? ((v / sum) * 100).toFixed(1) : "0.0"}% of the total`} />;
           })}
-        </div>
+        </Stats>
       )}
 
       <Card>
         <CardBody className="p-0">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
             <div className="min-w-[260px] flex-1">
-              <h3 className="font-serif text-[16px] font-bold text-navy">{meta.label} month on month, {name}</h3>
+              <h3 className="font-serif text-[17px] font-semibold text-ink">{meta.label} month on month, {name}</h3>
               <p className="mt-0.5 text-[12.5px] text-ink-subtle">{source}</p>
             </div>
             {company && every.length > 0 && <button type="button" onClick={() => setOpen(allOpen ? new Set() : new Set([...open, ...every]))} className={cn("text-[12.5px]", link)}>{allOpen ? "Close all" : "Open all"}</button>}
@@ -221,18 +221,12 @@ function Reconciliation({ dataset, fy, sheet, cost, estimated, onUse }: { datase
     <Card>
       <CardBody className="py-4 px-5">
         <div className="flex items-center gap-3 flex-wrap">
-          <h3 className="flex-1 font-serif text-[15.5px] font-bold text-navy">Reconciliation to the P&amp;L{dataset === "mis_actual" && `, ${monthsLabel(cost, months)}`}</h3>
+          <h3 className="flex-1 font-serif text-[17px] font-semibold text-ink">Reconciliation to the P&amp;L{dataset === "mis_actual" && `, ${monthsLabel(cost, months)}`}</h3>
           {onUse && estimated && gap >= 1 && <button onClick={onUse} className="px-3 py-1.5 rounded-lg border border-navy/30 text-[12px] font-semibold text-navy hover:bg-navy/[0.06]">Use approved costs only</button>}
           <Link href="/pl" className={cn("text-[12.5px]", link)}>Open P&amp;L Statement</Link>
         </div>
-        <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">
-          {tiles.map(([label, v, sub]) => (
-            <div key={label} className="rounded-xl border border-[var(--border)] px-4 py-3">
-              <div className="text-[12px] text-ink-muted font-semibold">{label}</div>
-              <div className="mt-1 font-mono text-[18px] font-bold text-navy">{formatCurrencyLakhs(v, currency)}</div>
-              <div className="mt-0.5 text-[11.5px] text-ink-subtle">{sub}</div>
-            </div>
-          ))}
+        <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-3">
+          {tiles.map(([label, v, sub]) => <Figure key={label} label={label} value={formatCurrencyLakhs(v, currency)} sub={sub} />)}
         </div>
         {note && <p className="mt-3 text-[12.5px] text-ink-muted">{note}</p>}
       </CardBody>

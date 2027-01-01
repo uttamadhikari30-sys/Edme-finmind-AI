@@ -9,15 +9,15 @@ type Pt = { month: string; actual: number | null; aop: number | null };
 
 export default function MoMTrendChart({ revenue, expense }: { revenue: Pt[]; expense: Pt[] }) {
   return (
-    <div className="overflow-hidden rounded-[14px] border border-[var(--border)] bg-card shadow-soft">
+    <div className="fm-glass overflow-hidden rounded-[10px]">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--border-2)] px-5 py-3.5">
-        <h3 className="flex-1 font-serif text-[15.5px] font-bold text-navy">Revenue and expense, actual against AOP</h3>
-        <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-muted"><i className="h-3 w-2.5 rounded-sm bg-[var(--navy-3)]" />Actual</span>
-        <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-muted"><i className="w-4 border-t-2 border-dashed border-[var(--text)]" />AOP</span>
+        <h3 className="flex-1 font-serif text-[17px] font-semibold text-ink">Revenue and expense, actual against AOP</h3>
+        <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-muted"><i className="h-3 w-2.5 rounded-sm bg-[var(--actual)]" />Actual</span>
+        <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-muted"><i className="w-4 border-t-2 border-[var(--aop)]" />AOP</span>
       </div>
       <div className="grid grid-cols-1 gap-5 p-5 md:grid-cols-2">
-        <Months title="Revenue" data={revenue} color="var(--navy-3)" />
-        <Months title="Expense" data={expense} color="var(--orange)" />
+        <Months title="Revenue" data={revenue} color="var(--actual)" />
+        <Months title="Expense" data={expense} color="var(--cost-b)" />
       </div>
     </div>
   );
@@ -36,7 +36,7 @@ function Months({ title, data, color }: { title: string; data: Pt[]; color: stri
             <YAxis tick={axisTick} tickLine={false} axisLine={false} width={74} tickFormatter={(v) => money(v).replace(/\.\d+/, "")} />
             <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgb(var(--navy-rgb) / 0.08)" }} formatter={(v: number) => money(v)} />
             <Bar dataKey="actual" name="Actual" fill={color} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false} />
-            <Line dataKey="aop" name="AOP" stroke="var(--text)" strokeWidth={2} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+            <Line dataKey="aop" name="AOP" stroke="var(--aop)" strokeWidth={2} dot={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

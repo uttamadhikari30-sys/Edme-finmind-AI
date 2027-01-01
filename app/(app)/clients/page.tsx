@@ -4,7 +4,7 @@ import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
-import Stat, { FIVE } from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { myVerticals } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import { fyFor } from "@/lib/dept-costs/model";
@@ -49,16 +49,16 @@ export default async function ClientsPage() {
         subtitle={`Clients of ${mine?.your ?? "all verticals"}: business of ${CUR} to date beside ${PRIOR}, and where each renewal stands`}
       />
 
-      <div className={`${FIVE} mb-4`}>
-        <Stat label="Clients" value={`${rows.length}`} sub={`${rows.filter((r) => r.products.length > 0 || r.brokerage > 0).length} with business this year`} tone="navy" />
-        <Stat label="New this year" value={`${count("new")}`} tone="green" />
-        <Stat label="Cross-sell" value={`${count("cross")}`} sub="added a product this year" tone="gold" />
-        <Stat label="Renewal due" value={`${count("due")}`} sub="no policy yet this year" tone="purple" />
-        <Stat label="Lost" value={`${count("lost")}`} sub="expired without a renewal" tone="red" />
-      </div>
+      <Stats className="mb-4">
+        <Stat label="Clients" value={`${rows.length}`} sub={`${rows.filter((r) => r.products.length > 0 || r.brokerage > 0).length} with business this year`} />
+        <Stat label="New this year" value={`${count("new")}`} />
+        <Stat label="Cross-sell" value={`${count("cross")}`} sub="added a product this year" />
+        <Stat label="Renewal due" value={`${count("due")}`} sub="no policy yet this year" />
+        <Stat label="Lost" value={`${count("lost")}`} sub="expired without a renewal" />
+      </Stats>
 
       <Card>
-        <CardHeader title="Client Register" tag={{ label: <>{L(brokerage)} brokerage</>, tone: "green" }} />
+        <CardHeader title="Client Register" tag={{ label: <>{L(brokerage)} brokerage</> }} />
         <CardBody className="overflow-x-auto p-0">
           <table className="fm-table" style={{ minWidth: mine?.one ? 760 : 980 }}>
             <thead>

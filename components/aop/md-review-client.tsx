@@ -100,13 +100,13 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
         <ExportButtons reportName={`${team?.name ?? "All Managing Directors"} combined P&L ${fiscalYear}`} containerRef={table} />
       </div>
 
-      <section className="fm-engraved overflow-hidden rounded-[14px] p-5 text-white sm:p-7" style={{ background: "var(--hero-grad)", ["--engrave" as string]: "rgb(255 255 255 / 0.06)" }}>
-        <p className="text-[14.5px] font-medium text-white/80">{team ? `${team.name}, combined P&L` : "All Managing Directors, combined P&L"}</p>
-        <h2 className="mt-1 max-w-[48ch] font-serif text-[27px] font-semibold leading-[1.15] text-white sm:text-[33px]">
-          {done === 0 ? (units.length ? "No AOP has been approved" : "No directors assigned") : <><Money v={all.brokerage} /> brokerage, <span style={{ color: profit(all) < 0 ? "var(--loss-deep)" : "var(--earn)" }}><Money v={profit(all)} /></span> EBITDA</>}
+      <section className="fm-glass rounded-[10px] p-5">
+        <p className="text-[13.5px] font-medium text-ink-muted">{team ? `${team.name}, combined P&L` : "All Managing Directors, combined P&L"}</p>
+        <h2 className="mt-1 max-w-[48ch] font-serif text-[23px] font-semibold leading-[1.2] text-ink sm:text-[28px]">
+          {done === 0 ? (units.length ? "No AOP has been approved" : "No directors assigned") : <><Money v={all.brokerage} /> brokerage, <span className={profit(all) < 0 ? "text-edred" : ""}><Money v={profit(all)} /></span> EBITDA</>}
         </h2>
-        <p className="mt-2 text-[14px] text-white/80">{done} of {units.length} directors approved. {done < units.length ? "Remaining AOPs are added on approval." : units.length && !uncosted ? "The combined P&L is complete." : ""}{uncosted > 0 && ` EBITDA is ${beforeCost(uncosted).toLowerCase()}, which Finance has not added yet.`}</p>
-        {units.length > 0 && <div className="mt-4 flex max-w-[520px] gap-[3px]" aria-hidden>{units.map((u) => <i key={u.id} className="h-2 flex-1 rounded-[2px]" style={{ background: cleared(u) ? "var(--earn)" : u.status === "md_review" ? "var(--cost-deep)" : "rgb(255 255 255 / 0.2)" }} />)}</div>}
+        <p className="mt-2 text-[13.5px] text-ink-muted">{done} of {units.length} directors approved. {done < units.length ? "Remaining AOPs are added on approval." : units.length && !uncosted ? "The combined P&L is complete." : ""}{uncosted > 0 && ` EBITDA is ${beforeCost(uncosted).toLowerCase()}, which Finance has not added yet.`}</p>
+        {units.length > 0 && <div className="mt-4 flex max-w-[520px] gap-[3px]" aria-hidden>{units.map((u) => <i key={u.id} className="h-1.5 flex-1 rounded-[2px]" style={{ background: cleared(u) ? "var(--actual)" : u.status === "md_review" ? "var(--actual-2)" : "var(--border)" }} />)}</div>}
       </section>
 
       {msg && <p role="status" className={cn("rounded-lg border px-4 py-2.5 text-[13px] font-semibold", msg.ok ? "border-edgreen/20 bg-edgreen-50 text-edgreen" : "border-edred/20 bg-edred-50 text-edred")}>{msg.text}</p>}
@@ -157,7 +157,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
           <table className="fm-table">
             <thead>
               <tr>
-                <th className="sticky left-0 z-[4]" style={{ minWidth: 190 }}>{fiscalYear} AOP</th>
+                <th className="left-0" style={{ minWidth: 190 }}>{fiscalYear} AOP</th>
                 <th className="r" style={{ minWidth: 130 }}>Combined</th>
                 {cols.map((c) => (
                   <th key={c.id} className="r" style={{ minWidth: 140 }}>
@@ -177,7 +177,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
               )}
               {[...(view === "paper" ? PAPER_ROWS : []), ...ROWS].map((r) => (
                 <tr key={r.label} className={r.strong ? "font-semibold" : ""}>
-                  <td className={cn("sticky left-0 z-[1] whitespace-nowrap bg-card text-[13px] text-ink", r.less && "pl-7 text-ink-muted")}>{r.less ? `Less ${r.label.toLowerCase()}` : r.label}</td>
+                  <td className={cn("sticky left-0 z-[1] whitespace-nowrap bg-card text-[13px] text-ink", r.less && "!pl-7 text-ink-muted")}>{r.less ? `Less ${r.label.toLowerCase()}` : r.label}</td>
                   <td className="r bg-navy/[0.07]"><Money v={r.of(all)} /></td>
                   {cols.map((c) => <td key={c.id} className={cn("r", !c.counted && "opacity-55")}><Money v={r.of(c.pl)} /></td>)}
                 </tr>

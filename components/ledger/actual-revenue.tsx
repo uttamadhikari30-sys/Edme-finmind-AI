@@ -14,7 +14,7 @@ export default function ActualRevenue() {
       show={(check) => (
         <>
           <p className="text-[13px] text-ink-muted">Total revenue in the file</p>
-          <p className="font-mono text-[26px] font-semibold text-navy"><Money v={check.total} /></p>
+          <p className="font-mono text-[26px] font-semibold text-ink"><Money v={check.total} /></p>
           <div className="mt-3 overflow-x-auto rounded-lg border border-[var(--border)]">
             <table className="fm-table">
               <thead><tr><th>Month</th><th className="r">Actual revenue</th><th className="r">Verticals</th><th>Left blank</th></tr></thead>

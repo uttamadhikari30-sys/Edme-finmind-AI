@@ -11,7 +11,7 @@ export default function EmptyState({
 }) {
   return (
     <div className="text-center py-12 px-6">
-      <div className="font-serif text-lg font-bold text-navy">{title}</div>
+      <div className="font-serif text-[18px] font-semibold text-ink">{title}</div>
       {body && <p className="text-sm text-ink-muted mt-1.5 max-w-md mx-auto">{body}</p>}
       {cta && (
         <Link

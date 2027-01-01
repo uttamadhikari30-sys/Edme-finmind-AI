@@ -3,13 +3,15 @@
 import { AlertTriangle, SearchCheck, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import Money from "@/components/ui/money";
 import type { Alert, Severity } from "@/lib/controls/scan";
+import { dayLabel } from "@/lib/dept-costs/timeline";
 
-const SEV_META: Record<Severity, { label: string; dot: string; chip: string }> = {
-  high: { label: "High", dot: "bg-edred", chip: "bg-edred/10 text-edred border-edred/30" },
-  medium: { label: "Medium", dot: "bg-gold", chip: "bg-gold/15 text-gold border-gold/40" },
-  low: { label: "Low", dot: "bg-navy/50", chip: "bg-navy-50 text-navy border-navy/20" },
+const SEV_META: Record<Severity, { label: string; dot: string; pill: string }> = {
+  high: { label: "High", dot: "bg-edred", pill: "pill-red" },
+  medium: { label: "Medium", dot: "bg-gold", pill: "pill-gold" },
+  low: { label: "Low", dot: "bg-navy/50", pill: "pill-navy" },
 };
 
 export default function ControlsClient({
@@ -40,15 +42,11 @@ export default function ControlsClient({
       <Card>
         <CardBody className="py-4 flex items-center gap-5 flex-wrap">
           <div className="flex items-center gap-3">
-            <div
-              className={`w-12 h-12 rounded-xl flex items-center justify-center text-[22px] ${
-                counts.high > 0 ? "bg-edred/10" : counts.medium > 0 ? "bg-gold/15" : "bg-edgreen/10"
-              }`}
-            >
+            <div>
               {counts.high > 0 ? <AlertTriangle className="h-6 w-6 text-edred" aria-hidden /> : counts.medium > 0 ? <SearchCheck className="h-6 w-6 text-gold" aria-hidden /> : <ShieldCheck className="h-6 w-6 text-edgreen" aria-hidden />}
             </div>
             <div>
-              <div className="text-[15px] font-bold text-navy">
+              <div className="text-[15px] font-semibold text-ink">
                 {alerts.length === 0
                   ? "No control exceptions"
                   : `${alerts.length} control alert${alerts.length === 1 ? "" : "s"}`}
@@ -69,64 +67,32 @@ export default function ControlsClient({
 
       {/* Category filter chips */}
       {categories.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() => setCat("")}
-            className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition ${
-              cat === "" ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy/40"
-            }`}
-          >
-            All categories
-          </button>
-          {categories.map(([c, n]) => (
-            <button
-              key={c}
-              onClick={() => setCat(cat === c ? "" : c)}
-              className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition ${
-                cat === c ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy/40"
-              }`}
-            >
-              {c} <span className="opacity-60">({n})</span>
-            </button>
-          ))}
-        </div>
+        <Choice label="Category" value={cat} options={[{ id: "", label: "All categories" }, ...categories.map(([c, n]) => ({ id: c, label: `${c} (${n})` }))]} onChange={(c) => setCat(c)} />
       )}
 
       {/* Alert list */}
-      <div className="space-y-2">
-        {filtered.map((a) => {
-          const m = SEV_META[a.severity];
-          return (
-            <Card key={a.id}>
-              <CardBody className="py-3 flex items-start gap-3">
-                <span className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${m.dot}`} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`pill border text-[11px] ${m.chip}`} style={{ fontWeight: 700 }}>{m.label}</span>
-                    <span className="text-[11px] uppercase tracking-wider text-ink-subtle font-semibold">{a.category}</span>
-                    {a.date && <span className="text-[11px] text-ink-subtle">· {a.date}</span>}
-                    {a.ref && <span className="text-[11px] text-ink-subtle font-mono">· {a.ref}</span>}
-                  </div>
-                  <div className="text-[13.5px] font-semibold text-navy mt-0.5">{a.title}</div>
-                  <div className="text-[12px] text-ink-muted mt-0.5">{a.detail}</div>
+      <Card>
+        <ul className="divide-y divide-[var(--border-2)]">
+          {filtered.map((a) => (
+            <li key={a.id} className="flex items-start gap-3 px-5 py-3.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle">
+                  <span className={`pill ${SEV_META[a.severity].pill}`}>{SEV_META[a.severity].label}</span>
+                  <span className="text-ink-muted">{a.category}</span>
+                  {a.date && <span>· {dayLabel(a.date)}</span>}
+                  {a.ref && <span className="font-mono">· {a.ref}</span>}
                 </div>
-                {a.amount != null && a.amount > 0 && (
-                  <div className="text-right shrink-0">
-                    <div className="text-[13px] font-mono font-bold text-navy"><Money v={a.amount} /></div>
-                  </div>
-                )}
-              </CardBody>
-            </Card>
-          );
-        })}
-        {filtered.length === 0 && (
-          <Card>
-            <CardBody className="py-10 text-center text-ink-subtle text-[13px]">
-              {alerts.length === 0 ? "No exceptions were identified in the ledger." : "No alerts match this filter."}
-            </CardBody>
-          </Card>
-        )}
-      </div>
+                <div className="mt-1 text-[13.5px] font-semibold text-ink">{a.title}</div>
+                <div className="mt-0.5 text-[12.5px] text-ink-muted">{a.detail}</div>
+              </div>
+              {a.amount != null && a.amount > 0 && <div className="shrink-0 font-mono text-[13px] font-semibold text-ink"><Money v={a.amount} /></div>}
+            </li>
+          ))}
+          {filtered.length === 0 && (
+            <li className="px-5 py-10 text-center text-[13px] text-ink-subtle">{alerts.length === 0 ? "No exceptions were identified in the ledger." : "No alerts match this filter."}</li>
+          )}
+        </ul>
+      </Card>
 
       <div className="text-[11px] text-ink-subtle italic px-2">
         Rules: unbalanced entries, negative amounts, possible duplicates, outlier amounts (&gt;3× account average), pending postings,
@@ -141,15 +107,15 @@ function SevStat({ label, n, sev, active, onClick }: { label: string; n: number;
   return (
     <button
       onClick={onClick}
-      className={`px-3.5 py-2 rounded-xl border-2 text-center transition min-w-[72px] ${
-        active ? "border-navy bg-navy-50" : "border-[var(--border)] bg-card hover:border-navy/40"
+      className={`px-3.5 py-2 rounded-lg border text-center transition min-w-[72px] ${
+        active ? "border-navy bg-navy-50/50" : "border-[var(--border)] bg-card hover:border-navy/40"
       }`}
     >
       <div className="flex items-center justify-center gap-1.5">
         <span className={`w-2 h-2 rounded-full ${m.dot}`} />
-        <span className="text-[16px] font-bold text-navy">{n}</span>
+        <span className="text-[16px] font-semibold text-ink">{n}</span>
       </div>
-      <div className="text-[11px] uppercase tracking-wider text-ink-subtle mt-0.5">{label}</div>
+      <div className="mt-0.5 text-[12px] text-ink-muted">{label}</div>
     </button>
   );
 }

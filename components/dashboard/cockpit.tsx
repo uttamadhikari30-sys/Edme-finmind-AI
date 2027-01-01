@@ -312,7 +312,7 @@ function MonthTable({ months, year, span, pick }: { months: Totals[]; year: Year
       <CardHeader title={`${year.fy}, month by month`} />
       <div className="overflow-x-auto">
         <table className="fm-table">
-          <thead><tr><th className="sticky left-0 z-[4]">Figure</th>{year.months.map((m, i) => <th key={m.label} className="r"><button onClick={(e) => pick(i, e.shiftKey)} aria-pressed={on(i)} className={cn("hover:underline", on(i) && "underline")}>{m.label}</button></th>)}<th className="r sticky right-0 z-[4]">Year</th></tr></thead>
+          <thead><tr><th className="left-0">Figure</th>{year.months.map((m, i) => <th key={m.label} className="r"><button onClick={(e) => pick(i, e.shiftKey)} aria-pressed={on(i)} className={cn("hover:underline", on(i) && "underline")}>{m.label}</button></th>)}<th className="r sticky right-0 z-[4]">Year</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.label} className={r.strong ? "font-semibold" : ""}>

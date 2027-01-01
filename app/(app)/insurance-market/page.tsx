@@ -36,62 +36,41 @@ export default async function InsuranceMarketPage() {
       {/* Edme-specific position vs market */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
         <Card className="lg:col-span-2">
-          <CardHeader title="Edme Market Position" tag={{ label: "Score / 100", tone: "purple" }} />
+          <CardHeader title="Edme Market Position" tag={{ label: "Score / 100" }} />
           <CardBody>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
-              {positions.map((p) => {
-                const good = p.edme >= p.mkt;
-                return (
-                  <div key={p.l}>
-                    <div className="flex items-center mb-1">
-                      <span className="text-[12px] font-semibold text-navy">{p.l}</span>
-                      <span
-                        className={`ml-auto text-[11px] font-bold ${good ? "text-edgreen" : "text-gold"}`}
-                      >
-                        Edme {p.edme}% vs Mkt {p.mkt}%
-                      </span>
-                    </div>
-                    <div className="h-2 bg-bg-alt rounded relative overflow-hidden">
-                      <div
-                        className={`absolute inset-y-0 left-0 rounded ${
-                          good
-                            ? "bg-gradient-to-r from-edgreen to-emerald-400"
-                            : "bg-gradient-to-r from-gold to-amber-400"
-                        }`}
-                        style={{ width: `${p.edme}%` }}
-                      />
-                      <div
-                        className="absolute inset-y-0 w-px bg-edred"
-                        style={{ left: `${p.mkt}%` }}
-                        title={`Market ${p.mkt}%`}
-                      />
-                    </div>
+            <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+              {positions.map((p) => (
+                <div key={p.l}>
+                  <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[12.5px]">
+                    <span className="font-semibold text-ink">{p.l}</span>
+                    <span className={`font-medium ${p.edme >= p.mkt ? "text-edgreen" : "text-edred"}`}>Edme {p.edme}% vs Mkt {p.mkt}%</span>
                   </div>
-                );
-              })}
+                  <div className="relative h-2 rounded-full bg-bg-alt">
+                    <div className="h-full rounded-full" style={{ width: `${p.edme}%`, background: "var(--actual)" }} />
+                    <div className="absolute -inset-y-1 w-[2px] bg-ink" style={{ left: `${p.mkt}%` }} title={`Market ${p.mkt}%`} />
+                  </div>
+                </div>
+              ))}
             </div>
-            <p className="mt-4 text-[11px] text-ink-subtle italic">
+            <p className="mt-5 text-[12px] text-ink-subtle">
               Composite of: GWP share · client retention · new logo wins · pricing power · book quality.
             </p>
           </CardBody>
         </Card>
 
         <Card>
-          <CardHeader title="Recommended Actions for Edme" tag={{ label: "AI Priorities", tone: "purple" }} />
+          <CardHeader title="Recommended Actions for Edme" tag={{ label: "AI Priorities" }} />
           <CardBody>
-            <div className="space-y-3">
+            <div className="space-y-4">
               <ActionCard
-                tone="green"
                 title="Secure Q3 renewals"
                 body="42% of corporate book renews Nov–Jan; Business Heads should begin client outreach early."
               />
               <ActionCard
-                tone="gold"
                 title="Strengthen retail and HNW capability"
                 body="Edme is below market in retail/HNW (45% vs 52%); consider additional hiring."
               />
               <ActionCard
-                tone="red"
                 title="Prepare for IRDAI Q1 compliance"
                 body="Establish a working group with Legal and Compliance to implement the forthcoming disclosure norms."
               />
@@ -117,25 +96,11 @@ export default async function InsuranceMarketPage() {
   );
 }
 
-function ActionCard({
-  tone,
-  title,
-  body,
-}: {
-  tone: "green" | "red" | "gold";
-  title: string;
-  body: string;
-}) {
-  const cls = {
-    green: "border-edgreen/25 bg-edgreen-50/40",
-    red: "border-edred/25 bg-edred-50/40",
-    gold: "border-gold/25 bg-gold-50/40",
-  } as const;
-  const titleColor = { green: "text-edgreen", red: "text-edred", gold: "text-gold" } as const;
+function ActionCard({ title, body }: { title: string; body: string }) {
   return (
-    <div className={`rounded-xl border p-3 ${cls[tone]}`}>
-      <div className={`text-[11.5px] font-bold uppercase tracking-wider ${titleColor[tone]}`}>{title}</div>
-      <div className="text-[12px] text-ink-muted mt-1.5 leading-relaxed">{body}</div>
+    <div>
+      <div className="text-[13.5px] font-semibold text-ink">{title}</div>
+      <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{body}</p>
     </div>
   );
 }

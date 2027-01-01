@@ -4,7 +4,7 @@ import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { myVerticals } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import { fyFor } from "@/lib/dept-costs/model";
@@ -50,15 +50,15 @@ export default async function ClientMovementPage() {
         subtitle={`Clients of ${mine?.your ?? "all verticals"} gained, cross-sold and lost in ${CUR}, and renewals still due`}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <Stat label="New clients" value={`${fresh.length}`} sub={<>{cross.length} existing {cross.length === 1 ? "client" : "clients"} added a product · {L(gained)}</>} tone="green" />
-        <Stat label="Lost clients" value={`${lost.length}`} sub={<>{L(gone)} brokerage last year</>} tone="red" />
-        <Stat label="Renewals still due" value={`${due.length}`} sub={<>{L(waiting)} brokerage last year</>} tone="purple" />
+      <Stats className="mb-4">
+        <Stat label="New clients" value={`${fresh.length}`} sub={<>{cross.length} existing {cross.length === 1 ? "client" : "clients"} added a product · {L(gained)}</>} />
+        <Stat label="Lost clients" value={`${lost.length}`} sub={<>{L(gone)} brokerage last year</>} />
+        <Stat label="Renewals still due" value={`${due.length}`} sub={<>{L(waiting)} brokerage last year</>} />
         <Stat label="Net brokerage" value={<Money v={net} plus />} sub="gained this year less lost" tone={net >= 0 ? "green" : "red"} />
-      </div>
+      </Stats>
 
       <Card className="mb-4">
-        <CardHeader title="New Clients and Cross-sell" tag={{ label: <>{added.length} {added.length === 1 ? "client" : "clients"} · {L(gained)}</>, tone: "green" }} />
+        <CardHeader title="New Clients and Cross-sell" tag={{ label: <>{added.length} {added.length === 1 ? "client" : "clients"} · {L(gained)}</> }} />
         <CardBody className="overflow-x-auto p-0">
           <table className="fm-table" style={{ minWidth: mine?.one ? 680 : 900 }}>
             <thead>
@@ -79,7 +79,7 @@ export default async function ClientMovementPage() {
                   <td className="text-[11.5px] text-ink-muted">{r.added.join(", ") || "—"}</td>
                   <td><span className={`pill ${CLIENT_STATE[r.state].pill}`}>{CLIENT_STATE[r.state].label}</span></td>
                   <td className="r">{r.premium > 0 ? L(r.premium) : "—"}</td>
-                  <td className="r font-semibold text-edgreen">{L(r.gained)}</td>
+                  <td className="r font-semibold text-ink">{L(r.gained)}</td>
                 </tr>
               ))}
               {added.length === 0 && <tr><td colSpan={mine?.one ? 5 : 6} className="text-center text-ink-subtle py-6">No new clients recorded this year.</td></tr>}
@@ -89,7 +89,7 @@ export default async function ClientMovementPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Lost Clients and Renewals Still Due" tag={{ label: `${lost.length} lost · ${due.length} due`, tone: "gold" }} />
+        <CardHeader title="Lost Clients and Renewals Still Due" tag={{ label: `${lost.length} lost · ${due.length} due` }} />
         <CardBody className="overflow-x-auto p-0">
           <table className="fm-table" style={{ minWidth: mine?.one ? 560 : 780 }}>
             <thead>

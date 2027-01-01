@@ -7,9 +7,9 @@ import { ask } from "@/lib/ui/ask";
 type Status = "draft" | "frozen" | "approved";
 type Action = "freeze" | "approve" | "reopen";
 const BADGE: Record<Status, { label: string; cls: string }> = {
-  approved: { label: "Approved by the Board", cls: "bg-edgreen/10 text-edgreen border-edgreen/30" },
-  frozen: { label: "Frozen", cls: "bg-gold/10 text-gold border-gold/30" },
-  draft: { label: "Open for entry", cls: "bg-navy/10 text-navy border-navy/30" },
+  approved: { label: "Approved by the Board", cls: "pill-green" },
+  frozen: { label: "Frozen", cls: "pill-gold" },
+  draft: { label: "Open for entry", cls: "pill-navy" },
 };
 
 export default function FreezeControl({ fiscalYear, status, approved, verticals }: { fiscalYear: string; status: Status; /** Verticals whose plan is approved, out of all. */ approved: number; verticals: number }) {
@@ -44,7 +44,7 @@ export default function FreezeControl({ fiscalYear, status, approved, verticals 
   const btn = "rounded-lg px-4 py-2 text-[12.5px] font-semibold disabled:opacity-60";
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <span className={`rounded-lg border px-3 py-1.5 text-[12px] font-bold ${BADGE[status].cls}`}>{BADGE[status].label}</span>
+      <span className={`pill ${BADGE[status].cls}`}>{BADGE[status].label}</span>
       <span className="text-[12.5px] text-ink-muted">{waiting ? `${approved} of ${verticals} vertical plans approved` : "Every vertical plan is approved"}</span>
       <div className="flex-1" />
       {status === "draft" && <button onClick={() => act("freeze")} disabled={!!busy} className={`${btn} border border-[var(--border)] bg-card text-ink-muted hover:text-navy`}>{busy === "freeze" ? "Freezing…" : "Freeze AOP"}</button>}

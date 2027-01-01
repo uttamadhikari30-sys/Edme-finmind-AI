@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
+import { pickCard } from "@/components/ui/choice";
 import { useCurrency } from "@/lib/currency";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
@@ -12,6 +13,7 @@ import { hasPrior, priorColumns, type HeadCol } from "@/lib/pl/head-render";
 import { frozenNote } from "@/lib/pl/month-cost";
 import { scopeIds, scopeName } from "@/lib/scope";
 import { useGroupings, useTeamName } from "@/components/shell/org-context";
+import { cn } from "@/lib/utils";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 type Scope = "ftm" | "ytd" | "fy";
@@ -83,12 +85,11 @@ export default function PLStatementClient({
             <button
               key={s.id}
               onClick={() => setScope(s.id)}
-              className={`px-5 py-3 rounded-xl border-2 transition text-left ${
-                scope === s.id ? "border-navy bg-card shadow-soft" : "border-[var(--border)] bg-card hover:border-navy/40"
-              }`}
+              aria-pressed={scope === s.id}
+              className={cn(pickCard(scope === s.id), "px-4 py-2.5", scope !== s.id && "bg-card")}
             >
-              <div className={`text-[14px] font-bold ${scope === s.id ? "text-navy" : "text-ink"}`}>{s.label}</div>
-              <div className="text-[11px] text-ink-subtle font-mono mt-0.5">{s.sub}</div>
+              <div className="text-[13.5px] font-semibold text-ink">{s.label}</div>
+              <div className="text-[12px] text-ink-subtle">{s.sub}</div>
             </button>
           ))}
         </div>
@@ -119,7 +120,7 @@ export default function PLStatementClient({
       {/* Header strip */}
       <Card>
         <CardBody className="py-3 px-5 flex items-center gap-3 flex-wrap">
-          <h3 className="font-serif text-[16px] font-bold text-navy">{scopeLabel}</h3>
+          <h3 className="font-serif text-[17px] font-semibold text-ink">{scopeLabel}</h3>
           {state && <span className={`pill ${state === "Final" ? "pill-green" : "pill-plain"}`} title={state === "Final" ? "These months are signed off and closed" : "These months are not closed yet, so the figures can still change"}>{state}</span>}
           <div className="flex-1" />
           {!posted && <span className="text-[12px] text-ink-muted">No month of {fy} has been posted yet</span>}

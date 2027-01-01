@@ -89,9 +89,9 @@ export default async function JEDetail({ params }: { params: { id: string } }) {
                   </tr>
                 ))}
                 <tr className="bg-navy-50/40 font-bold">
-                  <td colSpan={4} className="text-right text-[11px] uppercase tracking-wider text-navy">Totals</td>
-                  <td className="r font-mono text-navy">{rupees(totalDr)}</td>
-                  <td className="r font-mono text-navy">{rupees(totalCr)}</td>
+                  <td colSpan={4} className="text-right">Totals</td>
+                  <td className="r font-mono">{rupees(totalDr)}</td>
+                  <td className="r font-mono">{rupees(totalCr)}</td>
                 </tr>
               </tbody>
             </table>

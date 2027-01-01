@@ -8,8 +8,9 @@ import { computeFinancials, type Opening, type AopInputs } from "@/lib/aop-finan
 import type { AopSummary } from "@/lib/aop/summary";
 import { beforeCost } from "@/lib/aop/status";
 import EngineStatementTable from "@/components/aop/engine-statement-table";
+import Choice from "@/components/ui/choice";
 import Money from "@/components/ui/money";
-import Stat, { FIVE } from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { firstView, NO_PAPER, PlViewSelect } from "@/components/aop/pl-view";
 import { useUnsaved } from "@/lib/ui/unsaved";
 
@@ -118,17 +119,8 @@ export default function FinancialsClient({
       <Card>
         <CardBody className="py-3 flex items-center gap-3 flex-wrap">
           {view === "pl" && <PlViewSelect value={plView} onChange={setPlView} />}
-          <span className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Target Achievement</span>
-          <div className="flex gap-1 p-0.5 rounded-lg bg-navy/5">
-            {[70, 80, 90, 100].map((p) => (
-              <button key={p} onClick={() => setAchievement(p)}
-                className={`px-3.5 py-1.5 rounded-md text-[12px] font-bold transition ${
-                  achievement === p ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
-                }`}>
-                {p}%
-              </button>
-            ))}
-          </div>
+          <span className="text-[12.5px] font-medium text-ink-muted">Target Achievement</span>
+          <Choice label="Target Achievement" value={String(achievement)} options={["70", "80", "90", "100"].map((p) => ({ id: p, label: `${p}%` }))} onChange={(p) => setAchievement(Number(p))} />
           <span className="text-[11px] text-ink-subtle">or</span>
           <div className="flex items-center gap-1.5">
             <PercentInput label="Target achievement, percent" value={achievement} onChange={setAchievement} max={200} />
@@ -141,13 +133,13 @@ export default function FinancialsClient({
       </Card>
 
       {/* KPI band */}
-      <div className={FIVE}>
-        <Stat label="Revenue (brokerage)" value={L(fin.pl.revenue)} tone="green" />
+      <Stats>
+        <Stat label="Revenue (brokerage)" value={L(fin.pl.revenue)} />
         <Stat label="EBITDA" value={L(fin.pl.ebitda)} sub={<>{fin.pl.ebitdaMargin.toFixed(1)}% margin{uncosted > 0 && <span className="block">{beforeCost(uncosted)}</span>}</>} />
-        <Stat label="PAT" value={L(fin.pl.pat)} sub={`${fin.pl.patMargin.toFixed(1)}% margin`} tone={fin.pl.pat >= 0 ? "navy" : "red"} />
-        <Stat label="Closing cash" value={L(fin.cf.closingCash)} tone="gold" />
-        <Stat label="Balance check" value={L(fin.bs.check)} sub={Math.abs(fin.bs.check) < 1 ? "Assets equal equity and liabilities" : "The opening balances differ"} tone={Math.abs(fin.bs.check) < 1 ? "green" : "red"} />
-      </div>
+        <Stat label="PAT" value={L(fin.pl.pat)} sub={`${fin.pl.patMargin.toFixed(1)}% margin`} tone={fin.pl.pat < 0 ? "red" : undefined} />
+        <Stat label="Closing cash" value={L(fin.cf.closingCash)} />
+        <Stat label="Balance check" value={L(fin.bs.check)} sub={Math.abs(fin.bs.check) < 1 ? "Assets equal equity and liabilities" : "The opening balances differ"} tone={Math.abs(fin.bs.check) < 1 ? undefined : "red"} />
+      </Stats>
 
       {showPaper && (
         <Card>
@@ -183,7 +175,7 @@ export default function FinancialsClient({
       <Card>
         <CardHeader
           title={`Opening Balance Sheet & Assumptions (${fiscalYear})`}
-          tag={{ label: canEdit ? "Entered by Finance" : "View only", tone: "navy" }}
+          tag={{ label: canEdit ? "Entered by Finance" : "View only" }}
           right={canEdit && (
             <button onClick={save} disabled={saving || !dirty}
               className="px-4 py-1.5 rounded-lg bg-navy text-white text-[12px] font-semibold hover:bg-navy-800 disabled:opacity-60">
@@ -224,7 +216,7 @@ function OpeningGroup({ title, fields, o, set, canEdit }: {
 }) {
   return (
     <div>
-      <div className="text-[12px] font-bold text-navy mb-2">{title}</div>
+      <div className="text-[12px] font-semibold text-ink mb-2">{title}</div>
       <div className="space-y-1.5">
         {fields.map((f) => (
           <div key={f.key} className="flex items-center justify-between gap-2">

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
-import Stat, { FIVE } from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { AmountInput, PercentInput } from "@/components/ui/amount-input";
 import { AOP_CONV_THRESHOLD, brokerageBefore, isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
 import { applyFile, CARRY_GROWTH, change, FROM_LIST, lineKey, MONTHS_LEFT, NEW, newLine, renewable, sameName, tidy, yearPremium, type PlanLine } from "@/lib/aop/plan-line";
@@ -127,24 +127,24 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
 
   return (
     <div className="space-y-4">
-      <div className={FIVE}>
+      <Stats>
         <Stat label={`Premium ${now}`} value={<Money v={total.year} />} sub={total.lost > 0 ? <><Money v={total.lost} /> will not renew</> : "Booked and due for renewal"} />
         <Stat label={`AOP premium ${next}`} value={<Money v={total.premium} />} sub={total.year > 0 ? `${signed(((total.premium - total.year) / total.year) * 100)} on ${now}` : undefined} />
-        <Stat label="Committed brokerage" value={<Money v={total.committed} />} tone="green" sub={onBase === null ? `No ${now} estimate to compare with` : `${signed(onBase)} on the ${now} Latest Estimate`} />
+        <Stat label="Committed brokerage" value={<Money v={total.committed} />} sub={onBase === null ? `No ${now} estimate to compare with` : `${signed(onBase)} on the ${now} Latest Estimate`} />
         <Stat label="Consultation paper impact" value={<Money v={total.paper} plus />} sub={<>On normal brokerage of <Money v={total.normal} /></>} />
-        <Stat label="Pipeline, not counted" value={<Money v={total.pipeline} />} tone="gold" sub={`New business below ${AOP_CONV_THRESHOLD}% conversion`} />
-      </div>
+        <Stat label="Pipeline, not counted" value={<Money v={total.pipeline} />} sub={`New business below ${AOP_CONV_THRESHOLD}% conversion`} />
+      </Stats>
 
       <Card>
         <CardHeader
-          title={`${verticalName} client plan`} tag={{ label: many(lines.length, "line"), tone: "navy" }}
+          title={`${verticalName} client plan`} tag={{ label: many(lines.length, "line") }}
           right={canEdit ? (
             <div className="flex flex-wrap items-center justify-end gap-2">
               <input ref={file} type="file" accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} />
               <button type="button" onClick={download} disabled={!!busy} className={QUIET}>Download Excel</button>
               <button type="button" onClick={() => file.current?.click()} disabled={!!busy} className={QUIET}>{busy === "file" ? "Working…" : "Upload Excel"}</button>
               <button type="button" onClick={() => { setAdding((v) => !v); setMsg(null); }} aria-expanded={adding} className={QUIET}>{adding ? "Close" : "Add client"}</button>
-              <button type="button" onClick={save} disabled={!!busy || (lines === saved && !(firstDraft && lines.length > 0))} className="rounded-lg bg-edred px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-edred-600 disabled:opacity-60">{busy === "save" ? "Saving…" : "Save plan"}</button>
+              <button type="button" onClick={save} disabled={!!busy || (lines === saved && !(firstDraft && lines.length > 0))} className="rounded-lg bg-navy px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-navy-800 disabled:opacity-60">{busy === "save" ? "Saving…" : "Save plan"}</button>
             </div>
           ) : (
             <div className="flex items-center gap-2">{lines.length > 0 && <button type="button" onClick={download} disabled={!!busy} className={QUIET}>Download Excel</button>}<span className="pill pill-plain">View only</span></div>

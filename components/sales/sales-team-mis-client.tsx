@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { KpiStrip, type Kpi } from "@/components/ui/kpi-card";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
@@ -48,12 +49,12 @@ export default function SalesTeamMisClient({
   const members = teamId ? teamMembers(teamId, bus) : bus;
 
   const kpis: Kpi[] = [
-    { label: "Net Revenue", value: C(act.REV_TOTAL), delta: posted && py.REV_TOTAL ? ((act.REV_TOTAL - py.REV_TOTAL) / py.REV_TOTAL) * 100 : undefined, sub: !posted ? none : py.REV_TOTAL ? "on the year before" : monthsLabel(cost, ytd), tone: "green" },
-    { label: "Achievement vs AOP", value: !posted ? "—" : aop.REV_TOTAL > 0 ? `${((act.REV_TOTAL / aop.REV_TOTAL) * 100).toFixed(1)}%` : "No AOP", tone: "navy" },
-    { label: "EBITDA margin", value: posted ? `${act.EBITDA_PCT.toFixed(1)}%` : "—", tone: "gold" },
-    { label: "EBITDA", value: C(act.EBITDA), tone: "green" },
-    { label: "CM1 %", value: posted ? `${act.CM1_PCT.toFixed(1)}%` : "—", tone: "navy" },
-    { label: "Sales heads", value: String(members.length), tone: "navy" },
+    { label: "Net Revenue", value: C(act.REV_TOTAL), delta: posted && py.REV_TOTAL ? ((act.REV_TOTAL - py.REV_TOTAL) / py.REV_TOTAL) * 100 : undefined, sub: !posted ? none : py.REV_TOTAL ? "on the year before" : monthsLabel(cost, ytd) },
+    { label: "Achievement vs AOP", value: !posted ? "—" : aop.REV_TOTAL > 0 ? `${((act.REV_TOTAL / aop.REV_TOTAL) * 100).toFixed(1)}%` : "No AOP" },
+    { label: "EBITDA margin", value: posted ? `${act.EBITDA_PCT.toFixed(1)}%` : "—" },
+    { label: "EBITDA", value: C(act.EBITDA) },
+    { label: "CM1 %", value: posted ? `${act.CM1_PCT.toFixed(1)}%` : "—" },
+    { label: "Sales heads", value: String(members.length) },
   ];
 
   // Teams overview (each team scaled)
@@ -75,23 +76,7 @@ export default function SalesTeamMisClient({
   return (
     <div className="space-y-4">
       {/* Team selector */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <button
-          onClick={() => setTeamId("")}
-          className={`px-3 py-1.5 rounded-lg text-[12.5px] font-bold transition ${!teamId ? "bg-navy text-white shadow-soft" : "bg-card border border-[var(--border)] text-ink-subtle hover:text-navy"}`}
-        >
-          All Teams
-        </button>
-        {teams.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTeamId(t.id)}
-            className={`px-3 py-1.5 rounded-lg text-[12.5px] font-semibold transition ${teamId === t.id ? "bg-navy text-white shadow-soft" : "bg-card border border-[var(--border)] text-ink-subtle hover:text-navy"}`}
-          >
-            {t.name}
-          </button>
-        ))}
-      </div>
+      <Choice label="Sales team" value={teamId} options={[{ id: "", label: "All Teams" }, ...teams.map((t) => ({ id: t.id, label: t.name }))]} onChange={(t) => setTeamId(t)} />
 
       <KpiStrip items={kpis} />
 
@@ -103,23 +88,23 @@ export default function SalesTeamMisClient({
               <table className="fm-table">
                 <thead>
                   <tr>
-                    <th>SALES TEAM</th>
-                    <th className="r">SALES HEADS</th>
-                    <th className="r">REVENUE</th>
+                    <th>Sales team</th>
+                    <th className="r">Sales heads</th>
+                    <th className="r">Revenue</th>
                     <th className="r">EBITDA</th>
-                    <th className="r">MARGIN %</th>
-                    <th className="r">AOP ACHIEVED</th>
-                    <th className="r">GROWTH YoY</th>
+                    <th className="r">Margin %</th>
+                    <th className="r">AOP achieved</th>
+                    <th className="r">Growth YoY</th>
                   </tr>
                 </thead>
                 <tbody>
                   {overview.map((t) => (
                     <tr key={t.id} className={t.id ? "cursor-pointer hover:bg-navy-50/30" : ""} onClick={() => setTeamId(t.id)}>
-                      <td className="text-navy font-semibold">{t.name}</td>
+                      <td className="font-semibold">{t.name}</td>
                       <td className="r font-mono text-ink-subtle">{t.members || "—"}</td>
-                      <td className="r font-mono text-edgreen font-bold">{C(t.revenue)}</td>
-                      <td className="r font-mono text-navy">{C(t.ebitda)}</td>
-                      <td className="r font-mono text-gold">{t.revenue > 0 ? `${t.margin.toFixed(1)}%` : "—"}</td>
+                      <td className="r font-mono font-semibold">{C(t.revenue)}</td>
+                      <td className="r font-mono">{C(t.ebitda)}</td>
+                      <td className="r font-mono">{t.revenue > 0 ? `${t.margin.toFixed(1)}%` : "—"}</td>
                       <td className="r font-mono text-ink">{posted && t.aop > 0 ? `${((t.revenue / t.aop) * 100).toFixed(1)}%` : "—"}</td>
                       <td className={`r font-mono ${t.growth === null ? "text-ink-subtle" : t.growth >= 0 ? "text-edgreen" : "text-edred"}`}>{t.growth === null ? "—" : `${t.growth >= 0 ? "+" : ""}${t.growth.toFixed(1)}%`}</td>
                     </tr>
@@ -135,7 +120,7 @@ export default function SalesTeamMisClient({
       <Card>
         <CardBody className="py-3 px-4">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
-            <h3 className="font-serif text-[15.5px] font-bold text-navy flex-1">{selName} — Contribution-margin P&L</h3>
+            <h3 className="font-serif text-[17px] font-semibold text-ink flex-1">{selName} — Contribution-margin P&L</h3>
             {teamId && <span className="text-[11px] text-ink-subtle">{members.map((m) => m.name).join(" · ")}</span>}
           </div>
           <PLHeadStatement columns={columns} currency={currency} />

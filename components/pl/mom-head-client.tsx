@@ -64,9 +64,9 @@ export default function MomHeadClient({
 
       <Card>
         <CardBody className="py-3 px-5 flex items-center gap-3 flex-wrap">
-          <h3 className="font-serif text-[16px] font-bold text-navy">{title} by month</h3>
+          <h3 className="font-serif text-[17px] font-semibold text-ink">{title} by month</h3>
           <div className="flex-1" />
-          <span className="pill pill-green">Contribution margin structure</span>
+          <span className="pill pill-plain">Contribution margin structure</span>
           <span className="text-[11px] text-ink-subtle">{scopeLabel}</span>
         </CardBody>
       </Card>

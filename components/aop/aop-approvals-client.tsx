@@ -7,7 +7,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
 import { AmountInput } from "@/components/ui/amount-input";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { EMPTY_DETAIL, type AopDetail } from "@/lib/aop-details";
 import { growthOn } from "@/lib/aop/base";
 import { stanceFromGrowth } from "@/lib/aop/economics";
@@ -103,15 +103,15 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
 
       {msg && <p role="status" className={cn("rounded-lg border px-4 py-2.5 text-[13px] font-semibold", msg.ok ? "border-edgreen/20 bg-edgreen-50 text-edgreen" : "border-edred/20 bg-edred-50 text-edred")}>{msg.text}</p>}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Stats>
         <Stat label="Plans submitted" value={`${sent.length} of ${rows.length}`} sub={`${approved} approved`} />
-        <Stat label="Committed brokerage" value={<Money v={sum(sent, (r) => r.revenue)} />} tone="green" sub={growth === null ? "Submitted verticals" : `${signed(growth)} on the ${basisYear} Latest Estimate`} />
-        <Stat label="Mid office and support" value={<Money v={sum(costed, (r) => r.overhead)} />} tone="gold" sub={sum(costed, (r) => r.shared) ? <><Money v={sum(costed, (r) => r.shared)} /> from the department sheets, the rest by Finance</> : "Added by Finance"} />
+        <Stat label="Committed brokerage" value={<Money v={sum(sent, (r) => r.revenue)} />} sub={growth === null ? "Submitted verticals" : `${signed(growth)} on the ${basisYear} Latest Estimate`} />
+        <Stat label="Mid office and support" value={<Money v={sum(costed, (r) => r.overhead)} />} sub={sum(costed, (r) => r.shared) ? <><Money v={sum(costed, (r) => r.shared)} /> from the department sheets, the rest by Finance</> : "Added by Finance"} />
         <Stat label="EBITDA" value={<Money v={sum(costed, (r) => r.profit)} />} sub={`${costed.length} ${costed.length === 1 ? "vertical" : "verticals"} with all costs`} />
-      </div>
+      </Stats>
 
       <Card>
-        <CardHeader title="Vertical plans" tag={{ label: `${rows.length} verticals`, tone: "navy" }} right={locked ? <span className="pill pill-plain">Locked</span> : undefined} />
+        <CardHeader title="Vertical plans" tag={{ label: `${rows.length} verticals` }} right={locked ? <span className="pill pill-plain">Locked</span> : undefined} />
         <CardBody className="overflow-x-auto p-0">
           <table className="fm-table fm-sheet">
             <thead><tr><th className="pin">Vertical</th><th>Status</th><th className="r">Committed brokerage</th>{withTarget && <th className="r">Target</th>}<th className="r">Growth</th><th className="r">Own cost</th><th className="r">Contribution Margin 1</th><th className="r">Mid office and support</th><th className="r">EBITDA</th><th>Action</th></tr></thead>
@@ -139,7 +139,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
                       {locked ? <span className="text-[12px] text-ink-subtle">—</span> : (
                         <div className="flex items-center gap-1.5">
                           {canCost && (r.status === "submitted" || costOf(r) !== r.entered) && <button type="button" onClick={() => addCost(r)} disabled={!!busy} className={`${ACT} bg-navy text-white`}>{mine ? "Saving…" : r.status === "submitted" ? "Add cost" : "Update cost"}</button>}
-                          {isBoard && r.status === "finance_updated" && costOf(r) === r.entered && <button type="button" onClick={() => approve(r)} disabled={!!busy} className={`${ACT} bg-edgreen text-white`}>{mine ? "Saving…" : "Approve"}</button>}
+                          {isBoard && r.status === "finance_updated" && costOf(r) === r.entered && <button type="button" onClick={() => approve(r)} disabled={!!busy} className={`${ACT} bg-navy text-white`}>{mine ? "Saving…" : "Approve"}</button>}
                           {isBoard && (inFinance || r.status === "approved") && <button type="button" onClick={() => giveBack(r)} disabled={!!busy} title="Return for revision" className={LINE}>Return</button>}
                           {r.status === "md_review" && <Link href="/md-review" title="Managing Director P&L" className={LINE}>Open review</Link>}
                           {waiting && (isFinance ? <button type="button" onClick={() => remind(r)} disabled={!!busy} className={LINE}>{mine ? "Sending…" : "Send reminder"}</button> : <span className="text-[12px] text-ink-subtle">With the Business Head</span>)}

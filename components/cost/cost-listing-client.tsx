@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { tell } from "@/lib/ui/ask";
 import { monthsInWords } from "@/lib/month-list";
 
@@ -40,18 +40,6 @@ const CATEGORY_LABEL: Record<string, string> = {
   finance_cost: "Finance Cost",
   tax: "Tax",
   other: "Other",
-};
-
-const CATEGORY_TONE: Record<string, "navy" | "green" | "red" | "gold" | "purple"> = {
-  direct_revenue: "green",
-  direct_cost: "red",
-  admin_overhead: "gold",
-  salary_mid_office: "navy",
-  salary_support: "purple",
-  capex: "gold",
-  finance_cost: "red",
-  tax: "red",
-  other: "navy",
 };
 
 export default function CostListingClient({
@@ -134,26 +122,24 @@ export default function CostListingClient({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        <Stat label={`${title} Total`} value={formatCurrencyLakhs(total, currency)} tone="navy" sub={`${period}${waiting.length ? `. ${monthsInWords(waiting)} not posted yet` : ""}`} />
+      <Stats>
+        <Stat label={`${title} Total`} value={formatCurrencyLakhs(total, currency)} sub={`${period}${waiting.length ? `. ${monthsInWords(waiting)} not posted yet` : ""}`} />
         <Stat
           label="Accounts in scope"
           value={accounts.length}
-          tone="gold"
           sub={`${filterCategories.map((c) => CATEGORY_LABEL[c]).join(" · ")}`}
         />
         <Stat
           label="MIS Allocation Rules"
           value={rules.length}
-          tone="purple"
           sub={rules.length === 0 ? "No rules configured" : "Active"}
         />
-      </div>
+      </Stats>
 
       <Card>
         <CardHeader
           title={`${title} by account`}
-          tag={{ label: `${accounts.length} accounts`, tone: "navy" }}
+          tag={{ label: `${accounts.length} accounts` }}
         />
         <CardBody className="p-0">
           <div className="overflow-x-auto">
@@ -200,7 +186,7 @@ export default function CostListingClient({
                               ))}
                             </select>
                           ) : (
-                            <span className={`pill pill-${CATEGORY_TONE[cat] ?? "navy"}`}>
+                            <span className="pill pill-navy">
                               {CATEGORY_LABEL[cat] ?? cat}
                             </span>
                           )}
@@ -209,7 +195,7 @@ export default function CostListingClient({
                           {rule ? (
                             <span>
                               <span className="font-semibold text-navy">{rule.name}</span>{" "}
-                              <span className="pill pill-gold">{METHOD[rule.method]}</span>
+                              <span className="pill pill-plain">{METHOD[rule.method]}</span>
                             </span>
                           ) : (
                             <span className="text-ink-subtle">
@@ -220,7 +206,7 @@ export default function CostListingClient({
                             </span>
                           )}
                         </td>
-                        <td className="r font-mono font-bold text-edred">
+                        <td className="r font-mono font-semibold text-ink">
                           {spend !== 0 ? formatCurrencyLakhs(spend, currency) : "—"}
                         </td>
                         <td className="text-[11px] text-ink-muted">
@@ -244,7 +230,7 @@ export default function CostListingClient({
 
       {allocationByBu.size > 0 && (
         <Card>
-          <CardHeader title="Vertical-level allocation summary" tag={{ label: "After rules applied", tone: "green" }} />
+          <CardHeader title="Vertical-level allocation summary" tag={{ label: "After rules applied" }} />
           <CardBody className="p-0">
             <table className="fm-table">
               <thead>
@@ -264,10 +250,10 @@ export default function CostListingClient({
                     return (
                       <tr key={buId}>
                         <td>
-                          <span className="font-mono font-bold text-navy">{bu?.code ?? "—"}</span>
+                          <span className="font-mono font-semibold text-ink">{bu?.code ?? "—"}</span>
                         </td>
                         <td className="font-semibold">{bu?.name ?? "Closed vertical"}</td>
-                        <td className="r font-mono font-bold text-navy">{formatCurrencyLakhs(amt, currency)}</td>
+                        <td className="r font-mono font-semibold text-ink">{formatCurrencyLakhs(amt, currency)}</td>
                         <td className="r font-mono text-ink-muted">{share.toFixed(1)}%</td>
                       </tr>
                     );
@@ -276,13 +262,13 @@ export default function CostListingClient({
                   <tr>
                     <td>—</td>
                     <td className="font-semibold">Not covered by a rule</td>
-                    <td className="r font-mono font-bold text-navy">{formatCurrencyLakhs(total - shared, currency)}</td>
+                    <td className="r font-mono font-semibold text-ink">{formatCurrencyLakhs(total - shared, currency)}</td>
                     <td className="r font-mono text-ink-muted">{total > 0 ? (((total - shared) / total) * 100).toFixed(1) : "0.0"}%</td>
                   </tr>
                 )}
                 <tr className="bg-navy/[0.08] font-bold">
                   <td /><td>Total</td>
-                  <td className="r font-mono text-navy">{formatCurrencyLakhs(total, currency)}</td>
+                  <td className="r font-mono">{formatCurrencyLakhs(total, currency)}</td>
                   <td className="r font-mono">100.0%</td>
                 </tr>
               </tbody>

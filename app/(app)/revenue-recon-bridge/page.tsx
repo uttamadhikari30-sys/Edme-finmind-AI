@@ -6,7 +6,7 @@ import ReconBridge, { type BridgeRow } from "@/components/recon/recon-bridge";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
 import NoMonthYet from "@/components/ui/no-month-yet";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { loadPerformance, type Perf } from "@/lib/performance";
 import { rowsOf } from "@/lib/supabase/rows";
 import { unassigned, UNASSIGNED } from "@/lib/unassigned";
@@ -47,16 +47,16 @@ export default async function RevenueReconBridgePage() {
     <>
       <PageHeader title="Revenue Bridge" subtitle={`From AOP to actual by revenue stream, ${perf.label}`} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <Stat label="AOP Revenue" value={L(opening)} tone="gold" />
-        <Stat label="Actual Revenue" value={L(closing)} tone="navy" />
+      <Stats className="mb-4">
+        <Stat label="AOP Revenue" value={L(opening)} />
+        <Stat label="Actual Revenue" value={L(closing)} />
         <Stat label="Net Variance" value={<Money v={net} plus />} tone={net >= 0 ? "green" : "red"} sub={net >= 0 ? "favourable" : "adverse"} />
         <Stat label="Achievement" value={`${opening > 0 ? `${((closing / opening) * 100).toFixed(0)}%` : "—"}`} tone={closing >= opening ? "green" : "red"} sub="actual ÷ AOP" />
-      </div>
+      </Stats>
 
       <ReconBridge
         title="AOP to Actual Revenue Bridge"
-        tag={{ label: "by revenue stream", tone: "navy" }}
+        tag={{ label: "by revenue stream" }}
         openingLabel="AOP Revenue"
         closingLabel="Actual Revenue"
         rows={streams}
@@ -64,7 +64,7 @@ export default async function RevenueReconBridgePage() {
       />
 
       <Card className="mt-4">
-        <CardHeader title="Largest Movements by Vertical" tag={{ label: "AOP vs actual", tone: "gold" }} />
+        <CardHeader title="Largest Movements by Vertical" tag={{ label: "AOP vs actual" }} />
         <CardBody className="p-0">
           <table className="fm-table">
             <thead>

@@ -31,7 +31,7 @@ export default async function IndustryPerformancePage() {
   return (
     <>
       <PageHeader title="Industry Performance" subtitle={`Revenue (brokerage), GWP, yield and growth by client industry, ${data.label}`} />
-      <DimensionPerfClient rows={rows} totals={tot} dimLabel="industries" dimHeader="INDUSTRY" period={data.label} />
+      <DimensionPerfClient rows={rows} totals={tot} dimLabel="industries" dimHeader="Industry" period={data.label} />
     </>
   );
 }

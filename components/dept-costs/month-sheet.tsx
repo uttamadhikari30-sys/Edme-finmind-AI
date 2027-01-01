@@ -62,7 +62,7 @@ export function MonthOverview({ actor, fy, months, state, freezes, depts, by, le
     <Card><CardBody className="p-0">
       <div className="flex flex-wrap items-start gap-x-6 gap-y-3 px-5 py-4">
         <div className="min-w-[280px] flex-1">
-          <h3 className="font-serif text-[18px] font-bold text-navy">Actual expenses month on month, {fy}</h3>
+          <h3 className="font-serif text-[18px] font-semibold text-ink">Actual expenses month on month, {fy}</h3>
           <p className="mt-0.5 text-[12.5px] text-ink-subtle">Visible to Finance, the CFO and the Owner only. Once a month is frozen, its cost is included in each vertical&apos;s month-wise P&amp;L.</p>
         </div>
         {ready.length > 0 && <Btn main busy={busy} onClick={() => change(ready, true)}>{busy ? "Working…" : `Freeze ${monthsLabel(fy, ready)}`}</Btn>}
@@ -155,7 +155,7 @@ export default function MonthSheet({ department, fy, months, state, inPl, rows, 
       <Card><CardBody className="py-4">
         <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
           <div className="min-w-[220px]">
-            <h3 className="font-serif text-[18px] font-bold text-navy">{deptLabel(department)} · Month on Month</h3>
+            <h3 className="font-serif text-[18px] font-semibold text-ink">{deptLabel(department)} · Month on Month</h3>
             <p className="mt-0.5 text-[12.5px] text-ink-subtle">Actual expenses of {fy}. Visible to Finance, the CFO and the Owner only.</p>
           </div>
           <Stat label={label ? `Actual ${label}` : "Actual"} value={rs(add(months))} strong />
@@ -198,7 +198,7 @@ export default function MonthSheet({ department, fy, months, state, inPl, rows, 
                   );
                 })}
               </tbody>
-              <tfoot><tr><td className="pin text-[13px] text-navy">Total{q ? ", all lines" : ""}</td><td />{months.map((m) => <td key={m} className="r">{n0(inMonth(m))}</td>)}<td className="r full text-navy">{n0(add(months))}</td>{editing && fresh.length > 0 && <td />}</tr></tfoot>
+              <tfoot><tr><td className="pin text-[13px] text-ink">Total{q ? ", all lines" : ""}</td><td />{months.map((m) => <td key={m} className="r">{n0(inMonth(m))}</td>)}<td className="r full">{n0(add(months))}</td>{editing && fresh.length > 0 && <td />}</tr></tfoot>
             </table>
             <datalist id="dm-heads">{[...new Set([...rows.map((r) => r.expense_head), ...EXPENSE_HEADS])].map((v) => <option key={v} value={v} />)}</datalist>
           </div>

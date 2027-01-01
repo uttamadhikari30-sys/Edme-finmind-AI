@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import type { SummaryLine, summaryLines } from "@/lib/aop-financials";
 import type { Figures, ScenarioRow } from "@/lib/aop/scenarios";
 import { beforeCost } from "@/lib/aop/status";
@@ -142,7 +142,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
             </p>
             {scenario && <Link href="/aop-board-pack" className="mt-1 inline-block text-[12.5px] font-semibold text-navy underline underline-offset-2">Use the AOP as saved</Link>}
           </div>
-          <button type="button" onClick={download} disabled={busy} className="rounded-lg bg-edred px-5 py-2 text-[13px] font-semibold text-white disabled:opacity-60">{busy ? "Preparing…" : "Download presentation"}</button>
+          <button type="button" onClick={download} disabled={busy} className="rounded-lg bg-navy px-5 py-2 text-[13px] font-semibold text-white hover:bg-navy-800 disabled:opacity-60">{busy ? "Preparing…" : "Download presentation"}</button>
         </CardBody>
         {failed && <p role="status" className="border-t border-[var(--border-2)] px-5 py-2.5 text-[13px] font-semibold text-edred">The presentation could not be prepared. Please try again.</p>}
         {before && <p className="border-t border-[var(--border-2)] px-5 py-2.5 text-[12.5px] text-ink-muted">{before} The presentation says so. <Link href="/aop-approvals" className="font-semibold text-navy underline underline-offset-2">Open AOP Approvals</Link></p>}
@@ -154,12 +154,12 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
         )}
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Committed brokerage" value={<Money v={total.revenue} />} tone="green" sub={scenario ? <>Plan <Money v={plan.revenue} /></> : undefined} />
-        <Stat label="Total cost" value={<Money v={total.cost} />} tone="gold" sub={scenario ? <>Plan <Money v={plan.cost} /></> : undefined} />
+      <Stats>
+        <Stat label="Committed brokerage" value={<Money v={total.revenue} />} sub={scenario ? <>Plan <Money v={plan.revenue} /></> : undefined} />
+        <Stat label="Total cost" value={<Money v={total.cost} />} sub={scenario ? <>Plan <Money v={plan.cost} /></> : undefined} />
         <Stat label="EBITDA" value={<Money v={total.ebitda} />} sub={<>{total.margin.toFixed(1)}% margin{scenario && <>, plan <Money v={plan.ebitda} /></>}</>} />
         <Stat label={`Growth on the ${deck.basisFy} Latest Estimate`} value={pct(total.growth)} sub={scenario ? `Plan ${pct(plan.growth)}` : undefined} />
-      </div>
+      </Stats>
 
       <Card>
         <CardHeader title="AOP by vertical" tag={scenario ? { label: scenario, tone: "gold" } : { label: `${deck.rows.length} verticals`, tone: "navy" }} />
@@ -172,7 +172,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
                   <td className="whitespace-nowrap font-semibold text-ink">{r.name}<span className="ml-1.5 text-[11.5px] font-normal text-ink-subtle">{r.code}</span></td>
                   <td className="r"><Money v={r.revenue} /></td>
                   <td className="r text-ink-muted"><Money v={r.cost} /></td>
-                  <td className="r font-semibold text-navy"><Money v={r.ebitda} /></td>
+                  <td className="r font-semibold text-ink"><Money v={r.ebitda} /></td>
                   <td className="r">{r.revenue > 0 ? `${r.margin.toFixed(1)}%` : "—"}</td>
                   <td className="r">{pct(r.growth)}</td>
                 </tr>
@@ -180,7 +180,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-[var(--border)] font-bold">
-                <td>Company</td><td className="r"><Money v={total.revenue} /></td><td className="r"><Money v={total.cost} /></td><td className="r text-navy"><Money v={total.ebitda} /></td>
+                <td>Company</td><td className="r"><Money v={total.revenue} /></td><td className="r"><Money v={total.cost} /></td><td className="r"><Money v={total.ebitda} /></td>
                 <td className="r">{total.revenue > 0 ? `${total.margin.toFixed(1)}%` : "—"}</td><td className="r">{pct(total.growth)}</td>
               </tr>
             </tfoot>

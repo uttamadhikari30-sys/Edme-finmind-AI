@@ -66,13 +66,13 @@ export default function DataCutsSetup({ dc }: { dc: DataCuts }) {
           <a href="/api/export/data-cuts-template" download className="px-3 py-2 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-ink">Download template</a>
           <button disabled={busy} onClick={() => file.current?.click()} className="px-3 py-2 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-ink disabled:opacity-50">Upload Excel</button>
           <input ref={file} type="file" accept=".xlsx" hidden onChange={(e) => upload(e.target.files?.[0])} />
-          <button disabled={busy || !changed.length} onClick={save} className="px-4 py-2 rounded-lg bg-edgreen text-[12px] font-bold text-white disabled:opacity-50">{busy ? "Saving…" : changed.length ? `Save ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Save"}</button>
+          <button disabled={busy || !changed.length} onClick={save} className="px-4 py-2 rounded-lg bg-navy text-[12px] font-semibold text-white hover:bg-navy-800 disabled:opacity-50">{busy ? "Saving…" : changed.length ? `Save ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Save"}</button>
         </div>
         {msg && <div role="status" className={`mt-3 rounded-lg border px-3 py-2 text-[12.5px] ${msg.ok ? "border-edgreen/40 text-edgreen" : "border-edred/40 text-edred"}`}>{msg.text}</div>}
       </CardBody>
       <div className="overflow-x-auto">
         <table className="fm-table">
-          <thead><tr><th>SALES HEAD</th><th>TEAM</th>{["MIS RMS", "MIS CTC (₹ L)", "MIS REWARD (₹ CR)", "AOP RMS", "AOP CTC (₹ L)", "AOP REWARD (₹ CR)"].map((h) => <th key={h} className="r">{h}</th>)}<th>DATA</th></tr></thead>
+          <thead><tr><th>Sales head</th><th>Team</th>{["MIS RMs", "MIS CTC (₹ L)", "MIS reward (₹ Cr)", "AOP RMs", "AOP CTC (₹ L)", "AOP reward (₹ Cr)"].map((h) => <th key={h} className="r">{h}</th>)}<th>Data</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.code}>

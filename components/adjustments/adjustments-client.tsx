@@ -4,9 +4,10 @@ import { ask, tell } from "@/lib/ui/ask";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
 import { startMonth } from "@/lib/month-list";
 import { dbMessage } from "@/lib/supabase/message";
@@ -30,14 +31,6 @@ type Adj = {
   chart_of_accounts: { account_code: string; account_name: string; account_type: string } | null;
   fiscal_periods: { period_label: string } | null;
   business_units: { code: string } | null;
-};
-
-const TYPE_TONE: Record<string, "green" | "red" | "navy" | "gold" | "purple"> = {
-  revenue: "green",
-  cost: "red",
-  accrual: "gold",
-  prepaid: "navy",
-  other: "purple",
 };
 
 export default function AdjustmentsClient({
@@ -141,6 +134,7 @@ export default function AdjustmentsClient({
     .reduce((s, a) => s + (a.is_increase ? Number(a.amount) : -Number(a.amount)), 0);
   const revTotal = effect("revenue"), costTotal = effect("expense");
   const netImpact = revTotal - costTotal;
+  const better = (v: number) => (v > 0 ? "green" : v < 0 ? "red" : undefined);
 
   // Account list filtered by tab
   const filteredAccounts =
@@ -152,9 +146,9 @@ export default function AdjustmentsClient({
     <div className="space-y-4">
       {/* Restricted-access notice */}
       <Card>
-        <CardBody className="bg-edpurple-50/40 py-3 px-4 flex items-center gap-3">
-          <div className="text-[12px] text-ink-muted flex-1">
-            <span className="font-semibold text-edpurple">Restricted</span> Only Finance, the CFO and the Owner can view and record adjustments. You are signed in as{" "}
+        <CardBody className="py-3.5">
+          <div className="text-[12.5px] leading-relaxed text-ink-muted">
+            <span className="font-semibold text-ink">Restricted</span> Only Finance, the CFO and the Owner can view and record adjustments. You are signed in as{" "}
             <span className="pill pill-navy">{({ owner: "Owner", cfo: "CFO", finance: "Finance" } as Record<string, string>)[role] ?? role}</span>. This is a working list and does not change the reports by itself. When an adjustment is agreed,{" "}
             <Link href="/journal-entries/new" className="font-semibold text-navy underline underline-offset-2">post it as a journal entry</Link>.
           </div>
@@ -162,35 +156,23 @@ export default function AdjustmentsClient({
       </Card>
 
       {/* KPI tiles */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        <Stat label="Effect on revenue" value={formatCurrencyLakhs(revTotal, currency)} tone={revTotal >= 0 ? "green" : "red"} />
-        <Stat label="Effect on cost" value={formatCurrencyLakhs(costTotal, currency)} tone={costTotal > 0 ? "red" : "green"} />
+      <Stats>
+        <Stat label="Effect on revenue" value={formatCurrencyLakhs(revTotal, currency)} tone={better(revTotal)} />
+        <Stat label="Effect on cost" value={formatCurrencyLakhs(costTotal, currency)} tone={better(-costTotal)} />
         <Stat
           label="Net effect if posted"
           value={formatCurrencyLakhs(netImpact, currency)}
-          tone={netImpact >= 0 ? "green" : "red"}
+          tone={better(netImpact)}
         />
-      </div>
+      </Stats>
 
       {/* Tabs */}
-      <div className="flex gap-2 p-1 rounded-lg bg-bg-alt border border-[var(--border)]">
-        {(["all", "revenue", "cost"] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setActiveTab(t)}
-            className={`flex-1 py-2 rounded-md text-[12.5px] font-semibold transition ${
-              tab === t ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
-            }`}
-          >
-            {t === "all" ? "All" : t === "revenue" ? "Revenue" : "Cost"}
-          </button>
-        ))}
-      </div>
+      <Choice label="Type of adjustment" value={tab} options={[{ id: "all", label: "All" }, { id: "revenue", label: "Revenue" }, { id: "cost", label: "Cost" }]} onChange={(t) => setActiveTab(t)} />
 
       <Card>
         <CardHeader
           title={tab === "all" ? "All adjustments" : tab === "revenue" ? "Revenue adjustments" : "Cost adjustments"}
-          tag={{ label: `${filtered.length} entries`, tone: "navy" }}
+          tag={{ label: `${filtered.length} entries` }}
           right={
             <button
               onClick={() => setShowForm((v) => !v)}
@@ -258,7 +240,7 @@ export default function AdjustmentsClient({
                 <button
                   type="submit"
                   disabled={busy}
-                  className={`px-4 py-2 rounded-lg text-white font-semibold text-sm shadow-soft ${
+                  className={`px-4 py-2 rounded-lg text-white font-semibold text-sm ${
                     "bg-navy hover:bg-navy-800"
                   } disabled:opacity-60`}
                 >
@@ -315,18 +297,18 @@ export default function AdjustmentsClient({
                           )}
                         </td>
                         <td>
-                          <span className={`pill capitalize pill-${TYPE_TONE[a.adjustment_type] ?? "navy"}`}>
+                          <span className="pill pill-navy capitalize">
                             {a.adjustment_type}
                           </span>
                         </td>
                         <td className="max-w-[280px] truncate" title={a.description}>
                           {a.description}
                         </td>
-                        <td className={`r font-mono font-bold ${amt >= 0 ? "text-edgreen" : "text-edred"}`}>
+                        <td className="r font-mono font-semibold text-ink">
                           {amt >= 0 ? "+" : ""}{formatCurrencyLakhs(amt, currency)}
                         </td>
                         <td>
-                          <span className={`pill ${a.is_increase ? "pill-green" : "pill-red"}`}>
+                          <span className="pill pill-plain">
                             {a.is_increase ? "Increase" : "Decrease"}
                           </span>
                         </td>
@@ -362,7 +344,7 @@ const inp =
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? "md:col-span-3" : ""}>
-      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
+      <label className="text-[12.5px] font-medium text-ink-muted">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );

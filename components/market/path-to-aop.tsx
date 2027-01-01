@@ -64,7 +64,7 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
             <div className="flex h-9 gap-[2px]">
               {parts.filter((x) => x.v / whole > 0.0005).map((x) => <div key={x.name} title={x.name} className={cn("min-w-[2px] rounded-[4px] transition-[width] duration-300", !x.bg && "border border-dashed border-ink-subtle")} style={{ width: `${(x.v / whole) * 100}%`, background: x.bg || undefined }} />)}
             </div>
-            {over && <i className="absolute -inset-y-1.5 w-[3px] rounded" style={{ left: `calc(${(p.aop / whole) * 100}% - 1px)`, background: "var(--target)" }} />}
+            {over && <i className="absolute -inset-y-1.5 w-[3px] rounded" style={{ left: `calc(${(p.aop / whole) * 100}% - 1px)`, background: "var(--aop)" }} />}
           </div>
           <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
             {parts.map((x) => (
@@ -74,7 +74,7 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
               </div>
             ))}
             <div>
-              <dt className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">{over && <i className="h-3 w-[3px] rounded" style={{ background: "var(--target)" }} />}Outlook against AOP</dt>
+              <dt className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">{over && <i className="h-3 w-[3px] rounded" style={{ background: "var(--aop)" }} />}Outlook against AOP</dt>
               <dd className="font-mono text-[18px] font-semibold text-ink" aria-live="polite">{pct(outlook, p.aop)}{extra > 0 && <span className="text-[13px] text-edgreen"> from {pct(p.outlook, p.aop)}</span>}</dd>
             </div>
           </dl>

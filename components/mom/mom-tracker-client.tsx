@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import MoMTrendChart from "@/components/mom/mom-trend-chart";
 import MoMDetailedPL from "@/components/mom/mom-detailed-pl";
@@ -70,18 +71,8 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
       {/* Variable pay: the months chosen here apply to the table below them */}
       <Card>
         <CardBody className="py-3 flex items-center gap-2 flex-wrap">
-          <span className="text-[12px] font-semibold text-ink-subtle mr-1">Variable pay for</span>
-          {[null, ...begun].map((i) => (
-            <button
-              key={i ?? "all"}
-              type="button"
-              aria-pressed={picked === i}
-              onClick={() => setPicked(i)}
-              className={cn("px-3.5 py-1.5 rounded-full text-[12px] font-semibold border-2 transition", picked === i ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy hover:text-navy")}
-            >
-              {i === null ? "All months" : short(i)}
-            </button>
-          ))}
+          <span className="mr-1 text-[12.5px] font-medium text-ink-muted">Variable pay for</span>
+          <Choice label="Variable pay for" value={picked === null ? "" : String(picked)} options={[{ id: "", label: "All months" }, ...begun.map((i) => ({ id: String(i), label: short(i) }))]} onChange={(i) => setPicked(i ? Number(i) : null)} />
         </CardBody>
       </Card>
 
@@ -115,7 +106,7 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
                   return (
                     <tr key={r.name} className={total ? "bg-navy-50/60 border-t-2 border-navy/30 font-bold" : undefined}>
                       <td className={cn("font-semibold", total && "text-navy")}>{r.name}</td>
-                      <td className="r font-mono font-bold text-navy">{money(p.revenue)}</td>
+                      <td className="r font-mono font-semibold text-ink">{money(p.revenue)}</td>
                       <td className="r font-mono text-ink-subtle">{p.revAOP > 0 ? money(p.revAOP) : "—"}</td>
                       <td className={cn("r font-mono font-bold", revPct === null ? "text-ink-subtle" : revPct >= 100 ? "text-edgreen" : "text-edred")}>{pct(revPct)}</td>
                       <td className="r font-mono font-bold text-ink">{money(p.revenue - p.expense)}</td>
@@ -125,7 +116,7 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
                       <td>{p.one ? <span className={`pill pill-${p.one.tier.tone}`}>{p.one.tier.label}</span> : <span className="whitespace-nowrap text-[12px] text-ink-muted">{p.earning} of {p.of} verticals earn</span>}</td>
                       <td className="r font-mono font-bold text-ink-muted">{p.pool > 0 ? `${((p.earned / p.pool) * 100).toFixed(0)}%` : "—"}</td>
                       <td className="r font-mono">{money(p.pool)}</td>
-                      <td className="r font-mono font-bold text-gold">{money(p.earned)}</td>
+                      <td className="r font-mono font-semibold">{money(p.earned)}</td>
                     </tr>
                   );
                 })}

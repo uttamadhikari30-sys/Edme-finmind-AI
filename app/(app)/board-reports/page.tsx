@@ -37,7 +37,7 @@ export default async function BoardReportsPage() {
       <BoardReportsClient orgId={membership.org_id} />
 
       <Card className="mt-4">
-        <CardHeader title="Report History" tag={{ label: `${reports.length} ${reports.length === 1 ? "report" : "reports"}`, tone: "navy" }} />
+        <CardHeader title="Report History" tag={{ label: `${reports.length} ${reports.length === 1 ? "report" : "reports"}` }} />
         <CardBody className="p-0">
           {!reports.length ? (
             <EmptyState

@@ -35,7 +35,7 @@ export default function TaskBell({ tasks }: { tasks: Task[] }) {
       </button>
       {open && (
         <div className="absolute right-0 top-full z-[96] mt-2 w-[min(360px,calc(100vw-24px))] max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[62px] max-sm:w-auto rounded-xl border border-[var(--border)] bg-card p-2 shadow-card">
-          <div className="px-2.5 pb-1.5 pt-1 text-[13px] font-bold text-navy">Pending actions</div>
+          <div className="px-2.5 pb-1.5 pt-1 text-[13px] font-semibold text-ink">Pending actions</div>
           {tasks.length === 0 ? (
             <div className="flex items-center gap-2.5 px-2.5 py-4 text-[13px] text-ink-muted">
               <CircleCheck className="h-5 w-5 text-edgreen" aria-hidden /> There are no pending actions.

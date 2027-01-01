@@ -76,7 +76,7 @@ export default function DataCutsIntelligence({ dc, heads, filters }: { dc: DataC
               <div className="flex justify-between text-[13px] font-bold text-ink"><span>Full-year revenue after changes</span><span className="font-mono">{C(sim.revenue)}</span></div>
               {closes !== null && (
                 <>
-                  <div className="mt-2 h-2 rounded-full bg-navy/10 overflow-hidden"><div className="h-full bg-edgreen" style={{ width: `${Math.min(100, closes)}%` }} /></div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-bg-alt"><div className="h-full" style={{ width: `${Math.min(100, closes)}%`, background: "var(--actual)" }} /></div>
                   <div className="mt-1.5 text-[12px] text-ink-muted">Closes {closes.toFixed(0)}% of the {C(sim.gap)} gap to AOP.</div>
                 </>
               )}

@@ -6,7 +6,7 @@ import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import { useTeamName } from "@/components/shell/org-context";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { attainment, ATTAINMENT_NOTE, ATTAINMENT_PILL } from "@/lib/attainment";
 import type { Perf } from "@/lib/performance";
 import { UNASSIGNED } from "@/lib/unassigned";
@@ -71,38 +71,34 @@ export default function VerticalMatrixClient({
       )}
 
       {/* Top KPIs */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      <Stats>
         <Stat
           label="Total Verticals"
           value={`${verticals.length}`}
           sub="Active Business Heads"
-          tone="navy"
         />
         <Stat
           label="Above AOP"
           value={`${aboveAOP}`}
           sub={`of ${verticals.length} verticals`}
-          tone="green"
         />
         <Stat
           label="Total Revenue"
           value={formatCurrencyLakhs(totalRev, currency)}
           sub={totalRevAOP > 0 ? `${overallVarPct >= 0 ? "+" : ""}${overallVarPct.toFixed(1)}% vs AOP to date` : "No AOP yet"}
-          tone="gold"
         />
         <Stat
           label="Total EBITDA"
           value={formatCurrencyLakhs(totalEbitda, currency)}
           sub={totalRev > 0 ? `${ebitdaMargin.toFixed(1)}% margin` : "—"}
-          tone="green"
         />
-      </div>
+      </Stats>
 
       {/* Matrix */}
       <Card>
         <CardHeader
           title={`${team ?? "All Verticals"} · ${currentPeriodLabel}`}
-          tag={{ label: "including variable pay tier", tone: "purple" }}
+          tag={{ label: "including variable pay tier" }}
           right={<ExportButtons reportName={`Vertical Performance · ${currentPeriodLabel}`} containerRef={tableRef} />}
         />
         <CardBody className="p-0">
@@ -153,7 +149,7 @@ export default function VerticalMatrixClient({
                             </div>
                           </div>
                         </td>
-                        <td className="r font-mono font-bold text-navy">{formatCurrencyLakhs(v.revenue, currency)}</td>
+                        <td className="r font-mono font-semibold text-ink">{formatCurrencyLakhs(v.revenue, currency)}</td>
                         <td className="r font-mono text-ink-subtle">
                           {v.revAOP > 0 ? formatCurrencyLakhs(v.revAOP, currency) : "—"}
                         </td>

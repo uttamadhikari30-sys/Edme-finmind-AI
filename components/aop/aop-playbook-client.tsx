@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import EmptyState from "@/components/ui/empty-state";
 import Money from "@/components/ui/money";
 import Range from "@/components/ui/range";
+import Stat from "@/components/ui/stat";
 import { stanceFromGrowth } from "@/lib/aop/economics";
 import { NO_CHANGE, SCENARIOS, assumes, scenarioOf, underScenario, type Drivers, type ScenarioKey } from "@/lib/aop/scenarios";
 import { GROWTH_PROFILE, beforeCost } from "@/lib/aop/status";
@@ -14,8 +16,9 @@ import { cn } from "@/lib/utils";
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
 const same = (a: Drivers, b: Drivers) => a.rev === b.rev && a.irdai === b.irdai && a.cost === b.cost && a.overhead === b.overhead;
 const nil = (v: number) => Math.abs(v) < 1;
-const better = (v: number) => (nil(v) ? "text-ink-muted" : v > 0 ? "text-edgreen" : "text-gold");
+const better = (v: number) => (nil(v) ? "text-ink-muted" : v > 0 ? "text-edgreen" : "text-edred");
 const TINT = { background: "rgb(var(--navy-3-rgb) / 0.10)" };
+const CHOICES = SCENARIOS.map((s) => ({ id: s.key, label: s.label, title: assumes(s.d) }));
 
 /** What each driver does to the AOP. Nothing is saved; the scenarios are those of the presentations. */
 export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: PlanRow[]; planFy: string; basisFy: string }) {
@@ -34,34 +37,20 @@ export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: Pla
 
   return (
     <div className="space-y-4">
-      <section aria-label="Company result" className="rounded-2xl p-5 text-white shadow-card" style={{ background: "var(--hero-grad)" }}>
-        <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
-          <div className="min-w-[180px]">
-            <p className="text-[12.5px] font-semibold text-white/70">Company EBITDA, {planFy}</p>
-            <p className="mt-1 font-mono text-[34px] font-bold leading-none" style={{ color: scen.total.ebitda < 0 ? "var(--loss-deep)" : "var(--earn)" }}><Money v={scen.total.ebitda} /></p>
-            <p className="mt-2 text-[12.5px] text-white/70">{scen.total.margin.toFixed(1)}% EBITDA margin</p>
-            {plan.uncosted > 0 && <p className="mt-0.5 max-w-[24ch] text-[12px] text-white/70">{beforeCost(plan.uncosted)}</p>}
-          </div>
-          <div className="min-w-[160px]">
-            <p className="text-[12.5px] font-semibold text-white/70">Change against the plan</p>
-            <p className="mt-1 font-mono text-[26px] font-bold leading-none" style={{ color: nil(change) ? "var(--on-deep)" : change < 0 ? "var(--loss-deep)" : "var(--earn)" }}>{nil(change) ? "—" : <Money v={change} plus />}</p>
-            <p className="mt-2 text-[12.5px] text-white/70">{nil(change) ? "The plan as saved" : plan.total.ebitda ? `${signed((change / Math.abs(plan.total.ebitda)) * 100)} of the plan's EBITDA` : "The plan has no EBITDA to compare with"}</p>
-          </div>
-          <dl className="grid min-w-[220px] flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-            <Mini label="Committed brokerage" plan={plan.total.revenue} now={scen.total.revenue} />
-            <Mini label="Contribution Margin 1" plan={plan.total.cm1} now={scen.total.cm1} />
-            <Mini label="Total cost" plan={plan.total.cost} now={scen.total.cost} cost />
-          </dl>
+      <section aria-label="Company result" className="fm-glass overflow-hidden rounded-[10px]">
+        <div className="grid grid-cols-2 gap-px border-b border-[var(--border-2)] bg-[var(--border-2)] max-lg:[&>:first-child]:col-span-2 lg:grid-cols-5">
+          <Stat big label={`Company EBITDA, ${planFy}`} value={<Money v={scen.total.ebitda} />} tone={scen.total.ebitda < 0 ? "red" : undefined}
+            sub={<>{scen.total.margin.toFixed(1)}% EBITDA margin{plan.uncosted > 0 && <span className="block">{beforeCost(plan.uncosted)}</span>}</>} />
+          <Stat big label="Change against the plan" value={nil(change) ? "—" : <Money v={change} plus />} tone={nil(change) ? undefined : change < 0 ? "red" : "green"}
+            sub={nil(change) ? "The plan as saved" : plan.total.ebitda ? `${signed((change / Math.abs(plan.total.ebitda)) * 100)} of the plan's EBITDA` : "The plan has no EBITDA to compare with"} />
+          <Against label="Committed brokerage" plan={plan.total.revenue} now={scen.total.revenue} />
+          <Against label="Contribution Margin 1" plan={plan.total.cm1} now={scen.total.cm1} />
+          <Against label="Total cost" plan={plan.total.cost} now={scen.total.cost} cost />
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Scenario">
-          {SCENARIOS.map((s) => (
-            <button key={s.key} type="button" aria-pressed={active?.key === s.key} title={assumes(s.d)} onClick={() => setD(s.d)}
-              className={cn("rounded-lg border px-3.5 py-1.5 text-[12.5px] font-semibold transition", active?.key === s.key ? "border-white bg-white text-[color:var(--deep-3)]" : "border-white/25 text-white/80 hover:border-white/60 hover:text-white")}>
-              {s.label}
-            </button>
-          ))}
-          {changed && <button type="button" onClick={() => setD(NO_CHANGE)} className="px-2 py-1.5 text-[12.5px] font-semibold text-white/70 underline underline-offset-2 hover:text-white">Reset to the plan</button>}
-          <p className="text-[12.5px] text-white/70">{active ? assumes(active.d) : "Your own drivers"}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
+          <Choice label="Scenario" value={active?.key ?? ""} options={CHOICES} onChange={(k) => setD(scenarioOf(k as ScenarioKey).d)} />
+          <p className="text-[13px] text-ink-muted">{active ? assumes(active.d) : "Your own drivers"}</p>
+          {changed && <button type="button" onClick={() => setD(NO_CHANGE)} className="text-[12.5px] font-semibold text-navy underline underline-offset-2">Reset to the plan</button>}
         </div>
       </section>
 
@@ -76,7 +65,7 @@ export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: Pla
       </Card>
 
       <Card>
-        <CardHeader title="Effect on each vertical" tag={{ label: `${rows.length} ${rows.length === 1 ? "vertical" : "verticals"}`, tone: "navy" }} />
+        <CardHeader title="Effect on each vertical" tag={{ label: `${rows.length} ${rows.length === 1 ? "vertical" : "verticals"}` }} />
         <CardBody className="overflow-x-auto p-0">
           <table className="fm-table" style={{ minWidth: 820 }}>
             <thead>
@@ -93,8 +82,8 @@ export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: Pla
                 return (
                   <tr key={s.id}>
                     <td className="whitespace-nowrap font-semibold text-ink">{s.name}<span className="ml-1.5 text-[11.5px] font-normal text-ink-subtle">{s.code}</span></td>
-                    <td className="r text-ink-muted"><Money v={p.revenue} /></td><td className="r font-semibold text-navy" style={TINT}><Money v={s.revenue} /></td>
-                    <td className="r text-ink-muted"><Money v={p.ebitda} /></td><td className="r font-semibold text-navy" style={TINT}><Money v={s.ebitda} /></td>
+                    <td className="r text-ink-muted"><Money v={p.revenue} /></td><td className="r font-semibold text-ink" style={TINT}><Money v={s.revenue} /></td>
+                    <td className="r text-ink-muted"><Money v={p.ebitda} /></td><td className="r font-semibold text-ink" style={TINT}><Money v={s.ebitda} /></td>
                     <td className={cn("r font-semibold", better(by))}>{nil(by) ? "—" : <Money v={by} plus />}</td>
                   </tr>
                 );
@@ -103,8 +92,8 @@ export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: Pla
             <tfoot>
               <tr className="border-t-2 border-[var(--border)] font-bold">
                 <td>Company</td>
-                <td className="r text-ink-muted"><Money v={plan.total.revenue} /></td><td className="r text-navy" style={TINT}><Money v={scen.total.revenue} /></td>
-                <td className="r text-ink-muted"><Money v={plan.total.ebitda} /></td><td className="r text-navy" style={TINT}><Money v={scen.total.ebitda} /></td>
+                <td className="r text-ink-muted"><Money v={plan.total.revenue} /></td><td className="r" style={TINT}><Money v={scen.total.revenue} /></td>
+                <td className="r text-ink-muted"><Money v={plan.total.ebitda} /></td><td className="r" style={TINT}><Money v={scen.total.ebitda} /></td>
                 <td className={cn("r", better(change))}>{nil(change) ? "—" : <Money v={change} plus />}</td>
               </tr>
             </tfoot>
@@ -122,15 +111,7 @@ export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: Pla
                   {rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
               </label>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Scenario of this owner">
-                {SCENARIOS.map((s) => (
-                  <button key={s.key} type="button" aria-pressed={choice.key === s.key} title={assumes(s.d)} onClick={() => setOwnerKey(s.key)}
-                    className={cn("rounded-lg border px-3.5 py-2 text-[12.5px] font-semibold transition", choice.key === s.key ? "text-white" : "border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy")}
-                    style={choice.key === s.key ? { background: s.tone, borderColor: s.tone } : undefined}>
-                    {s.label}
-                  </button>
-                ))}
-              </div>
+              <Choice label="Scenario of this owner" value={choice.key} options={CHOICES} onChange={(k) => setOwnerKey(k)} />
               <p className="pb-2 text-[12.5px] text-ink-muted">
                 {one.growth === null ? `There is no ${basisFy} Latest Estimate to measure growth on.` : <>The plan grows <b className="font-mono text-ink">{signed(one.growth)}</b> on the {basisFy} Latest Estimate: {GROWTH_PROFILE[stanceFromGrowth(one.growth)].label.toLowerCase()}.</>}
               </p>
@@ -185,19 +166,13 @@ function Line({ label, plan, now, cost, strong }: { label: string; plan: number;
       <span className={cn("text-[13px]", strong ? "font-semibold text-ink" : "text-ink-muted")}>{label}</span>
       <span className="flex items-baseline gap-2 font-mono text-[13px]">
         {Math.abs(by) >= 1 && <span className={cn("text-[12px]", better(cost ? -by : by))}><Money v={by} plus /></span>}
-        <span className={strong ? "font-bold text-navy" : "text-ink"}><Money v={now} /></span>
+        <span className={strong ? "font-semibold text-ink" : "text-ink"}><Money v={now} /></span>
       </span>
     </div>
   );
 }
 
-function Mini({ label, plan, now, cost }: { label: string; plan: number; now: number; cost?: boolean }) {
+function Against({ label, plan, now, cost }: { label: string; plan: number; now: number; cost?: boolean }) {
   const by = now - plan;
-  return (
-    <div>
-      <dt className="text-[12.5px] font-semibold text-white/70">{label}</dt>
-      <dd className="mt-0.5 font-mono text-[16px] font-bold text-white"><Money v={now} /></dd>
-      <dd className="font-mono text-[12px]" style={{ color: Math.abs(by) < 1 ? "rgb(255 255 255 / .6)" : (cost ? by > 0 : by < 0) ? "var(--loss-deep)" : "var(--on-deep)" }}>{Math.abs(by) < 1 ? "As planned" : <Money v={by} plus />}</dd>
-    </div>
-  );
+  return <Stat big label={label} value={<Money v={now} />} sub={nil(by) ? "As planned" : <span className={cn("font-medium", better(cost ? -by : by))}><Money v={by} plus /></span>} />;
 }

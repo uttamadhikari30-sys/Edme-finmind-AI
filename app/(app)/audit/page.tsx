@@ -44,7 +44,7 @@ export default async function AuditPage() {
         <AuditTrail rows={auditRows} most={MOST} />
       ) : (
         <Card>
-          <CardHeader title="Audit Trail" tag={{ label: "Restricted to administrators", tone: "navy" }} />
+          <CardHeader title="Audit Trail" tag={{ label: "Restricted to administrators" }} />
           <CardBody>
             <p className="text-sm text-ink-muted">
               The audit trail records every change made in the workspace. It is available to the Owner, CFO and CEO.

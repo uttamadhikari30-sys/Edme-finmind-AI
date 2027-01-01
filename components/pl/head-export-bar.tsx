@@ -35,7 +35,7 @@ export default function HeadExportBar({
       <a
         href={href}
         download
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-edgreen/40 bg-edgreen/[0.06] text-[11.5px] font-semibold text-edgreen hover:bg-edgreen/[0.12]"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy"
         title={`Download the Excel workbook: ${team ? "all your verticals, with a choice of vertical" : "the platform, with a choice of company and vertical"}, and a sheet for each vertical`}
       >
         Excel

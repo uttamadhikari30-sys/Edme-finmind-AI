@@ -59,7 +59,7 @@ export default function AopPl({ title, figures, view, onView, note }: { title: s
                 const cell = (v: number | null) => (v === null ? pending : <Money v={v} />);
                 return (
                   <tr key={r.label} className={cn(r.strong && "font-semibold")}>
-                    <td className={cn("text-[13px]", r.less && "pl-7 text-ink-muted")}>{r.label}</td>
+                    <td className={cn("text-[13px]", r.less && "!pl-7 text-ink-muted")}>{r.label}</td>
                     <td className="r">{cell(r.v)}</td>
                     {paper && <><td className="r">{r.moves && impact && r.v !== null ? <Money v={impact} plus /> : "—"}</td><td className="r">{cell(r.v === null ? null : r.v + (r.moves ? impact : 0))}</td></>}
                   </tr>

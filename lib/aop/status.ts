@@ -7,8 +7,8 @@ export const CLEARED = ["submitted", "finance_updated", "approved"];
 export const PLAN_STATUS: Record<string, { label: string; pill: string }> = {
   not_submitted: { label: "Not submitted", pill: "pill-plain" },
   draft: { label: "Not submitted", pill: "pill-plain" },
-  md_review: { label: "With Managing Director", pill: "pill-purple" },
-  submitted: { label: "With Finance", pill: "pill-gold" },
+  md_review: { label: "With Managing Director", pill: "pill-navy" },
+  submitted: { label: "With Finance", pill: "pill-navy" },
   finance_updated: { label: "With CEO / CFO", pill: "pill-navy" },
   approved: { label: "Approved", pill: "pill-green" },
   changes_requested: { label: "Revision requested", pill: "pill-red" },

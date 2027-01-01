@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Search, X } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import Money from "@/components/ui/money";
 import PLHeadStatement, { BAND_H, BandHead, cellColor, cellText, fileName } from "@/components/pl/pl-head-statement";
 import { useCurrency } from "@/lib/currency";
@@ -141,9 +142,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
             {spec.except.length > 0 && <><span>without</span>{spec.except.map((k) => <Chip key={k} name={nameOf(k)} drop={() => set({ except: spec.except.filter((x) => x !== k) })} />)}</>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="View" className="inline-flex rounded-lg border border-[var(--border)] p-0.5">
-              {VIEWS.map(([v, n]) => <button key={v} type="button" aria-pressed={spec.view === v} onClick={() => set({ view: v })} className={cn("rounded-md px-3 py-1 text-[12.5px] font-semibold", spec.view === v ? "bg-navy text-white" : "text-ink-muted hover:text-navy")}>{n}</button>)}
-            </div>
+            <Choice label="View" value={spec.view} options={VIEWS.map(([id, label]) => ({ id, label }))} onChange={(view) => set({ view })} />
             {blocks.some((b) => b.opens) && spec.view !== "months" && <button type="button" aria-pressed={spec.open.length > 0} onClick={() => set({ open: spec.open.length ? [] : ["*"] })} className={QUIET}>{spec.open.length ? "Totals only" : "Show verticals"}</button>}
             <select aria-label="Add to this P&L" value="" onChange={(ev) => ev.target.value && set({ pick: [...spec.pick, ev.target.value] })} className={cn(QUIET, "max-w-[190px] cursor-pointer")}>
               <option value="">{spec.pick.length ? "Add" : "Select only"}</option>
@@ -167,7 +166,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
             {spec.view === "months" && blocks.length > 1 && chosen && <select aria-label="P&L of" value={chosen.id} onChange={(ev) => setWho(ev.target.value)} className={PICK}>{blocks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
             <button type="button" onClick={save} className={QUIET}>Save</button>
             <button type="button" onClick={link} className={QUIET}>Copy link</button>
-            <a href={`/api/export/pl-builder?${toQuery(spec)}`} download className="inline-flex items-center rounded-lg border border-edgreen/40 bg-edgreen/[0.06] px-3 py-1.5 text-[12.5px] font-semibold text-edgreen hover:bg-edgreen/[0.12]">Excel</a>
+            <a href={`/api/export/pl-builder?${toQuery(spec)}`} download className={QUIET}>Excel</a>
             <button type="button" onClick={() => exportTableToCSV(title, table.current?.querySelector("table") ?? null)} className={QUIET}>CSV</button>
             <button type="button" onClick={() => exportTableToPDF(title, table.current?.querySelector("table") ?? null)} className={QUIET}>PDF</button>
           </div>
@@ -208,11 +207,11 @@ function Summary({ side, bands, currency }: { side: ReturnType<typeof sideBySide
         </thead>
         <tbody>
           {side.sets.map(({ b, cols: mine }, at) => {
-            const strong = b.kind === "total" || b.open, name = <><span className={cn("text-[13px]", strong ? "font-bold text-navy" : b.level ? "text-ink-muted" : "font-semibold text-ink")}>{b.name}</span>{b.note && <span className="block text-[11px] text-ink-subtle">{b.note}</span>}</>, t = bands[at]?.toggle;
+            const strong = b.kind === "total" || b.open, name = <><span className={cn("text-[13px]", strong ? "font-semibold text-ink" : b.level ? "text-ink-muted" : "font-semibold text-ink")}>{b.name}</span>{b.note && <span className="block text-[11px] text-ink-subtle">{b.note}</span>}</>, t = bands[at]?.toggle;
             return (
               <tr key={b.id} className={strong ? "bg-navy-50/50" : ""}>
                 <td data-text={fileName(b)} className="sticky left-0 z-[2] border-r border-[var(--border-2)] bg-card" style={{ ...(b.level > 0 && { paddingLeft: 34 }), ...(strong && { background: "color-mix(in srgb, rgb(var(--navy-50-rgb)) 50%, rgb(var(--surface-rgb)))" }) }}>{t ? <button type="button" onClick={t} aria-expanded={!!b.open} className="flex items-start gap-2 text-left hover:underline"><span aria-hidden className="mt-0.5 font-mono text-[13px] font-bold leading-none text-navy">{b.open ? "−" : "+"}</span><span>{name}</span></button> : name}</td>
-                {rows.flatMap((l) => mine.map((c, i) => { const cell = headCell(forLine(c, l.code), l.row); return <td key={l.code + c.key} className={cn("r font-mono", cellColor(cell, strong ? "font-bold text-navy" : "text-ink"), !i && "border-l border-[var(--border)]")}>{cellText(cell, currency)}</td>; }))}
+                {rows.flatMap((l) => mine.map((c, i) => { const cell = headCell(forLine(c, l.code), l.row); return <td key={l.code + c.key} className={cn("r font-mono", cellColor(cell, strong ? "font-semibold text-ink" : "text-ink"), !i && "border-l border-[var(--border)]")}>{cellText(cell, currency)}</td>; }))}
               </tr>
             );
           })}

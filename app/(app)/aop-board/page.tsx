@@ -7,7 +7,7 @@ import FreezeControl from "@/components/aop/freeze-control";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import AopBoardTable from "@/components/aop/aop-board-table";
 import Money from "@/components/ui/money";
-import Stat, { FIVE } from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { planYear } from "@/lib/aop/plan-year";
 import AopByMonth from "@/components/aop/aop-by-month";
 import { loadPhased } from "@/lib/aop/phased";
@@ -50,7 +50,7 @@ export default async function AopBoardPage() {
             <FreezeControl fiscalYear={planFy} status={version} approved={approved} verticals={rows.length} />
           ) : (
             <div className="text-[12.5px] text-ink-muted">
-              Status: <span className="font-bold text-navy">{VERSION[version]}</span>. The CFO, CEO or Owner freezes and approves the plan.
+              Status: <span className="font-semibold text-ink">{VERSION[version]}</span>. The CFO, CEO or Owner freezes and approves the plan.
             </div>
           )}
           {version !== "draft" && <p className="mt-2 text-[12.5px] text-ink-muted">The AOP is locked. Business Heads and Finance cannot make entries until it is reopened.</p>}
@@ -58,13 +58,13 @@ export default async function AopBoardPage() {
         </CardBody>
       </Card>
 
-      <div className={`${FIVE} mb-4`}>
-        <Stat label="Committed Brokerage" value={L(total.revenue)} tone="green" sub={target ? <>Target {L(target.revenue)}</> : undefined} />
+      <Stats className="mb-4">
+        <Stat label="Committed Brokerage" value={L(total.revenue)} sub={target ? <>Target {L(target.revenue)}</> : undefined} />
         <Stat label="Total Cost" value={L(total.cost)} />
         <Stat label="EBITDA" value={L(total.profit)} sub={<>{total.margin.toFixed(1)}% margin{target && <>. Target {L(target.ebitda)}</>}{total.uncosted > 0 && <span className="block">{beforeCost(total.uncosted)}</span>}</>} />
-        <Stat label={`Growth on ${basisFy}`} value={total.growth == null ? "—" : `${total.growth >= 0 ? "+" : ""}${total.growth.toFixed(1)}%`} tone={(total.growth ?? 0) >= 0 ? "green" : "red"} sub="on this year's Latest Estimate" />
-        <Stat label="Plans approved" value={`${approved}/${rows.length}`} tone={approved === rows.length ? "green" : "gold"} sub={`${total.planned} with a plan so far`} />
-      </div>
+        <Stat label={`Growth on ${basisFy}`} value={total.growth == null ? "—" : `${total.growth >= 0 ? "+" : ""}${total.growth.toFixed(1)}%`} tone={total.growth == null ? undefined : total.growth >= 0 ? "green" : "red"} sub="on this year's Latest Estimate" />
+        <Stat label="Plans approved" value={`${approved}/${rows.length}`} sub={`${total.planned} with a plan so far`} />
+      </Stats>
 
       <AopBoardTable fiscalYear={planFy} basisYear={basisFy} rows={rows} details={details} total={total} />
       {total.planned > 0 && <AopByMonth units={months.units} note={`Renewals fall in the month the client's policies began this year. New business and cost follow the months of the ${basisFy} AOP. These are the figures MIS compares actuals with once the ${planFy} AOP is approved.`} />}

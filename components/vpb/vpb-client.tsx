@@ -2,12 +2,13 @@
 
 import { useRef, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 import TierRulesEditor from "@/components/vpb/tier-rules-editor";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import EmptyState from "@/components/ui/empty-state";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { payTotal, POOL_PCT, variablePay, type Tier } from "@/lib/vpb/tiers";
 
 type Vertical = {
@@ -73,45 +74,27 @@ export default function VPBClient({
       )}
 
       {/* 3 KPIs */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <Stats>
         <Stat
           label="Earned to date"
           value={posted ? formatCurrencyLakhs(totalEarned, currency) : "—"}
           sub={!posted ? none : totalPool > 0 ? `${((totalEarned / totalPool) * 100).toFixed(0)}% of pool` : "—"}
-          tone="green"
         />
         <Stat
           label="Above AOP"
           value={posted ? `${aboveAOP} of ${verticals.length}` : "—"}
           sub={posted ? "Verticals at or above their revenue AOP" : none}
-          tone="purple"
         />
         <Stat
           label="Requires Attention"
           value={posted ? `${needsAttention} Business Head${needsAttention === 1 ? "" : "s"}` : "—"}
           sub={!posted ? none : needsAttention ? "Below the lowest tier that pays" : planned.length ? "Every vertical with an AOP earns variable pay" : "No AOP yet"}
-          tone={posted && needsAttention ? "red" : "navy"}
+          tone={posted && needsAttention ? "red" : undefined}
         />
-      </div>
+      </Stats>
 
       {/* Tabs */}
-      <div className="flex gap-2 p-1 rounded-xl bg-bg-alt border border-[var(--border)] overflow-x-auto">
-        {([
-          { id: "calculator", label: "Calculator" },
-          { id: "tier-rules", label: "Tier rules" },
-          { id: "full-year", label: "Full year, Latest Estimate" },
-        ] as { id: Tab; label: string }[]).map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`flex-1 min-w-fit py-2.5 px-4 rounded-lg text-[12.5px] font-semibold whitespace-nowrap transition ${
-              tab === t.id ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Choice label="View" value={tab} options={[{ id: "calculator", label: "Calculator" }, { id: "tier-rules", label: "Tier rules" }, { id: "full-year", label: "Full year, Latest Estimate" }]} onChange={(t) => setTab(t)} />
 
       {/* Tab content */}
       {tab === "calculator" && !posted && <Card><CardBody><EmptyState title={none} body="Variable pay to date is worked out from the months that have their revenue and cost posted. The Latest Estimate of the full year is on the last tab." /></CardBody></Card>}
@@ -119,7 +102,7 @@ export default function VPBClient({
         <Card>
           <CardHeader
             title="Business Heads, year to date"
-            tag={{ label: `Pool: ${POOL_PCT}% of revenue`, tone: "purple" }}
+            tag={{ label: `Pool: ${POOL_PCT}% of revenue` }}
             right={<ExportButtons reportName="VPB Calculator" containerRef={tableRef} />}
           />
           <CardBody className="p-0">
@@ -164,7 +147,7 @@ export default function VPBClient({
                             </div>
                           </div>
                         </td>
-                        <td className="r font-mono font-bold text-navy">{formatCurrencyLakhs(c.revenue, currency)}</td>
+                        <td className="r font-mono font-semibold text-ink">{formatCurrencyLakhs(c.revenue, currency)}</td>
                         <td className="r font-mono text-ink-subtle">
                           {c.revAOP > 0 ? formatCurrencyLakhs(c.revAOP, currency) : "—"}
                         </td>
@@ -180,17 +163,17 @@ export default function VPBClient({
                         <td className={`r font-mono font-bold ${c.ebitdaPct >= 100 ? "text-edgreen" : "text-edred"}`}>
                           {c.ebitdaAOP > 0 ? `${c.ebitdaPct.toFixed(1)}%` : "—"}
                         </td>
-                        <td className="r font-mono font-bold text-navy">
+                        <td className="r font-mono font-semibold text-ink">
                           {c.revAOP > 0 ? `${c.avgPct.toFixed(1)}%` : "—"}
                         </td>
                         <td>
                           <span className={`pill pill-${c.tier.tone}`}>{c.tier.label}</span>
                         </td>
-                        <td className={`r font-mono font-bold ${c.tier.vpb_pct >= 75 ? "text-edpurple" : "text-ink-muted"}`}>
+                        <td className="r font-mono font-semibold">
                           {c.revAOP > 0 ? `${c.tier.vpb_pct}%` : "—"}
                         </td>
                         <td className="r font-mono">{formatCurrencyLakhs(c.pool, currency)}</td>
-                        <td className="r font-mono font-bold text-gold">{formatCurrencyLakhs(c.earned, currency)}</td>
+                        <td className="r font-mono font-semibold">{formatCurrencyLakhs(c.earned, currency)}</td>
                         <td className="r font-mono text-ink-muted">{formatCurrencyLakhs(c.remaining, currency)}</td>
                         <td className="whitespace-nowrap text-[11px] text-ink-muted" title={c.next ? `The ${c.next.label} tier begins at an average of ${c.next.min_pct}%` : undefined}>
                           {c.next ? `${c.next.label}, ${c.gap.toFixed(1)} points away` : "—"}
@@ -199,9 +182,9 @@ export default function VPBClient({
                     );
                   })}
                   <tr className="bg-navy-50/60 border-t-2 border-navy/30 font-bold">
-                    <td colSpan={10} className="text-right uppercase text-[11px] text-navy">Total to date</td>
-                    <td className="r font-mono text-navy">{formatCurrencyLakhs(totalPool, currency)}</td>
-                    <td className="r font-mono text-gold">{formatCurrencyLakhs(totalEarned, currency)}</td>
+                    <td colSpan={10} className="text-right">Total to date</td>
+                    <td className="r font-mono">{formatCurrencyLakhs(totalPool, currency)}</td>
+                    <td className="r font-mono">{formatCurrencyLakhs(totalEarned, currency)}</td>
                     <td className="r font-mono">{formatCurrencyLakhs(totalRemaining, currency)}</td>
                     <td></td>
                   </tr>
@@ -235,16 +218,16 @@ export default function VPBClient({
                       <td className="r font-mono">{formatCurrencyLakhs(c.ebitda, currency)}</td>
                       <td className="r font-mono text-ink-subtle">{c.ebitdaAOP > 0 ? formatCurrencyLakhs(c.ebitdaAOP, currency) : "—"}</td>
                       <td className="r font-mono">{c.ebitdaAOP > 0 ? `${c.ebitdaPct.toFixed(1)}%` : "—"}</td>
-                      <td className="r font-mono font-bold text-navy">{c.fyRevAOP > 0 ? `${c.avgPct.toFixed(1)}%` : "—"}</td>
+                      <td className="r font-mono font-semibold text-ink">{c.fyRevAOP > 0 ? `${c.avgPct.toFixed(1)}%` : "—"}</td>
                       <td><span className={`pill pill-${c.tier.tone}`}>{c.tier.label}</span></td>
                       <td className="r font-mono">{formatCurrencyLakhs(c.pool, currency)}</td>
-                      <td className="r font-mono font-bold text-gold">{formatCurrencyLakhs(c.earned, currency)}</td>
+                      <td className="r font-mono font-semibold">{formatCurrencyLakhs(c.earned, currency)}</td>
                     </tr>
                   ))}
                   <tr className="bg-navy-50/60 border-t-2 border-navy/30 font-bold">
-                    <td colSpan={9} className="text-right uppercase text-[11px] text-navy">Total, full year</td>
-                    <td className="r font-mono text-navy">{formatCurrencyLakhs(yearTotal.pool, currency)}</td>
-                    <td className="r font-mono text-gold">{formatCurrencyLakhs(yearTotal.earned, currency)}</td>
+                    <td colSpan={9} className="text-right">Total, full year</td>
+                    <td className="r font-mono">{formatCurrencyLakhs(yearTotal.pool, currency)}</td>
+                    <td className="r font-mono">{formatCurrencyLakhs(yearTotal.earned, currency)}</td>
                   </tr>
                 </tbody>
               </table>

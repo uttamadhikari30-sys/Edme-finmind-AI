@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { pickCard } from "@/components/ui/choice";
+import Stat, { Stats } from "@/components/ui/stat";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { istDate } from "@/lib/dept-costs/timeline";
@@ -52,16 +54,14 @@ type RevRow = {
   mapped: boolean;
 };
 
-const MODE_INFO: Record<Mode, { title: string; subtitle: string; tone: "navy" | "gold" }> = {
+const MODE_INFO: Record<Mode, { title: string; subtitle: string }> = {
   sunsystem: {
     title: "Infor SunSystem GL Export",
     subtitle: "Trial-balance or GL extract — one row per account, with Debit/Credit",
-    tone: "navy",
   },
   revenue: {
     title: "Revenue System Export",
     subtitle: "Brokerage / CRM extract — one row per vertical or policy",
-    tone: "gold",
   },
 };
 
@@ -353,15 +353,15 @@ export default function LedgerUploadClient({
     <div className="space-y-4">
       {/* Workflow strip */}
       <Card>
-        <CardBody className="py-3 flex items-center gap-3 flex-wrap text-[12px]">
+        <CardBody className="py-3 flex items-center gap-3 flex-wrap text-[12.5px] text-ink-muted">
           <span className="pill pill-navy">Step 1</span>
-          <span className="text-ink">Upload Ledger / Revenue file</span>
-          <span className="pill pill-gold">Step 2</span>
-          <span className="text-ink-muted">Review the rows and account mapping</span>
-          <span className="pill pill-green">Step 3</span>
-          <span className="text-ink-muted">Select <b>Post to ledger</b></span>
-          <span className="pill pill-purple">Step 4</span>
-          <span className="text-edpurple font-semibold">All reports update with actual figures</span>
+          <span>Upload Ledger / Revenue file</span>
+          <span className="pill pill-navy">Step 2</span>
+          <span>Review the rows and account mapping</span>
+          <span className="pill pill-navy">Step 3</span>
+          <span>Select <b>Post to ledger</b></span>
+          <span className="pill pill-navy">Step 4</span>
+          <span>All reports update with actual figures</span>
         </CardBody>
       </Card>
 
@@ -375,17 +375,11 @@ export default function LedgerUploadClient({
               <button
                 key={m}
                 onClick={() => { setMode(m); setSunRows([]); setRevRows([]); setFilename(null); setErr(null); }}
-                className={`text-left rounded-xl border-2 p-4 transition ${
-                  isActive
-                    ? info.tone === "navy"
-                      ? "border-navy bg-navy-50/40 shadow-soft"
-                      : "border-gold bg-gold-50 shadow-soft"
-                    : "border-[var(--border)] bg-card hover:border-navy/40"
-                }`}
+                className={pickCard(isActive)}
               >
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="font-serif text-[16px] font-bold text-navy">{info.title}</span>
-                  {isActive && <span className="ml-auto pill pill-green">Selected</span>}
+                  <span className="font-serif text-[17px] font-semibold text-ink">{info.title}</span>
+                  {isActive && <span className="ml-auto pill pill-navy">Selected</span>}
                 </div>
                 <div className="text-[12px] text-ink-muted">{info.subtitle}</div>
               </button>
@@ -399,12 +393,12 @@ export default function LedgerUploadClient({
         <Card>
           <CardHeader
             title={`Upload ${MODE_INFO[mode].title}`}
-            tag={{ label: "Excel or CSV", tone: MODE_INFO[mode].tone === "navy" ? "navy" : "gold" }}
+            tag={{ label: "Excel or CSV" }}
           />
           <CardBody>
             <div className="space-y-3">
               <div>
-                <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">Period</label>
+                <label className="text-[12.5px] font-medium text-ink-muted">Period</label>
                 <select
                   value={periodId}
                   onChange={(e) => setPeriodId(e.target.value)}
@@ -436,7 +430,7 @@ export default function LedgerUploadClient({
               <button
                 onClick={processBatch}
                 disabled={busy || !join || !!join.error || unknown.length > 0 || (mode === "sunsystem" && !sunSummary.balanced)}
-                className="w-full rounded-lg bg-edgreen text-white font-semibold text-sm py-3 hover:brightness-110 disabled:opacity-50 shadow-soft"
+                className="w-full rounded-lg bg-navy text-white font-semibold text-sm py-3 hover:bg-navy-800 disabled:opacity-50"
               >
                 {busy ? "Posting…" : rowsParsed ? `Post to ledger: ${label}, ${rowsParsed} ${rowsParsed === 1 ? "row" : "rows"}` : "Post to ledger"}
               </button>
@@ -455,7 +449,7 @@ export default function LedgerUploadClient({
         </Card>
 
         <Card>
-          <CardHeader title="Required format" tag={{ label: "Specification", tone: "navy" }} />
+          <CardHeader title="Required format" tag={{ label: "Specification" }} />
           <CardBody>
             <dl className="space-y-1.5 text-[12.5px] text-ink-muted">
               {(mode === "sunsystem" ? [
@@ -487,17 +481,10 @@ export default function LedgerUploadClient({
       {/* Success state */}
       {success && (
         <Card>
-          <CardBody className="bg-edgreen-50/50">
-            <div className="font-serif text-[20px] font-bold text-edgreen">{success.title}</div>
+          <CardBody>
+            <div className="font-serif text-[18px] font-semibold text-edgreen">{success.title}</div>
             <div className="text-[13px] text-ink-muted mt-1.5">{success.detail}</div>
-            <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
-              {success.counts.map((c, i) => (
-                <div key={i} className="rounded-lg bg-card border border-edgreen/20 px-3 py-2.5">
-                  <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{c.left}</div>
-                  <div className="font-mono text-[16px] font-bold text-navy mt-1">{c.right}</div>
-                </div>
-              ))}
-            </div>
+            <Stats className="mt-4">{success.counts.map((c) => <Stat key={c.left} label={c.left} value={c.right} />)}</Stats>
             <div className="mt-4 flex gap-2 flex-wrap">
               <Link href="/dashboard" className="px-4 py-2 rounded-lg bg-navy text-white text-[12.5px] font-semibold hover:bg-navy-800">
                 View dashboard
@@ -585,12 +572,12 @@ export default function LedgerUploadClient({
             />
             <CardBody>
               <div className="space-y-2 text-[12.5px]">
-                <Row label="Total Debits" value={formatCurrencyLakhs(sunSummary.dr, currency)} tone="navy" />
-                <Row label="Total Credits" value={formatCurrencyLakhs(sunSummary.cr, currency)} tone="navy" />
-                <Row label="Revenue (net)" value={formatCurrencyLakhs(sunSummary.rev, currency)} tone="green" />
-                <Row label="Expense (net)" value={formatCurrencyLakhs(sunSummary.exp, currency)} tone="red" />
-                <Row label="Estimated EBITDA" value={formatCurrencyLakhs(sunSummary.rev - sunSummary.exp, currency)} tone={sunSummary.rev - sunSummary.exp >= 0 ? "green" : "red"} />
-                <Row label="Rows not mapped" value={`${sunSummary.unmapped}`} tone={sunSummary.unmapped > 0 ? "red" : "green"} />
+                <Row label="Total Debits" value={formatCurrencyLakhs(sunSummary.dr, currency)} />
+                <Row label="Total Credits" value={formatCurrencyLakhs(sunSummary.cr, currency)} />
+                <Row label="Revenue (net)" value={formatCurrencyLakhs(sunSummary.rev, currency)} />
+                <Row label="Expense (net)" value={formatCurrencyLakhs(sunSummary.exp, currency)} />
+                <Row label="Estimated EBITDA" value={formatCurrencyLakhs(sunSummary.rev - sunSummary.exp, currency)} bad={sunSummary.rev - sunSummary.exp < 0} />
+                <Row label="Rows not mapped" value={`${sunSummary.unmapped}`} bad={sunSummary.unmapped > 0} />
               </div>
             </CardBody>
           </Card>
@@ -603,7 +590,7 @@ export default function LedgerUploadClient({
             <Card>
               <CardHeader
                 title="File Contents"
-                tag={{ label: `${revRows.length} rows · ${formatCurrencyLakhs(revSummary.total, currency)}`, tone: "green" }}
+                tag={{ label: `${revRows.length} rows · ${formatCurrencyLakhs(revSummary.total, currency)}` }}
               />
               <CardBody className="p-0">
                 <div className="max-h-[440px] overflow-y-auto">
@@ -627,7 +614,7 @@ export default function LedgerUploadClient({
                             <span className="pill pill-navy">{r.vertical_code}</span>
                           </td>
                           <td className="text-ink-muted">{r.client ?? "—"}</td>
-                          <td className="r font-mono text-edgreen">{r.brokerage ? formatCurrencyLakhs(r.brokerage, currency) : "—"}</td>
+                          <td className="r font-mono text-ink">{r.brokerage ? formatCurrencyLakhs(r.brokerage, currency) : "—"}</td>
                           <td className="r font-mono">{r.trail ? formatCurrencyLakhs(r.trail, currency) : "—"}</td>
                           <td className="r font-mono">{r.advisory ? formatCurrencyLakhs(r.advisory, currency) : "—"}</td>
                           <td>
@@ -644,19 +631,19 @@ export default function LedgerUploadClient({
             </Card>
           </div>
           <Card>
-            <CardHeader title="Revenue Summary" tag={{ label: "By Vertical", tone: "gold" }} />
+            <CardHeader title="Revenue Summary" tag={{ label: "By Vertical" }} />
             <CardBody>
               <div className="space-y-2 text-[12.5px]">
-                <Row label="Total Revenue" value={formatCurrencyLakhs(revSummary.total, currency)} tone="green" />
-                <Row label="Rows / Entries" value={`${revRows.length}`} tone="navy" />
-                <Row label="Rows not mapped" value={`${revSummary.unmapped}`} tone={revSummary.unmapped > 0 ? "red" : "green"} />
+                <Row label="Total Revenue" value={formatCurrencyLakhs(revSummary.total, currency)} />
+                <Row label="Rows / Entries" value={`${revRows.length}`} />
+                <Row label="Rows not mapped" value={`${revSummary.unmapped}`} bad={revSummary.unmapped > 0} />
               </div>
               <div className="mt-3 border-t border-[var(--border-2)] pt-3 space-y-1.5">
                 {[...revSummary.byVertical.entries()].sort((a, b) => b[1] - a[1]).map(([code, total]) => (
                   <div key={code} className="flex items-center text-[12px]">
                     <span className="pill pill-navy mr-2">{code}</span>
                     <span className="text-ink-muted">{buBy.get(code.toUpperCase())?.name ?? "Not in the system"}</span>
-                    <span className="ml-auto font-mono font-bold text-navy">{formatCurrencyLakhs(total, currency)}</span>
+                    <span className="ml-auto font-mono font-semibold text-ink">{formatCurrencyLakhs(total, currency)}</span>
                   </div>
                 ))}
               </div>
@@ -667,7 +654,7 @@ export default function LedgerUploadClient({
 
       {/* Upload history */}
       <Card>
-        <CardHeader title="Upload History" tag={{ label: `${history.length} files`, tone: "navy" }} />
+        <CardHeader title="Upload History" tag={{ label: `${history.length} files` }} />
         <CardBody className="p-0">
           {history.length === 0 ? (
             <div className="px-5 py-6 text-sm text-ink-subtle text-center">No uploads recorded.</div>
@@ -711,11 +698,11 @@ export default function LedgerUploadClient({
   );
 }
 
-function Row({ label, value, tone }: { label: string; value: string; tone: "navy" | "green" | "red" }) {
+function Row({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
   return (
     <div className="flex items-center">
       <span className="text-ink-muted">{label}</span>
-      <span className={`ml-auto font-mono font-bold ${tone === "green" ? "text-edgreen" : tone === "red" ? "text-edred" : "text-navy"}`}>
+      <span className={`ml-auto font-mono font-semibold ${bad ? "text-edred" : "text-ink"}`}>
         {value}
       </span>
     </div>

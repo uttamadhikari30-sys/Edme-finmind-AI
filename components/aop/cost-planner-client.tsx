@@ -87,13 +87,13 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
 
       <Card>
         <CardHeader
-          title={`${verticalName} cost plan`} tag={{ label: many(sum(hiring, (l) => l.headcount * (l.label || l.amount ? 1 : 0)), "new hire"), tone: "navy" }}
+          title={`${verticalName} cost plan`} tag={{ label: many(sum(hiring, (l) => l.headcount * (l.label || l.amount ? 1 : 0)), "new hire") }}
           right={canEdit ? (
             <div className="flex flex-wrap items-center justify-end gap-2">
               <input ref={file} type="file" accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} />
               <button type="button" onClick={download} disabled={!!busy} className={QUIET}>Download Excel</button>
               <button type="button" onClick={() => file.current?.click()} disabled={!!busy} className={QUIET}>{busy === "file" ? "Working…" : "Upload Excel"}</button>
-              <button type="button" onClick={save} disabled={!!busy || lines === saved} className="rounded-lg bg-edred px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-edred-600 disabled:opacity-60">{busy === "save" ? "Saving…" : "Save cost plan"}</button>
+              <button type="button" onClick={save} disabled={!!busy || lines === saved} className="rounded-lg bg-navy px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-navy-800 disabled:opacity-60">{busy === "save" ? "Saving…" : "Save cost plan"}</button>
             </div>
           ) : (
             <div className="flex items-center gap-2">{lines.length > 0 && <button type="button" onClick={download} disabled={!!busy} className={QUIET}>Download Excel</button>}<span className="pill pill-plain">View only</span></div>
@@ -172,7 +172,7 @@ function Section({ title, subtitle, total, add, children }: { title: string; sub
     <section aria-label={title}>
       <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h4 className="text-[13.5px] font-bold text-navy">{title}</h4>
+          <h4 className="text-[13.5px] font-semibold text-ink">{title}</h4>
           <p className="text-[12px] text-ink-muted">{subtitle}</p>
         </div>
         <div className="flex items-center gap-3">

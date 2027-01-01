@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { HEAD, Note } from "@/components/market/parts";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
+import Popup from "@/components/ui/popup";
 import Range from "@/components/ui/range";
 
 /* ============================================================================
@@ -402,38 +405,40 @@ const GTM: Record<string, { reach: string; partner: string; loop: string }> = {
   "Vault & Vino": { reach: "Offered via private banks, auction houses & storage vaults", partner: "Private banks, auction houses, IoT vault providers", loop: "Collector-circle referrals after a concierge claim" },
 };
 
+const NEW = <span className="pill pill-plain">New concept</span>;
+
 export default function ProductLabClient() {
   const [activeProduct, setActiveProduct] = useState<ViralProduct | null>(null);
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader title="New Product Concepts" tag={{ label: "New market", tone: "gold" }} />
+        <CardHeader title="New Product Concepts" tag={{ label: "New market" }} />
         <CardBody>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {VIRAL.map((p) => (
               <button
                 key={p.name}
+                type="button"
                 onClick={() => setActiveProduct(p)}
-                className="text-left rounded-xl border border-[var(--border)] p-3.5 hover:border-navy hover:shadow-soft transition group"
+                className="group flex flex-col rounded-[10px] border border-[var(--border)] p-4 text-left transition hover:border-navy"
               >
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-bold text-navy">{p.name}</span>
-                  <span className="ml-auto text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">New concept</span>
+                <div className="flex w-full items-start justify-between gap-3">
+                  <span className="text-[14px] font-semibold leading-snug text-ink">{p.name}</span>{NEW}
                 </div>
-                <div className="text-[12px] italic text-ink mt-1.5 leading-snug">{p.hook}</div>
-                <p className="text-[11.5px] text-ink-muted mt-1.5 leading-snug">{p.how}</p>
-                <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--border)]">
-                  <span className="text-[11px] text-ink-subtle">Target: <span className="font-semibold text-navy">{p.target}</span></span>
-                  <span className="text-[11px] font-bold text-navy group-hover:underline">View details and premium</span>
+                <div className="mt-1 text-[13px] leading-snug text-ink">{p.hook}</div>
+                <p className="mb-3 mt-1.5 text-[12.5px] leading-snug text-ink-muted">{p.how}</p>
+                <div className="mt-auto w-full space-y-1 border-t border-[var(--border-2)] pt-3 text-[12.5px] leading-snug text-ink-muted">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span>Target: <span className="font-semibold text-ink">{p.target}</span></span>
+                    <span className="whitespace-nowrap font-semibold text-navy group-hover:underline">View details and premium</span>
+                  </div>
+                  <div>{p.first}</div>
+                  {GTM[p.name] && <div>Distribution: {GTM[p.name].reach}</div>}
                 </div>
-                <div className="text-[11px] text-edgreen font-semibold mt-1 leading-snug">{p.first}</div>
-                {GTM[p.name] && (
-                  <div className="text-[11px] text-ink-subtle mt-1 leading-snug">Distribution: <span className="text-ink-muted">{GTM[p.name].reach}</span></div>
-                )}
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-ink-muted mt-3 leading-snug">
+          <p className="mt-4 max-w-[120ch] text-[12px] leading-snug text-ink-muted">
             Concepts under evaluation. Each requires reinsurer capacity and IRDAI product approval before launch. The differentiators are the <b>trigger</b> (parametric, instant, no claim form) and the <b>story</b> (prompt, visible claim payments). As a broker, Edme can co-design these with insurers under a Design / Run / Service model and own the distribution.
           </p>
         </CardBody>
@@ -443,6 +448,8 @@ export default function ProductLabClient() {
     </div>
   );
 }
+
+const LEVER = "mb-1 text-[12.5px] text-ink-muted";
 
 function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose: () => void }) {
   const c = p.calc;
@@ -464,167 +471,104 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
   }, [si, tierIdx, periodIdx, c]);
 
   const INR = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
+  const pick = (of: { label: string }[]) => of.map((o, i) => ({ id: String(i), label: o.label }));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto" onClick={onClose}>
-      <div
-        className="bg-[rgb(var(--surface-rgb))] border border-[var(--border)] rounded-[16px] shadow-deep w-full max-w-3xl my-6 overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--border)] flex items-start gap-3" style={{ background: "linear-gradient(135deg, rgb(var(--navy-rgb) / 0.05), rgb(var(--gold-rgb) / 0.06))" }}>
-          <div className="flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-serif text-[18px] font-bold text-navy">{p.name}</h3>
-              <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gold/15 text-gold">New concept</span>
+    <Popup width="max-w-3xl" title={p.name} tags={NEW} onClose={onClose}
+      sub={<><span className="block text-[13px] text-ink">{p.hook}</span>{p.structure} · Target: <span className="font-semibold text-ink">{p.target}</span></>}>
+      <div className="divide-y divide-[var(--border-2)] text-[12.5px] leading-snug text-ink-muted [&>*]:px-5 [&>*]:py-4">
+        <p>{p.how}</p>
+
+        {/* What happens after you launch */}
+        <section>
+          <h4 className={HEAD}>How the cover operates after launch</h4>
+          <ol className="mt-1.5 list-decimal space-y-1.5 pl-5 marker:font-semibold marker:text-ink">{p.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+        </section>
+
+        {/* How it reaches people — go-to-market */}
+        {GTM[p.name] && (
+          <section>
+            <h4 className={HEAD}>Distribution and go-to-market</h4>
+            <div className="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
+              <Note title="Primary channel">{GTM[p.name].reach}</Note>
+              <Note title="Distribution partners">{GTM[p.name].partner}</Note>
+              <Note title="Referral approach">{GTM[p.name].loop}</Note>
             </div>
-            <div className="text-[12.5px] italic text-ink mt-0.5">{p.hook}</div>
-            <div className="text-[11px] text-ink-subtle mt-1">{p.structure} · Target: <span className="font-semibold text-navy">{p.target}</span></div>
-          </div>
-          <button type="button" onClick={onClose} className="text-[13px] font-semibold text-ink-subtle hover:text-navy">Close</button>
-        </div>
-
-        <div className="p-5 space-y-4">
-          <p className="text-[12.5px] text-ink-muted leading-snug">{p.how}</p>
-
-          {/* What happens after you launch */}
-          <div>
-            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">How the cover operates after launch</div>
-            <ol className="space-y-1.5">
-              {p.steps.map((s, i) => (
-                <li key={i} className="flex gap-2.5 text-[12px] text-ink-muted leading-snug">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-navy text-white text-[11px] font-bold flex items-center justify-center">{i + 1}</span>
-                  <span>{s}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          {/* How it reaches people — go-to-market */}
-          {GTM[p.name] && (
-            <div className="rounded-xl border border-gold/25 bg-gold/[0.05] p-3.5">
-              <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">Distribution and go-to-market</div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2">
-                <GtmRow label="Primary channel" value={GTM[p.name].reach} />
-                <GtmRow label="Distribution partners" value={GTM[p.name].partner} />
-                <GtmRow label="Referral approach" value={GTM[p.name].loop} />
-              </div>
-              <p className="text-[11px] text-ink-subtle mt-2.5 leading-snug">
-                Edme's edge is distribution: co-design the cover with an insurer under a Design / Run / Service model, then distribute it at the point of need through these partners.
-              </p>
-            </div>
-          )}
-
-          {/* Underwriter's view */}
-          <div className="rounded-xl border border-[var(--border)] p-3.5">
-            <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-2">Underwriter's view</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
-              <UwRow label="Perils covered" value={p.uw.perils} />
-              <UwRow label="Trigger" value={p.uw.trigger} />
-              <UwRow label="Key exclusions" value={p.uw.exclusions} />
-              <UwRow label="Data source" value={p.uw.data} />
-              <UwRow label="Capacity / reinsurance" value={p.uw.capacity} />
-              <UwRow label="Expected loss ratio" value={`~${c.expectedLossRatio}% (illustrative)`} />
-            </div>
-          </div>
-
-          {/* Premium calculator */}
-          <div className="rounded-xl border border-navy/20 bg-navy/[0.03] p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-[13px] font-bold text-navy">Premium calculator</span>
-              <span className="text-[11px] text-ink-subtle">indicative quote</span>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Inputs */}
-              <div className="space-y-3">
-                <div>
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted mb-1">
-                    <span>{c.siLabel}</span>
-                    <span className="font-mono text-navy">{INR(si)} {c.siUnit !== "₹" ? c.siUnit.replace("₹", "") : ""}</span>
-                  </div>
-                  <Range label={c.siLabel} min={c.min} max={c.max} step={c.step} value={si} onChange={setSi} />
-                  <div className="flex justify-between text-[11px] text-ink-subtle"><span>{INR(c.min)}</span><span>{INR(c.max)}</span></div>
-                </div>
-                <div>
-                  <div className="text-[11px] font-semibold text-ink-muted mb-1">Risk tier</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {c.tiers.map((t, i) => (
-                      <button key={t.label} onClick={() => setTierIdx(i)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${i === tierIdx ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy"}`}>
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {c.periods.length > 1 && (
-                  <div>
-                    <div className="text-[11px] font-semibold text-ink-muted mb-1">Cover period</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {c.periods.map((pd, i) => (
-                        <button key={pd.label} onClick={() => setPeriodIdx(i)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${i === periodIdx ? "bg-navy text-white border-navy" : "bg-card text-ink-muted border-[var(--border)] hover:border-navy"}`}>
-                          {pd.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Output */}
-              <div className="rounded-lg bg-card border border-[var(--border)] p-3.5">
-                <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Indicative annual premium</div>
-                <div className="font-mono text-[30px] font-bold text-navy leading-tight">{INR(quote.gross)}</div>
-                <div className="text-[11px] text-ink-subtle mb-2">incl. 18% GST · {quote.tier.label}{c.periods.length > 1 ? ` · ${quote.period.label}` : ""}</div>
-                <div className="space-y-1 text-[11.5px] border-t border-[var(--border)] pt-2">
-                  <QRow label="Risk premium" value={INR(quote.riskPremium)} />
-                  <QRow label="Expense loading (15%)" value={INR(quote.expenseLoad)} />
-                  <QRow label="Margin & contingency (10%)" value={INR(quote.marginLoad)} />
-                  <QRow label="Net premium" value={INR(quote.netPremium)} bold />
-                  <QRow label="GST (18%)" value={INR(quote.gst)} />
-                  <QRow label="Gross payable" value={INR(quote.gross)} bold />
-                </div>
-                <div className="mt-2 pt-2 border-t border-[var(--border)] text-[11px] text-ink-muted">
-                  {c.payoutLabel}: <b className="text-edgreen">{INR(quote.payout)}</b>
-                </div>
-              </div>
-            </div>
-            <p className="text-[11px] text-ink-subtle mt-3 leading-snug">
-              Indicative only. Risk premium = sum insured × base rate ({c.baseRatePct}%/yr) × tier × period, plus standard expense and margin loadings and 18% GST. Final pricing requires reinsurer capacity, experience data and IRDAI product approval.
+            <p className="mt-3 text-[12px] text-ink-subtle">
+              Edme&apos;s edge is distribution: co-design the cover with an insurer under a Design / Run / Service model, then distribute it at the point of need through these partners.
             </p>
+          </section>
+        )}
+
+        {/* Underwriter's view */}
+        <section>
+          <h4 className={HEAD}>Underwriter&apos;s view</h4>
+          <div className="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+            <Note title="Perils covered">{p.uw.perils}</Note>
+            <Note title="Trigger">{p.uw.trigger}</Note>
+            <Note title="Key exclusions">{p.uw.exclusions}</Note>
+            <Note title="Data source">{p.uw.data}</Note>
+            <Note title="Capacity / reinsurance">{p.uw.capacity}</Note>
+            <Note title="Expected loss ratio">{`~${c.expectedLossRatio}% (illustrative)`}</Note>
           </div>
+        </section>
 
-          <div className="text-[11px] text-edgreen font-semibold">{p.first}</div>
-        </div>
+        {/* Premium calculator */}
+        <section>
+          <h4 className={HEAD}>Premium calculator <span className="font-normal text-ink-subtle">· indicative quote</span></h4>
+          <div className="mt-3 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Inputs */}
+            <div className="space-y-4">
+              <div>
+                <div className="mb-1 flex items-baseline justify-between gap-3">
+                  <span>{c.siLabel}</span>
+                  <span className="whitespace-nowrap font-mono font-semibold text-ink">{INR(si)} {c.siUnit !== "₹" ? c.siUnit.replace("₹", "") : ""}</span>
+                </div>
+                <Range label={c.siLabel} min={c.min} max={c.max} step={c.step} value={si} onChange={setSi} />
+                <div className="flex justify-between text-[12px] text-ink-subtle"><span>{INR(c.min)}</span><span>{INR(c.max)}</span></div>
+              </div>
+              <div>
+                <div className={LEVER}>Risk tier</div>
+                <Choice label="Risk tier" value={String(tierIdx)} options={pick(c.tiers)} onChange={(v) => setTierIdx(Number(v))} />
+              </div>
+              {c.periods.length > 1 && (
+                <div>
+                  <div className={LEVER}>Cover period</div>
+                  <Choice label="Cover period" value={String(periodIdx)} options={pick(c.periods)} onChange={(v) => setPeriodIdx(Number(v))} />
+                </div>
+              )}
+            </div>
+
+            {/* Output */}
+            <div className="lg:border-l lg:border-[var(--border-2)] lg:pl-6">
+              <div>Indicative annual premium</div>
+              <div className="font-mono text-[28px] font-semibold leading-tight text-ink">{INR(quote.gross)}</div>
+              <div className="mb-2.5 text-[12px] text-ink-subtle">incl. 18% GST · {quote.tier.label}{c.periods.length > 1 ? ` · ${quote.period.label}` : ""}</div>
+              <div className="space-y-1 border-t border-[var(--border-2)] pt-2.5">
+                <QRow label="Risk premium" value={INR(quote.riskPremium)} />
+                <QRow label="Expense loading (15%)" value={INR(quote.expenseLoad)} />
+                <QRow label="Margin & contingency (10%)" value={INR(quote.marginLoad)} />
+                <QRow label="Net premium" value={INR(quote.netPremium)} bold />
+                <QRow label="GST (18%)" value={INR(quote.gst)} />
+                <QRow label="Gross payable" value={INR(quote.gross)} bold />
+              </div>
+              <div className="mt-2.5 border-t border-[var(--border-2)] pt-2.5">{c.payoutLabel}: <b className="font-mono text-ink">{INR(quote.payout)}</b></div>
+            </div>
+          </div>
+          <p className="mt-4 text-[12px] text-ink-subtle">
+            Indicative only. Risk premium = sum insured × base rate ({c.baseRatePct}%/yr) × tier × period, plus standard expense and margin loadings and 18% GST. Final pricing requires reinsurer capacity, experience data and IRDAI product approval.
+          </p>
+        </section>
+
+        <p>{p.first}</p>
       </div>
-    </div>
-  );
-}
-
-function GtmRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">
-        {label}
-      </div>
-      <div className="text-[11.5px] text-ink-muted leading-snug mt-0.5">{value}</div>
-    </div>
-  );
-}
-
-function UwRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-      <div className="text-[11.5px] text-ink-muted leading-snug">{value}</div>
-    </div>
+    </Popup>
   );
 }
 
 function QRow({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
   return (
-    <div className={`flex justify-between ${bold ? "font-bold text-ink" : "text-ink-muted"}`}>
+    <div className={`flex justify-between gap-3 ${bold ? "font-semibold text-ink" : ""}`}>
       <span>{label}</span>
       <span className="font-mono">{value}</span>
     </div>

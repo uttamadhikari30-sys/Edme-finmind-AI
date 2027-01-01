@@ -193,14 +193,14 @@ export default function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-[300] flex items-start justify-center bg-black/40 backdrop-blur-sm p-4 pt-[12vh]"
+      className="fixed inset-0 z-[300] flex items-start justify-center bg-black/40 p-4 pt-[12vh]"
       onClick={close}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Search"
-        className="w-full max-w-xl bg-card rounded-2xl shadow-deep border border-[var(--border)] overflow-hidden animate-fade-up"
+        className="w-full max-w-xl overflow-hidden rounded-[10px] border border-[var(--border)] bg-card shadow-deep"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search input */}
@@ -227,7 +227,7 @@ export default function CommandPalette() {
         <div ref={listRef} className="max-h-[52vh] overflow-y-auto py-1.5">
           {rows.map((r, i) =>
             r.header ? (
-              <div key={`h-${i}`} className="px-4 pt-2.5 pb-1 text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">
+              <div key={`h-${i}`} className="px-4 pb-1 pt-2.5 text-[12px] font-medium text-ink-subtle">
                 {r.header}
               </div>
             ) : (

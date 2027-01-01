@@ -17,9 +17,9 @@ export type ClientPolicy = {
 export type ClientState = "new" | "cross" | "renewal" | "due" | "lost" | "past" | "none";
 export const CLIENT_STATE: Record<ClientState, { label: string; pill: string }> = {
   new: { label: "New", pill: "pill-green" },
-  cross: { label: "Cross-sell", pill: "pill-gold" },
+  cross: { label: "Cross-sell", pill: "pill-green" },
   renewal: { label: "Renewal", pill: "pill-navy" },
-  due: { label: "Renewal due", pill: "pill-purple" },
+  due: { label: "Renewal due", pill: "pill-gold" },
   lost: { label: "Lost", pill: "pill-red" },
   past: { label: "Inactive", pill: "pill-plain" },
   none: { label: "No policy", pill: "pill-plain" },

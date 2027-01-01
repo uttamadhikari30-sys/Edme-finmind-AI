@@ -7,7 +7,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ROLE_LABEL } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { dbMessage } from "@/lib/supabase/message";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 
 type Vertical = {
   id: string;
@@ -154,16 +154,16 @@ export default function BusinessUnitsClient({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        <Stat label="Total Verticals" value={verticals.length} tone="navy" />
-        <Stat label="Active"          value={active}           tone="green" />
-        <Stat label="Business Heads Assigned"     value={`${assigned} / ${verticals.length}`} tone="gold" />
-      </div>
+      <Stats>
+        <Stat label="Total Verticals" value={verticals.length} />
+        <Stat label="Active" value={active} />
+        <Stat label="Business Heads Assigned" value={`${assigned} / ${verticals.length}`} />
+      </Stats>
 
       <Card>
         <CardHeader
           title="Verticals"
-          tag={{ label: `${verticals.length} total`, tone: "navy" }}
+          tag={{ label: `${verticals.length} total` }}
           right={
             isAdmin && (
               <button
@@ -235,7 +235,7 @@ export default function BusinessUnitsClient({
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-lg bg-edgreen text-white px-4 py-2.5 text-sm font-semibold hover:brightness-110 disabled:opacity-60 shadow-soft"
+                className="rounded-lg bg-navy text-white px-4 py-2.5 text-sm font-semibold hover:bg-navy-800 disabled:opacity-60"
               >
                 {busy ? "Saving…" : editing ? "Update" : "Create"}
               </button>
@@ -307,9 +307,7 @@ export default function BusinessUnitsClient({
                           <td>
                             <button
                               onClick={() => toggleActive(v)}
-                              className={`text-[11px] font-semibold hover:underline ${
-                                v.is_active ? "text-gold" : "text-edgreen"
-                              }`}
+                              className="text-[11px] font-semibold text-navy hover:underline"
                             >
                               {v.is_active ? "Pause" : "Activate"}
                             </button>
@@ -348,7 +346,7 @@ const inp =
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
+      <label className="text-[12.5px] font-medium text-ink-muted">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );

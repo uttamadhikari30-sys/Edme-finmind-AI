@@ -57,7 +57,7 @@ export default async function SettingsPage() {
 function Row({ label, value }: { label: string; value: any }) {
   return (
     <div className="flex items-center py-2 border-b border-[var(--border-2)] last:border-0">
-      <div className="text-[11px] font-bold uppercase tracking-wider text-ink-subtle w-1/3">{label}</div>
+      <div className="w-1/3 text-[12.5px] text-ink-muted">{label}</div>
       <div className="text-sm text-ink">{value || "—"}</div>
     </div>
   );

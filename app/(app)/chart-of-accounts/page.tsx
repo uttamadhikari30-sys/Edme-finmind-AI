@@ -41,7 +41,7 @@ export default async function ChartOfAccountsPage() {
           <Card key={type}>
             <CardHeader
               title={TYPE_LABELS[type]!}
-              tag={{ label: `${grouped[type]?.length ?? 0} accounts`, tone: "navy" }}
+              tag={{ label: `${grouped[type]?.length ?? 0} accounts` }}
             />
             <CardBody className="p-0">
               {!grouped[type]?.length ? (
@@ -61,7 +61,7 @@ export default async function ChartOfAccountsPage() {
                         <td className="font-mono text-[11px] text-ink-subtle">{a.account_code}</td>
                         <td>{a.account_name}</td>
                         <td>
-                          <span className={`pill ${a.is_active ? "pill-green" : "pill-red"}`}>
+                          <span className={`pill capitalize ${a.is_active ? "pill-green" : "pill-red"}`}>
                             {a.is_active ? "active" : "inactive"}
                           </span>
                         </td>

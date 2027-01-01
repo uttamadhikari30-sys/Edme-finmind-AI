@@ -6,6 +6,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import PageHeader from "@/components/ui/page-header";
 import EmptyState from "@/components/ui/empty-state";
 import Money from "@/components/ui/money";
+import { dayLabel } from "@/lib/dept-costs/timeline";
 
 const SIZE = 100;
 
@@ -50,7 +51,7 @@ export default async function JournalEntriesPage({ searchParams }: { searchParam
         right={
           <Link
             href="/journal-entries/new"
-            className="px-4 py-2 rounded-lg bg-navy text-white text-sm font-semibold hover:bg-navy-800 transition shadow-soft"
+            className="px-4 py-2 rounded-lg bg-navy text-white text-sm font-semibold hover:bg-navy-800 transition"
           >
             New entry
           </Link>
@@ -58,7 +59,7 @@ export default async function JournalEntriesPage({ searchParams }: { searchParam
       />
 
       <Card>
-        <CardHeader title="All entries" tag={{ label: `${(count ?? rows.length).toLocaleString("en-IN")} entries`, tone: "navy" }} />
+        <CardHeader title="All entries" tag={{ label: `${(count ?? rows.length).toLocaleString("en-IN")} entries` }} />
         <CardBody className="p-0">
           {rows.length === 0 ? (
             <EmptyState
@@ -88,7 +89,7 @@ export default async function JournalEntriesPage({ searchParams }: { searchParam
                           {r.entry_number}
                         </Link>
                       </td>
-                      <td className="text-ink-muted">{r.entry_date}</td>
+                      <td className="whitespace-nowrap text-ink-muted">{dayLabel(r.entry_date)}</td>
                       <td className="text-ink-muted">{r.period_label}</td>
                       <td><span className="pill pill-navy">{r.bu}</span></td>
                       <td className="max-w-[300px] truncate">{r.description}</td>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { attainment, ON_TRACK, type Attainment } from "@/lib/attainment";
 import { tell } from "@/lib/ui/ask";
 import { UNASSIGNED } from "@/lib/unassigned";
@@ -204,25 +204,25 @@ export default function MisDeckClient({ deck }: { deck: MisDeck }) {
       <Card>
         <CardBody className="py-4 flex items-center justify-between flex-wrap gap-3">
           <div>
-            <div className="text-[13.5px] font-bold text-navy">Monthly MIS presentation, {deck.fy}, as at {asAt}</div>
+            <div className="text-[13.5px] font-semibold text-ink">Monthly MIS presentation, {deck.fy}, as at {asAt}</div>
             <div className="text-[11.5px] text-ink-muted">Cover, executive summary, P&amp;L against AOP, revenue and cost trend, vertical scorecard, cost variance and summary. Downloads as an editable PowerPoint.</div>
           </div>
           <button onClick={downloadPPT} disabled={busy}
-            className="px-5 py-2 rounded-lg bg-edred text-white text-[13px] font-semibold hover:bg-edred-600 disabled:opacity-60">
+            className="px-5 py-2 rounded-lg bg-navy text-white text-[13px] font-semibold hover:bg-navy-800 disabled:opacity-60">
             {busy ? "Preparing presentation…" : "Download presentation"}
           </button>
         </CardBody>
       </Card>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="Revenue (YTD)" value={L(c.revenue)} tone="navy" />
-        <Stat label="EBITDA" value={L(c.ebitda)} tone="green" sub={`${c.margin.toFixed(1)}% margin`} />
-        <Stat label="PAT (est.)" value={L(c.pat)} tone="navy" sub={`after ${c.taxRate.toFixed(0)}% tax`} />
-        <Stat label="Achievement vs AOP" value={reached} tone={!withAop ? "navy" : attain >= ON_TRACK ? "green" : "red"} sub={withAop ? `${onTrack} of ${withAop} verticals on track` : "no AOP for this year yet"} />
-      </div>
+      <Stats>
+        <Stat label="Revenue (YTD)" value={L(c.revenue)} />
+        <Stat label="EBITDA" value={L(c.ebitda)} sub={`${c.margin.toFixed(1)}% margin`} />
+        <Stat label="PAT (est.)" value={L(c.pat)} sub={`after ${c.taxRate.toFixed(0)}% tax`} />
+        <Stat label="Achievement vs AOP" value={reached} tone={!withAop ? undefined : attain >= ON_TRACK ? "green" : "red"} sub={withAop ? `${onTrack} of ${withAop} verticals on track` : "no AOP for this year yet"} />
+      </Stats>
 
       <Card>
-        <CardHeader title="Presentation contents" tag={{ label: `${slides} slides`, tone: "navy" }} />
+        <CardHeader title="Presentation contents" tag={{ label: `${slides} slides` }} />
         <CardBody className="p-0">
           <table className="fm-table">
             <thead><tr><th>No.</th><th>Slide</th><th>Contents</th></tr></thead>

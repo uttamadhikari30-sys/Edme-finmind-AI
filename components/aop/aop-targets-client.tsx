@@ -84,11 +84,11 @@ export default function AopTargetsClient({ fiscalYear, basisYear, rows, estimate
           <div className="mt-5">
             <div className="flex h-3 overflow-hidden rounded-[3px]" aria-hidden>
               <i className="h-full bg-navy" style={{ width: `${((renewals + paper) / whole) * 100}%` }} />
-              <i className="ml-[2px] h-full flex-1 bg-gold" />
+              <i className="ml-[2px] h-full flex-1 bg-[var(--actual-2)]" />
             </div>
             <p className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-ink-muted">
               <span><Key className="bg-navy" /> Renewals are expected to bring <b className="text-ink"><Money v={renewals} /></b>{paper < -1 && <>, less <b className="text-ink"><Money v={-paper} /></b> under the consultation paper</>}.</span>
-              <span><Key className="bg-gold" /> New business has to bring <b className="text-ink"><Money v={fresh} /></b>, {Math.round((fresh / whole) * 100)}% of the target{known.length < rows.length ? ` of the ${known.length} verticals in the policy list` : ""}.</span>
+              <span><Key className="bg-[var(--actual-2)]" /> New business has to bring <b className="text-ink"><Money v={fresh} /></b>, {Math.round((fresh / whole) * 100)}% of the target{known.length < rows.length ? ` of the ${known.length} verticals in the policy list` : ""}.</span>
             </p>
           </div>
         )}

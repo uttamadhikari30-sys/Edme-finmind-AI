@@ -14,7 +14,7 @@ export function CardHeader({
   right,
 }: {
   title: string;
-  tag?: { label: React.ReactNode; tone?: "navy" | "green" | "red" | "gold" | "purple" };
+  tag?: { label: React.ReactNode; tone?: "navy" | "green" | "red" | "gold" };
   right?: React.ReactNode;
 }) {
   const toneCls = {
@@ -22,7 +22,6 @@ export function CardHeader({
     green: "pill-green",
     red: "pill-red",
     gold: "pill-gold",
-    purple: "pill-navy",
   } as const;
   return (
     <div className="px-5 py-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-[var(--border-2)]">

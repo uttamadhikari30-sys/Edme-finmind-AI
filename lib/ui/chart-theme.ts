@@ -22,11 +22,3 @@ export const tooltipStyle: CSSProperties = {
 export const tooltipItemStyle: CSSProperties = { color: "var(--text)" };
 export const tooltipLabelStyle: CSSProperties = { color: "var(--text-3)", fontWeight: 700 };
 export const tooltipCursor = { fill: "rgb(var(--navy-3-rgb) / 0.08)" };
-
-/** Vivid categorical palette (works on light & dark cards). */
-export const SERIES = ["#1FA463", "#5B8DEF", "#C9A24A", "#8B5CF6", "#2BB3A3", "#E0792C", "#ED6A5A", "#4F9CF9"];
-
-/** Brand semantic colours for charts. */
-export const C_REVENUE = "var(--navy-3)";
-export const C_NAVY = "var(--navy)";
-export const C_RED = "var(--red)";

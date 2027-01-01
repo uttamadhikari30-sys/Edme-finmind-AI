@@ -79,16 +79,11 @@ const config: Config = {
       },
       animation: {
         "fade-up": "fadeUp 0.26s ease-out",
-        blink: "blink 2s infinite",
       },
       keyframes: {
         fadeUp: {
           "0%": { opacity: "0", transform: "translateY(8px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
-        },
-        blink: {
-          "0%,100%": { opacity: "1" },
-          "50%": { opacity: "0.25" },
         },
       },
     },

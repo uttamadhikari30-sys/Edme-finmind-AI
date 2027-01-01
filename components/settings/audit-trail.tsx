@@ -79,7 +79,7 @@ export default function AuditTrail({ rows, most }: { rows: AuditRow[]; /** The m
 
   return (
     <Card>
-      <CardHeader title="Entries" tag={{ label: rows.length < most ? `${rows.length} recorded` : `Latest ${most}`, tone: "navy" }} right={<span className="text-[12px] text-ink-subtle">Entries cannot be changed or removed</span>} />
+      <CardHeader title="Entries" tag={{ label: rows.length < most ? `${rows.length} recorded` : `Latest ${most}` }} right={<span className="text-[12px] text-ink-subtle">Entries cannot be changed or removed</span>} />
       <div className="flex flex-wrap items-center gap-2 px-5 py-3">
         <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} aria-label="Search the audit trail" placeholder="Search by person or description" className="min-w-[220px] flex-1 rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[13px] text-ink outline-none focus:border-navy" />
         {areas.length > 1 && ["", ...areas].map((a) => (

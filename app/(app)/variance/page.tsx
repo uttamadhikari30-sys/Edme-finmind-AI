@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Stat, { Stats } from "@/components/ui/stat";
 import PageHeader from "@/components/ui/page-header";
 import EmptyState from "@/components/ui/empty-state";
 import { formatPct } from "@/lib/utils";
@@ -84,11 +85,11 @@ export default async function VariancePage({
       />
       {open && <p className="mb-4 rounded-lg border border-[var(--border)] bg-card px-4 py-2.5 text-[13px] text-ink-muted">{month.period_label} is not complete: its books are still being posted, and its AOP is for the full month.</p>}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-5">
+      <Stats className="mb-4">
         <KpiTile label="Revenue Actual vs AOP" actual={totals.actualRev} budget={totals.budgetRev} positiveIsGood />
         <KpiTile label="Expense Actual vs AOP" actual={totals.actualExp} budget={totals.budgetExp} positiveIsGood={false} />
         <KpiTile label="EBITDA Actual vs AOP" actual={netActual} budget={netBudget} positiveIsGood />
-      </div>
+      </Stats>
 
       <Card>
         <CardHeader title="Revenue, Actual vs AOP" tag={{ label: <Money v={totalsVarRev} plus />, tone: totalsVarRev >= 0 ? "green" : "red" }} />
@@ -198,15 +199,7 @@ function KpiTile({ label, actual, budget, positiveIsGood }: { label: string; act
   const variance = actual - budget;
   const good = positiveIsGood ? variance >= 0 : variance <= 0;
   return (
-    <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden">
-      <div className="text-[11px] font-bold uppercase tracking-[0.9px] text-ink-subtle">{label}</div>
-      <div className="mt-2 font-mono text-[20px] font-semibold leading-none text-navy">
-        <Money v={actual} />
-      </div>
-      <div className="mt-2 text-[11px] text-ink-subtle">
-        AOP: <Money v={budget} />, variance{" "}
-        <span className={good ? "text-edgreen font-bold" : "text-edred font-bold"}><Money v={variance} plus /></span>
-      </div>
-    </div>
+    <Stat label={label} value={<Money v={actual} />}
+      sub={<>AOP: <Money v={budget} />, variance <span className={good ? "font-semibold text-edgreen" : "font-semibold text-edred"}><Money v={variance} plus /></span></>} />
   );
 }

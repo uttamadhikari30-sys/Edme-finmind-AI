@@ -95,7 +95,7 @@ export default function TierRulesEditor({
     <Card>
       <CardHeader
         title="Tier Rules"
-        tag={{ label: `${tiers.length} tiers`, tone: "purple" }}
+        tag={{ label: `${tiers.length} tiers` }}
         right={
           canEdit && (
             <button
@@ -130,7 +130,7 @@ export default function TierRulesEditor({
             <Field label="Priority">
               <input type="number" value={form.priority} onChange={(e) => setForm({ ...form, priority: parseInt(e.target.value, 10) })} required className={inp} />
             </Field>
-            <button type="submit" disabled={busy} className="md:col-span-6 rounded-lg bg-edgreen text-white py-2.5 text-sm font-semibold hover:brightness-110 disabled:opacity-60">
+            <button type="submit" disabled={busy} className="md:col-span-6 rounded-lg bg-navy text-white py-2.5 text-sm font-semibold hover:bg-navy-800 disabled:opacity-60">
               {busy ? "Saving…" : editing ? "Update tier" : "Create tier"}
             </button>
             {err && <div className="md:col-span-6 text-[11.5px] text-edred">{err}</div>}
@@ -157,7 +157,7 @@ export default function TierRulesEditor({
                 <td className="r font-mono text-ink-muted">
                   {t.min_pct === 0 ? `< ${t.max_pct}%` : t.max_pct >= 9999 ? `≥ ${t.min_pct}%` : `${t.min_pct}% – ${t.max_pct}%`}
                 </td>
-                <td className="r font-mono font-bold text-edpurple">{t.vpb_pct}%</td>
+                <td className="r font-mono font-semibold">{t.vpb_pct}%</td>
                 <td>
                   <span className={`pill ${t.is_active ? "pill-green" : "pill-red"}`}>
                     {t.is_active ? "Active" : "Paused"}
@@ -166,7 +166,7 @@ export default function TierRulesEditor({
                 {canEdit && (
                   <>
                     <td><button onClick={() => startEdit(t)} className="text-[11px] text-navy font-semibold hover:underline">Edit</button></td>
-                    <td><button onClick={() => toggle(t)} className={`text-[11px] font-semibold hover:underline ${t.is_active ? "text-gold" : "text-edgreen"}`}>{t.is_active ? "Pause" : "Activate"}</button></td>
+                    <td><button onClick={() => toggle(t)} className="text-[11px] text-navy font-semibold hover:underline">{t.is_active ? "Pause" : "Activate"}</button></td>
                     <td><button onClick={() => remove(t)} className="text-[11px] text-edred font-semibold hover:underline">Delete</button></td>
                   </>
                 )}
@@ -189,7 +189,7 @@ const inp = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? "md:col-span-2" : ""}>
-      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
+      <label className="text-[12.5px] font-medium text-ink-muted">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );

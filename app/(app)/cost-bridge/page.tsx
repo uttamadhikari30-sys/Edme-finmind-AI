@@ -6,7 +6,7 @@ import ReconBridge, { type BridgeRow } from "@/components/recon/recon-bridge";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
 import NoMonthYet from "@/components/ui/no-month-yet";
-import Stat from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { loadPerformance } from "@/lib/performance";
 
 export const dynamic = "force-dynamic";
@@ -37,16 +37,16 @@ export default async function CostBridgePage() {
     <>
       <PageHeader title="Cost Bridge" subtitle={`From AOP to actual by cost line, ${perf.label}`} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <Stat label="AOP Cost" value={L(opening)} tone="gold" />
-        <Stat label="Actual Cost" value={L(closing)} tone="navy" />
+      <Stats className="mb-4">
+        <Stat label="AOP Cost" value={L(opening)} />
+        <Stat label="Actual Cost" value={L(closing)} />
         <Stat label="Net Variance" value={<Money v={net} plus />} tone={net <= 0 ? "green" : "red"} sub={net <= 0 ? "at or below AOP" : "above AOP"} />
         <Stat label="Cost Ratio" value={`${opening > 0 ? `${((closing / opening) * 100).toFixed(0)}%` : "—"}`} tone={net <= 0 ? "green" : "red"} sub="actual ÷ AOP" />
-      </div>
+      </Stats>
 
       <ReconBridge
         title="AOP to Actual Cost Bridge"
-        tag={{ label: "by cost line", tone: "navy" }}
+        tag={{ label: "by cost line" }}
         openingLabel="AOP Operating Cost"
         closingLabel="Actual Operating Cost"
         rows={lines}

@@ -152,7 +152,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
       <Card><CardBody className="py-4">
         <div className="flex items-start gap-x-8 gap-y-4 flex-wrap">
           <div className="min-w-[180px]">
-            <h3 className="font-serif text-[18px] font-bold text-navy">{deptLabel(department)} · {fy} AOP</h3>
+            <h3 className="font-serif text-[18px] font-semibold text-ink">{deptLabel(department)} · {fy} AOP</h3>
             {<span className={cn("pill mt-1.5 inline-block", st.pill)}>{filled.length || sheet ? st.label : "Not started"}</span>}
             {due}
           </div>
@@ -293,9 +293,9 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
                 })}
               </tbody>
               <tfoot><tr>
-                <td className="pin text-[13px] text-navy">Total{q ? ", all lines" : ""}</td><td /><td /><td />
-                <td className="r aop text-navy">{n0(was.aop)}</td><td className="r">{n0(was.ytd)}</td><td className="r">{n0(was.rest)}</td><td className="r full text-navy">{n0(was.total)}</td>
-                <td className="r plan text-navy">{filled.length ? n0(t.total) : "—"}</td><td className="r">{filled.length ? <Increase now={t.total} was={was.total} /> : "—"}</td>{canEdit && <td />}
+                <td className="pin text-[13px] text-ink">Total{q ? ", all lines" : ""}</td><td /><td /><td />
+                <td className="r aop">{n0(was.aop)}</td><td className="r">{n0(was.ytd)}</td><td className="r">{n0(was.rest)}</td><td className="r full">{n0(was.total)}</td>
+                <td className="r plan">{filled.length ? n0(t.total) : "—"}</td><td className="r">{filled.length ? <Increase now={t.total} was={was.total} /> : "—"}</td>{canEdit && <td />}
               </tr></tfoot>
             </table>
             {canEdit && <><datalist id="dc-vendors">{[...new Set(year.rows.map((l) => l.vendor_name))].map((v) => <option key={v} value={v} />)}</datalist><datalist id="dc-heads">{[...new Set([...year.rows.map((l) => l.expense_head), ...EXPENSE_HEADS])].map((v) => <option key={v} value={v} />)}</datalist></>}

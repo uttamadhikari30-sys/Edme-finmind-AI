@@ -51,7 +51,7 @@ export default function Timeline({ actor, fy, sheets, deadline, today, emailOn }
   return (
     <Card><CardBody className="py-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h3 className="font-serif text-[16px] font-bold text-navy">Timeline · {fy} AOP</h3>
+        <h3 className="font-serif text-[17px] font-semibold text-ink">Timeline · {fy} AOP</h3>
         {late > 0 && <span className="pill pill-red">{late} overdue</span>}
         <div className="flex-1" />
         {manage && !edit && <button onClick={() => { setF({ submit_by: deadline?.submit_by ?? "", head_by: deadline?.head_by ?? "", cfo_by: deadline?.cfo_by ?? "" }); setErr(null); setEdit(true); }} className={cn(btn, deadline ? "border border-[var(--border)] bg-card text-ink-muted hover:text-navy" : "bg-navy text-white")}>{deadline ? "Edit dates" : "Set dates"}</button>}
@@ -67,7 +67,7 @@ export default function Timeline({ actor, fy, sheets, deadline, today, emailOn }
                 <div className="text-[12.5px] font-semibold text-ink">{i + 1}. {s.label}</div>
                 {edit
                   ? <input type="date" aria-label={`${s.label} by`} value={f[s.key]} min={i === 0 ? undefined : f[steps[i - 1].key] || undefined} onChange={(e) => setF({ ...f, [s.key]: e.target.value })} className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-2 text-[13px] text-ink outline-none focus:border-navy" />
-                  : <div className="mt-1 text-[15px] font-bold text-navy">{dayLabel(deadline![s.key])}</div>}
+                  : <div className="mt-1 text-[15px] font-semibold text-ink">{dayLabel(deadline![s.key])}</div>}
                 {!edit && <div className={cn("mt-0.5 text-[12px]", !done && n < 0 ? "font-semibold text-edred" : "text-ink-subtle")}>{s.done} of {s.of} done{done ? "" : `, ${n < 0 ? leftLabel(n).replace("late", "past the date") : leftLabel(n)}`}</div>}
               </div>
             );

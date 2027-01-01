@@ -24,7 +24,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
     <Card>
       <CardHeader
         title="AOP by Vertical"
-        tag={{ label: `${rows.length} verticals`, tone: "navy" }}
+        tag={{ label: `${rows.length} verticals` }}
         right={<span className="text-[11px] text-ink-subtle">Select a vertical for its clients, costs and P&amp;L</span>}
       />
       <CardBody className="p-0">
@@ -49,11 +49,11 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
                 <tr key={r.id} onClick={() => setOpenId(r.id)} className="cursor-pointer hover:bg-navy/[0.04] transition">
                   <td className="pin whitespace-nowrap font-semibold"><button className="text-left text-navy underline-offset-2 hover:underline">{r.name}</button><span className="block text-[11.5px] font-normal text-ink-subtle">{r.code}</span></td>
                   <td><span className={`pill ${planStatus(r.status).pill}`}>{planStatus(r.status).label}</span></td>
-                  <td className="r font-semibold text-edgreen">{r.revenue ? L(r.revenue) : "—"}</td>
+                  <td className="r font-semibold text-ink">{r.revenue ? L(r.revenue) : "—"}</td>
                   {withTarget && <td className="r"><Target t={r.target} plan={r.revenue} /></td>}
                   <td className="r text-ink-subtle">{r.ownCost ? L(r.ownCost) : "—"}</td>
                   <td className="r text-ink-subtle">{r.overhead ? L(r.overhead) : waits(r) ? "" : "—"}{waits(r) && <span className={`font-sans text-[12px] ${r.overhead ? "block" : ""}`}>{r.overhead ? "Finance cost pending" : "Pending"}</span>}</td>
-                  <td className="r font-semibold text-navy">{r.profit ? L(r.profit) : "—"}</td>
+                  <td className="r font-semibold text-ink">{r.profit ? L(r.profit) : "—"}</td>
                   <td className="r">{margin(r)}</td>
                   <td className="r text-ink-subtle">{r.base ? L(r.base) : "—"}</td>
                   <td className="r font-semibold"><Growth v={r.growth} /></td>
@@ -66,11 +66,11 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
                 <tr className="font-bold border-t-2 border-[var(--border)]">
                   <td className="pin">Company Total</td>
                   <td />
-                  <td className="r text-edgreen">{L(total.revenue)}</td>
+                  <td className="r">{L(total.revenue)}</td>
                   {withTarget && <td className="r"><Target t={asked} plan={total.revenue} /></td>}
                   <td className="r">{L(total.ownCost)}</td>
                   <td className="r">{L(total.overhead)}</td>
-                  <td className="r text-navy">{L(total.profit)}</td>
+                  <td className="r">{L(total.profit)}</td>
                   <td className="r">{total.revenue > 0 ? `${total.margin.toFixed(1)}%` : "—"}</td>
                   <td className="r">{L(rows.reduce((t, r) => t + r.base, 0))}</td>
                   <td className="r"><Growth v={total.growth} /></td>

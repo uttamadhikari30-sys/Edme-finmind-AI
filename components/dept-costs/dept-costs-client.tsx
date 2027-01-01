@@ -167,7 +167,7 @@ function Overview({ due, actor, depts, waits, years, by, sheetOf, verticals, ope
                 <tr key={d.id}>
                   <td className="pin text-[13px] font-semibold text-ink">{d.label}{year.last < last && year.rows.length > 0 && <div className="text-[11px] font-medium text-gold">{year.last ? `Actual to ${headings(years.current, years.next, year.last).ytd.slice(4, -7)}` : "No actual recorded"}</div>}</td>
                   <td className="r aop text-ink">{C(w.aop)}</td><td className="r text-ink-muted">{C(w.ytd)}</td><td className="r text-ink-subtle">{C(w.rest)}</td><td className="r full font-semibold text-ink">{C(w.total)}</td>
-                  <td className="r plan font-bold text-navy">{p.length ? C(v) : "—"}</td><td className="r">{p.length ? <Increase now={v} was={w.total} show={C} /> : <span className="text-ink-subtle">—</span>}</td>
+                  <td className="r plan font-semibold text-ink">{p.length ? C(v) : "—"}</td><td className="r">{p.length ? <Increase now={v} was={w.total} show={C} /> : <span className="text-ink-subtle">—</span>}</td>
                   <td>
                     <span className={cn("pill", st.pill)}>{p.length || s ? st.label : "Not started"}</span>
                     {hide && <div className="mt-1 text-[11.5px] text-ink-subtle">Displayed once the {headOf(d.id) ?? "department"} {headOf(d.id) ? "approves" : "submits"}</div>}
@@ -181,8 +181,8 @@ function Overview({ due, actor, depts, waits, years, by, sheetOf, verticals, ope
             })}
           </tbody>
           <tfoot><tr>
-            <td className="pin text-[13px] text-navy">Total</td><td className="r aop text-navy">{C(was.aop)}</td><td className="r">{C(was.ytd)}</td><td className="r">{C(was.rest)}</td><td className="r full text-navy">{C(was.total)}</td>
-            <td className="r plan text-navy">{entered ? C(plan) : "—"}</td>
+            <td className="pin text-[13px] text-ink">Total</td><td className="r aop">{C(was.aop)}</td><td className="r">{C(was.ytd)}</td><td className="r">{C(was.rest)}</td><td className="r full">{C(was.total)}</td>
+            <td className="r plan">{entered ? C(plan) : "—"}</td>
             <td className="r">{entered === rows.length && entered ? <Increase now={plan} was={was.total} show={C} /> : "—"}</td><td colSpan={2} className="text-[12px] font-medium text-ink-subtle">Includes {entered} of {rows.length} departments</td>
           </tr></tfoot>
         </table>
@@ -192,7 +192,7 @@ function Overview({ due, actor, depts, waits, years, by, sheetOf, verticals, ope
       {actor.kind !== "hod" && <Card><CardBody className="p-0 overflow-x-auto">
         <div className="flex flex-wrap items-start gap-x-6 gap-y-2 px-5 py-3.5">
           <div className="min-w-[260px] flex-1">
-            <h3 className="font-serif text-[16px] font-bold text-navy">Cost by vertical</h3>
+            <h3 className="font-serif text-[17px] font-semibold text-ink">Cost by vertical</h3>
             <p className="mt-0.5 text-[12.5px] text-ink-subtle">Direct cost goes to the vertical it is charged to. Mid Office and Support cost is shared between the verticals by the Allocation Rules. {h.next} is included in the P&amp;L on CFO approval.</p>
           </div>
           <a href="/allocation-rules" className="pt-0.5 text-[12.5px] font-semibold text-navy hover:underline">Open Allocation Rules</a>
@@ -200,8 +200,8 @@ function Overview({ due, actor, depts, waits, years, by, sheetOf, verticals, ope
         </div>
         <table className="fm-table fm-sheet">
           <thead><tr><th>Charged To</th><th className="r aop">{h.aop}</th><th className="r">{h.ytd}</th><th className="r full">{h.total}</th><th className="r plan">{h.next}</th></tr></thead>
-          <tbody>{[...charged.direct, ...charged.shared].map((r) => <tr key={r.id || "none"}><td className="text-[13px] text-ink">{r.name}{charged.shared.includes(r) && <span className="block text-[11.5px] text-ink-subtle">Shared by the Allocation Rules</span>}</td><td className="r aop text-ink">{C(r.aop)}</td><td className="r text-ink-muted">{C(r.ytd)}</td><td className="r full font-semibold text-ink">{C(r.total)}</td><td className="r plan font-bold text-navy">{r.plan > 0 ? C(r.plan) : "—"}</td></tr>)}</tbody>
-          <tfoot><tr><td className="text-[13px] text-navy">Total</td><td className="r aop text-navy">{C(was.aop)}</td><td className="r">{C(was.ytd)}</td><td className="r full text-navy">{C(was.total)}</td><td className="r plan text-navy">{plan > 0 ? C(plan) : "—"}</td></tr></tfoot>
+          <tbody>{[...charged.direct, ...charged.shared].map((r) => <tr key={r.id || "none"}><td className="text-[13px] text-ink">{r.name}{charged.shared.includes(r) && <span className="block text-[11.5px] text-ink-subtle">Shared by the Allocation Rules</span>}</td><td className="r aop text-ink">{C(r.aop)}</td><td className="r text-ink-muted">{C(r.ytd)}</td><td className="r full font-semibold text-ink">{C(r.total)}</td><td className="r plan font-semibold text-ink">{r.plan > 0 ? C(r.plan) : "—"}</td></tr>)}</tbody>
+          <tfoot><tr><td className="text-[13px] text-ink">Total</td><td className="r aop">{C(was.aop)}</td><td className="r">{C(was.ytd)}</td><td className="r full">{C(was.total)}</td><td className="r plan">{plan > 0 ? C(plan) : "—"}</td></tr></tfoot>
         </table>
       </CardBody></Card>}
     </div>

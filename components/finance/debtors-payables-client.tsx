@@ -1,13 +1,14 @@
 "use client";
 
+import Popup from "@/components/ui/popup";
 import { ask } from "@/lib/ui/ask";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { parseCSV, downloadText } from "@/lib/csv";
 import Money from "@/components/ui/money";
-import Stat from "@/components/ui/stat";
-import { istDate } from "@/lib/dept-costs/timeline";
+import Stat, { Stats } from "@/components/ui/stat";
+import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
 
 export type DP = {
   id: string;
@@ -140,12 +141,12 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
   return (
     <div className="space-y-4">
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="Receivables (Outstanding)" value={L(totals.recv)} tone="green" />
-        <Stat label="Overdue Receivables" value={L(totals.overdue)} tone="red" />
-        <Stat label="Payables (Outstanding)" value={L(totals.pay)} tone="gold" />
-        <Stat label="Net Position" value={L(totals.net)} tone={totals.net >= 0 ? "navy" : "red"} />
-      </div>
+      <Stats>
+        <Stat label="Receivables (Outstanding)" value={L(totals.recv)} />
+        <Stat label="Overdue Receivables" value={L(totals.overdue)} tone={totals.overdue > 0 ? "red" : undefined} />
+        <Stat label="Payables (Outstanding)" value={L(totals.pay)} />
+        <Stat label="Net Position" value={L(totals.net)} tone={totals.net < 0 ? "red" : undefined} />
+      </Stats>
 
       {msg && !form && <Notice msg={msg} />}
 
@@ -153,13 +154,13 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
       <Card>
         <CardHeader
           title="Collection Report — Ageing by Team"
-          tag={{ label: "for Corporate & RI", tone: "navy" }}
+          tag={{ label: "for Corporate & RI" }}
           right={
             <div className="flex items-center gap-2">
               <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }} />
               <button onClick={downloadTemplate} className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-ink-muted text-[12px] font-semibold hover:bg-bg-alt">Template</button>
               <button onClick={() => fileRef.current?.click()} disabled={busy} className="px-3 py-1.5 rounded-lg border border-navy/30 text-navy text-[12px] font-semibold hover:bg-navy/5 disabled:opacity-60">Upload</button>
-              <button onClick={exportReport} className="px-4 py-1.5 rounded-lg bg-edgreen text-white text-[12px] font-semibold hover:opacity-90">Export report</button>
+              <button onClick={exportReport} className="px-4 py-1.5 rounded-lg bg-navy text-white text-[12px] font-semibold hover:bg-navy-800">Export report</button>
             </div>
           }
         />
@@ -189,7 +190,7 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
                   const col = (["corporate", "ri", "other"] as const).reduce((s, t) => s + report[t][b], 0);
                   return <td key={b} className="r">{col > 0 ? L(col) : "—"}</td>;
                 })}
-                <td className="r text-edgreen">{L(totals.recv)}</td>
+                <td className="r">{L(totals.recv)}</td>
               </tr>
             </tfoot>
           </table>
@@ -197,9 +198,9 @@ export default function DebtorsPayablesClient({ initial }: { initial: DP[] }) {
       </Card>
 
       {/* Receivables */}
-      <DPTable title="Receivables (Debtors)" rows={debtors} out={out} onEdit={open} onDelete={remove} onAdd={() => open({ ...blank(), kind: "debtor" })} tone="green" />
+      <DPTable title="Receivables (Debtors)" rows={debtors} out={out} onEdit={open} onDelete={remove} onAdd={() => open({ ...blank(), kind: "debtor" })} />
       {/* Payables */}
-      <DPTable title="Payables (Creditors)" rows={payables} out={out} onEdit={open} onDelete={remove} onAdd={() => open({ ...blank(), kind: "payable" })} tone="gold" />
+      <DPTable title="Payables (Creditors)" rows={payables} out={out} onEdit={open} onDelete={remove} onAdd={() => open({ ...blank(), kind: "payable" })} />
 
       {/* Edit / Add modal */}
       {form && <EntryModal form={form} setForm={(f) => { if (!f) setMsg(null); setForm(f); }} save={save} busy={busy} msg={msg} />}
@@ -214,12 +215,12 @@ const Notice = ({ msg }: { msg: Msg }) => (
   </div>
 );
 
-function DPTable({ title, rows, out, onEdit, onDelete, onAdd, tone }: {
-  title: string; rows: DP[]; out: (i: DP) => number; onEdit: (r: DP) => void; onDelete: (id: string) => void; onAdd: () => void; tone: "green" | "gold";
+function DPTable({ title, rows, out, onEdit, onDelete, onAdd }: {
+  title: string; rows: DP[]; out: (i: DP) => number; onEdit: (r: DP) => void; onDelete: (id: string) => void; onAdd: () => void;
 }) {
   return (
     <Card>
-      <CardHeader title={title} tag={{ label: `${rows.filter((i) => out(i) > 0).length} open`, tone: tone === "green" ? "green" : "gold" }}
+      <CardHeader title={title} tag={{ label: `${rows.filter((i) => out(i) > 0).length} open` }}
         right={<button onClick={onAdd} className="px-3 py-1.5 rounded-lg bg-navy text-white text-[12px] font-semibold hover:opacity-90">Add</button>} />
       <CardBody className="p-0">
         <table className="fm-table">
@@ -235,7 +236,7 @@ function DPTable({ title, rows, out, onEdit, onDelete, onAdd, tone }: {
                   <td className="font-semibold">{i.party}</td>
                   <td className="text-[11.5px] text-ink-muted">{TEAM_LABEL[i.team]}</td>
                   <td className="text-[11.5px] text-ink-subtle">{i.invoice_no ?? "—"}</td>
-                  <td className="text-[11.5px] text-ink-subtle">{i.due_date ?? "—"}</td>
+                  <td className="whitespace-nowrap text-ink-subtle">{i.due_date ? dayLabel(i.due_date) : "—"}</td>
                   <td className="r">{L(i.amount)}</td>
                   <td className={`r font-semibold ${o > 0 ? "" : "text-ink-subtle"}`}>{o > 0 ? L(o) : "Settled"}</td>
                   <td><span className={`pill ${b === "90+" ? "pill-red" : b === "Not due" ? "pill-navy" : "pill-gold"}`}>{b}</span></td>
@@ -258,11 +259,10 @@ function EntryModal({ form, setForm, save, busy, msg }: { form: DP; setForm: (f:
   const f = form;
   const set = (p: Partial<DP>) => setForm({ ...f, ...p });
   const inp = "w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-1.5 text-[12.5px] focus:border-navy outline-none";
-  const lbl = "text-[11px] uppercase tracking-wider font-bold text-ink-subtle mb-1";
+  const lbl = "mb-1 text-[12.5px] text-ink-muted";
   return (
-    <div className="fixed inset-0 z-[9000] bg-navy/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => { if (e.target === e.currentTarget) setForm(null); }}>
-      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-lg p-6">
-        <div className="text-[15px] font-bold text-navy mb-4">{f.id ? "Edit" : "Add"} {f.kind === "payable" ? "Payable" : "Receivable"}</div>
+    <Popup title={`${f.id ? "Edit" : "Add"} ${f.kind === "payable" ? "Payable" : "Receivable"}`} onClose={() => setForm(null)}>
+      <div className="p-5">
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2"><div className={lbl}>Party</div><input className={inp} value={f.party} onChange={(e) => set({ party: e.target.value })} placeholder="Client / insurer / vendor" /></div>
           <div><div className={lbl}>Type</div>
@@ -281,10 +281,10 @@ function EntryModal({ form, setForm, save, busy, msg }: { form: DP; setForm: (f:
         {msg && !msg.ok && <div className="mt-4"><Notice msg={msg} /></div>}
         <div className="flex items-center justify-end gap-2 mt-5">
           <button onClick={() => setForm(null)} className="px-4 py-1.5 rounded-lg border border-[var(--border)] text-[12.5px] font-semibold">Cancel</button>
-          <button onClick={() => save(f)} disabled={busy} className="px-5 py-1.5 rounded-lg bg-edred text-white text-[12.5px] font-semibold hover:bg-edred-600 disabled:opacity-60">{busy ? "Saving…" : "Save"}</button>
+          <button onClick={() => save(f)} disabled={busy} className="px-5 py-1.5 rounded-lg bg-navy text-white text-[12.5px] font-semibold hover:bg-navy-800 disabled:opacity-60">{busy ? "Saving…" : "Save"}</button>
         </div>
       </div>
-    </div>
+    </Popup>
   );
 }
 

@@ -4,7 +4,7 @@ import PageHeader from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
-import Stat, { FIVE } from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
 import { planYear } from "@/lib/aop/plan-year";
@@ -83,16 +83,16 @@ export default async function AOPComparisonPage() {
         subtitle={`${CY_FY} AOP, actual and Latest Estimate beside the ${NY_FY} AOP, by vertical`}
       />
 
-      <div className={`${FIVE} mb-4`}>
-        <Stat label="AOP to date" value={L(tot.aop)} tone="gold" sub={perf.label} />
-        <Stat label="Actual to date" value={L(tot.act)} tone="navy" sub="same months" />
-        <Stat label="Achievement" value={tot.aop > 0 ? `${totDelivery.toFixed(0)}%` : "—"} tone={tot.aop === 0 ? "navy" : totDelivery >= ON_TRACK ? "green" : "red"} sub="actual as a share of AOP" />
-        <Stat label={`${NY_FY} AOP`} value={L(tot.ny)} tone="gold" sub={totGrowth === null ? "committed brokerage" : `${signed(totGrowth)} on Latest Estimate`} />
-        <Stat label="Plan progress" value={`${plannedCount} of ${toPlan}`} tone={plannedCount === toPlan ? "green" : "gold"} sub="verticals with a plan" />
-      </div>
+      <Stats className="mb-4">
+        <Stat label="AOP to date" value={L(tot.aop)} sub={perf.label} />
+        <Stat label="Actual to date" value={L(tot.act)} sub="same months" />
+        <Stat label="Achievement" value={tot.aop > 0 ? `${totDelivery.toFixed(0)}%` : "—"} tone={tot.aop === 0 ? undefined : totDelivery >= ON_TRACK ? "green" : "red"} sub="actual as a share of AOP" />
+        <Stat label={`${NY_FY} AOP`} value={L(tot.ny)} sub={totGrowth === null ? "committed brokerage" : `${signed(totGrowth)} on Latest Estimate`} />
+        <Stat label="Plan progress" value={`${plannedCount} of ${toPlan}`} sub="verticals with a plan" />
+      </Stats>
 
       <Card>
-        <CardHeader title="AOP, Actual and Next AOP by Vertical" tag={{ label: "Revenue (brokerage)", tone: "navy" }} />
+        <CardHeader title="AOP, Actual and Next AOP by Vertical" tag={{ label: "Revenue (brokerage)" }} />
         <CardBody className="p-0">
           <div className="overflow-x-auto">
             <table className="fm-table" style={{ minWidth: 1040 }}>
@@ -147,7 +147,7 @@ export default async function AOPComparisonPage() {
 
       {!scopeBuId && (
         <Card className="mt-4">
-          <CardHeader title={`Company P&L, ${perf.label}`} tag={{ label: "All posted entries", tone: "navy" }} />
+          <CardHeader title={`Company P&L, ${perf.label}`} tag={{ label: "All posted entries" }} />
           <CardBody className="overflow-x-auto p-0">
             <table className="fm-table" style={{ minWidth: 560 }}>
               <thead>

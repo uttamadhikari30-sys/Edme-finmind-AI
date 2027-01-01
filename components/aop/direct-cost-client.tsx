@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 import { AmountInput } from "@/components/ui/amount-input";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
-import Stat, { FIVE } from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { planStatus } from "@/lib/aop/status";
 import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
 import { ask } from "@/lib/ui/ask";
@@ -86,17 +86,17 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
         <span className={cn("pill", planStatus(v.status).pill)}>{planStatus(v.status).label}</span>
       </label>
 
-      <div className={FIVE}>
-        <Stat label="Committed brokerage" value={<Money v={v.brokerage} />} tone="green" />
+      <Stats>
+        <Stat label="Committed brokerage" value={<Money v={v.brokerage} />} />
         <Stat label="Own cost" value={<Money v={v.ownCost} />} sub="Hiring, direct and departments" />
-        <Stat label="Mid office and support" value={<Money v={overhead} />} tone="gold" />
-        <Stat label="EBITDA" value={<Money v={ebitda} />} tone={ebitda >= 0 ? "navy" : "gold"} />
-        <Stat label="EBITDA margin" value={v.brokerage > 0 ? `${((ebitda / v.brokerage) * 100).toFixed(1)}%` : "—"} tone={ebitda >= 0 ? "navy" : "gold"} />
-      </div>
+        <Stat label="Mid office and support" value={<Money v={overhead} />} />
+        <Stat label="EBITDA" value={<Money v={ebitda} />} tone={ebitda < 0 ? "red" : undefined} />
+        <Stat label="EBITDA margin" value={v.brokerage > 0 ? `${((ebitda / v.brokerage) * 100).toFixed(1)}%` : "—"} tone={ebitda < 0 ? "red" : undefined} />
+      </Stats>
 
       <Card>
-        <CardHeader title={`${v.name} mid office and support cost`} tag={{ label: fiscalYear, tone: "navy" }}
-          right={open ? <button type="button" onClick={save} disabled={busy || !draft[v.id]} className="rounded-lg bg-edred px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-edred-600 disabled:opacity-60">{busy ? "Working…" : "Save cost"}</button> : <span className="pill pill-plain">View only</span>} />
+        <CardHeader title={`${v.name} mid office and support cost`} tag={{ label: fiscalYear }}
+          right={open ? <button type="button" onClick={save} disabled={busy || !draft[v.id]} className="rounded-lg bg-navy px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-navy-800 disabled:opacity-60">{busy ? "Working…" : "Save cost"}</button> : <span className="pill pill-plain">View only</span>} />
         {msg && <div role="status" className={cn("border-b px-5 py-2.5 text-[13px] font-semibold", msg.ok ? "border-edgreen/20 bg-edgreen-50 text-edgreen" : "border-edred/20 bg-edred-50 text-edred")}>{msg.text}</div>}
         <CardBody className="space-y-5">
           {KINDS.map((k) => {
@@ -104,7 +104,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
             return (
               <section key={k.key} aria-label={k.title}>
                 <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-                  <div><h4 className="text-[13.5px] font-bold text-navy">{k.title}</h4><p className="text-[12px] text-ink-muted">{k.sub}</p></div>
+                  <div><h4 className="text-[13.5px] font-semibold text-ink">{k.title}</h4><p className="text-[12px] text-ink-muted">{k.sub}</p></div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono text-[13px] font-semibold text-ink"><Money v={sum(rows.map((x) => x.l)) + v.shared[k.key]} /></span>
                     {open && <button type="button" onClick={() => edit([...lines, { category: k.key, label: "", amount: 0 }])} className={QUIET}>{k.add}</button>}

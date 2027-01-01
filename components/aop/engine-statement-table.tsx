@@ -2,6 +2,7 @@
 
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
+import { SECTION, solid } from "@/components/ui/statement";
 import type { Financials, Opening } from "@/lib/aop-financials";
 
 const amount = (v: number) => (Math.abs(v) < 1 ? "—" : <Money v={v} />);
@@ -185,15 +186,15 @@ export default function EngineStatementTable({
   const sections = buildSections(view, fin, opening, before);
   return (
     <Card>
-      <CardHeader title={title} tag={{ label: fyLabel, tone: "green" }} />
+      <CardHeader title={title} tag={{ label: fyLabel }} />
       <CardBody className="p-0">
         <div className="overflow-x-auto">
           <table className="fm-table">
             <thead>
               <tr>
-                <th className="sticky left-0 bg-navy z-10" style={{ minWidth: 240 }}>Particulars</th>
+                <th className="left-0" style={{ minWidth: 240 }}>Particulars</th>
                 {fin.monthly.map((x) => <th key={x.label} className="r">{x.label}</th>)}
-                <th className="r bg-navy-800">{fyLabel}</th>
+                <th className="r">{fyLabel}</th>
               </tr>
             </thead>
             <tbody>
@@ -210,20 +211,20 @@ function StatementSection({ sec, view }: { sec: Section; view: string }) {
   return (
     <>
       <tr>
-        <td colSpan={14} className="bg-navy-50 text-[11px] font-bold uppercase tracking-[1.5px] text-navy py-2"><span className="sticky left-3 inline-block">{sec.label}</span></td>
+        <td colSpan={14} className={SECTION}><span className="sticky left-3 inline-block">{sec.label}</span></td>
       </tr>
       {sec.lines.map((ln) => {
         const mode = ln.fy ?? (view === "bs" ? "last" : "sum");
         const fyTotal = mode === "last" ? ln.monthly[ln.monthly.length - 1] : mode === "first" ? ln.monthly[0] : sum(ln.monthly);
         return (
-          <tr key={ln.name} className={ln.isTotal ? "bg-navy-50/40 font-bold border-y border-navy/15" : ""}>
-            <td className={`sticky left-0 z-10 ${ln.isTotal ? "bg-navy-50 text-navy" : `bg-card text-ink-muted ${ln.indent ? "pl-5" : ""}`}`}>
+          <tr key={ln.name} className={ln.isTotal ? "bg-navy-50/40 font-semibold border-y border-navy/15" : ""}>
+            <td className={`sticky left-0 z-[2] ${ln.isTotal ? "text-ink" : `bg-card text-ink-muted ${ln.indent ? "!pl-7" : ""}`}`} style={solid(ln.isTotal ? 40 : 0)}>
               {ln.name}
             </td>
             {ln.monthly.map((v, i) => (
-              <td key={i} className={`r font-mono ${ln.isTotal ? "font-bold text-navy" : "text-ink"}`}>{amount(v)}</td>
+              <td key={i} className="r font-mono text-ink">{amount(v)}</td>
             ))}
-            <td className="r font-mono font-bold bg-navy-50/30 text-navy">{amount(fyTotal)}</td>
+            <td className="r font-mono font-semibold bg-navy-50/30 text-ink">{amount(fyTotal)}</td>
           </tr>
         );
       })}

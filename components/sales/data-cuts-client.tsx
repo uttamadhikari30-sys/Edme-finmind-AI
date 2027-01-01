@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import { KpiStrip, type Kpi } from "@/components/ui/kpi-card";
 import DataCutsIntelligence from "@/components/sales/data-cuts-intelligence";
 import DataCutsSetup from "@/components/sales/data-cuts-setup";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
-import { axisTick, axisTickStrong, C_REVENUE, gridStroke, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/ui/chart-theme";
+import { axisTick, axisTickStrong, gridStroke, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/ui/chart-theme";
 import {
   buildScopes, cut, DIM_LABEL, growth, layerRows, measure,
   type Basis, type CutDim, type DataCuts, type Filters, type Measured, type Measures,
@@ -44,20 +45,20 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
   const share = (v: number) => (m.revenue > 0 ? `${((v / m.revenue) * 100).toFixed(1)}% of revenue` : undefined);
 
   const kpis: Kpi[] = [
-    { label: "Revenue", value: C(m.revenue), delta: growth(m.revenue, base) ?? undefined, sub: basis === "aop" ? "vs Latest Estimate" : base > 0 ? "vs the same months last year" : dc.control.mis.some(Boolean) ? "no prior year on record" : "no month has been posted yet", tone: "green" },
-    { label: "Premium", value: C(m.premium), sub: "placed", tone: "navy" },
-    { label: "Brokerage", value: C(m.brokerage), sub: share(m.brokerage), tone: "green" },
-    { label: "Reward", value: C(m.reward), sub: share(m.reward), tone: "gold" },
-    { label: "Yield", value: pct(m.yieldPct), sub: "brokerage ÷ premium", tone: "gold" },
-    { label: "Revenue per RM", value: m.revPerRm === null ? "—" : C(m.revPerRm), sub: m.rms ? `${m.rms.toLocaleString("en-IN")} RMs, full year` : active.length ? "clear filters to see" : "needs RM count", tone: "navy" },
-    { label: "Revenue per avg CTC", value: m.revPerCtc === null ? "—" : `${m.revPerCtc.toFixed(1)}x`, sub: m.avgCtc ? `CTC ${C(m.avgCtc)}, full year` : active.length ? "clear filters to see" : "needs average CTC", tone: "navy" },
-    { label: "New business share", value: pct(m.revenue > 0 ? (m.newRev / m.revenue) * 100 : null), sub: C(m.newRev), tone: "purple" },
+    { label: "Revenue", value: C(m.revenue), delta: growth(m.revenue, base) ?? undefined, sub: basis === "aop" ? "vs Latest Estimate" : base > 0 ? "vs the same months last year" : dc.control.mis.some(Boolean) ? "no prior year on record" : "no month has been posted yet" },
+    { label: "Premium", value: C(m.premium), sub: "placed" },
+    { label: "Brokerage", value: C(m.brokerage), sub: share(m.brokerage) },
+    { label: "Reward", value: C(m.reward), sub: share(m.reward) },
+    { label: "Yield", value: pct(m.yieldPct), sub: "brokerage ÷ premium" },
+    { label: "Revenue per RM", value: m.revPerRm === null ? "—" : C(m.revPerRm), sub: m.rms ? `${m.rms.toLocaleString("en-IN")} RMs, full year` : active.length ? "clear filters to see" : "needs RM count" },
+    { label: "Revenue per avg CTC", value: m.revPerCtc === null ? "—" : `${m.revPerCtc.toFixed(1)}x`, sub: m.avgCtc ? `CTC ${C(m.avgCtc)}, full year` : active.length ? "clear filters to see" : "needs average CTC" },
+    { label: "New business share", value: pct(m.revenue > 0 ? (m.newRev / m.revenue) * 100 : null), sub: C(m.newRev) },
     ...(basis === "mis"
       ? ([
-          { label: "Renewal retention", value: pct(m.retentionPct), sub: "renewed ÷ decided", tone: "green" },
-          { label: "Revenue per client", value: m.clients ? C(m.revenue / m.clients) : "—", sub: `${m.clients} clients`, tone: "navy" },
-          { label: "Policies per client", value: m.clients ? (m.policies / m.clients).toFixed(1) : "—", sub: `${m.policies.toLocaleString("en-IN")} policies`, tone: "purple" },
-          { label: "Top 10 client share", value: pct(m.top10Pct), sub: "concentration risk", tone: "gold" },
+          { label: "Renewal retention", value: pct(m.retentionPct), sub: "renewed ÷ decided" },
+          { label: "Revenue per client", value: m.clients ? C(m.revenue / m.clients) : "—", sub: `${m.clients} clients` },
+          { label: "Policies per client", value: m.clients ? (m.policies / m.clients).toFixed(1) : "—", sub: `${m.policies.toLocaleString("en-IN")} policies` },
+          { label: "Top 10 client share", value: pct(m.top10Pct), sub: "concentration risk" },
         ] as Kpi[])
       : []),
   ];
@@ -71,7 +72,7 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
   return (
     <div className="space-y-4">
       <div className="flex items-end gap-3 flex-wrap">
-        <Seg value={view} onChange={(v) => setView(v as View)} options={[["mis", "MIS Actual"], ["aop", "AOP"], ["compare", "AOP vs Latest Estimate"]]} />
+        <Choice label="View" value={view} options={[{ id: "mis", label: "MIS Actual" }, { id: "aop", label: "AOP" }, { id: "compare", label: "AOP vs Latest Estimate" }]} onChange={(v) => setView(v)} />
         <Select label="Reporting level" value={scope.id} onChange={setScopeId}>
           {["Platform", "Reporting layer", "Team", "Sales head"].map((g) => (
             <optgroup key={g} label={g}>{scopes.filter((s) => s.group === g).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</optgroup>
@@ -86,14 +87,14 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
         {(active.length > 0 || scope.id !== "all") && (
           <button onClick={() => { setFilters({}); setScopeId("all"); }} className="px-3 py-2 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-ink-muted hover:text-ink">Clear</button>
         )}
-        <a href={exportHref} download className="ml-auto px-3 py-2 rounded-lg border border-edgreen/40 bg-edgreen/[0.08] text-[12px] font-semibold text-edgreen hover:bg-edgreen/[0.15]">Excel</a>
+        <a href={exportHref} download className="ml-auto px-3 py-2 rounded-lg border border-[var(--border)] bg-card text-[12px] font-semibold text-ink-muted hover:border-navy hover:text-navy">Excel</a>
       </div>
 
       {(dc.demo.inputs > 0 || dc.demo.businessType) && (
-        <div className="rounded-lg border border-gold/35 bg-gold/[0.08] px-3 py-2 text-[12px] text-ink-muted">
-          <b className="text-gold">Sample data:</b>{" "}
+        <div className="text-[12.5px] text-ink-muted">
+          <b className="text-ink">Sample data:</b>{" "}
           {[dc.demo.inputs > 0 && `RM count, CTC and reward for ${dc.demo.inputs} of ${dc.dims.heads.length} sales heads`, dc.demo.businessType && "the New / Renewal tag on policies"].filter(Boolean).join(", and ")}.
-          {canEdit && dc.demo.inputs > 0 && <button onClick={() => setTab("setup")} className="ml-1 font-semibold text-gold underline underline-offset-2">Enter actual figures</button>}
+          {canEdit && dc.demo.inputs > 0 && <button onClick={() => setTab("setup")} className="ml-1 font-semibold text-navy underline underline-offset-2">Enter actual figures</button>}
         </div>
       )}
 
@@ -104,7 +105,7 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
 
       <div role="tablist" aria-label="Data cuts" className="flex gap-1 flex-wrap border-b border-[var(--border)]">
         {TABS.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("px-3.5 py-2 text-[12.5px] font-semibold border-b-2 -mb-px", tab === k ? "border-edgreen text-ink" : "border-transparent text-ink-subtle hover:text-ink")}>{l}</button>
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("px-3.5 py-2 text-[12.5px] font-semibold border-b-2 -mb-px", tab === k ? "border-navy text-navy" : "border-transparent text-ink-subtle hover:text-navy")}>{l}</button>
         ))}
       </div>
 
@@ -158,15 +159,15 @@ function CutTable({ rows, total, view, C, first, showRm = false }: { rows: Row[]
     if (view === "compare") {
       const g = growth(r.aop.revenue, r.le.revenue), gp = growth(r.aop.premium, r.le.premium);
       return [
-        [C(r.mis.revenue)], [C(r.le.revenue)], [C(r.aop.revenue), "text-edgreen font-bold"], [signed(g), tone(g)], [C(r.le.premium)], [C(r.aop.premium)], [signed(gp), tone(gp)],
-        [pct(r.le.yieldPct), "text-gold"], [pct(r.aop.yieldPct), "text-gold"],
+        [C(r.mis.revenue)], [C(r.le.revenue)], [C(r.aop.revenue), "font-semibold"], [signed(g), tone(g)], [C(r.le.premium)], [C(r.aop.premium)], [signed(gp), tone(gp)],
+        [pct(r.le.yieldPct)], [pct(r.aop.yieldPct)],
         ...(showRm ? ([[r.le.revPerRm === null ? "—" : C(r.le.revPerRm)], [r.aop.revPerRm === null ? "—" : C(r.aop.revPerRm)]] as Cell[]) : []),
       ];
     }
     const m = of(r), g = growth(m.revenue, view === "aop" ? r.le.revenue : m.prev);
     return [
-      [C(m.revenue), "text-edgreen font-bold"], [den > 0 ? pct((m.revenue / den) * 100) : "—"], [signed(g), tone(g)], [C(m.newRev)], [C(m.renewalRev)],
-      [C(m.premium)], [C(m.brokerage)], [C(m.reward)], [pct(m.yieldPct), "text-gold"],
+      [C(m.revenue), "font-semibold"], [den > 0 ? pct((m.revenue / den) * 100) : "—"], [signed(g), tone(g)], [C(m.newRev)], [C(m.renewalRev)],
+      [C(m.premium)], [C(m.brokerage)], [C(m.reward)], [pct(m.yieldPct)],
       ...(showRm ? ([[m.rms ? m.rms.toLocaleString("en-IN") : "—"], [m.revPerRm === null ? "—" : C(m.revPerRm)], [m.revPerCtc === null ? "—" : `${m.revPerCtc.toFixed(1)}x`]] as Cell[]) : []),
     ];
   };
@@ -178,7 +179,7 @@ function CutTable({ rows, total, view, C, first, showRm = false }: { rows: Row[]
   return (
     <div className="overflow-x-auto">
       <table className="fm-table fm-sheet">
-        <thead><tr><th className="pin">{first.toUpperCase()}</th>{heads.map((h, i) => <th key={i} className="r">{h.toUpperCase()}</th>)}</tr></thead>
+        <thead><tr><th className="pin">{first}</th>{heads.map((h, i) => <th key={i} className="r">{h}</th>)}</tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} className={r.level === 0 ? "bg-navy/[0.06]" : undefined}>
@@ -203,8 +204,8 @@ function CutChart({ rows, view, C }: { rows: ({ label: string } & Trio)[]; view:
     const m = view === "aop" ? r.aop : r.mis;
     return { name: r.label, New: m.newRev, Renewal: m.renewalRev, "Not tagged": Math.max(0, m.revenue - m.newRev - m.renewalRev), "Latest Estimate": r.le.revenue, AOP: r.aop.revenue };
   });
-  const series: [keyof (typeof data)[number], string][] = view === "compare" ? [["Latest Estimate", C_REVENUE], ["AOP", "var(--text-3)"]]
-    : [["Renewal", C_REVENUE], ["New", "var(--gold)"], ...(data.some((d) => d["Not tagged"] >= 1) ? [["Not tagged", "var(--text-3)"] as ["Not tagged", string]] : [])];
+  const series: [keyof (typeof data)[number], string][] = view === "compare" ? [["Latest Estimate", "var(--actual)"], ["AOP", "var(--aop)"]]
+    : [["Renewal", "var(--actual)"], ["New", "var(--actual-2)"], ...(data.some((d) => d["Not tagged"] >= 1) ? [["Not tagged", "var(--text-3)"] as ["Not tagged", string]] : [])];
   if (!data.length) return <div className="py-8 text-center text-[12.5px] text-ink-muted">No revenue is recorded for this selection. Clear a filter to view more.</div>;
   return (
     <div style={{ width: "100%", height: Math.max(150, data.length * (view === "compare" ? 40 : 32) + 50) }}>
@@ -218,16 +219,6 @@ function CutChart({ rows, view, C }: { rows: ({ label: string } & Trio)[]; view:
           {series.map(([k, color]) => <Bar key={k} dataKey={k} fill={color} stackId={view === "compare" ? undefined : "a"} isAnimationActive={false} />)}
         </BarChart>
       </ResponsiveContainer>
-    </div>
-  );
-}
-
-function Seg({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: [string, string][] }) {
-  return (
-    <div className="inline-flex rounded-lg border border-[var(--border)] bg-card p-0.5">
-      {options.map(([v, l]) => (
-        <button key={v} aria-pressed={value === v} onClick={() => onChange(v)} className={cn("px-3 py-1.5 rounded-md text-[12px] font-semibold", value === v ? "bg-navy text-white" : "text-ink-muted hover:text-ink")}>{l}</button>
-      ))}
     </div>
   );
 }

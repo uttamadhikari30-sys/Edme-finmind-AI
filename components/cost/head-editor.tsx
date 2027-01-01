@@ -3,10 +3,9 @@
 import { Fragment, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
-import { BUCKET_LABEL, BUCKETS, type Bucket, type CostHead } from "@/lib/pl/cost-control";
+import { BUCKET_LABEL, BUCKETS, type CostHead } from "@/lib/pl/cost-control";
 
 const CR = 1e7;
-const TONE: Record<Bucket, string> = { direct: "text-edgreen", mid: "text-gold", support: "text-navy" };
 
 /** Finance sets the company amount of each P&L head of a category, in ₹ Cr. `now`: the amounts in rupees as they stand. */
 export default function HeadEditor({ title, note, heads, now, busy, onSave, onReset, onCancel }: {
@@ -18,11 +17,11 @@ export default function HeadEditor({ title, note, heads, now, busy, onSave, onRe
   // An amount nobody touched keeps its rupees; the field shows it to two decimals of a crore.
   const amount = (h: CostHead) => (edits[h.code] === start[h.code] ? now[h.code] : (Number(edits[h.code]) || 0) * CR), sum = (list: CostHead[]) => list.reduce((t, h) => t + amount(h), 0);
   return (
-    <Card className="border-2 border-navy/30">
+    <Card>
       <CardBody className="p-0">
         <div className="flex items-center gap-3 px-5 py-3 border-b border-[var(--border)] flex-wrap">
           <div className="min-w-[240px] flex-1">
-            <h3 className="font-serif text-[16px] font-bold text-navy">{title}</h3>
+            <h3 className="font-serif text-[17px] font-semibold text-ink">{title}</h3>
             <p className="mt-0.5 text-[12.5px] text-ink-muted">{note}</p>
           </div>
           <button onClick={onReset} disabled={busy} className="px-3 py-1.5 rounded-lg border border-edred/30 text-[11.5px] font-semibold text-edred hover:bg-edred/[0.08] disabled:opacity-50">
@@ -44,8 +43,8 @@ export default function HeadEditor({ title, note, heads, now, busy, onSave, onRe
                 return own.length > 0 && (
                   <Fragment key={b}>
                     <tr className="bg-navy-50/40">
-                      <td className={`uppercase tracking-[0.5px] text-[11px] font-bold ${TONE[b]}`}>{BUCKET_LABEL[b]}</td>
-                      <td className="r font-mono font-bold text-navy">{C(sum(own))}</td>
+                      <td className="font-semibold">{BUCKET_LABEL[b]}</td>
+                      <td className="r font-mono font-semibold text-ink">{C(sum(own))}</td>
                     </tr>
                     {own.map((h) => (
                       <tr key={h.code}>
@@ -64,8 +63,8 @@ export default function HeadEditor({ title, note, heads, now, busy, onSave, onRe
                 );
               })}
               <tr className="bg-navy-50/60 border-y-2 border-navy/20 font-bold">
-                <td className="text-navy uppercase tracking-[0.5px] text-[11.5px]">Company total</td>
-                <td className="r font-mono text-navy">{C(sum(heads))}</td>
+                <td>Company total</td>
+                <td className="r font-mono">{C(sum(heads))}</td>
               </tr>
             </tbody>
           </table>

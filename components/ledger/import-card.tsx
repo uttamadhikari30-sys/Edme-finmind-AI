@@ -36,7 +36,7 @@ export default function ImportCard<Check>({ title, text, url, show, done: say, c
       <CardBody className="py-5">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-[260px] flex-1">
-            <h2 className="font-serif text-[18px] font-bold text-navy">{title}</h2>
+            <h2 className="font-serif text-[18px] font-semibold text-ink">{title}</h2>
             <p className="mt-1 max-w-[72ch] text-[13.5px] text-ink-muted">{text}</p>
           </div>
           <a href={url} download className={quiet}>Download template</a>

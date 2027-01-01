@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import EmptyState from "@/components/ui/empty-state";
 import { PercentInput } from "@/components/ui/amount-input";
 import { createClient } from "@/lib/supabase/client";
@@ -99,11 +100,7 @@ export default function AllocationRulesClient({ orgId, rules, targets, accounts,
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="Rule book of the fixed percentages" className="inline-flex rounded-lg border border-[var(--border)] bg-card p-1">
-          {(["mis", "aop"] as Purpose[]).map((p) => (
-            <button key={p} type="button" aria-pressed={purpose === p} onClick={() => show(p)} className={cn("rounded-md px-4 py-2 text-[13px] font-semibold", purpose === p ? "bg-navy text-white" : "text-ink-muted hover:text-navy")}>{BOOK[p]} ({rules.filter((r) => r.purpose === p).length})</button>
-          ))}
-        </div>
+        <Choice label="Rule book of the fixed percentages" value={purpose} options={(["mis", "aop"] as Purpose[]).map((p) => ({ id: p, label: `${BOOK[p]} (${rules.filter((r) => r.purpose === p).length})` }))} onChange={(p) => show(p)} />
         <p className="min-w-[260px] flex-1 text-[12.5px] text-ink-muted">
           The first active rule shares {purpose === "mis" ? "this year's" : "next year's"} approved department cost marked Common Cost: Support. Without a rule, that cost follows the Support cost pools above.
           {purpose === "mis" && " A rule kept for one ledger account shares only that account, in Administrative Expenses and Payroll Cost."}
@@ -111,7 +108,7 @@ export default function AllocationRulesClient({ orgId, rules, targets, accounts,
       </div>
 
       <Card>
-        <CardHeader title={`${BOOK[purpose]} rules`} tag={{ label: `${book.length} ${book.length === 1 ? "rule" : "rules"}`, tone: "navy" }}
+        <CardHeader title={`${BOOK[purpose]} rules`} tag={{ label: `${book.length} ${book.length === 1 ? "rule" : "rules"}` }}
           right={canEdit && <button type="button" onClick={() => setOpen((v) => !v)} className={cn("rounded-lg px-3 py-1.5 text-[12.5px] font-semibold", open ? "border border-[var(--border)] bg-card text-navy" : "bg-navy text-white")}>{open ? "Cancel" : "New rule"}</button>} />
         {open && canEdit && (
           <CardBody className="border-b border-[var(--border-2)]">

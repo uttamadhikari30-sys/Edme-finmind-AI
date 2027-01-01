@@ -13,9 +13,9 @@ export default function AskBox() {
   const wait = !!q.note?.required && !note.trim();
   return (
     <dialog ref={box} aria-labelledby={`${id}t`} aria-describedby={q.text ? `${id}d` : undefined} onCancel={(e) => { e.preventDefault(); q.done(null); }} onClick={(e) => e.target === box.current && q.done(null)}
-      className="m-auto w-[min(460px,calc(100vw-32px))] rounded-2xl border border-[var(--border)] bg-card p-0 text-ink shadow-card backdrop:bg-black/50 backdrop:backdrop-blur-[2px]">
+      className="m-auto w-[min(460px,calc(100vw-32px))] rounded-[10px] border border-[var(--border)] bg-card p-0 text-ink shadow-deep backdrop:bg-black/40">
       <form className="p-5 sm:p-6" onSubmit={(e) => { e.preventDefault(); if (!wait) q.done({ note: note.trim() }); }}>
-        <h2 id={`${id}t`} className="font-serif text-[18px] font-bold leading-snug text-navy">{q.title}</h2>
+        <h2 id={`${id}t`} className="font-serif text-[18px] font-semibold leading-snug text-ink">{q.title}</h2>
         {q.text && <p id={`${id}d`} className="mt-2 whitespace-pre-line text-[13.5px] leading-relaxed text-ink-muted">{q.text}</p>}
         {q.note && (
           <label className="mt-4 block text-[12.5px] font-semibold text-ink">{q.note.label}

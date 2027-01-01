@@ -38,7 +38,7 @@ export default function DeptLogins({ users }: { users: DeptLogin[] }) {
   return (
     <div className="mt-4">
       <Card>
-        <CardHeader title="Department and approver logins" tag={{ label: `${users.length}`, tone: "navy" }} />
+        <CardHeader title="Department and approver logins" tag={{ label: `${users.length}` }} />
         <CardBody className="p-0">
           <p className="px-5 py-3 text-[12.5px] text-ink-muted">
             {none.length ? `No active login yet for ${none.join(", ")}. Add one with “New user” above and choose the Department role.` : "All departments have a login."}

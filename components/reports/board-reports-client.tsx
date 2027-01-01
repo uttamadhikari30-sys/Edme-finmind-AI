@@ -121,14 +121,14 @@ function ReportTile({
   onClick: () => void;
 }) {
   return (
-    <div className="bg-card rounded-[14px] p-5 border border-[var(--border)] shadow-soft relative overflow-hidden hover:shadow-card transition-all">
-      <div className="font-serif text-[16px] font-bold text-navy">{title}</div>
+    <div className="fm-glass rounded-[10px] p-5">
+      <div className="font-serif text-[17px] font-semibold text-ink">{title}</div>
       <div className="mt-1.5 min-h-[60px] text-[13px] leading-relaxed text-ink-muted">{desc}</div>
       <div className="mt-4 flex items-center gap-2">
         <button
           onClick={onClick}
           disabled={loading}
-          className="rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white shadow-soft hover:bg-navy-800 disabled:opacity-60"
+          className="rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white hover:bg-navy-800 disabled:opacity-60"
         >
           {loading ? "Preparing…" : `Download ${format}`}
         </button>

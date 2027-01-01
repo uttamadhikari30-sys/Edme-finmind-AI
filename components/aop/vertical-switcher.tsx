@@ -19,8 +19,8 @@ export default function VerticalSwitcher({
   if (!verticals.length) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 mb-4 rounded-xl border border-[var(--border)] bg-card px-3 py-2">
-      <span className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Vertical</span>
+    <div className="flex flex-wrap items-center gap-2 mb-4 rounded-[10px] border border-[var(--border)] bg-card px-3 py-2">
+      <span className="text-[12.5px] font-medium text-ink-muted">Vertical</span>
       <select
         aria-label="Vertical"
         value={current}

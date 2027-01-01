@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
+import Stat, { Stats } from "@/components/ui/stat";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
@@ -91,30 +92,22 @@ export default function AopHeadPLClient({
         />
       </div>
 
-      {/* KPI strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <Stats>
         {kpis.map((k) => (
-          <Card key={k.label}>
-            <CardBody className="py-3 px-4">
-              <div className="text-[11px] uppercase tracking-[1.5px] text-ink-subtle font-bold">{k.label}</div>
-              <div className="font-mono text-[20px] font-bold text-navy mt-1">
-                {k.pct != null ? `${k.pct.toFixed(1)}%` : formatCurrencyLakhs(k.value ?? 0, currency)}
-              </div>
-              <div className={`text-[11px] font-semibold mt-0.5 ${(k.delta ?? k.pp ?? 0) >= 0 ? "text-edgreen" : "text-edred"}`}>
-                {k.pct != null
-                  ? `${(k.pp ?? 0) >= 0 ? "+" : ""}${(k.pp ?? 0).toFixed(1)} points vs ${basisFy}`
-                  : `${(k.delta ?? 0) >= 0 ? "+" : ""}${(k.delta ?? 0).toFixed(1)}% vs ${basisFy}`}
-              </div>
-            </CardBody>
-          </Card>
+          <Stat key={k.label} label={k.label} value={k.pct != null ? `${k.pct.toFixed(1)}%` : formatCurrencyLakhs(k.value ?? 0, currency)}
+            sub={<span className={`font-medium ${(k.delta ?? k.pp ?? 0) >= 0 ? "text-edgreen" : "text-edred"}`}>
+              {k.pct != null
+                ? `${(k.pp ?? 0) >= 0 ? "+" : ""}${(k.pp ?? 0).toFixed(1)} points vs ${basisFy}`
+                : `${(k.delta ?? 0) >= 0 ? "+" : ""}${(k.delta ?? 0).toFixed(1)}% vs ${basisFy}`}
+            </span>} />
         ))}
-      </div>
+      </Stats>
 
       <Card>
         <CardBody className="py-3 px-5 flex items-center gap-3 flex-wrap">
-          <h3 className="font-serif text-[16px] font-bold text-navy">{planFy} · Annual Operating Plan</h3>
+          <h3 className="font-serif text-[17px] font-semibold text-ink">{planFy} · Annual Operating Plan</h3>
           <div className="flex-1" />
-          <span className="pill pill-green">Contribution margin structure</span>
+          <span className="pill pill-plain">Contribution margin structure</span>
           <span className="text-[11px] text-ink-subtle">{scopeLabel}</span>
         </CardBody>
       </Card>

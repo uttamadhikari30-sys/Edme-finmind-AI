@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody } from "@/components/ui/card";
-import Stat from "@/components/ui/stat";
+import Choice from "@/components/ui/choice";
+import Stat, { Stats } from "@/components/ui/stat";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
-import { istDate } from "@/lib/dept-costs/timeline";
+import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
 
 export type PolicyRow = {
   id: string;
@@ -33,9 +34,9 @@ function daysTo(dateStr: string | null): number {
 }
 
 function riskTier(prob: number): { label: string; cls: string } {
-  if (prob < 55) return { label: "High", cls: "bg-edred/15 text-edred border-edred/30" };
-  if (prob < 75) return { label: "Medium", cls: "bg-gold/15 text-gold border-gold/40" };
-  return { label: "Low", cls: "bg-edgreen/15 text-edgreen border-edgreen/30" };
+  if (prob < 55) return { label: "High", cls: "pill-red" };
+  if (prob < 75) return { label: "Medium", cls: "pill-gold" };
+  return { label: "Low", cls: "pill-green" };
 }
 
 export default function RenewalRadarClient({ policies, isBH, sample }: { policies: PolicyRow[]; isBH: boolean; sample: boolean }) {
@@ -99,49 +100,39 @@ export default function RenewalRadarClient({ policies, isBH, sample }: { policie
     <div className="space-y-4">
       {/* Horizon toggle */}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-[12px] text-ink-subtle font-medium">Renewal horizon:</span>
-        {[30, 60, 90, 180].map((h) => (
-          <button
-            key={h}
-            onClick={() => setHorizon(h)}
-            className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold border-2 transition ${
-              horizon === h ? "border-navy bg-navy text-white" : "border-[var(--border)] bg-card text-ink-muted hover:border-navy/40"
-            }`}
-          >
-            {h} days
-          </button>
-        ))}
+        <span className="text-[12.5px] font-medium text-ink-muted">Renewal horizon:</span>
+        <Choice label="Renewal horizon" value={String(horizon)} options={[30, 60, 90, 180].map((h) => ({ id: String(h), label: `${h} days` }))} onChange={(h) => setHorizon(Number(h))} />
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label={`Renewals due (${horizon}d)`} value={formatCurrencyLakhs(bookValue, currency)} sub={`${upForRenewal.length} policies`} tone="navy" />
-        <Stat label="Revenue at risk" value={formatCurrencyLakhs(revenueAtRisk, currency)} sub={`${bookValue > 0 ? ((revenueAtRisk / bookValue) * 100).toFixed(0) : 0}% of renewals due`} tone="red" />
-        <Stat label="High-risk policies" value={String(highRiskCount)} sub="renewal probability below 55%" tone="gold" />
-        <Stat label="Retention rate" value={`${retention.toFixed(0)}%`} sub={`${renewedCount}/${closed.length} decided renewals`} tone="green" />
-      </div>
+      <Stats>
+        <Stat label={`Renewals due (${horizon}d)`} value={formatCurrencyLakhs(bookValue, currency)} sub={`${upForRenewal.length} policies`} />
+        <Stat label="Revenue at risk" value={formatCurrencyLakhs(revenueAtRisk, currency)} sub={`${bookValue > 0 ? ((revenueAtRisk / bookValue) * 100).toFixed(0) : 0}% of renewals due`} tone={revenueAtRisk > 0 ? "red" : undefined} />
+        <Stat label="High-risk policies" value={String(highRiskCount)} sub="renewal probability below 55%" />
+        <Stat label="Retention rate" value={`${retention.toFixed(0)}%`} sub={`${renewedCount}/${closed.length} decided renewals`} />
+      </Stats>
 
       {/* Horizon buckets */}
       <Card>
         <CardBody>
-          <h3 className="font-serif text-[15px] font-bold text-navy mb-3">Upcoming renewals: brokerage and revenue at risk</h3>
+          <h3 className="font-serif text-[17px] font-semibold text-ink mb-3">Upcoming renewals: brokerage and revenue at risk</h3>
           <div className="space-y-2.5">
             {buckets.map((b) => (
               <div key={b.label} className="flex items-center gap-3">
                 <div className="w-24 text-[12px] font-semibold text-ink-muted shrink-0">{b.label}</div>
-                <div className="flex-1 h-7 bg-navy-50 rounded-md overflow-hidden relative">
-                  <div className="h-full bg-navy/80" style={{ width: `${(b.brokerage / maxBucket) * 100}%` }} />
-                  <div className="absolute inset-0 h-full bg-edred/70" style={{ width: `${(b.risk / maxBucket) * 100}%` }} title="At risk" />
+                <div className="relative h-2.5 flex-1 overflow-hidden rounded-sm bg-navy-50">
+                  <div className="h-full bg-[var(--actual)]" style={{ width: `${(b.brokerage / maxBucket) * 100}%` }} />
+                  <div className="absolute inset-0 h-full bg-edred" style={{ width: `${(b.risk / maxBucket) * 100}%` }} title="At risk" />
                 </div>
-                <div className="w-28 text-right text-[12px] font-mono text-navy shrink-0">{formatCurrencyLakhs(b.brokerage, currency)}</div>
-                <div className="w-24 text-right text-[12px] font-mono text-edred shrink-0">{formatCurrencyLakhs(b.risk, currency)}</div>
-                <div className="w-10 text-right text-[11px] text-ink-subtle shrink-0">{b.count}</div>
+                <div className="w-28 text-right text-[12px] font-mono text-ink shrink-0">{formatCurrencyLakhs(b.brokerage, currency)}</div>
+                <div className="w-24 text-right text-[12px] font-mono text-ink shrink-0">{formatCurrencyLakhs(b.risk, currency)}</div>
+                <div className="w-10 text-right text-[12px] font-mono text-ink-subtle shrink-0">{b.count}</div>
               </div>
             ))}
           </div>
           <div className="flex items-center gap-4 mt-3 text-[11px] text-ink-subtle">
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-navy/80 inline-block" /> Brokerage due for renewal</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-edred/70 inline-block" /> Revenue at risk</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-[var(--actual)] inline-block" /> Brokerage due for renewal</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-edred inline-block" /> Revenue at risk</span>
             <span className="ml-auto">Columns on the right: brokerage, revenue at risk and number of policies</span>
           </div>
         </CardBody>
@@ -151,15 +142,15 @@ export default function RenewalRadarClient({ policies, isBH, sample }: { policie
       {!isBH && byVertical.length > 1 && (
         <Card>
           <CardBody>
-            <h3 className="font-serif text-[15px] font-bold text-navy mb-3">Revenue at risk by vertical ({horizon}d)</h3>
+            <h3 className="font-serif text-[17px] font-semibold text-ink mb-3">Revenue at risk by vertical ({horizon}d)</h3>
             <div className="space-y-2">
               {byVertical.slice(0, 10).map((v) => (
                 <div key={v.vertical} className="flex items-center gap-3">
                   <div className="w-40 text-[12px] text-ink-muted truncate shrink-0" title={v.vertical}>{nameOf(v.vertical)}</div>
-                  <div className="flex-1 h-5 bg-navy-50 rounded overflow-hidden">
-                    <div className="h-full bg-edred/70" style={{ width: `${(v.risk / maxVertRisk) * 100}%` }} />
+                  <div className="h-2 flex-1 overflow-hidden rounded-sm bg-navy-50">
+                    <div className="h-full bg-edred" style={{ width: `${(v.risk / maxVertRisk) * 100}%` }} />
                   </div>
-                  <div className="w-24 text-right text-[12px] font-mono text-edred shrink-0">{formatCurrencyLakhs(v.risk, currency)}</div>
+                  <div className="w-24 text-right text-[12px] font-mono text-ink shrink-0">{formatCurrencyLakhs(v.risk, currency)}</div>
                 </div>
               ))}
             </div>
@@ -171,22 +162,22 @@ export default function RenewalRadarClient({ policies, isBH, sample }: { policie
       <Card>
         <CardBody className="p-0">
           <div className="px-5 py-3 border-b border-[var(--border)] flex items-center gap-2">
-            <h3 className="font-serif text-[15px] font-bold text-navy">Policies due for renewal, by revenue at risk</h3>
+            <h3 className="font-serif text-[17px] font-semibold text-ink">Policies due for renewal, by revenue at risk</h3>
             <span className="text-[11px] text-ink-subtle ml-auto">{tableRows.length} policies within {horizon} days</span>
           </div>
           <div className="overflow-x-auto">
             <table className="fm-table">
               <thead>
                 <tr>
-                  <th>RISK</th>
-                  <th>CLIENT</th>
-                  <th>INSURER</th>
-                  {!isBH && <th>VERTICAL</th>}
-                  <th>PRODUCT</th>
-                  <th className="r">EXPIRY</th>
-                  <th className="r">BROKERAGE</th>
-                  <th className="r">RENEWAL PROBABILITY</th>
-                  <th className="r">AT RISK</th>
+                  <th>Risk</th>
+                  <th>Client</th>
+                  <th>Insurer</th>
+                  {!isBH && <th>Vertical</th>}
+                  <th>Product</th>
+                  <th className="r">Expiry</th>
+                  <th className="r">Brokerage</th>
+                  <th className="r">Renewal probability</th>
+                  <th className="r">At risk</th>
                 </tr>
               </thead>
               <tbody>
@@ -196,21 +187,21 @@ export default function RenewalRadarClient({ policies, isBH, sample }: { policie
                   return (
                     <tr key={p.id}>
                       <td>
-                        <span className={`pill border ${t.cls}`} style={{ fontWeight: 700 }}>{t.label}</span>
+                        <span className={`pill ${t.cls}`}>{t.label}</span>
                       </td>
                       <td className="text-ink-muted max-w-[180px] truncate" title={p.client}>{p.client}</td>
                       <td className="text-ink-subtle text-[11.5px]">{p.insurer}</td>
                       {!isBH && <td className="text-ink-subtle text-[11px] max-w-[140px] truncate" title={p.vertical}>{nameOf(p.vertical)}</td>}
                       <td className="text-ink-subtle text-[11.5px]">{p.product}</td>
                       <td className="r text-[11.5px] whitespace-nowrap">
-                        <span className="text-ink-muted">{p.expiry_date}</span>
+                        <span className="text-ink-muted">{p.expiry_date ? dayLabel(p.expiry_date) : "—"}</span>
                         <span className={`ml-1 ${d < 0 ? "text-edred" : d <= 30 ? "text-gold" : "text-ink-subtle"}`}>
                           ({d < 0 ? `${-d}d ago` : `${d}d`})
                         </span>
                       </td>
-                      <td className="r font-mono text-navy">{formatCurrencyLakhs(p.brokerage_amt, currency)}</td>
+                      <td className="r font-mono">{formatCurrencyLakhs(p.brokerage_amt, currency)}</td>
                       <td className="r font-mono text-ink-muted">{p.renewal_probability.toFixed(0)}%</td>
-                      <td className="r font-mono font-bold text-edred">{formatCurrencyLakhs(atRisk(p), currency)}</td>
+                      <td className="r font-mono font-semibold text-ink">{formatCurrencyLakhs(atRisk(p), currency)}</td>
                     </tr>
                   );
                 })}

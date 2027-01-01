@@ -15,7 +15,7 @@ export default function AopFile({ fy }: { fy: string }) {
       show={(c) => (
         <>
           <div className="flex flex-wrap gap-x-10 gap-y-3">
-            {[["AOP revenue", c.revenue], ["AOP cost", c.cost], ["AOP EBITDA", c.revenue - c.cost]].filter(([, v], i) => i < 2 ? v : c.revenue && c.cost).map(([label, v]) => <div key={label}><p className="text-[13px] text-ink-muted">{label}</p><p className="font-mono text-[24px] font-semibold text-navy"><Money v={v} /></p></div>)}
+            {[["AOP revenue", c.revenue], ["AOP cost", c.cost], ["AOP EBITDA", c.revenue - c.cost]].filter(([, v], i) => i < 2 ? v : c.revenue && c.cost).map(([label, v]) => <div key={label}><p className="text-[13px] text-ink-muted">{label}</p><p className="font-mono text-[24px] font-semibold text-ink"><Money v={v} /></p></div>)}
           </div>
           <div className="mt-3 max-h-[420px] overflow-auto rounded-lg border border-[var(--border)]">
             <table className="fm-table">

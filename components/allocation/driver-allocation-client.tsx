@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { Card, CardBody } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import { cn } from "@/lib/utils";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import type { CostConfig } from "@/lib/pl/cost-config";
@@ -66,13 +67,7 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
     <div className="space-y-4">
       <Card><CardBody className="py-4">
         <div className="flex items-center gap-3 flex-wrap">
-          <div role="group" aria-label="Rule book" className="inline-flex rounded-lg border border-[var(--border)] p-1">
-            {(["mis", "aop"] as Purpose[]).map((p) => (
-              <button key={p} aria-pressed={purpose === p} onClick={() => choose(p)} className={cn("px-4 py-2 rounded-md text-[13px] font-semibold", purpose === p ? "bg-navy text-white" : "text-ink-muted hover:text-navy")}>
-                {p === "mis" ? "MIS" : "AOP"} · {years[p]}
-              </button>
-            ))}
-          </div>
+          <Choice label="Rule book" value={purpose} options={(["mis", "aop"] as Purpose[]).map((p) => ({ id: p, label: `${p === "mis" ? "MIS" : "AOP"} · ${years[p]}` }))} onChange={(p) => choose(p)} />
           <p className="text-[13px] text-ink-muted">Each rule book has its own pools and volumes.</p>
         </div>
         <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -95,11 +90,11 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
             {result.map((r) => (
               <tr key={r.id}>
                 <td className="text-[13px] font-semibold text-ink">{r.name}</td><td className="r">{C(r.mid)}</td><td className="r">{C(r.support)}</td>
-                <td className="r font-bold text-navy">{C(r.now)}</td><td className="r text-ink-muted">{C(r.was)}</td>
+                <td className="r font-semibold text-ink">{C(r.now)}</td><td className="r text-ink-muted">{C(r.was)}</td>
                 <td className="r">{Math.abs(r.change) < 5e4 ? "—" : `${r.change > 0 ? "+" : "−"}${C(Math.abs(r.change))}`}</td>
               </tr>
             ))}
-            <tr className="font-bold"><td className="text-navy">Company</td><td className="r">{C(sum("mid"))}</td><td className="r">{C(sum("support"))}</td><td className="r text-navy">{C(sum("now"))}</td><td className="r">{C(sum("was"))}</td><td className="r">—</td></tr>
+            <tr className="font-bold"><td>Company</td><td className="r">{C(sum("mid"))}</td><td className="r">{C(sum("support"))}</td><td className="r">{C(sum("now"))}</td><td className="r">{C(sum("was"))}</td><td className="r">—</td></tr>
           </tbody>
         </table></div>
       </CardBody></Card>
@@ -291,10 +286,10 @@ function DriverSelect({ label, value, disabled, onChange }: { label: string; val
 }
 /** One type of cost. `dept`: how much of it comes from the department sheets, and `how` that part reaches the verticals. */
 function Type({ type, name, amount, note, dept, how }: { type: string; name: string; amount: string; note: string; dept: string | 0; how?: string }) {
-  return <div className="rounded-xl border border-[var(--border)] px-4 py-3"><div className="flex items-center gap-2"><span className="text-[14px] font-bold text-ink">{name}</span><span className={cn("pill", type === "Direct" ? "pill-green" : "pill-navy")}>{type}</span></div><div className="mt-1.5 font-mono tabular text-[18px] font-bold text-navy">{amount}</div><div className="mt-0.5 text-[12.5px] text-ink-subtle">{note}</div>{dept !== 0 && <div className="mt-0.5 text-[12.5px] text-ink-subtle">Includes {dept} from the <Link href="/department-costs" className="font-semibold text-navy hover:underline">department sheets</Link>{how && `, ${how}`}</div>}</div>;
+  return <div className="rounded-[10px] border border-[var(--border)] px-4 py-3"><div className="flex items-center gap-2"><span className="text-[13.5px] font-semibold text-ink">{name}</span><span className="pill pill-navy">{type}</span></div><div className="mt-1 font-mono text-[18px] font-semibold text-ink">{amount}</div><div className="mt-0.5 text-[12.5px] text-ink-subtle">{note}</div>{dept !== 0 && <div className="mt-0.5 text-[12.5px] text-ink-subtle">Includes {dept} from the <Link href="/department-costs" className="font-semibold text-navy hover:underline">department sheets</Link>{how && `, ${how}`}</div>}</div>;
 }
 function Head({ title, note, children }: { title: string; note: string; children?: React.ReactNode }) {
-  return <div className="flex items-center gap-2.5 flex-wrap px-5 py-3.5 border-b border-[var(--border)]"><div className="flex-1 min-w-[240px]"><h3 className="font-serif text-[16px] font-bold text-navy">{title}</h3><p className="text-[12.5px] text-ink-subtle">{note}</p></div>{children}</div>;
+  return <div className="flex items-center gap-2.5 flex-wrap px-5 py-3.5 border-b border-[var(--border)]"><div className="flex-1 min-w-[240px]"><h3 className="font-serif text-[17px] font-semibold text-ink">{title}</h3><p className="text-[12.5px] text-ink-subtle">{note}</p></div>{children}</div>;
 }
 function Btn({ main, disabled, onClick, children }: { main?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return <button type="button" disabled={disabled} onClick={onClick} className={cn("px-3.5 py-2 rounded-lg text-[12.5px] font-semibold transition disabled:opacity-50", main ? "bg-navy text-white hover:brightness-110" : "border border-[var(--border)] bg-card text-ink-muted hover:text-navy hover:border-navy")}>{children}</button>;

@@ -246,9 +246,9 @@ export default function JournalEntryForm({
                   </tr>
                 ))}
                 <tr className="bg-navy-50/40 font-bold">
-                  <td colSpan={3} className="text-right text-[11px] uppercase tracking-wider text-navy">Totals</td>
-                  <td className="r font-mono text-navy">{rupees(totals.dr)}</td>
-                  <td className="r font-mono text-navy">{rupees(totals.cr)}</td>
+                  <td colSpan={3} className="text-right">Totals</td>
+                  <td className="r font-mono">{rupees(totals.dr)}</td>
+                  <td className="r font-mono">{rupees(totals.cr)}</td>
                   <td></td>
                 </tr>
               </tbody>
@@ -288,7 +288,7 @@ const inpSm = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? "md:col-span-1" : ""}>
-      <label className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</label>
+      <label className="text-[12.5px] font-medium text-ink-muted">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );

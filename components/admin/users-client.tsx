@@ -4,7 +4,9 @@ import { ask } from "@/lib/ui/ask";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Popup from "@/components/ui/popup";
 import { APPROVERS, DEPARTMENTS, DEPT_COST_TITLE, deptLabel } from "@/lib/dept-costs/model";
+import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
 import { ROLE_LABEL } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { dbMessage } from "@/lib/supabase/message";
@@ -17,15 +19,6 @@ const ROLES = [
   { id: "bh",      label: "Business Head", desc: "Access to own vertical and AOP submission" },
   { id: "viewer",  label: "Viewer",        desc: "View access across the workspace" },
 ];
-
-const ROLE_TONE: Record<string, "navy" | "green" | "red" | "gold"> = {
-  owner: "navy",
-  cfo: "navy",
-  ceo: "gold",
-  finance: "green",
-  bh: "navy",
-  viewer: "gold",
-};
 
 type Member = {
   org_id: string;
@@ -354,7 +347,7 @@ export default function UsersClient({
         <Card>
           <CardHeader
             title="Add a user"
-            tag={{ label: "Admin", tone: "purple" }}
+            tag={{ label: "Admin" }}
             right={
               <button
                 onClick={() => setShowInvite((v) => !v)}
@@ -370,7 +363,7 @@ export default function UsersClient({
                 <button
                   onClick={() => setMode("direct")}
                   className={`flex-1 py-2 px-3 rounded-md text-[12.5px] font-semibold transition ${
-                    mode === "direct" ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
+                    mode === "direct" ? "bg-navy text-white" : "text-ink-muted hover:text-navy"
                   }`}
                 >
                   Create user with a temporary password
@@ -381,7 +374,7 @@ export default function UsersClient({
                     if (["dept", "hod", "md"].includes(inv.role)) setInv({ ...inv, role: "finance" });
                   }}
                   className={`flex-1 py-2 px-3 rounded-md text-[12.5px] font-semibold transition ${
-                    mode === "invite-link" ? "bg-navy text-white shadow-soft" : "text-ink-muted hover:text-navy"
+                    mode === "invite-link" ? "bg-navy text-white" : "text-ink-muted hover:text-navy"
                   }`}
                 >
                   Send invitation link
@@ -438,7 +431,7 @@ export default function UsersClient({
                 </div>
 
                 {inv.role === "dept" && (
-                  <div className="rounded-xl border-2 border-navy/30 bg-navy-50/40 px-4 py-3.5">
+                  <div className="rounded-[10px] border border-[var(--border)] px-4 py-3.5">
                     <Field label="Department">
                       <select value={inv.department} onChange={(e) => setInv({ ...inv, department: e.target.value })} required className={inpCls}>
                         <option value="">Select department</option>
@@ -452,7 +445,7 @@ export default function UsersClient({
                 )}
 
                 {inv.role === "hod" && (
-                  <div className="rounded-xl border-2 border-navy/30 bg-navy-50/40 px-4 py-3.5">
+                  <div className="rounded-[10px] border border-[var(--border)] px-4 py-3.5">
                     <Field label="Approver">
                       <select value={inv.approver} onChange={(e) => setInv({ ...inv, approver: e.target.value })} required className={inpCls}>
                         <option value="">Select head</option>
@@ -466,7 +459,7 @@ export default function UsersClient({
                 )}
 
                 {inv.role === "md" && (
-                  <div className="rounded-xl border-2 border-navy/30 bg-navy-50/40 px-4 py-3.5">
+                  <div className="rounded-[10px] border border-[var(--border)] px-4 py-3.5">
                     <Field label="Managing Director">
                       <select value={inv.md} onChange={(e) => setInv({ ...inv, md: e.target.value })} required className={inpCls}>
                         <option value="">Select Managing Director</option>
@@ -482,9 +475,9 @@ export default function UsersClient({
 
                 {/* Vertical selector — only shown for Business Head role */}
                 {inv.role === "bh" && (
-                  <div className="rounded-xl border-2 border-navy/30 bg-navy-50/40 px-4 py-3.5">
-                    <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-navy mb-1.5">
-                      Assign vertical · <span className="text-edred">required for a Business Head</span>
+                  <div className="rounded-[10px] border border-[var(--border)] px-4 py-3.5">
+                    <div className="text-[12.5px] font-medium text-ink-muted">
+                      Assign vertical · <span className="text-ink">required for a Business Head</span>
                     </div>
                     <select
                       value={inv.business_unit_id}
@@ -517,7 +510,7 @@ export default function UsersClient({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="rounded-lg bg-edred text-white px-5 py-2.5 text-sm font-semibold hover:bg-edred-600 disabled:opacity-60 shadow-soft"
+                    className="rounded-lg bg-navy text-white px-5 py-2.5 text-sm font-semibold hover:bg-navy-800 disabled:opacity-60"
                   >
                     {busy
                       ? mode === "direct"
@@ -531,7 +524,7 @@ export default function UsersClient({
               </form>
 
               {directSuccess && (
-                <div className="mt-4 rounded-xl bg-edgreen-50 border border-edgreen/30 px-4 py-4">
+                <div className="mt-4 rounded-[10px] border border-edgreen/40 px-4 py-4">
                   <div className="flex items-center gap-2 mb-3">
                     <div className="text-[13px] font-bold text-edgreen">
                       {directSuccess.email_sent
@@ -548,29 +541,29 @@ export default function UsersClient({
                       <b>Email not sent automatically.</b> {directSuccess.email_error} Please share the temporary password below.
                     </div>
                   ) : null}
-                  <div className="space-y-2.5 bg-card border border-edgreen/30 rounded-lg p-3 font-mono text-[12px]">
+                  <div className="space-y-2.5 rounded-lg border border-[var(--border)] p-3 font-mono text-[12px]">
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] uppercase tracking-wider text-ink-subtle w-24">Email</span>
+                      <span className="w-36 font-sans text-[12.5px] text-ink-muted">Email</span>
                       <code className="flex-1">{directSuccess.email}</code>
                       <button
                         onClick={() => navigator.clipboard?.writeText(directSuccess.email)}
-                        className="text-[11px] font-bold px-2 py-1 rounded bg-navy text-white"
+                        className={COPY}
                       >
                         Copy
                       </button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] uppercase tracking-wider text-ink-subtle w-24">Temporary password</span>
-                      <code className="flex-1 font-bold text-edred select-all">{directSuccess.temp_password}</code>
+                      <span className="w-36 font-sans text-[12.5px] text-ink-muted">Temporary password</span>
+                      <code className="flex-1 font-bold text-ink select-all">{directSuccess.temp_password}</code>
                       <button
                         onClick={() => navigator.clipboard?.writeText(directSuccess.temp_password)}
-                        className="text-[11px] font-bold px-2 py-1 rounded bg-edred text-white"
+                        className={COPY}
                       >
                         Copy
                       </button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] uppercase tracking-wider text-ink-subtle w-24">Login URL</span>
+                      <span className="w-36 font-sans text-[12.5px] text-ink-muted">Login URL</span>
                       <code className="flex-1 text-[11px] truncate">
                         {typeof window !== "undefined" ? window.location.origin : ""}/login
                       </code>
@@ -578,7 +571,7 @@ export default function UsersClient({
                         onClick={() =>
                           navigator.clipboard?.writeText(`${window.location.origin}/login`)
                         }
-                        className="text-[11px] font-bold px-2 py-1 rounded bg-navy text-white"
+                        className={COPY}
                       >
                         Copy
                       </button>
@@ -592,7 +585,7 @@ export default function UsersClient({
                       const msg = `Welcome to FINMIND AI!\n\nLogin URL: ${window.location.origin}/login\nEmail: ${directSuccess.email}\nTemporary password: ${directSuccess.temp_password}\n\nYou will be asked to set your own password at first sign-in.`;
                       navigator.clipboard?.writeText(msg);
                     }}
-                    className="mt-3 px-3 py-1.5 rounded-lg bg-edgreen text-white text-[11.5px] font-semibold hover:brightness-110"
+                    className={`${COPY} mt-3`}
                   >
                     Copy message
                   </button>
@@ -600,7 +593,7 @@ export default function UsersClient({
               )}
 
               {success && (
-                <div className="mt-4 rounded-xl bg-edgreen-50 border border-edgreen/30 px-4 py-4">
+                <div className="mt-4 rounded-[10px] border border-edgreen/40 px-4 py-4">
                   <div className="flex items-center gap-2 mb-2">
                     <div className="text-[13px] font-bold text-edgreen">
                       {success.emailSent
@@ -613,16 +606,16 @@ export default function UsersClient({
                       They will receive an email with a sign-in link that adds them to the workspace with the selected role.
                     </div>
                   )}
-                  <div className="text-[11px] uppercase tracking-wider font-bold text-edgreen mb-1.5">
+                  <div className="mb-1.5 text-[12.5px] text-ink-muted">
                     Backup link (valid until accepted)
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 text-[11px] bg-card border border-edgreen/30 rounded px-2 py-1.5 font-mono break-all">
+                    <code className="flex-1 text-[11px] border border-[var(--border)] rounded px-2 py-1.5 font-mono break-all">
                       {success.link}
                     </code>
                     <button
                       onClick={() => navigator.clipboard?.writeText(success.link)}
-                      className="text-[11px] font-semibold px-2.5 py-1.5 rounded bg-edgreen text-white hover:brightness-110"
+                      className={COPY}
                     >
                       Copy
                     </button>
@@ -637,7 +630,7 @@ export default function UsersClient({
       {/* Pending invites */}
       {isAdmin && invites.length > 0 && (
         <Card>
-          <CardHeader title="Pending invitations" tag={{ label: `${invites.length}`, tone: "gold" }} />
+          <CardHeader title="Pending invitations" tag={{ label: `${invites.length}` }} />
           <CardBody className="p-0">
             <table className="fm-table">
               <thead>
@@ -660,7 +653,7 @@ export default function UsersClient({
                     <tr key={i.id}>
                       <td>{i.email}</td>
                       <td className="text-ink-muted">{i.full_name ?? "—"}</td>
-                      <td><span className={`pill pill-${ROLE_TONE[i.role] || "navy"}`}>{ROLE_LABEL[i.role] ?? i.role}</span></td>
+                      <td><span className="pill pill-navy">{ROLE_LABEL[i.role] ?? i.role}</span></td>
                       <td className="text-[11.5px]">
                         {assignedBu ? (
                           <span>
@@ -671,7 +664,7 @@ export default function UsersClient({
                           <span className="text-ink-subtle">—</span>
                         )}
                       </td>
-                      <td className="text-ink-muted">{new Date(i.created_at).toLocaleDateString()}</td>
+                      <td className="text-ink-muted">{dayLabel(istDate(i.created_at))}</td>
                       <td>
                         <button
                           onClick={() => resendOtp(i)}
@@ -709,7 +702,7 @@ export default function UsersClient({
 
       {/* Members */}
       <Card>
-        <CardHeader title="Members" tag={{ label: `${members.length}`, tone: "navy" }} />
+        <CardHeader title="Members" tag={{ label: `${members.length}` }} />
         <CardBody className="p-0">
           <table className="fm-table">
             <thead>
@@ -750,11 +743,11 @@ export default function UsersClient({
                         ))}
                       </select>
                     ) : (
-                      <span className={`pill pill-${ROLE_TONE[m.role] || "navy"}`}>{ROLE_LABEL[m.role] ?? m.role}</span>
+                      <span className="pill pill-navy">{ROLE_LABEL[m.role] ?? m.role}</span>
                     )}
                   </td>
                   <td className="text-ink-muted">
-                    {m.last_sign_in_at ? new Date(m.last_sign_in_at).toLocaleString() : "—"}
+                    {m.last_sign_in_at ? new Date(m.last_sign_in_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "—"}
                   </td>
                   {isAdmin && (
                     <td>
@@ -783,120 +776,103 @@ export default function UsersClient({
 
       {/* ── Edit member modal ──────────────────────────────────────── */}
       {editing && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
-          onClick={() => setEditing(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-card rounded-2xl shadow-deep border border-[var(--border)] max-h-[90vh] overflow-y-auto animate-fade-up"
-          >
-            <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between bg-gradient-to-br from-navy to-navy-800 text-white rounded-t-2xl">
-              <div>
-                <div className="font-serif text-[17px] font-bold leading-none">Edit member</div>
-                <div className="text-[11px] text-white/70 mt-1">{editing.email}</div>
-              </div>
-              <button onClick={() => setEditing(null)} className="px-1 text-[13px] font-semibold text-white/80 hover:text-white">
-                Close
-              </button>
-            </div>
-
-            <form onSubmit={saveMember} className="p-5 space-y-3">
-              <Field label="Full name">
+        <Popup width="max-w-md" title="Edit member" sub={editing.email} onClose={() => setEditing(null)}>
+          <form onSubmit={saveMember} className="p-5 space-y-3">
+            <Field label="Full name">
+              <input
+                className={inpCls}
+                value={editForm.full_name}
+                onChange={(e) => setEditForm((f) => ({ ...f, full_name: e.target.value }))}
+                placeholder="e.g. Asheesh Handa"
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Department">
                 <input
                   className={inpCls}
-                  value={editForm.full_name}
-                  onChange={(e) => setEditForm((f) => ({ ...f, full_name: e.target.value }))}
-                  placeholder="e.g. Asheesh Handa"
+                  value={editForm.department}
+                  onChange={(e) => setEditForm((f) => ({ ...f, department: e.target.value }))}
+                  placeholder="e.g. Corporate"
                 />
               </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Department">
-                  <input
-                    className={inpCls}
-                    value={editForm.department}
-                    onChange={(e) => setEditForm((f) => ({ ...f, department: e.target.value }))}
-                    placeholder="e.g. Corporate"
-                  />
-                </Field>
-                <Field label="Designation">
-                  <input
-                    className={inpCls}
-                    value={editForm.designation}
-                    onChange={(e) => setEditForm((f) => ({ ...f, designation: e.target.value }))}
-                    placeholder="e.g. Business Head"
-                  />
-                </Field>
-              </div>
-              <Field label="Role">
-                <select
+              <Field label="Designation">
+                <input
                   className={inpCls}
-                  value={editForm.role}
-                  onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
-                >
-                  {roles.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.label} — {r.desc}
-                    </option>
-                  ))}
-                </select>
+                  value={editForm.designation}
+                  onChange={(e) => setEditForm((f) => ({ ...f, designation: e.target.value }))}
+                  placeholder="e.g. Business Head"
+                />
               </Field>
-
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full rounded-lg bg-navy text-white font-semibold text-[13px] py-2.5 hover:bg-navy-800 disabled:opacity-60"
+            </div>
+            <Field label="Role">
+              <select
+                className={inpCls}
+                value={editForm.role}
+                onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
               >
-                {busy ? "Saving…" : "Save changes"}
-              </button>
-            </form>
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label} — {r.desc}
+                  </option>
+                ))}
+              </select>
+            </Field>
 
-            {/* Reset password */}
-            <div className="px-5 pb-5">
-              <div className="rounded-xl border border-edred/20 bg-edred-50/50 p-4">
-                <div className="text-[11px] uppercase tracking-[1.5px] font-bold text-edred mb-2">
-                  Reset password
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-lg bg-navy text-white font-semibold text-[13px] py-2.5 hover:bg-navy-800 disabled:opacity-60"
+            >
+              {busy ? "Saving…" : "Save changes"}
+            </button>
+          </form>
+
+          {/* Reset password */}
+          <div className="px-5 pb-5">
+            <div className="rounded-[10px] border border-[var(--border)] p-4">
+              <div className="mb-2 text-[13.5px] font-semibold text-ink">
+                Reset password
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  className={inpCls}
+                  value={resetPwd}
+                  onChange={(e) => setResetPwd(e.target.value)}
+                  placeholder="New password (min 8)"
+                />
+                <button
+                  type="button"
+                  onClick={doResetPassword}
+                  disabled={busy || resetPwd.trim().length < 8}
+                  className="flex-shrink-0 px-3 py-2 rounded-lg bg-navy text-white text-[12px] font-semibold hover:bg-navy-800 disabled:opacity-50"
+                >
+                  Reset
+                </button>
+              </div>
+              {resetResult && (
+                <div className="mt-2 text-[11.5px] text-edgreen font-semibold">
+                  Password set to <code className="font-mono bg-card px-1.5 py-0.5 rounded border border-edgreen/30">{resetResult}</code>. Please share it with the user securely.
                 </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    className={inpCls}
-                    value={resetPwd}
-                    onChange={(e) => setResetPwd(e.target.value)}
-                    placeholder="New password (min 8)"
-                  />
-                  <button
-                    type="button"
-                    onClick={doResetPassword}
-                    disabled={busy || resetPwd.trim().length < 8}
-                    className="flex-shrink-0 px-3 py-2 rounded-lg bg-edred text-white text-[12px] font-semibold hover:bg-edred-600 disabled:opacity-50"
-                  >
-                    Reset
-                  </button>
-                </div>
-                {resetResult && (
-                  <div className="mt-2 text-[11.5px] text-edgreen font-semibold">
-                    Password set to <code className="font-mono bg-card px-1.5 py-0.5 rounded border border-edgreen/30">{resetResult}</code>. Please share it with the user securely.
-                  </div>
-                )}
-                <div className="mt-2 text-[11px] text-ink-muted leading-relaxed">
-                  Sets the password now. They choose their own the next time they sign in.
-                </div>
+              )}
+              <div className="mt-2 text-[11px] text-ink-muted leading-relaxed">
+                Sets the password now. They choose their own the next time they sign in.
               </div>
             </div>
           </div>
-        </div>
+        </Popup>
       )}
     </div>
   );
 }
 
+const COPY = "rounded-md border border-[var(--border)] px-3 py-1.5 font-sans text-[12px] font-semibold text-navy hover:border-navy";
 const inpCls =
   "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm focus:border-navy focus:bg-card outline-none";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="text-[11px] uppercase tracking-[1.5px] font-bold text-ink-subtle">{label}</label>
+      <label className="text-[12.5px] font-medium text-ink-muted">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
   );

@@ -5,7 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
 import NoMonthYet from "@/components/ui/no-month-yet";
-import Stat, { FIVE } from "@/components/ui/stat";
+import Stat, { Stats } from "@/components/ui/stat";
 import { loadPerformance } from "@/lib/performance";
 
 export const dynamic = "force-dynamic";
@@ -60,28 +60,28 @@ export default async function ReconciliationFSPage() {
     <>
       <PageHeader title="MIS to Statutory" subtitle={`From the MIS result to profit after tax, ${perf.label}`} />
 
-      <div className={`${FIVE} mb-4`}>
-        <Stat label="MIS Revenue" value={L(revenue)} tone="navy" />
-        <Stat label="MIS EBITDA" value={L(ebitda)} tone="navy" sub={`${revenue > 0 ? ((ebitda / revenue) * 100).toFixed(1) : 0}% margin`} />
-        <Stat label="Statutory PBT" value={L(pbt)} tone="gold" />
-        <Stat label="PAT" value={L(pat)} tone="green" sub={`after ${(TAX * 100).toFixed(0)}% tax`} />
-        <Stat label="Checks passed" value={`${passed} of ${checks.length}`} tone={passed === checks.length ? "green" : "gold"} />
-      </div>
+      <Stats className="mb-4">
+        <Stat label="MIS Revenue" value={L(revenue)} />
+        <Stat label="MIS EBITDA" value={L(ebitda)} sub={`${revenue > 0 ? ((ebitda / revenue) * 100).toFixed(1) : 0}% margin`} />
+        <Stat label="Statutory PBT" value={L(pbt)} />
+        <Stat label="PAT" value={L(pat)} sub={`after ${(TAX * 100).toFixed(0)}% tax`} />
+        <Stat label="Checks passed" value={`${passed} of ${checks.length}`} />
+      </Stats>
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Card>
-          <CardHeader title="From MIS to Statutory P&L" tag={{ label: "Ind-AS", tone: "navy" }} />
+          <CardHeader title="From MIS to Statutory P&L" tag={{ label: "Ind-AS" }} />
           <CardBody className="p-0">
             <table className="fm-table">
               <thead><tr><th>Particulars</th><th className="r">Amount</th></tr></thead>
               <tbody>
                 {walk.map((r) => (
                   <tr key={r.label} className={r.kind === "total" ? "font-bold border-t border-[var(--border)]" : ""}>
-                    <td className={r.kind === "sub" ? "pl-6 text-ink-subtle" : "font-semibold"}>
+                    <td className={r.kind === "sub" ? "!pl-7 text-ink-subtle" : "font-semibold"}>
                       {r.label}
                       {r.note && <span className="ml-1 text-[11px] text-ink-muted">({r.note})</span>}
                     </td>
-                    <td className={`r ${r.kind === "total" ? "text-navy" : r.amount < 0 ? "text-edred" : ""}`}>{L(r.amount)}</td>
+                    <td className={`r ${r.kind === "total" && r.amount < 0 ? "text-edred" : "text-ink"}`}>{L(r.amount)}</td>
                   </tr>
                 ))}
               </tbody>

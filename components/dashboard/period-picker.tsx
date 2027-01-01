@@ -38,7 +38,7 @@ export default function PeriodPicker({ fy, months, span, onChange }: { fy: strin
   return (
     <div ref={box} className="relative">
       <button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen(!open); setStart(null); }} className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-card px-3 py-1.5">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-subtle">Period</span>
+        <span className="text-[12px] text-ink-muted">Period</span>
         <span className="whitespace-nowrap text-[12px] font-semibold text-navy">{span === null ? "Year to date" : q + spanLabel(months, span)}</span>
         <ChevronDown className={cn("h-3.5 w-3.5 text-navy transition-transform", open && "rotate-180")} aria-hidden />
       </button>
