@@ -27,15 +27,15 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
 }
 const Title = ({ children }: { children: React.ReactNode }) => <div className="px-0.5 pb-1.5 pt-3.5 text-[12px] font-bold text-ink-subtle first:pt-0">{children}</div>;
 
-/** A small picture of a theme, drawn in that theme's own colours: menu, heading band and bars. */
+/** A small picture of a theme, drawn in that theme's own colours: the menu, and monthly bars with the line of the AOP. */
 function Preview({ id, dark }: { id: string; dark: boolean }) {
   return (
     <span data-theme={id} data-mode={dark ? "dark" : undefined} aria-hidden className="flex h-[62px] w-full overflow-hidden rounded-lg border border-[var(--border)]" style={{ background: "var(--bg)" }}>
-      <span className="w-[22%]" style={{ background: "linear-gradient(180deg,var(--deep-1),var(--deep-2))" }} />
-      <span className="flex flex-1 flex-col gap-1 p-1.5">
-        <span className="fm-engraved h-[22px] overflow-hidden rounded-[3px]" style={{ background: "linear-gradient(115deg,var(--deep-1),var(--deep-2) 55%,var(--deep-3))", "--engrave": "rgb(255 255 255 / .3)" } as React.CSSProperties} />
-        <span className="flex flex-1 items-end gap-[3px] rounded-[3px] px-1 pb-[3px]" style={{ background: "rgb(var(--surface-rgb))" }}>
-          {[45, 70, 55, 90].map((h, i) => <i key={i} className="flex-1 rounded-t-[1px]" style={{ height: `${h}%`, background: i === 3 ? "var(--target)" : i % 2 ? "var(--cost-a)" : "var(--cost-b)" }} />)}
+      <span className="w-[20%]" style={{ background: "color-mix(in oklab, var(--deep-1) 60%, var(--deep-2))" }} />
+      <span className="m-1.5 flex flex-1 flex-col overflow-hidden rounded-[3px] border border-[var(--border)]" style={{ background: "rgb(var(--surface-rgb))" }}>
+        <span className="flex gap-2 border-b border-[var(--border)] px-1.5 py-[5px]">{[0, 1, 2].map((i) => <i key={i} className="h-[3px] flex-1 rounded-full" style={{ background: i ? "rgb(var(--text-3-rgb) / 0.35)" : "var(--actual)" }} />)}</span>
+        <span className="flex flex-1 items-end gap-1 px-1.5">
+          {[50, 62, 56, 72, 66, 82].map((h, i) => <span key={i} className="relative flex-1 rounded-t-[1px]" style={{ height: `${h}%`, background: "var(--actual)" }}><i className="absolute -inset-x-px -top-[3px] h-[1.5px]" style={{ background: "var(--aop)" }} /></span>)}
         </span>
       </span>
     </span>

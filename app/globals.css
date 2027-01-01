@@ -6,7 +6,6 @@
 :root {
   --shadow: 0 1px 2px rgb(var(--text-rgb) / 0.05);
   --shadow-2: 0 12px 32px rgb(var(--text-rgb) / 0.16);
-  --sidebar-grad: linear-gradient(180deg, var(--deep-1), var(--deep-2));
   --hero-grad: linear-gradient(115deg, var(--deep-1), var(--deep-2) 55%, var(--deep-3));
   --glass-bg: rgb(var(--surface-rgb));
   --glass-brd: var(--border);
@@ -49,14 +48,8 @@ html, body {
 
 /* App shell */
 .fm-sidebar {
-  background: var(--sidebar-grad);
+  background: color-mix(in oklab, var(--deep-1) 60%, var(--deep-2));
 }
-.fm-sidebar::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; background: rgb(255 255 255 / 0.07);
-  -webkit-mask: var(--pattern) center bottom / var(--pattern-size), linear-gradient(transparent 45%, #000); -webkit-mask-composite: source-in;
-  mask: var(--pattern) center bottom / var(--pattern-size), linear-gradient(transparent 45%, #000); mask-composite: intersect;
-}
-.fm-sidebar > * { position: relative; }
 .fm-sb-item {
   position: relative;
   transition: all 0.16s;

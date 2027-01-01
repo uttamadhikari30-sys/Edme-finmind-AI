@@ -57,12 +57,13 @@ export function decide({ tasks, places, renewals, today, narrowed, mine, team, g
     });
   }
 
+  // A difference below a tenth of a per cent of the AOP is not worth a decision.
   const now = addUp(places.map((p) => p.ytd)), revPace = share(now.rev, now.planRev), costPace = share(now.exp, now.planExp);
-  if (now.planRev > 0 && now.planExp > 0 && costPace > revPace) {
+  if (now.planRev > 0 && now.planExp > 0 && costPace - revPace >= 0.1) {
     work.push({ id: "cost", title: "Bring cost back in line with revenue", detail: `Cost is at ${costPace.toFixed(1)}% of its AOP and revenue at ${revPace.toFixed(1)}%.`, owner: narrowed && places.length === 1 ? heads([places[0].id]) : mine || team ? "You" : "CFO", amount: now.exp - (now.planExp * revPace) / 100, what: "cost ahead of revenue", ...(mine || team ? { button: "Open P&L", href: "/pl" } : { button: "Open cost", href: "/cost-bridge" }) });
   }
 
-  const short = places.filter((p) => p.ytd.planRev - p.ytd.rev >= 1).sort((a, b) => b.ytd.planRev - b.ytd.rev - (a.ytd.planRev - a.ytd.rev))[0];
+  const short = places.filter((p) => p.ytd.planRev - p.ytd.rev >= Math.max(1, p.ytd.planRev / 1000)).sort((a, b) => b.ytd.planRev - b.ytd.rev - (a.ytd.planRev - a.ytd.rev))[0];
   if (short && places.length > 1) {
     work.push({ id: "short", title: `Agree a recovery plan for ${short.name}`, detail: `The largest shortfall, at ${share(short.ytd.rev, short.ytd.planRev).toFixed(1)}% of its AOP to date.`, owner: heads([short.id]), amount: short.ytd.planRev - short.ytd.rev, what: "below AOP", button: "Show vertical", unit: short.id });
   }

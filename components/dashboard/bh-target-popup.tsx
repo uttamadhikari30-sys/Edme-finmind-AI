@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Money from "@/components/ui/money";
+import { cn } from "@/lib/utils";
 
 type Row = {
   bu_id: string;
@@ -42,72 +44,52 @@ export default function BhTargetPopup({
 
   if (!row || !open) return null;
 
-  const pct = Number(row.rev_attainment_pct);
-  const ahead = pct >= 100;
-  const gap = Number(row.aop_revenue) - Number(row.actual_revenue);
-  const profitGap = Number(row.aop_profit) - Number(row.actual_profit);
+  const pct = Number(row.rev_attainment_pct), ahead = pct >= 100, near = Math.abs(pct - 100) < 1 ? 1 : 0;
+  const gap = Number(row.aop_revenue) - Number(row.actual_revenue), ebitdaGap = Number(row.aop_profit) - Number(row.actual_profit);
 
-  const Stat = ({ label, actual, aop }: { label: string; actual: number | string; aop: number | string }) => {
-    const a = Number(actual);
-    const b = Number(aop);
-    const ok = a >= b;
+  const Stat = ({ label, actual, aop, lower }: { label: string; actual: number | string; aop: number | string; /** Below the AOP is good. */ lower?: boolean }) => {
+    const above = Number(actual) >= Number(aop);
     return (
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
-        <div className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">{label}</div>
-        <div className="font-mono text-[18px] font-bold text-ink mt-0.5">{L(actual)}</div>
-        <div className={`text-[11px] font-semibold mt-0.5 ${ok ? "text-edgreen" : "text-edred"}`}>
-          {ok ? "Above" : "Below"} AOP of {L(aop)}
-        </div>
+      <div className="min-w-0 px-5 py-4">
+        <p className="text-[13px] font-medium text-ink-muted">{label}</p>
+        <p className="mt-1.5 font-mono text-[20px] font-semibold leading-none text-ink">{L(actual)}</p>
+        <p className={cn("mt-2 text-[12.5px] font-medium", above !== !!lower ? "text-edgreen" : "text-edred")}>{above ? "Above" : "Below"} AOP of {L(aop)}</p>
       </div>
     );
   };
 
-  return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={() => setOpen(false)}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg bg-card rounded-2xl shadow-deep border border-[var(--border)] overflow-hidden animate-fade-up"
-      >
-        <div
-          className="px-6 py-5 text-white relative"
-          style={{ background: ahead
-            ? "rgb(var(--green-rgb))"
-            : "var(--hero-grad)" }}
-        >
-          <button onClick={() => setOpen(false)} className="absolute top-3 right-4 text-[13px] font-semibold text-white/80 hover:text-white">Close</button>
-          <div className="text-[11px] uppercase tracking-[2px] text-white/60 font-bold">Performance summary · {period}</div>
-          <div className="font-serif text-[24px] font-bold mt-1">Welcome, {name.split(" ")[0]}</div>
-          <div className="text-[13.5px] text-white/85 mt-1.5">
-            {ahead ? (
-              <>{unit ? `${unit} is` : "You are"} <b>{(pct - 100).toFixed(0)}% above</b> {unit ? "its" : "your"} AOP revenue.</>
-            ) : (
-              <>{unit ? `${unit} is` : "You are"} <b>{(100 - pct).toFixed(0)}% below</b> AOP, a shortfall of <b>{L(gap)}</b> of revenue.</>
-            )}
-          </div>
+  // Outside the page: its entry movement would otherwise place the note by the height of the page, and scroll to it.
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-4" onClick={() => setOpen(false)}>
+      <div role="dialog" aria-modal="true" aria-label="Performance summary" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+        className="w-full max-w-lg overflow-hidden rounded-[10px] border border-[var(--border)] bg-card shadow-deep">
+        <div className="relative px-5 pb-4 pt-5">
+          <button type="button" onClick={() => setOpen(false)} className="absolute right-5 top-5 text-[13px] font-semibold text-navy hover:underline">Close</button>
+          <p className="text-[13px] text-ink-subtle">Performance summary · {period}</p>
+          <h2 className="mt-1 font-serif text-[24px] font-semibold leading-snug text-ink">Welcome, {name.split(" ")[0]}</h2>
+          <p className="mt-1 text-[14.5px] leading-relaxed text-ink-muted">
+            {ahead
+              ? <>{unit ? `${unit} is` : "You are"} <b className="font-semibold text-ink">{(pct - 100).toFixed(near)}% above</b> {unit ? "its" : "your"} AOP revenue.</>
+              : <>{unit ? `${unit} is` : "You are"} <b className="font-semibold text-ink">{(100 - pct).toFixed(near)}% below</b> AOP, a shortfall of <b className="font-semibold text-ink">{L(gap)}</b> of revenue.</>}
+          </p>
         </div>
 
-        <div className="p-5 grid grid-cols-3 gap-3">
+        <div className="grid divide-y divide-[var(--border-2)] border-y border-[var(--border-2)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <Stat label="Revenue" actual={row.actual_revenue} aop={row.aop_revenue} />
-          <Stat label="Profit" actual={row.actual_profit} aop={row.aop_profit} />
-          <Stat label="Cost" actual={row.actual_expense} aop={row.aop_expense} />
+          <Stat label="Cost" actual={row.actual_expense} aop={row.aop_expense} lower />
+          <Stat label="EBITDA" actual={row.actual_profit} aop={row.aop_profit} />
         </div>
 
-        <div className="px-5 pb-5">
-          <div className={`rounded-xl px-4 py-3 text-[12.5px] font-semibold ${
-            ahead ? "bg-edgreen-50 text-edgreen border border-edgreen/20" : "bg-gold-50 text-gold border border-gold/20"
-          }`}>
+        <div className="px-5 pb-5 pt-4">
+          <p className="text-[13.5px] leading-relaxed text-ink-muted">
             {ahead
               ? "Variable pay: on track, at or above 100% of AOP."
-              : <>Variable pay: {pct.toFixed(0)}% of AOP. A further {L(gap)} revenue ({L(profitGap)} profit) is required to meet the AOP.</>}
-          </div>
-          <button
-            onClick={() => setOpen(false)}
-            className="mt-3 w-full rounded-lg bg-navy text-white font-semibold text-[13px] py-2.5 hover:bg-navy-800"
-          >
-            View dashboard
-          </button>
+              : <>Variable pay: {pct.toFixed(near)}% of AOP. A further {L(gap)} of revenue{ebitdaGap > 0 && <> and {L(ebitdaGap)} of EBITDA</>} is required to meet the AOP.</>}
+          </p>
+          <button type="button" autoFocus onClick={() => setOpen(false)} className="mt-4 w-full rounded-lg bg-navy py-2.5 text-[13.5px] font-semibold text-white hover:bg-navy-800">View dashboard</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

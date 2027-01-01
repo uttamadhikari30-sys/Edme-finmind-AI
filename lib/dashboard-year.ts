@@ -166,7 +166,25 @@ export const share = (part: number, whole: number) => (whole > 0 ? (part / whole
 export function byMonth(units: UnitYear[], n: number): Totals[] {
   return Array.from({ length: n }, (_, i) => units.reduce((t, u) => ({ rev: t.rev + u.rev[i], exp: t.exp + u.exp[i], planRev: t.planRev + u.planRev[i], planExp: t.planExp + u.planExp[i] }), { rev: 0, exp: 0, planRev: 0, planExp: 0 }));
 }
+/** Added up month after month: the totals as they stood at the end of each. */
+export const cumulative = (list: Totals[]): Totals[] => list.map((_, i) => addUp(list.slice(0, i + 1)));
 export const addUp = (list: Totals[]): Totals => list.reduce((t, m) => ({ rev: t.rev + m.rev, exp: t.exp + m.exp, planRev: t.planRev + m.planRev, planExp: t.planExp + m.planExp }), { rev: 0, exp: 0, planRev: 0, planExp: 0 });
+
+const NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Revenue against the AOP in days. The AOP runs day by day from the first of the chosen months: `days` is how long
+ *  after those months it reaches the revenue earned (below zero: before they end), and `date` is when. null without
+ *  an AOP, or with more revenue than the AOP of the rest of the year. */
+export function aopDays(months: YearMonth[], at: number[], revenue: number, plan: number[]): { days: number; date: string } | null {
+  const length = (i: number) => { const [m, y] = months[i].label.split(" "); return new Date(Date.UTC(Number(y), NAMES.indexOf(m) + 1, 0)).getUTCDate(); };
+  if (!at.length || at.reduce((t, i) => t + plan[i], 0) <= 0) return null;
+  let left = Math.max(0, revenue), gone = -at.reduce((t, i) => t + length(i), 0);
+  for (let i = at[0]; i < months.length; i++) {
+    const p = Math.max(0, plan[i]), n = length(i);
+    if (p > 0 && left <= p) return { days: gone + (left / p) * n, date: `${Math.max(1, Math.ceil((left / p) * n - 1e-9))} ${months[i].label}` };
+    left -= p; gone += n;
+  }
+  return null;
+}
 
 /** Year end by the Latest Estimate (lib/estimate.ts). null until a month has ended, or
  *  when there is no AOP to go by. */

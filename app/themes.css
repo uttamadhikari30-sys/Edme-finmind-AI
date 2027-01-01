@@ -26,6 +26,9 @@
 [data-mode="dark"] .text-edorange { color:var(--orange); }
 [data-mode="dark"] .text-edpurple { color:var(--purple); }
 [data-mode="dark"] .text-edteal { color:var(--teal); }
+/* In the charts: what was earned or spent, and the line of the AOP. */
+:root, [data-theme] { --actual:var(--navy); --aop:var(--brand); }
+[data-mode="dark"] { --actual:color-mix(in oklab, var(--navy-3) 78%, var(--navy)); --aop:var(--target); }
 /* edme */
 :root, [data-theme="edme"] {
   --bg-rgb:239 242 249; --bg-2-rgb:229 234 243; --surface-rgb:252 253 254; --surface-2-rgb:245 247 251; --text-rgb:27 34 52; --text-2-rgb:68 77 97; --text-3-rgb:93 101 118;
