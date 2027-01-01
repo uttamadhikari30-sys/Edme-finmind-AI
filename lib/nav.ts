@@ -176,11 +176,8 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "ledger",
         label: "Ledger",
         pages: [
-          { href: "/ledger-upload", label: "Ledger Upload", kw: "import" },
-          { href: "/journal-entries", label: "Journal Entries", kw: "posting voucher" },
+          { href: "/ledger-upload", label: "Ledger Upload", kw: "import account codes" },
           { href: "/adjustments", label: "Adjustment Sheet", kw: "accrual prepaid" },
-          { href: "/debtors-payables", label: "Debtors & Payables", kw: "receivables ageing outstanding" },
-          { href: "/chart-of-accounts", label: "Chart of Accounts", kw: "gl codes" },
         ],
       },
       one("month-close", "Month Close", "/month-close", "close books sign off lock reopen control alerts checks"),

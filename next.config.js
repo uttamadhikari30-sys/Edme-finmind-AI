@@ -16,7 +16,7 @@ const nextConfig = {
     unoptimized: true,
   },
   experimental: { typedRoutes: false },
-  // Pages that were merged into others. Old links and bookmarks keep working.
+  // Pages that were merged into others or removed. Old links and bookmarks keep working.
   async redirects() {
     return [
       { source: "/budget-aop", destination: "/aop-builder", permanent: false },
@@ -24,6 +24,7 @@ const nextConfig = {
       { source: "/balance-sheet", destination: "/aop-bs", permanent: false },
       { source: "/reconciliation", destination: "/reconciliation-fs", permanent: false },
       { source: "/auth/callback", destination: "/callback", permanent: false },
+      ...["/journal-entries/:path*", "/debtors-payables", "/chart-of-accounts"].map((source) => ({ source, destination: "/ledger-upload", permanent: false })),
     ];
   },
 };

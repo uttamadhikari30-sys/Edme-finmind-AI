@@ -68,11 +68,6 @@ const GUIDANCE: Record<string, Insight[]> = {
     say("warn", "Commission limits", "Give more weight to fee and subscription income where brokerage is limited by regulation."),
     say("info", "Cost to serve", "Automate onboarding, monitoring and claim intake, and keep people on approvals."),
   ],
-  "debtors-payables": [
-    say("warn", "Prioritise the oldest receivables", "The oldest receivables carry the highest risk of write-off. Escalate them to the Corporate and Reinsurance leads."),
-    say("cash", "Set a collection period", "Agree a target in days for each team and review it every month. A shorter period releases working capital."),
-    say("opportunity", "Prioritise by value", "Collect the five largest outstanding accounts first to reduce most of the exposure."),
-  ],
   "aop-builder": [
     say("info", "Check the growth", "Compare the plan with this year's Latest Estimate, and give the reason wherever a client is expected to pay clearly more or less."),
     say("opportunity", "Name the new business", "New business that names the client, the product and the month is easier to follow up than a single total."),

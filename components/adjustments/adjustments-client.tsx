@@ -149,8 +149,8 @@ export default function AdjustmentsClient({
         <CardBody className="py-3.5">
           <div className="text-[12.5px] leading-relaxed text-ink-muted">
             <span className="font-semibold text-ink">Restricted</span> Only Finance, the CFO and the Owner can view and record adjustments. You are signed in as{" "}
-            <span className="pill pill-navy">{({ owner: "Owner", cfo: "CFO", finance: "Finance" } as Record<string, string>)[role] ?? role}</span>. This is a working list and does not change the reports by itself. When an adjustment is agreed,{" "}
-            <Link href="/journal-entries/new" className="font-semibold text-navy underline underline-offset-2">post it as a journal entry</Link>.
+            <span className="pill pill-navy">{({ owner: "Owner", cfo: "CFO", finance: "Finance" } as Record<string, string>)[role] ?? role}</span>. This is a working list and does not change the reports by itself. An agreed adjustment reaches them with the ledger of its month, through{" "}
+            <Link href="/ledger-upload" className="font-semibold text-navy underline underline-offset-2">Ledger Upload</Link>.
           </div>
         </CardBody>
       </Card>
@@ -332,7 +332,7 @@ export default function AdjustmentsClient({
 
       <div className="text-[11px] text-ink-subtle italic px-2">
         Use this list for accruals, prepayments, write-backs and year-end corrections while they are being agreed. They
-        are not part of the P&L, MIS, Dashboard or Latest Estimate until they are posted as journal entries.
+        are not part of the P&L, MIS, Dashboard or Latest Estimate until the ledger of their month includes them.
       </div>
     </div>
   );

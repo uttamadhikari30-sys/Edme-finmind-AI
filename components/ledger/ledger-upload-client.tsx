@@ -436,7 +436,7 @@ export default function LedgerUploadClient({
               </button>
               {unknown.length > 0 && (
                 <div role="alert" className="mt-2 rounded-lg border border-edred/20 bg-edred-50 px-3 py-2 text-[12.5px] font-medium text-edred">
-                  Not in the system: {unknown.slice(0, 6).join(", ")}{unknown.length > 6 ? ` and ${unknown.length - 6} more` : ""}. Use the codes shown in Chart of Accounts and Business Verticals, then upload the file again.
+                  Not in the system: {unknown.slice(0, 6).join(", ")}{unknown.length > 6 ? ` and ${unknown.length - 6} more` : ""}. Use the account codes listed under Required format and the codes shown in Business Verticals, then upload the file again.
                 </div>
               )}
               {mode === "sunsystem" && sunRows.length > 0 && !sunSummary.balanced && (
@@ -453,7 +453,7 @@ export default function LedgerUploadClient({
           <CardBody>
             <dl className="space-y-1.5 text-[12.5px] text-ink-muted">
               {(mode === "sunsystem" ? [
-                ["Account Code", "As shown in Chart of Accounts, such as 4000. Required."],
+                ["Account Code", "One of the account codes below, such as 4000. Required."],
                 ["Debit, Credit", "In rupees, for the month only, not the balance for the year to date. Required."],
                 ["Vertical Code", `Such as ${bus[0]?.code ?? "the code"} for ${bus[0]?.name ?? "a vertical"}. The name works as well. Leave it empty for cost that belongs to no single vertical.`],
                 ["Account Name, Description", "For reference only."],
@@ -464,6 +464,12 @@ export default function LedgerUploadClient({
                 ["Date, Client, Description", "For reference only. Dates are written as 2026-12-15."],
               ]).map(([name, about]) => <div key={name}><dt className="inline font-semibold text-ink">{name}: </dt><dd className="inline">{about}</dd></div>)}
             </dl>
+            {mode === "sunsystem" && (
+              <details className="mt-3 text-[12.5px] text-ink-muted">
+                <summary className="w-fit cursor-pointer font-semibold text-navy">Account codes</summary>
+                <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">{accounts.map((a) => <li key={a.id}><span className="mr-2 font-mono text-ink">{a.account_code}</span>{a.account_name}</li>)}</ul>
+              </details>
+            )}
             <p className="mt-3 text-[12px] text-ink-subtle">
               {mode === "sunsystem" ? "Total debits must equal total credits." : "One journal entry is created for each row, against Trade Receivables."} One file holds the whole month: a later file replaces the earlier one. The template holds example rows to be replaced with your own.
             </p>

@@ -158,10 +158,7 @@ export default function CostListingClient({
                 {accounts.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-8 text-ink-subtle text-sm">
-                      No accounts are classified in this category. Assign a category to an expense account in{" "}
-                      <a href="/chart-of-accounts" className="text-navy font-semibold hover:underline">
-                        Chart of Accounts
-                      </a>.
+                      No accounts are classified in this category.
                     </td>
                   </tr>
                 ) : (
