@@ -11,7 +11,7 @@ import ExcelJS from "exceljs";
 import { HEAD_ROWS } from "./head-structure";
 import { addScopePicker, ALL_VERTICALS, numToCol, placeOf, scopeTitle, type PickScope } from "./scope-picker";
 
-export type WbColumn = { key: string; label: string };
+export type WbColumn = { key: string; label: string; /** Highlighted in gold, as on screen. */ hi?: boolean };
 export type WbBlock = { key: string; label: string; columns: WbColumn[] };
 export type BlockKinds = Record<string, Record<string, ("currency" | "pct" | "pp" | "blank")[]>>;
 /** Figures of the whole platform, of one company, or of one vertical and the company it belongs to. */
@@ -30,6 +30,7 @@ export function fmtFor(kind: string): string {
 }
 const GOLD = "FFB07A1E";
 const HAIR = "FFEDF0F7"; // hairline row separator
+const HI = { head: "FF9A6B00", cell: "FFFFF6DD", total: "FFFCEBB6" };
 type Tone = { fill?: string; font: string; bold?: boolean; italic?: boolean };
 export function toneFor(code: string, kind: string): Tone {
   if (code === "PREMIUM") return { fill: "FFEFF3FC", font: NAVY, bold: true }; // top-line volume — prominent
@@ -175,7 +176,7 @@ export function buildHeadWorkbook(opts: {
       b.columns.forEach((c, k) => (ws.getCell(HDR_ROW, start + 1 + k).value = c.label.toUpperCase()));
       for (let k = 0; k <= b.columns.length; k++) {
         const cell = ws.getCell(HDR_ROW, start + k);
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: b.columns[k - 1]?.hi ? HI.head : NAVY } };
         cell.font = { bold: true, color: { argb: WHITE }, size: 10 };
         cell.alignment = { horizontal: k === 0 ? "left" : "right", vertical: "middle" };
       }
@@ -220,7 +221,8 @@ export function buildHeadWorkbook(opts: {
             cell.alignment = { horizontal: "right" };
             cell.font = { bold: !!tone.bold, italic: !!tone.italic, color: { argb: tone.font } };
           }
-          if (tone.fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: tone.fill } };
+          const fill = !c.hi ? tone.fill : tone.fill ? HI.total : HI.cell;
+          if (fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill } };
           cell.border = { bottom: { style: "hair", color: { argb: HAIR } } };
         });
       });

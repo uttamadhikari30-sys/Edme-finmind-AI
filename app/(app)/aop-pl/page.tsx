@@ -19,6 +19,7 @@ export default async function AOPPLPage() {
       />
       <FinancialsClient
         fiscalYear={d.planFy}
+        basisYear={d.basisFy}
         aop={d.aop}
         paper={d.paper}
         initialOpening={d.opening}

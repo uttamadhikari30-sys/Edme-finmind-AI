@@ -13,14 +13,16 @@
  *   mis_py:     last year's ledger, where there is one
  *   mis_le:     Latest Estimate: ended months as posted, the rest by lib/estimate.ts
  *   aop_plan:   next year: each vertical's saved plan (lib/aop/phasing.ts), and until the AOP is
- *               approved the Latest Estimate plus growth for what has not been entered
+ *               approved the Latest Estimate plus growth for what has not been entered. Both fall
+ *               over the months by the same rules (lib/aop/months.ts)
  */
 
 import { LEAF_CODES, COST_LEAVES, costBucket, type Vals } from "./head-structure";
-import { sumOf, type Amounts, type Books, type Kind, type UnitBook } from "./books";
+import { KINDS, sumOf, type Amounts, type Books, type CostKind, type Kind, type UnitBook } from "./books";
 import type { SheetCost, Split } from "./month-cost";
 import { shareOf, type Splits } from "@/lib/allocation/model";
 import { atPace, paceOf } from "@/lib/estimate";
+import { add, pattern, spread } from "@/lib/aop/months";
 
 export type Dataset = "mis_actual" | "mis_aop" | "mis_py" | "mis_le" | "aop_plan";
 
@@ -163,6 +165,14 @@ function estimate(done: number): (u: UnitBook, k: Kind, m: number) => number {
   };
 }
 
+/** Next year of a vertical that has saved no plan: its Latest Estimate plus growth, by month as every AOP falls. Advisory
+ *  fees keep the months they have this year. */
+function grown(u: UnitBook, le: (u: UnitBook, k: Kind, m: number) => number) {
+  const by = Object.fromEntries(KINDS.map((k) => [k, ALL_MONTHS.map((m) => le(u, k, m) * PLAN_GROWTH)])) as Amounts, year = sumOf(by.sales);
+  const falls = pattern(ALL_MONTHS.map((m) => revenueOf(u.aop, m)), by.sales), fresh = spread(year * u.newShare, falls);
+  return { fresh, sales: add(fresh, spread(year * (1 - u.newShare), pattern(u.renews, falls))), consult: by.consult, cost: (k: CostKind) => sumOf(by[k]) / 12 };
+}
+
 /** Splits a total over heads by weight, keeping each at or above its floor. The parts
  *  always add back to the total; floors above it are scaled down to fit. */
 function fit(total: number, weights: number[], floors: number[]): number[] {
@@ -189,17 +199,19 @@ function booked(dataset: Dataset, months: number[], cost: CostOverride | undefin
   for (const u of units) {
     const given = plan ? u.next : undefined;
     if (plan && books.nextApproved && !given) continue;
+    const ahead = plan ? grown(u, le!) : null, sold = given?.revenue ?? ahead?.sales, newly = given?.fresh ?? ahead?.fresh, earned = ahead ? sumOf(sold!) + (given ? 0 : sumOf(ahead.consult)) : 0;
     const amount = (k: Kind, m: number): number =>
-      dataset === "mis_actual" ? u.actual[k][m]
+      ahead ? (k === "sales" ? sold![m] : k === "consult" ? (given ? 0 : ahead.consult[m]) : ahead.cost(k))
+      : dataset === "mis_actual" ? u.actual[k][m]
       : dataset === "mis_aop" ? u.aop[k][m]
       : dataset === "mis_py" ? u.prior?.[k][m] ?? 0
-      : le!(u, k, m) * (plan ? PLAN_GROWTH : 1);
+      : le!(u, k, m);
     for (const m of months) {
       if (m < 0 || m > 11) continue;
-      const sales = given ? given.revenue[m] : amount("sales", m), consult = given ? 0 : amount("consult", m), dept = deptFor(dataset, m, cost);
-      const fresh = given?.newShare ?? u.newShare, yld = given?.yield ?? u.yield;
-      out.NEW += sales * fresh;
-      out.RENEWAL += sales * (1 - fresh);
+      const sales = amount("sales", m), consult = amount("consult", m), dept = deptFor(dataset, m, cost);
+      const fresh = newly ? newly[m] : sales * u.newShare, yld = given?.yield ?? u.yield;
+      out.NEW += fresh;
+      out.RENEWAL += sales - fresh;
       out.CONSULT += consult;
       out.PREMIUM += yld > 0 ? (sales + consult) / yld : 0;
       // What departments have approved for this vertical: its own, and its part of what is shared. Next year that
@@ -222,7 +234,7 @@ function booked(dataset: Dataset, months: number[], cost: CostOverride | undefin
         const parts = fit(amount(k, m), weights(cost, heads, true), heads.map(() => 0));
         heads.forEach((code, i) => {
           if (given?.cost[costBucket(code)!]) { if (code !== DEPT_DIRECT_LEAF) out[code] += floor[code] ?? 0; return; }
-          const set = cost?.plan?.[code], est = set == null ? parts[i] : ((sales + consult) * set) / 100;
+          const set = cost?.plan?.[code], est = set == null ? parts[i] : ((earned / 12) * set) / 100;
           out[code] += (floor[code] ?? 0) + Math.max(0, est - (approved[code] ?? 0) * u.share);
         });
       }

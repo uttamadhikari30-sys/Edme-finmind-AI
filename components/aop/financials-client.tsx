@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PercentInput } from "@/components/ui/amount-input";
 import { grouped, readAmount } from "@/lib/amount";
 import { computeFinancials, type Opening, type AopInputs } from "@/lib/aop-financials";
+import { monthNote } from "@/lib/aop/months";
 import type { AopSummary } from "@/lib/aop/summary";
 import { beforeCost } from "@/lib/aop/status";
 import EngineStatementTable from "@/components/aop/engine-statement-table";
@@ -50,6 +51,7 @@ const OPENING_FIELDS: { key: keyof Opening; label: string; group: "asset" | "lia
 
 export default function FinancialsClient({
   fiscalYear,
+  basisYear,
   aop,
   paper = 0,
   initialOpening,
@@ -60,6 +62,7 @@ export default function FinancialsClient({
   view,
 }: {
   fiscalYear: string;
+  basisYear: string;
   aop: AopInputs;
   /** Part of revenue that comes from the consultation paper. */
   paper?: number;
@@ -204,7 +207,7 @@ export default function FinancialsClient({
 
       <p className="text-[11px] text-ink-muted">
         Prepared from {version === "approved" ? "the approved AOP" : version === "frozen" ? "the frozen AOP" : "the plans entered so far (the AOP is still open for entry)"} and the opening balance sheet above.
-        Receivables and payables follow the days entered, and cash is the balancing figure. The plan is phased over the year like this year&apos;s posted months.
+        Receivables and payables follow the days entered, and cash is the balancing figure. {monthNote(basisYear)}
         {after.pl.commission + after.pl.vpb > 0 && <> EBITDA here is after fees and commission and variable pay of {L(after.pl.commission + after.pl.vpb)} from the schedules, which Board Review does not include.</>}
       </p>
     </div>

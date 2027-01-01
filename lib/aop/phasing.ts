@@ -1,14 +1,13 @@
 /**
  * Next year's AOP month by month, for each vertical and account. Board Review shows it by
  * month, the AOP P&L reads it, and approving the AOP writes it into MIS, so all three agree.
- *
- *   Renewals       in the months the client's policies began over the last twelve months
- *   New business   as this year's revenue AOP of the vertical falls
- *   Cost           as this year's AOP of the same account falls
- * What departments enter, and what has no pattern to follow, is spread evenly.
+ * The rules are those of lib/aop/months.ts. A renewal falls in the month the client's own policies are
+ * due; for a client that is not in the policy list, in the months typed for it, else as the vertical's
+ * other renewals do.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { committedBrokerage, isCommitted } from "@/lib/aop/economics";
+import { add, dueMonth, EVEN, pattern, renewalMonths, spread, totalOf, type Due } from "@/lib/aop/months";
 import { readPlanCosts, type PlanCost } from "@/lib/aop/plan-costs";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { monthIndex } from "@/lib/month-list";
@@ -21,26 +20,20 @@ export type Account = { code: string; name: string; type: string };
 export type PhasedCost = { bucket: Bucket; account: Account; m: number[] };
 /** A vertical that has a saved plan. Twelve amounts each, April first, in rupees. */
 export type PhasedUnit = {
-  id: string; revenue: number[]; cost: PhasedCost[];
-  /** New business as a fraction of revenue, and brokerage as a fraction of premium. */ newShare: number; yield: number;
+  id: string; revenue: number[]; /** The part of revenue that is new business. */ fresh: number[]; cost: PhasedCost[];
+  /** Brokerage as a fraction of premium. */ yield: number;
   /** Fraction of the payroll in its own cost that is fixed; null where it has none. */ fixed: number | null;
 };
 /** A saved plan as it is read from the database. */
 export type Planned = { lines: any[]; costs: PlanCost[]; accounts: Account[]; /** Mid office and support cost is frozen. */ fixed?: boolean };
 /** A policy of the last twelve months, and a line of this year's AOP (`month`: April is 0). */
-export type Began = { business_unit_id: string | null; client_id: string | null; product_line_id: string | null; inception_date: string | null; premium: unknown };
+export type Policy = Due & { business_unit_id: string | null; client_id: string | null; product_line_id: string | null; premium: unknown; brokerage_amt?: unknown };
 export type AopNow = { unit: string | null; code: string; type: string; month: number; amount: number };
 
-const EVEN = Array(12).fill(1) as number[];
 const n = (v: unknown) => Number(v) || 0;
-export const add = (a: number[], b: number[]) => a.map((v, i) => v + b[i]);
-const totalOf = (a: number[]) => a.reduce((t, v) => t + v, 0);
 /** The lines of an AOP in MIS (aopLines) as the calculation takes them. */
 export const nowOf = (rows: any[]): (AopNow & { name: string })[] =>
   rows.map((r) => ({ unit: r.business_unit_id, code: r.chart_of_accounts.account_code, name: r.chart_of_accounts.account_name, type: r.chart_of_accounts.account_type, month: monthIndex(r.fiscal_periods.start_date), amount: n(r.amount) }));
-/** The first pattern that says something. */
-const pattern = (...tries: (number[] | undefined)[]) => tries.find((w) => w?.some((v) => v > 0)) ?? EVEN;
-const spread = (amount: number, by: number[]) => { const w = by.map((v) => Math.max(0, v)), t = totalOf(w); return w.map((v) => (amount * v) / t); };
 
 const PAYROLL = /salar|wage|payroll|bonus|gratuity|provident|\bctc\b/i;
 /** What a cost is called, and the account it belongs to by that account's name. The first match counts. */
@@ -56,29 +49,28 @@ const KINDS: [RegExp, RegExp][] = [
 const USUAL: Record<string, RegExp> = { admin: KINDS[5][1], it: KINDS[2][1], marketing: KINDS[3][1], hr: KINDS[4][1], legal: KINDS[4][1], finance: KINDS[4][1], strategy: KINDS[4][1] };
 
 /** One entry for each vertical with a saved plan line or cost. */
-export function phasePlan({ lines, costs, accounts }: Planned, policies: Began[], now: AopNow[]): PhasedUnit[] {
+export function phasePlan({ lines, costs, accounts }: Planned, policies: Policy[], now: AopNow[]): PhasedUnit[] {
   const expense = accounts.filter((a) => a.type === "expense"), pay = expense.find((a) => PAYROLL.test(a.name));
   // Department cost is neither payroll nor travel: it is Administrative Cost in the P&L.
   const office = expense.filter((a) => kindOf(a.name, a.type) === "other"), other = office.length ? office : expense;
 
-  // This year's AOP: revenue and each account by month, for the vertical and (under "") the company.
+  // This year's AOP by month: revenue, and each account of cost, for the vertical and (under "") the company.
   const year = new Map<string, number[]>();
   const put = (map: Map<string, number[]>, key: string, m: number, v: number) => { if (!map.has(key)) map.set(key, Array(12).fill(0)); map.get(key)![m] += v; };
-  for (const r of now) for (const u of [r.unit ?? "?", ""]) { put(year, `${u}|${r.type === "revenue" ? "rev" : r.code}`, r.month, r.amount); if (r.type === "expense") put(year, `${u}|cost`, r.month, r.amount); }
-  const falls = (unit: string, what: string) => pattern(year.get(`${unit}|${what}`), year.get(`|${what}`), what === "rev" ? undefined : year.get(`${unit}|cost`), what === "rev" ? undefined : year.get("|cost"));
+  for (const r of now) for (const u of [r.unit ?? "?", ""]) put(year, `${u}|${r.type === "revenue" ? "rev" : r.code}`, r.month, r.amount);
+  const falls = (unit: string) => pattern(year.get(`${unit}|rev`), year.get("|rev"));
 
-  // The months a client's policies of one product began; the clients not planned by name are taken together.
+  // When a client's policies of one product are due; the clients not planned by name are taken together.
   const committed = lines.filter((l) => l.included !== false && isCommitted(l));
-  const named = new Set(lines.filter((l) => l.client_id).map((l) => `${l.business_unit_id}|${l.client_id}|${l.product_line_id}`)), began = new Map<string, number[]>();
+  const named = new Set(lines.filter((l) => l.client_id).map((l) => `${l.business_unit_id}|${l.client_id}|${l.product_line_id}`)), due = new Map<string, number[]>(), renewals = renewalMonths(policies);
   for (const p of policies) {
-    if (!p.business_unit_id || !p.inception_date) continue;
-    const key = `${p.business_unit_id}|${p.client_id}|${p.product_line_id}`;
-    put(began, named.has(key) ? key : `${p.business_unit_id}|null|${p.product_line_id}`, monthIndex(p.inception_date), n(p.premium));
+    const m = dueMonth(p), key = `${p.business_unit_id}|${p.client_id}|${p.product_line_id}`;
+    if (p.business_unit_id && m !== null) put(due, named.has(key) ? key : `${p.business_unit_id}|null|${p.product_line_id}`, m, n(p.premium));
   }
   /** The line's own premium of this year, for a client that is not in the policy list. */
   const typed = (l: any) => {
     const rest = [l.est_dec, l.est_jan, l.est_feb, l.est_mar].map(n), first = n(l.ytd_actual);
-    return [...(first > 0 ? spread(first, pattern(falls(l.business_unit_id, "rev").slice(0, 8), Array(8).fill(1))) : Array(8).fill(0)), ...rest];
+    return [...(first > 0 ? spread(first, pattern(falls(l.business_unit_id).slice(0, 8), Array(8).fill(1))) : Array(8).fill(0)), ...rest];
   };
 
   /** The accounts a cost goes to, with the part of it for each. */
@@ -96,13 +88,13 @@ export function phasePlan({ lines, costs, accounts }: Planned, policies: Began[]
 
   const ids = [...new Set([...committed.map((l) => l.business_unit_id), ...costs.filter((c) => c.amount).map((c) => c.business_unit_id)])].filter(Boolean) as string[];
   return ids.map((id) => {
-    let revenue = Array(12).fill(0) as number[], premium = 0, fresh = 0;
+    let renewed = Array(12).fill(0) as number[], fresh = Array(12).fill(0) as number[], premium = 0;
     for (const l of committed) {
       if (l.business_unit_id !== id) continue;
-      const amount = committedBrokerage(l), renewal = l.basis === "renewal";
-      revenue = add(revenue, spread(amount, renewal ? pattern(began.get(`${id}|${l.client_id}|${l.product_line_id}`), typed(l), falls(id, "rev")) : falls(id, "rev")));
+      const amount = committedBrokerage(l);
+      if (l.basis === "renewal") renewed = add(renewed, spread(amount, pattern(due.get(`${id}|${l.client_id}|${l.product_line_id}`), typed(l), renewals.get(id), falls(id))));
+      else fresh = add(fresh, spread(amount, falls(id)));
       premium += n(l.planned_premium);
-      if (!renewal) fresh += amount;
     }
     const cost = new Map<string, PhasedCost>(), own = { fixed: 0, all: 0 };
     for (const c of costs) {
@@ -110,13 +102,13 @@ export function phasePlan({ lines, costs, accounts }: Planned, policies: Began[]
       const bucket: Bucket = c.category === "mid_office" ? "mid" : c.category === "back_office" ? "support" : "direct";
       for (const [account, part] of accountsOf(c)) {
         const key = `${bucket}|${account.code}`, was = cost.get(key);
-        cost.set(key, { bucket, account, m: add(was?.m ?? Array(12).fill(0), spread(c.amount * part, c.dept || c.shared ? EVEN : falls(id, account.code))) });
+        cost.set(key, { bucket, account, m: add(was?.m ?? Array(12).fill(0), spread(c.amount * part, EVEN)) });
       }
       const ctc = c.ctc_fixed + c.ctc_variable;
       if (c.category === "hiring") { own.all += c.amount; own.fixed += c.amount * (ctc > 0 ? c.ctc_fixed / ctc : 1); }
     }
-    const total = totalOf(revenue);
-    return { id, revenue, cost: [...cost.values()], newShare: total > 0 ? fresh / total : 0, yield: premium > 0 && total > 0 ? total / premium : 0, fixed: own.all > 0 ? own.fixed / own.all : null };
+    const revenue = add(renewed, fresh), total = totalOf(revenue);
+    return { id, revenue, fresh, cost: [...cost.values()], yield: premium > 0 && total > 0 ? total / premium : 0, fixed: own.all > 0 ? own.fixed / own.all : null };
   });
 }
 

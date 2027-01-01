@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
 
   if (kind === "aop") {
     const paper = req.nextUrl.searchParams.get("view") === "paper", impact = impactByUnit(await loadPlanLines(supabase, orgId, planFy, mine?.only));
-    blocks = [{ key: "main", label: `${planFy} Annual Operating Plan`, columns: aopColumns({} as any, paper, planFy, basisFy).map((c) => ({ key: c.key, label: c.label })) }];
+    blocks = [{ key: "main", label: `${planFy} Annual Operating Plan`, columns: aopColumns({} as any, paper, planFy, basisFy).map((c) => ({ key: c.key, label: c.label, hi: c.hi })) }];
     scopes = scopeList.map((s) => {
       const sides = beforeAndAfter(scopedValues("aop_plan", ALL_MONTHS, cost, s.ids), impact, booksOf("aop_plan", cost), s.ids);
       const cols = aopColumns({ before: computeHead(sides.before), after: computeHead(sides.after), basis: scaled("mis_le", ALL_MONTHS, s), basisAop: scaled("mis_aop", ALL_MONTHS, s) }, paper, planFy, basisFy);
@@ -115,7 +115,7 @@ export async function GET(req: NextRequest) {
     });
   } else if (kind === "mom") {
     const show = MONTHLY(cost).find((c) => c.id === req.nextUrl.searchParams.get("of")) ?? { id: "mis_actual" as const, label: `${cost.books?.fy} Actual` };
-    const momMeta = monthColumns(() => ({}), cost, show.id).map((c) => ({ key: c.key, label: c.label }));
+    const momMeta = monthColumns(() => ({}), cost, show.id).map((c) => ({ key: c.key, label: c.label, hi: c.hi }));
     blocks = [{ key: "mom", label: `${show.label} by month`, columns: momMeta }];
     scopes = scopeList.map((s) => ({ ...head(s), data: { mom: add("mom", monthColumns((idx) => scaled(show.id, idx, s), cost, show.id)) } }));
   } else {

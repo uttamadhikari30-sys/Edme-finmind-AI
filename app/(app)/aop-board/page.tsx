@@ -8,6 +8,7 @@ import AIInsightsCard from "@/components/ai/ai-insights-card";
 import AopBoardTable from "@/components/aop/aop-board-table";
 import Money from "@/components/ui/money";
 import Stat, { Stats } from "@/components/ui/stat";
+import { monthNote } from "@/lib/aop/months";
 import { planYear } from "@/lib/aop/plan-year";
 import AopByMonth from "@/components/aop/aop-by-month";
 import { loadPhased } from "@/lib/aop/phased";
@@ -67,7 +68,7 @@ export default async function AopBoardPage() {
       </Stats>
 
       <AopBoardTable fiscalYear={planFy} basisYear={basisFy} rows={rows} details={details} total={total} />
-      {total.planned > 0 && <AopByMonth units={months.units} note={`Renewals fall in the month the client's policies began this year. New business and cost follow the months of the ${basisFy} AOP. These are the figures MIS compares actuals with once the ${planFy} AOP is approved.`} />}
+      {total.planned > 0 && <AopByMonth units={months.units} note={`${monthNote(basisFy)} These are the figures MIS compares actuals with once the ${planFy} AOP is approved.`} />}
 
       <div className="mt-4">
         <AIInsightsCard

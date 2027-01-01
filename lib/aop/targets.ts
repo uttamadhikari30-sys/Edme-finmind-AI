@@ -43,7 +43,7 @@ export function keepOf(policies: Policy[]): Map<string, Keep> {
   }
   return new Map([...by].map(([unit, c]) => [unit, { kept: c.kept / c.all, paper: c.paper / c.all }]));
 }
-export const loadKeep = async (supabase: SupabaseClient, orgId: string) => keepOf(await loadRegister(supabase, orgId, undefined, ", renewal_status, renewal_probability, product_lines(code)"));
+export const loadKeep = async (supabase: SupabaseClient, orgId: string) => keepOf(await loadRegister(supabase, orgId, undefined, ", renewal_probability, product_lines(code)"));
 
 /** What a target is made of. New business is what is left once renewals and the paper are counted. */
 export function bridgeOf(target: number, estimate: number, keep: Keep | undefined): { renewals: number; paper: number; fresh: number } | null {

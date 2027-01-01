@@ -8,6 +8,7 @@ import { loadVerticalShares } from "@/lib/pl/shares";
 import { fyFor, parseSheet } from "@/lib/dept-costs/model";
 import { monthIndex } from "@/lib/month-list";
 import { monthNames, yearBeside } from "@/lib/aop/plan-year";
+import { renewalMonths } from "@/lib/aop/months";
 import { loadPlanned, nowOf, phasePlan, type Bucket } from "@/lib/aop/phasing";
 import { isOverhead, isOwn } from "@/lib/aop/plan-costs";
 import { KINDS, kindOf, type CostKind, type Kind } from "./kinds";
@@ -22,8 +23,10 @@ export type Amounts = Record<Kind, number[]>;
 /** A vertical's saved plan for next year, by month (lib/aop/phasing.ts). */
 export type NextYear = {
   revenue: number[];
-  /** New business as a fraction of revenue, brokerage of premium, and fixed pay of its payroll. */
-  newShare: number; yield: number; fixed: number | null;
+  /** The part of revenue that is new business. */
+  fresh: number[];
+  /** Brokerage as a fraction of premium, and fixed pay of its payroll. */
+  yield: number; fixed: number | null;
   /** Its own cost, Mid Office and Support. One that nobody has entered yet is missing. */
   cost: Partial<Record<Bucket, Record<CostKind, number[]>>>;
 };
@@ -45,6 +48,8 @@ export type UnitBook = {
   /** From the policy register: New as a fraction of brokerage, and brokerage as a fraction of premium. */
   newShare: number;
   yield: number;
+  /** What its policies earn by the month they are due for renewal, April first. Missing where it has none. */
+  renews?: number[];
 };
 export type Books = {
   fy: string;
@@ -82,7 +87,7 @@ export const sumOf = (a: number[]) => a.reduce((t, v) => t + v, 0);
 export function loadRegister(supabase: SupabaseClient, orgId: string, only?: Only, more = ""): Promise<any[]> {
   const since = new Date(Date.now() - 365 * DAY).toISOString().slice(0, 10);
   return fetchAll<any>((a, b) => {
-    const q = supabase.from("policy_register").select(`id, business_unit_id, client_id, product_line_id, inception_date, business_type, brokerage_amt, premium${more}` as "*").eq("org_id", orgId).or(`inception_date.gte.${since},inception_date.is.null`);
+    const q = supabase.from("policy_register").select(`id, business_unit_id, client_id, product_line_id, inception_date, expiry_date, renewal_status, business_type, brokerage_amt, premium${more}` as "*").eq("org_id", orgId).or(`inception_date.gte.${since},inception_date.is.null`);
     return ofUnits(q, only).order("id", { ascending: true }).range(a, b);
   });
 }
@@ -111,7 +116,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
   if (version.error) throw version.error;
   const nextApproved = (version.data as any)?.status === "approved", nextFixed = planned.fixed, shares = given ?? sharesIn(l.ledger, l.priorLedger);
 
-  const register = new Map<string, { brokerage: number; premium: number; fresh: number; tagged: number }>();
+  const register = new Map<string, { brokerage: number; premium: number; fresh: number; tagged: number }>(), renews = renewalMonths(policies);
   for (const p of policies) {
     if (!p.business_unit_id) continue;
     const r = register.get(p.business_unit_id) ?? { brokerage: 0, premium: 0, fresh: 0, tagged: 0 }, v = Number(p.brokerage_amt) || 0;
@@ -130,6 +135,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
         id, actual: blank(), aop: blank(), share: id ? shares[id] ?? 0 : 0,
         newShare: r && r.tagged > 0 ? r.fresh / r.tagged : NO_POLICIES.newShare,
         yield: r && r.brokerage > 0 && r.premium > 0 ? r.brokerage / r.premium : NO_POLICIES.yield,
+        renews: id ? renews.get(id) : undefined,
       });
     }
     return units.get(id)!;
@@ -158,7 +164,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
       for (const c of p.cost) if (c.bucket === b) c.m.forEach((v, i) => { by[(kindOf(c.account.name, "expense") ?? "other") as CostKind][i] += v; });
       cost[b] = by;
     }
-    if (p.revenue.some((v) => v) || nextApproved) unit(p.id).next = { revenue: p.revenue, newShare: p.newShare, yield: p.yield, fixed: p.fixed, cost };
+    if (p.revenue.some((v) => v) || nextApproved) unit(p.id).next = { revenue: p.revenue, fresh: p.fresh, yield: p.yield, fixed: p.fixed, cost };
   }
   for (const e of l.entered) {
     const p = l.year.find((x) => x.period_label === e.month);
