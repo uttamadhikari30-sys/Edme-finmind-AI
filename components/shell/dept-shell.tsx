@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import SignOutButton from "@/components/shell/sign-out";
-import ThemeSwitcher from "@/components/shell/theme-switcher";
+import ThemeSwitcher, { AmountsSwitcher } from "@/components/shell/theme-switcher";
 import { approverLabel, deptLabel } from "@/lib/dept-costs/model";
 import UnsavedGuard from "@/components/shell/unsaved-guard";
 import AskBox from "@/components/ui/ask-box";
@@ -20,7 +20,7 @@ export default function DeptShell({ user, children }: { user: { department: stri
           <div className="text-[13.5px] font-semibold text-ink">{user.full_name || user.email}</div>
           <div className="text-[12.5px] text-ink-subtle">{user.approver ? approverLabel(user.approver) : `${deptLabel(user.department ?? "")} Department`}</div>
         </div>
-        <div className="flex items-center gap-1 max-sm:ml-auto"><ThemeSwitcher /><SignOutButton /></div>
+        <div className="flex items-center gap-1 max-sm:ml-auto"><ThemeSwitcher /><AmountsSwitcher /><SignOutButton /></div>
       </header>
       <main className="page-in mx-auto max-w-[1880px] p-4 pb-16 sm:px-5">
         {user.is_active ? children : (

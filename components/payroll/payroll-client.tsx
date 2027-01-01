@@ -7,7 +7,7 @@ import Choice from "@/components/ui/choice";
 import PageHeader from "@/components/ui/page-header";
 import Stat, { Stats } from "@/components/ui/stat";
 import { PercentInput } from "@/components/ui/amount-input";
-import { Btn, rs } from "@/components/dept-costs/cost-sheet";
+import { Btn } from "@/components/dept-costs/cost-sheet";
 import { Notice } from "@/components/dept-costs/dept-costs-client";
 import PayrollYearTable from "@/components/payroll/year-table";
 import PayrollMonthTable from "@/components/payroll/month-table";
@@ -49,8 +49,8 @@ export default function PayrollClient({ data: d, years, unfreezes }: { data: Pay
     if (column !== "ytd") return setTyped((t) => put(t, column, id, p, v));
     const r = putToDate(d, held.current, id, p, v);
     if ("typed" in r) setTyped(r.typed);
-    else setMsg({ ok: false, text: `${d.rows.find((x) => x.id === id)?.name}: ${rs(r.least)} of it is in months that are frozen or closed, so the amount cannot be lower.` });
-  }, [d, setTyped]);
+    else setMsg({ ok: false, text: `${d.rows.find((x) => x.id === id)?.name}: ${formatCurrencyLakhs(r.least, cur)} of it is in months that are frozen or closed, so the amount cannot be lower.` });
+  }, [d, cur, setTyped]);
 
   async function save() {
     const list = changed(d, typed);
@@ -114,7 +114,7 @@ export default function PayrollClient({ data: d, years, unfreezes }: { data: Pay
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Payroll Cost" subtitle="By vertical: fixed pay plus variable pay is the total CTC"
+        title="Payroll Cost"
         right={
           <div className="flex max-w-full flex-shrink-0 flex-wrap items-center gap-2 sm:justify-end">
             {years.length > 1 && <Choice label="Year" value={d.fy} options={years.map((y) => ({ id: y, label: y }))} onChange={(y) => y !== d.fy && leave(() => router.push(`/salary-costs?year=${y.slice(3, 7)}`))} />}

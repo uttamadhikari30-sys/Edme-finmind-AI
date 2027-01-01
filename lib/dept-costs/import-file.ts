@@ -7,8 +7,9 @@ import { nameOf, pair, sameName, thisYear, type Added, type Renamed, type YearRo
 
 export type LoadLine = Line & { department: DeptId };
 /** What is stored already: this year's lines with their changes on screen, the months that take no change (frozen or
- *  closed), and the months in which Finance has typed figures since the last import. */
-export type Stand = { lines: StoredLine[]; names: Renamed[]; added: Added[]; locked: number[]; typed: number[] };
+ *  closed), the months in which Finance has typed figures since the last import, and the departments that entered
+ *  this year's AOP in this system. */
+export type Stand = { lines: StoredLine[]; names: Renamed[]; added: Added[]; locked: number[]; typed: number[]; own: DeptId[] };
 export type Loaded = {
   fy: string; upTo: number; aop: LoadLine[]; actual: { month: number; lines: LoadLine[] }[];
   /** `open` takes the file's actual and `frozen` stays. `typed`: open months whose typed figures the file replaces.
@@ -18,6 +19,8 @@ export type Loaded = {
   /** Where each cost centre in the file goes, and how much of it. */
   centres: { name: string; to: string; aop: number; actual: number }[];
   leftOut: { reason: string; lines: number; aop: number; actual: number }[];
+  /** An AOP entered in this system stays as it is: its total, and what the file has for the same department. */
+  kept: { department: DeptId; aop: number; file: number }[];
 };
 
 export const DEPT: Record<string, DeptId> = {
@@ -140,15 +143,23 @@ export async function readCostSheet(buf: ArrayBuffer, verticals: Vertical[], fy:
   }
   if (!all.length) return { error: "No cost lines were found under the headings." };
 
-  const out = spread(all, fy, upTo, stand);
+  const aopOf = (ls: { department: string; amount_inr: number }[], d: DeptId) => paise(ls.reduce((t, l) => t + (baseDept(l.department) === d ? l.amount_inr : 0), 0));
+  const here = stand.lines.filter((l) => l.fiscal_year === fy), kept = stand.own.map((department) => ({ department, aop: aopOf(here, department), file: aopOf(all, department) }));
+  for (const l of all) if (stand.own.includes(l.department)) l.amount_inr = 0;
+  const used = all.filter((l) => l.amount_inr > 0 || l.ytd > 0), out = spread(used, fy, upTo, stand);
   if ("error" in out) return out;
+  const aop = out.lines.filter((l) => l.amount_inr > 0).map((l) => bare(l, l.amount_inr));
+  if (!aop.length && !out.actual.some((m) => m.lines.length)) {
+    const why = kept.some((k) => k.file > 0) ? `The ${fy} AOP was entered in this system and stays as it is` : "The file has no AOP";
+    return { error: `There is nothing to import. ${why}, and ${used.length ? "the actual is already in the frozen months" : "the file has no actual"}.` };
+  }
   const sum = <K,>(key: (l: FileLine) => K) => {
     const m = new Map<K, { lines: number; aop: number; actual: number; first: FileLine }>();
-    for (const l of all) { const x = m.get(key(l)) ?? { lines: 0, aop: 0, actual: 0, first: l }; x.lines++; x.aop += l.amount_inr; x.actual += l.ytd; m.set(key(l), x); }
+    for (const l of used) { const x = m.get(key(l)) ?? { lines: 0, aop: 0, actual: 0, first: l }; x.lines++; x.aop += l.amount_inr; x.actual += l.ytd; m.set(key(l), x); }
     return [...m.values()].sort((a, b) => b.aop + b.actual - a.aop - a.actual);
   };
   return {
-    fy, upTo, aop: out.lines.filter((l) => l.amount_inr > 0).map((l) => bare(l, l.amount_inr)), actual: out.actual, months: out.months,
+    fy, upTo, aop, actual: out.actual, months: out.months, kept,
     departments: sum((l) => l.department).map(({ first, ...x }) => ({ department: first.department, ...x })),
     centres: sum((l) => l.centre.toLowerCase()).map(({ first, aop, actual: a }) => ({ name: first.centre, to: first.to, aop, actual: a })),
     leftOut: payroll.lines ? [{ reason: "Part of Payroll cost, already in payroll", ...payroll }] : [],

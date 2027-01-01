@@ -130,7 +130,8 @@ html, body {
 @media (min-width: 900px) {
   /* The column being filled never scrolls out of view. With fixed and variable pay beside it (.fm-split) it is three columns, and they scroll. */
   .fm-sheet:not(.fm-split) td.plan { position: sticky; right: 0; z-index: 2; }
-  .fm-table.fm-sheet:not(.fm-split) thead th.plan { right: 0; z-index: 5; }
+  .fm-table.fm-sheet:not(.fm-split) thead th.plan { right: 0; z-index: 6; }
+  .fm-sheet:not(.fm-split) td.plan:focus-within { z-index: 5; } /* over the rows below, for what is said under a field */
   .fm-sheet:not(.fm-split) tfoot td.plan { z-index: 4; }
 }
 

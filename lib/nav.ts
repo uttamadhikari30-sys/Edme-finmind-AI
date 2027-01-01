@@ -163,16 +163,16 @@ export const NAV_SECTIONS: NavSection[] = [
     id: "finance",
     label: "Finance Desk",
     items: [
-      one("cost-control", "Cost Control", "/cost-control", "control sheet aop actual mis month on month payroll travel admin administrative cost heads"),
-      hide(["viewer", "ceo"], one("department-costs", DEPT_COST_TITLE, "/department-costs", "costs vendor admin marketing hr legal compliance it research strategy finance common cost approval")),
       {
-        id: "expense-listing",
-        label: "Expense Listing",
+        id: "cost-control",
+        label: "Cost Control",
         pages: [
+          { href: "/cost-control", label: "Cost Control", kw: "control sheet aop actual mis month on month payroll travel admin administrative cost heads" },
           { href: "/admin-expenses", label: "Administrative Expenses", kw: "overheads" },
-          { href: "/salary-costs", label: "Payroll Cost", kw: "payroll salary fixed pay variable pay ctc vertical code upload excel freeze", hideFrom: ["ceo", "viewer"] },
         ],
       },
+      hide(["viewer", "ceo"], one("department-costs", DEPT_COST_TITLE, "/department-costs", "costs vendor admin marketing hr legal compliance it research strategy finance common cost approval")),
+      hide(["viewer", "ceo"], one("payroll-cost", "Payroll Cost", "/salary-costs", "payroll salary fixed pay variable pay ctc vertical code upload excel freeze")),
       {
         id: "ledger",
         label: "Ledger",

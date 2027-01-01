@@ -12,7 +12,7 @@ const ICONS: Record<string, LucideIcon> = {
   pl: FileText, "le-forecast": TrendingUp, reconciliation: Link2, "mis-deck": Presentation,
   "aop-build": Hammer, "aop-approve": CircleCheck, "aop-fin": FolderOpen, "aop-present": Presentation,
   "data-cuts": Calculator, "sales-map": Map, performance: Trophy, "sales-teams": Users, variance: Scale, targets: BadgeIndianRupee, "renewal-radar": Radar,
-  "cost-control": SlidersHorizontal, "department-costs": Receipt, "expense-listing": ScrollText, ledger: Upload, controls: ShieldCheck,
+  "cost-control": SlidersHorizontal, "department-costs": Receipt, "payroll-cost": ScrollText, ledger: Upload, controls: ShieldCheck,
   users: User, "business-units": Building2, audit: History, settings: Settings,
 };
 

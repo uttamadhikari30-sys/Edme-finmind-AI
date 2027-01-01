@@ -1,5 +1,5 @@
-/** Amounts as people type them. "4,50,000", "₹ 45 L", "2.5 cr", "(500)". Empty is 0; null when it is not an amount. */
-const UNIT: Record<string, number> = { "": 1, k: 1e3, l: 1e5, lac: 1e5, lacs: 1e5, lakh: 1e5, lakhs: 1e5, cr: 1e7, crore: 1e7, crores: 1e7 };
+/** Amounts as people type them. "4,50,000", "₹ 45 L", "2.5 cr", "1.2 M", "(500)". Empty is 0; null when it is not an amount. */
+const UNIT: Record<string, number> = { "": 1, k: 1e3, l: 1e5, lac: 1e5, lacs: 1e5, lakh: 1e5, lakhs: 1e5, cr: 1e7, crore: 1e7, crores: 1e7, m: 1e6, mn: 1e6, million: 1e6, millions: 1e6 };
 export function readAmount(text: string): number | null {
   const s = text.toLowerCase().replace(/[₹,\s]|rs\.?|inr/g, "").replace(/^\((.+)\)$/, "-$1").replace("−", "-");
   if (s === "" || s === "-") return 0;

@@ -6,7 +6,7 @@ import PageHeader from "@/components/ui/page-header";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { askToLeave } from "@/lib/ui/unsaved";
-import { ALLOCATED_LABEL, DEPARTMENTS, headOf, isHidden, opensWhen, parseSheet, partLabel, seesMonths, sheetKey, sheetLabel, totals, unitOf, type Actor, type DeptId, type Sheet, type SheetId, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, DEPARTMENTS, enteredHere, headOf, isHidden, opensWhen, parseSheet, partLabel, seesMonths, sheetKey, sheetLabel, totals, unitOf, type Actor, type DeptId, type Sheet, type SheetId, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import { headings, sumYear, type Added, type Estimate, type Renamed } from "@/lib/dept-costs/one-sheet";
 import { openSheets, type Sheets } from "@/lib/dept-costs/sheets";
 import type { Was } from "@/lib/dept-costs/review";
@@ -113,7 +113,7 @@ export default function DeptCostsClient({ title, subtitle, actor, years, lines, 
           </div>
       )}
 
-      {canLoad && loading && <LoadFile fy={current} onClose={() => setLoading(false)} />}
+      {canLoad && loading && <LoadFile fy={current} own={enteredHere(sheets, lines, current)} onClose={() => setLoading(false)} />}
 
       {monthly ? (!dept
         ? <MonthOverview actor={actor} fy={ofYear} months={months.list} state={months.state} freezes={freezes} depts={DEPARTMENTS} by={months.rows} ledger={ledger?.cost[ofYear] ?? []} open={go} />

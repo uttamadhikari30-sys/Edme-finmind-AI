@@ -41,6 +41,9 @@ const UNIT_DECIMALS: Record<Unit, number> = {
   millions: 1,
 };
 
+/** For the amount of a single expense: to the thousand rupees in every unit, so that a small bill does not read as nothing. */
+const FINE_DECIMALS: Record<Unit, number> = { actual: 0, lakhs: 2, crores: 4, millions: 3 };
+
 /* One choice of currency and unit for the whole app. Every screen starts from
  * the server's default and picks up the saved choice once it is running, so the
  * page the server sent and the page the browser builds always agree. */
@@ -93,11 +96,11 @@ export function useUnit(): Unit {
   return useCurrency().unit;
 }
 
-/** An amount in rupees, shown in the chosen currency and unit. */
-export function formatCurrencyLakhs(inrValue: number, currency: Currency = view): string {
+/** An amount in rupees, shown in the chosen currency and unit. `fine`: see FINE_DECIMALS. */
+export function formatCurrencyLakhs(inrValue: number, currency: Currency = view, fine = false): string {
   if (inrValue == null || !Number.isFinite(inrValue)) return "—";
   const unit = currency.unit ?? view.unit;
-  const n = compactLakhs(Math.abs(inrValue), currency);
+  const n = compactLakhs(Math.abs(inrValue), currency, fine);
   // No minus sign on something that rounds to zero.
   const sign = inrValue < 0 && /[1-9]/.test(n) ? "-" : "";
   return `${sign}${currency.symbol}${n}${UNIT_SUFFIX[unit] ? " " + UNIT_SUFFIX[unit] : ""}`;
@@ -115,13 +118,25 @@ export function formatCurrency(inrValue: number, currency: Currency = CURRENCIES
 /** The unit of a table that shows numbers alone: "₹ Cr". */
 export const unitOf = (c: Currency): string => `${c.symbol}${{ actual: "", lakhs: " Lakhs", crores: " Cr", millions: " M" }[c.unit ?? view.unit]}`;
 
+/** How a sheet of expenses writes its amounts. `C`: the figures above it. `fine`: in a sentence. `num`: in a cell, without the unit. */
+export const expenseAmounts = (c: Currency) => {
+  const fine = (v: number) => formatCurrencyLakhs(v, c, true);
+  return { fine, C: (v: number) => (v && Math.abs(v) < 1e6 ? fine(v) : formatCurrencyLakhs(v, c)), num: (v: number) => (v ? compactLakhs(v, c, true) : "0") };
+};
+
+/** What a field for an amount shows until something is typed in it: "12.50 L". Rupees in every currency, because rupees are typed. */
+export function fieldAmount(inrValue: number, currency: Currency = view): string {
+  const unit = currency.unit ?? view.unit, n = (inrValue / UNIT_DIVISOR[unit]).toLocaleString("en-IN", { minimumFractionDigits: unit === "actual" ? 0 : 2, maximumFractionDigits: FINE_DECIMALS[unit] });
+  return `${currency.code === "INR" ? "" : "₹"}${n}${UNIT_SUFFIX[unit] && " "}${UNIT_SUFFIX[unit]}`;
+}
+
 /** Rupees in Lakhs whatever the header says: for presentations and files. */
 export const LAKHS: Currency = { ...CURRENCIES.INR!, unit: "lakhs" };
 
 /** The same number without symbol or suffix, for table cells. */
-export function compactLakhs(inrValue: number, currency: Currency = view): string {
+export function compactLakhs(inrValue: number, currency: Currency = view, fine = false): string {
   if (inrValue == null || !Number.isFinite(inrValue)) return "—";
   const unit = currency.unit ?? view.unit;
-  const decimals = UNIT_DECIMALS[unit];
+  const decimals = (fine ? FINE_DECIMALS : UNIT_DECIMALS)[unit];
   return ((inrValue * currency.rate) / UNIT_DIVISOR[unit]).toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }

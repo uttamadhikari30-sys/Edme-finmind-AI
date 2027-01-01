@@ -3,19 +3,19 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
-import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
+import { grouped } from "@/lib/amount";
+import { expenseAmounts, formatCurrencyLakhs, unitOf as unitName, useCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { ALLOCATED_LABEL, deptLabel, EXPENSE_HEADS, monthLabel, monthName, monthsLabel, sheetKey, type Actor, type DeptId, type Vertical } from "@/lib/dept-costs/model";
 import type { YearRow } from "@/lib/dept-costs/one-sheet";
 import { amountOf, changedCells, newExpenses, newProblem, STATE_LABEL, sumOf, type MonthState, type NewExpense, type Typed } from "@/lib/dept-costs/month-edit";
 import type { Freeze } from "@/lib/dept-costs/server";
-import { Amount, Btn, ChargeTo, field, rs, Stat } from "@/components/dept-costs/cost-sheet";
+import { Amount, Btn, ChargeTo, field, Stat } from "@/components/dept-costs/cost-sheet";
 import { Notice, when } from "@/components/dept-costs/dept-costs-client";
 import { ask } from "@/lib/ui/ask";
 import { sendTo } from "@/lib/ui/send";
 import { useUnsaved } from "@/lib/ui/unsaved";
 
-const n0 = (v: number) => Math.round(v).toLocaleString("en-IN");
 const TONE: Record<MonthState, string> = { open: "text-gold", frozen: "text-edgreen", closed: "text-edgreen" };
 
 const send = async (body: object) => (await sendTo("/api/dept-costs", body)).error ?? null;
@@ -103,7 +103,7 @@ export function MonthOverview({ actor, fy, months, state, freezes, depts, by, le
 export default function MonthSheet({ department, fy, months, state, inPl, rows, versions, verticals, onDirty }: {
   department: DeptId; fy: string; months: number[]; state: Record<number, MonthState>; /** The months Finance has frozen. */ inPl: number[]; rows: YearRow[]; /** Of each month's sheet. */ versions: Record<number, number>; verticals: Vertical[]; onDirty: (d: boolean) => void;
 }) {
-  const router = useRouter();
+  const router = useRouter(), cur = useCurrency(), { C, num } = expenseAmounts(cur);
   const [editing, setEditing] = useState(false);
   const [typed, setTyped] = useState<Typed>({});
   const [fresh, setFresh] = useState<NewExpense[]>([]);
@@ -126,8 +126,8 @@ export default function MonthSheet({ department, fy, months, state, inPl, rows, 
   const type = useCallback((key: string, m: number, v: string) => { setTyped((t) => ({ ...t, [key]: { ...t[key], [m]: v } })); setDirty(true); setMsg(null); }, [setDirty]);
   const change = (id: string, patch: Partial<NewExpense>) => { setFresh((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x))); setDirty(true); setMsg(null); };
 
-  // While editing, a month has room for the longest amount in it.
-  const room = !editing ? undefined : 40 + 7.6 * n0(Math.max(1e5, ...rows.flatMap((r) => open.map((m) => amountOf(r, m, typed[r.key]))), ...fresh.flatMap((r) => open.map((m) => Number(r.months[m]) || 0)))).length;
+  // While editing, a month has room for the longest amount in it, which is written in full in the field being edited.
+  const room = !editing ? undefined : 40 + 7.6 * grouped(Math.max(1e5, ...rows.flatMap((r) => open.map((m) => amountOf(r, m, typed[r.key]))), ...fresh.flatMap((r) => open.map((m) => Number(r.months[m]) || 0)))).length;
 
   async function save() {
     setTried(true);
@@ -153,9 +153,9 @@ export default function MonthSheet({ department, fy, months, state, inPl, rows, 
             <h3 className="font-serif text-[18px] font-semibold text-ink">{deptLabel(department)} · Month on Month</h3>
             <p className="mt-0.5 text-[12.5px] text-ink-subtle">Actual expenses of {fy}. Visible to Finance, the CFO and the Owner only.</p>
           </div>
-          <Stat label={label ? `Actual ${label}` : "Actual"} value={rs(add(months))} strong />
-          <Stat label="Frozen, in the P&L" value={rs(add(inPl))} />
-          <Stat label="Not frozen" value={rs(add(months.filter((m) => !inPl.includes(m))))} />
+          <Stat label={label ? `Actual ${label}` : "Actual"} value={C(add(months))} strong />
+          <Stat label="Frozen, in the P&L" value={C(add(inPl))} />
+          <Stat label="Not frozen" value={C(add(months.filter((m) => !inPl.includes(m))))} />
         </div>
         {!open.length && months.length > 0 && <p className="mt-3 text-[13px] text-ink-muted">{inPl.length === months.length ? "The expenses of every month so far are frozen. The CFO or the Owner can unfreeze a month under All departments." : "Every month so far is frozen, or closed in Month Close, and takes no change."}</p>}
         {msg && <div className="mt-3"><Notice ok={msg.ok}>{msg.text}</Notice></div>}
@@ -174,7 +174,7 @@ export default function MonthSheet({ department, fy, months, state, inPl, rows, 
         {!rows.length && !fresh.length ? <p className="px-6 py-14 text-center text-[13px] text-ink-subtle">No expense is recorded for {fy}. {open.length ? "Select Edit expenses to add one." : ""}</p> : (
           <div className="max-h-[72vh] overflow-auto">
             <table className="fm-table fm-sheet [&_td.r]:whitespace-nowrap">
-              <thead><tr><th className="pin min-w-[150px] sm:min-w-[220px]">Vendor and Expenses Head</th><th style={{ minWidth: 120 }}>Charged To</th><MonthHeads fy={fy} months={months} state={state} width={72} open={room} /><th className="r full" style={{ minWidth: 96 }}>{label || "Actual"}</th>{editing && fresh.length > 0 && <th style={{ width: 28 }} />}</tr></thead>
+              <thead><tr><th className="pin min-w-[150px] sm:min-w-[220px]">Vendor and Expenses Head<span className="block text-[12px] font-medium text-ink-subtle">Amounts in {unitName(cur)}</span></th><th style={{ minWidth: 120 }}>Charged To</th><MonthHeads fy={fy} months={months} state={state} width={72} open={room} /><th className="r full" style={{ minWidth: 96 }}>{label || "Actual"}</th>{editing && fresh.length > 0 && <th style={{ width: 28 }} />}</tr></thead>
               <tbody>
                 {shown.map((r) => <Line key={r.key} row={r} fy={fy} months={months} state={state} typed={typed[r.key]} editing={editing} to={r.allocation === "vertical" ? names.get(r.business_unit_id ?? "") ?? "—" : ALLOCATED_LABEL[r.allocation]} onType={type} spare={editing && fresh.length > 0} />)}
                 {fresh.map((r, i) => {
@@ -186,14 +186,14 @@ export default function MonthSheet({ department, fy, months, state, inPl, rows, 
                         <input aria-label={`Expenses head, new expense ${i + 1}`} list="dm-heads" placeholder="Expenses head" maxLength={200} value={r.expense_head} onChange={(e) => change(r.id, { expense_head: e.target.value })} className={cn(field, "py-1.5 text-[12.5px]", mark(!r.expense_head.trim()))} />
                       </div> : <><div className="text-[13px] font-semibold leading-snug text-ink">{r.vendor_name}</div><div className="text-[12.5px] text-ink-subtle">{r.expense_head}</div></>}</td>
                       <td>{editing ? <ChargeTo compact label={`Charged to, new expense ${i + 1}`} row={r} verticals={verticals} onChange={(p) => change(r.id, p)} /> : <span className="text-[12.5px] text-ink-muted">{r.allocation === "vertical" ? names.get(r.business_unit_id ?? "") : ALLOCATED_LABEL[r.allocation]}</span>}</td>
-                      {months.map((m) => <td key={m} className="r text-ink-muted">{editing && state[m] === "open" ? <Amount label={`${monthLabel(fy, m)}, new expense ${i + 1}`} value={r.months[m] ?? ""} onChange={(v) => change(r.id, { months: { ...r.months, [m]: v } })} /> : Number(r.months[m]) > 0 ? n0(Number(r.months[m])) : "—"}</td>)}
-                      <td className="r full font-semibold text-ink">{n0(months.reduce((t, m) => t + (Number(r.months[m]) || 0), 0))}</td>
+                      {months.map((m) => <td key={m} className="r text-ink-muted">{editing && state[m] === "open" ? <Amount label={`${monthLabel(fy, m)}, new expense ${i + 1}`} value={r.months[m] ?? ""} onChange={(v) => change(r.id, { months: { ...r.months, [m]: v } })} /> : Number(r.months[m]) > 0 ? num(Number(r.months[m])) : "—"}</td>)}
+                      <td className="r full font-semibold text-ink">{num(months.reduce((t, m) => t + (Number(r.months[m]) || 0), 0))}</td>
                       {editing && <td><button type="button" aria-label={`Remove new expense ${i + 1}`} title="Remove" onClick={() => setFresh((l) => l.filter((x) => x.id !== r.id))} className="px-2 py-1 text-[15px] text-ink-subtle hover:text-edred">×</button></td>}
                     </tr>
                   );
                 })}
               </tbody>
-              <tfoot><tr><td className="pin text-[13px] text-ink">Total{q ? ", all lines" : ""}</td><td />{months.map((m) => <td key={m} className="r">{n0(inMonth(m))}</td>)}<td className="r full">{n0(add(months))}</td>{editing && fresh.length > 0 && <td />}</tr></tfoot>
+              <tfoot><tr><td className="pin text-[13px] text-ink">Total{q ? ", all lines" : ""}</td><td />{months.map((m) => <td key={m} className="r">{num(inMonth(m))}</td>)}<td className="r full">{num(add(months))}</td>{editing && fresh.length > 0 && <td />}</tr></tfoot>
             </table>
             <datalist id="dm-heads">{[...new Set([...rows.map((r) => r.expense_head), ...EXPENSE_HEADS])].map((v) => <option key={v} value={v} />)}</datalist>
           </div>
@@ -207,6 +207,7 @@ export default function MonthSheet({ department, fy, months, state, inPl, rows, 
 const Line = memo(function Line({ row: r, fy, months, state, typed, editing, to, onType, spare }: {
   row: YearRow; fy: string; months: number[]; state: Record<number, MonthState>; typed?: Record<number, string>; editing: boolean; to: string; onType: (key: string, m: number, v: string) => void; /** A last column for the remove button of new lines. */ spare: boolean;
 }) {
+  const { num } = expenseAmounts(useCurrency());
   return (
     <tr>
       <td className="pin"><div className="text-[13px] font-semibold leading-snug text-ink">{r.vendor_name}</div><div className="text-[12.5px] leading-snug text-ink-subtle">{r.expense_head}{r.added ? ` · Added in ${fy}` : ""}</div></td>
@@ -215,9 +216,9 @@ const Line = memo(function Line({ row: r, fy, months, state, typed, editing, to,
         const v = amountOf(r, m, typed);
         return <td key={m} className="r text-ink-muted">{editing && state[m] === "open"
           ? <Amount label={`${monthLabel(fy, m)}, ${r.vendor_name}`} value={typed?.[m] ?? (v ? String(v) : "")} onChange={(x) => onType(r.key, m, x)} />
-          : v ? n0(v) : "—"}</td>;
+          : v ? num(v) : "—"}</td>;
       })}
-      <td className="r full font-semibold text-ink">{n0(months.reduce((t, m) => t + amountOf(r, m, typed), 0))}</td>
+      <td className="r full font-semibold text-ink">{num(months.reduce((t, m) => t + amountOf(r, m, typed), 0))}</td>
       {spare && <td />}
     </tr>
   );

@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { PercentInput } from "@/components/ui/amount-input";
-import { grouped, readAmount } from "@/lib/amount";
+import { AmountInput, PercentInput } from "@/components/ui/amount-input";
 import { computeFinancials, type Opening, type AopInputs } from "@/lib/aop-financials";
 import type { AopSummary } from "@/lib/aop/summary";
 import { beforeCost } from "@/lib/aop/status";
@@ -232,22 +231,11 @@ function OpeningGroup({ title, fields, o, set, canEdit }: {
                 <span className="text-[12px] text-ink-subtle w-8">{f.suffix}</span>
               </div>
             ) : (
-              <SignedAmount label={f.label} value={o[f.key]} onChange={(v) => set(f.key, v)} disabled={!canEdit} />
+              <AmountInput label={f.label} value={o[f.key]} onChange={(v) => set(f.key, v)} disabled={!canEdit} /* accumulated losses, or a deferred tax credit */ min={-1e12} className="w-32 py-1" />
             )}
           </div>
         ))}
       </div>
     </div>
-  );
-}
-
-/** An amount in rupees that may be negative: accumulated losses, or a deferred tax credit. */
-function SignedAmount({ label, value, onChange, disabled }: { label: string; value: number; onChange: (v: number) => void; disabled: boolean }) {
-  const [text, setText] = useState<string | null>(null), bad = text !== null && readAmount(text) === null;
-  return (
-    <input inputMode="decimal" autoComplete="off" aria-label={label} aria-invalid={bad || undefined} title="In rupees. You can also type 45 L or 2.5 cr" placeholder="0" disabled={disabled}
-      value={text ?? (value ? grouped(value) : "")} onFocus={(e) => { const box = e.currentTarget, whole = value ? String(value) : ""; setText(whole); requestAnimationFrame(() => box.value === whole && box.select()); }}
-      onChange={(e) => { setText(e.target.value); const v = readAmount(e.target.value); if (v !== null) onChange(v); }} onBlur={() => setText(null)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      className={`w-32 rounded-md border bg-card px-2 py-1 text-[12.5px] text-right font-mono text-ink focus:border-navy outline-none disabled:opacity-60 ${bad ? "border-edred" : "border-[var(--border)]"}`} />
   );
 }

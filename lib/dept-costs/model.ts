@@ -71,6 +71,16 @@ export type Vertical = { id: string; name: string };
 /** dept (enters: a department, or a Business Head for the own vertical), hod (approves first), finance (reviews), cfo = Owner /
  *  CFO (approves and freezes), ceo (reads). `departments` is what a dept or hod covers; `department` when it is one. */
 export type Actor = { kind: "cfo" | "finance" | "ceo" | "dept" | "hod"; department: SheetId | null; departments: SheetId[] };
+/** Departments whose AOP of a year was entered in this system, by the department or for the Sales Team by the Business
+ *  Heads: an import leaves it as it is. One that came from a file is not among them. In step with fn_dept_cost_load (032). */
+export function enteredHere(sheets: Pick<Sheet, "department" | "fiscal_year" | "status" | "loaded">[], lines: Pick<StoredLine, "department" | "fiscal_year">[], fy: string): DeptId[] {
+  const filled = new Set<string>(lines.filter((l) => l.fiscal_year === fy).map((l) => l.department));
+  return DEPARTMENTS.map((d) => d.id).filter((id) => {
+    const own = sheets.filter((s) => s.fiscal_year === fy && baseDept(s.department) === id);
+    // Only the department's own row says so: the rows of the verticals are marked as loaded after an import of the actual too.
+    return !own.some((s) => s.department === id && s.loaded) && own.some((s) => s.status !== "draft" || filled.has(s.department));
+  });
+}
 /** Each department enters its own cost; Finance staff enter Finance's, and the Sales Team cost of no vertical. */
 export const canEnter = (a: Actor, d: SheetId) => (a.kind === "dept" && a.departments.includes(d)) || (a.kind === "finance" && (d === "finance" || d === "sales"));
 /** From its submission until the CFO approves it, Finance and the CFO can change, add or remove lines. Kept in step with

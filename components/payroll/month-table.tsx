@@ -5,7 +5,7 @@ import { when } from "@/components/dept-costs/dept-costs-client";
 import { MonthHeads } from "@/components/dept-costs/month-sheet";
 import { RowHead, type Paste, type Type } from "@/components/payroll/year-table";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
-import { grouped, readAmount } from "@/lib/amount";
+import { readAmount } from "@/lib/amount";
 import { monthLabel, monthsLabel, sheetKey } from "@/lib/dept-costs/model";
 import type { MonthState } from "@/lib/dept-costs/month-edit";
 import { ctc, type Figures, type Part, type PayrollYear, type Row } from "@/lib/payroll/model";
@@ -17,7 +17,7 @@ export default function PayrollMonthTable({ d, f, part, entering, type, paste, o
   d: PayrollYear; f: Figures; part: Part | "ctc"; entering: boolean; type: Type; paste: Paste; open: (r: Row) => void;
   busy: boolean; /** The CFO and the Owner. */ unfreezes: boolean; freeze: (months: number[], on: boolean) => void;
 }) {
-  const cur = useCurrency(), months = Array.from({ length: d.ended }, (_, i) => i + 1), edits = entering && part !== "ctc" ? part : null, show = (v: number) => (!v ? "—" : edits ? grouped(v) : formatCurrencyLakhs(v, cur));
+  const cur = useCurrency(), months = Array.from({ length: d.ended }, (_, i) => i + 1), edits = entering && part !== "ctc" ? part : null, show = (v: number) => (v ? formatCurrencyLakhs(v, cur) : "—");
   const at = (m: number, id: string) => { const p = f.month(m, id); return part === "ctc" ? ctc(p) : p[part]; }, total = (m: number, of = at) => d.rows.reduce((t, r) => t + of(m, r.id), 0), add = (of: (m: number) => number) => months.reduce((t, m) => t + of(m), 0);
   const entry = (m: number) => d.entries[sheetKey(d.fy, m)], state = Object.fromEntries(months.map((m) => [m, d.closed.includes(m) ? "closed" : entry(m)?.frozen ? "frozen" : "open"])) as Record<number, MonthState>;
   if (!months.length) return <p className="border-t border-[var(--border-2)] px-5 py-6 text-[13px] text-ink-muted">No month of {d.fy} has ended yet. The payroll of a month can be entered once it is over.</p>;

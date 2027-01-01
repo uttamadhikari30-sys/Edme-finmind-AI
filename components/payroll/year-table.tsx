@@ -4,7 +4,7 @@ import { AmountInput } from "@/components/ui/amount-input";
 import { Increase } from "@/components/dept-costs/cost-sheet";
 import type { Entering } from "@/components/payroll/payroll-client";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
-import { grouped, readAmount } from "@/lib/amount";
+import { readAmount } from "@/lib/amount";
 import { cn } from "@/lib/utils";
 import type { headings } from "@/lib/dept-costs/one-sheet";
 import { ctc, headroom, ofRevenue, PARTS, restKey, type Column, type Figures, type Part, type Pay, type PayrollYear, type Row } from "@/lib/payroll/model";
@@ -35,7 +35,7 @@ export default function PayrollYearTable({ d, f, h, split, entering, type, paste
   ];
   const wide = (c: Column) => (entering ? c === entering : split), known = (c: Column) => c !== "next" || f.planned;
   const cells = (c: (typeof cols)[number], p: Pay, row?: Row, i?: number) => {
-    const edits = entering === c.id && row, show = (v: number) => (!known(c.id) ? "—" : entering === c.id ? grouped(v) : C(v));
+    const edits = entering === c.id && row, show = (v: number) => (known(c.id) ? C(v) : "—");
     return (
       <>
         {wide(c.id) && PARTS.map((x, j) => (

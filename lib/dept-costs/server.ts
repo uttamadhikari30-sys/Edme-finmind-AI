@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { rowsOf } from "@/lib/supabase/rows";
-import { actualYears, fyFor, parseSheet, seesMonths, sheetKey, unitOf, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { actualYears, enteredHere, fyFor, parseSheet, seesMonths, sheetKey, unitOf, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import type { Added, Estimate, Renamed } from "@/lib/dept-costs/one-sheet";
 import type { Was } from "@/lib/dept-costs/review";
 import type { Stand } from "@/lib/dept-costs/import-file";
@@ -77,13 +77,14 @@ const loadPeriods = async (supabase: SupabaseClient, orgId: string, years: strin
 /** What an import of this year's sheet finds here. */
 export async function loadStand(supabase: SupabaseClient, orgId: string, fy: string): Promise<Stand> {
   const keys = Array.from({ length: 12 }, (_, i) => sheetKey(fy, i + 1));
-  const [lines, changes, freezes, periods, typed] = await Promise.all([
+  const [lines, changes, freezes, periods, typed, sheets] = await Promise.all([
     loadLines(supabase, orgId, [fy, ...keys]), loadChanges(supabase, orgId, [fy]), loadFreezes(supabase, orgId), loadPeriods(supabase, orgId, [fy]),
     supabase.from("dept_cost_sheets").select("fiscal_year").eq("org_id", orgId).in("fiscal_year", keys).not("edited_at", "is", null),
+    supabase.from("dept_cost_sheets").select("department, fiscal_year, status, loaded").eq("org_id", orgId).eq("fiscal_year", fy),
   ]);
   const locked = new Set([...freezes.map((f) => f.fiscal_year), ...periods.filter((p) => p.closed).map((p) => sheetKey(fy, p.month))]), hand = new Set(rowsOf(typed).map((s) => s.fiscal_year));
   const months = (of: Set<string>) => keys.flatMap((k, i) => (of.has(k) ? [i + 1] : []));
-  return { lines, ...changes, locked: months(locked), typed: months(hand) };
+  return { lines, ...changes, locked: months(locked), typed: months(hand), own: enteredHere(rowsOf<Sheet>(sheets as any), lines, fy) };
 }
 
 /** For Finance: the non-payroll cost in the ledger by month, which a freeze replaces in the P&L, and the months
