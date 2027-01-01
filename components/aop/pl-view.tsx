@@ -24,15 +24,16 @@ export function PlViewSelect({ value, onChange }: { value: PlView; onChange: (v:
 export const NO_PAPER = "The saved plans have no Consultation Paper %, so there is no impact. It is filled from the paper when a plan is saved in AOP Builder.";
 
 /** `before` is brokerage without the consultation paper and `impact` what the paper adds
- *  or takes away. null cost = Finance has not posted it yet. */
-export type PlFigures = { before: number; impact: number; hiring: number; direct: number; dept: number; midOffice: number | null; support: number | null };
+ *  or takes away. `team` is the payroll Finance entered for the present team. null cost = Finance has not posted it yet. */
+export type PlFigures = { before: number; impact: number; team: number; hiring: number; direct: number; dept: number; midOffice: number | null; support: number | null };
 
 type Row = { label: string; v: number | null; moves?: boolean; strong?: boolean; less?: boolean };
 export function plRows(f: PlFigures): Row[] {
-  const cm1 = f.before - f.hiring - f.direct - f.dept, cm2 = f.midOffice === null ? null : cm1 - f.midOffice;
+  const cm1 = f.before - f.team - f.hiring - f.direct - f.dept, cm2 = f.midOffice === null ? null : cm1 - f.midOffice;
   return [
     { label: "Committed brokerage", v: f.before, moves: true, strong: true },
-    { label: "Less hiring", v: f.hiring, less: true },
+    ...(f.team ? [{ label: "Less payroll of the present team", v: f.team, less: true }] : []),
+    { label: f.team ? "Less new hiring" : "Less hiring", v: f.hiring, less: true },
     { label: "Less direct cost entered by the vertical", v: f.direct, less: true },
     { label: "Less direct cost from departments", v: f.dept, less: true },
     { label: "Contribution Margin 1", v: cm1, moves: true, strong: true },

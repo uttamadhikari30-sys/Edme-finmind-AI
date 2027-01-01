@@ -60,8 +60,7 @@ export async function loadAopFinancials(): Promise<AopFinancialsData | null> {
 
   const plans = ((bus.data ?? []) as { id: string }[]).map((b) => details[b.id] ?? EMPTY_DETAIL);
   const sum = (f: (d: (typeof plans)[number]) => number) => plans.reduce((t, d) => t + f(d), 0);
-  const hiring = sum((d) => d.hiring);
-  const aop: AopInputs = { revenue: sum((d) => d.brokerage), hiring, direct: sum((d) => d.ownCost) - hiring, overhead: sum((d) => d.overhead) };
+  const aop: AopInputs = { revenue: sum((d) => d.brokerage), hiring: sum((d) => d.hiring), payroll: sum((d) => d.payroll), direct: sum((d) => d.ownCost - d.team - d.hiring), overhead: sum((d) => d.overhead - (d.payroll - d.team)) };
 
   const byMonth = (k: "revenue" | "joiners") => phased.units.reduce((t, u) => add(t, u[k]), Array(12).fill(0) as number[]);
   return {

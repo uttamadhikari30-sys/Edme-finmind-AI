@@ -12,7 +12,7 @@ export function AmountInput({ label, value, onChange, disabled, className, max =
   return (
     <input inputMode="decimal" autoComplete="off" aria-label={label} aria-invalid={bad || undefined} title="In rupees. You can also type 45 L or 2.5 cr" placeholder="0" disabled={disabled}
       value={text ?? (value ? grouped(value) : "")}
-      onFocus={(e) => { const box = e.currentTarget; setText(value ? String(value) : ""); requestAnimationFrame(() => box.select()); }}
+      onFocus={(e) => { const box = e.currentTarget, whole = value ? String(value) : ""; setText(whole); requestAnimationFrame(() => box.value === whole && box.select()); /* never over what was typed meanwhile */ }}
       onChange={(e) => { setText(e.target.value); const v = readAmount(e.target.value); if (v !== null && v >= 0 && v <= max) onChange(v); }}
       onBlur={() => setText(null)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       className={cn(BOX, "w-[116px]", bad && "border-edred", className)} />

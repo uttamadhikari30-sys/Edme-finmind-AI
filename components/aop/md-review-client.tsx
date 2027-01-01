@@ -20,9 +20,10 @@ export type Team = { id: string; name: string; canDecide: boolean; forThem: bool
 const cleared = (u: TeamUnit) => CLEARED.includes(u.status);
 const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "");
 
-const ROWS: { label: string; of: (p: PL) => number; strong?: boolean; less?: boolean }[] = [
+const ROWS: { label: string; of: (p: PL) => number; strong?: boolean; less?: boolean; /** Only when there is an amount. */ ifAny?: boolean }[] = [
   { label: "Committed brokerage", of: (p) => p.brokerage, strong: true },
-  { label: "Hiring and direct cost", of: (p) => p.ownCost - p.dept, less: true },
+  { label: "Payroll of the present team", of: (p) => p.team, less: true, ifAny: true },
+  { label: "Hiring and direct cost", of: (p) => p.ownCost - p.team - p.dept, less: true },
   { label: "Direct cost from departments", of: (p) => p.dept, less: true },
   { label: "Contribution Margin 1", of: (p) => p.brokerage - p.ownCost, strong: true },
   { label: "Mid office cost", of: (p) => p.midOffice, less: true },
@@ -175,7 +176,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
                   {team.units.map((u) => <td key={u.id} className="r"><span className={`pill ${planStatus(u.status).pill}`}>{planStatus(u.status).label}</span></td>)}
                 </tr>
               )}
-              {[...(view === "paper" ? PAPER_ROWS : []), ...ROWS].map((r) => (
+              {[...(view === "paper" ? PAPER_ROWS : []), ...ROWS].filter((r) => !r.ifAny || cols.some((c) => r.of(c.pl))).map((r) => (
                 <tr key={r.label} className={r.strong ? "font-semibold" : ""}>
                   <td className={cn("sticky left-0 z-[1] whitespace-nowrap bg-card text-[13px] text-ink", r.less && "!pl-7 text-ink-muted")}>{r.less ? `Less ${r.label.toLowerCase()}` : r.label}</td>
                   <td className="r bg-navy/[0.07]"><Money v={r.of(all)} /></td>

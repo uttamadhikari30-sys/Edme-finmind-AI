@@ -1,19 +1,15 @@
-import CostListing from "@/components/cost/cost-listing";
+import { redirect } from "next/navigation";
+import PayrollClient from "@/components/payroll/payroll-client";
+import { requireUser } from "@/lib/auth";
+import { loadPayroll, payrollMember, payrollYears } from "@/lib/payroll/server";
+import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-export default function SalaryCostsPage() {
-  return (
-    <CostListing
-      title="Payroll Cost"
-      subtitle="Payroll of Front Office, Mid Office and Support, allocated to verticals through the Allocation Rules"
-      covers="Front Office (direct), Mid Office and Support payroll"
-      categories={["direct_cost", "salary_mid_office", "salary_support"]}
-      advisor={{
-        page: "salary-costs",
-        key: "salary",
-        note: "Payroll cost posted in the ledger for the year to date, with the way it is shared between the verticals.",
-      }}
-    />
-  );
+/** Entered by Finance, the CFO and the Owner, and seen by them only. */
+export default async function PayrollCostPage({ searchParams }: { searchParams: { year?: string } }) {
+  const user = await requireUser(), supabase = createClient(), member = await payrollMember(supabase, user.id);
+  if (!member) redirect("/dashboard");
+  const years = payrollYears(), data = await loadPayroll(supabase, member.orgId, payrollYears(searchParams.year)[0]);
+  return <PayrollClient key={data.fy} data={data} years={years} unfreezes={member.role !== "finance"} />;
 }

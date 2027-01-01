@@ -170,7 +170,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Expense Listing",
         pages: [
           { href: "/admin-expenses", label: "Administrative Expenses", kw: "overheads" },
-          { href: "/salary-costs", label: "Payroll Cost", kw: "payroll headcount" },
+          { href: "/salary-costs", label: "Payroll Cost", kw: "payroll salary fixed pay variable pay ctc vertical code upload excel freeze", hideFrom: ["ceo", "viewer"] },
         ],
       },
       {

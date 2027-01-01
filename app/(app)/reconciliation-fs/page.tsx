@@ -27,8 +27,8 @@ export default async function ReconciliationFSPage() {
   const { revenue, expense: opex } = perf.company;
   const ebitda = revenue - opex;
 
-  // The statutory result is that of the ledger; in a frozen month the MIS has the department sheets instead.
-  const { frozen } = perf, booked = frozen.ledger - frozen.sheets;
+  // The statutory result is that of the ledger; in a frozen month the MIS has the cost that was entered instead.
+  const frozen = perf.frozen.filter((k) => k.months.length).map((k) => ({ pay: k.pay, more: k.ledger - k.entered })), booked = frozen.reduce((t, k) => t + k.more, 0);
   // No depreciation / finance cost / other-income accounts in the current ledger → nil adjustments.
   const depreciation = 0, financeCost = 0, otherIncome = 0;
   const pbt = ebitda - booked - depreciation - financeCost + otherIncome;
@@ -39,7 +39,7 @@ export default async function ReconciliationFSPage() {
     { label: "Revenue from operations (MIS)", amount: revenue, kind: "total" },
     { label: "Less: Operating cost", amount: -opex, kind: "sub" },
     { label: "EBITDA", amount: ebitda, kind: "total" },
-    ...(frozen.months.length ? [{ label: booked < 0 ? "Add: Department cost not posted in the ledger" : "Less: Non payroll cost in the ledger, not on the department sheets", amount: -booked, kind: "sub" as const }] : []),
+    ...frozen.map(({ pay, more }) => ({ label: more < 0 ? `Add: ${pay ? "Payroll" : "Department cost"} not posted in the ledger` : `Less: ${pay ? "Payroll in the ledger, not on Payroll Cost" : "Non payroll cost in the ledger, not on the department sheets"}`, amount: -more, kind: "sub" as const })),
     { label: "Less: Depreciation & amortisation", amount: -depreciation, kind: "sub", note: "nil in ledger" },
     { label: "Less: Finance cost", amount: -financeCost, kind: "sub", note: "nil in ledger" },
     { label: "Add: Other income", amount: otherIncome, kind: "sub", note: "nil in ledger" },

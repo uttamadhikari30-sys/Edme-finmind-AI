@@ -10,7 +10,7 @@ import PeriodSelector from "@/components/ui/period-selector";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { begun, monthChoices, yearOf } from "@/lib/month-list";
 import { loadMonths } from "@/lib/periods";
-import { ADMIN_COST, costIn, isAdmin, loadMonthCost } from "@/lib/pl/month-cost";
+import { costIn, FROZEN_KINDS, loadMonthCost, type MonthCost } from "@/lib/pl/month-cost";
 import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
@@ -61,7 +61,7 @@ export default async function VariancePage({
 
   const open = year.some((p) => p.id === month.id) && !endedIds.has(month.id); // of this year, and not posted yet
   const [posted, cost] = await Promise.all([supabase.rpc("fn_variance_analysis", { p_org_id: orgId, p_period_id: month.id, p_budget_id: budget.id }), loadMonthCost(supabase)]);
-  const rows = asFrozen(byAccount(rowsOf(posted)), costIn(month, cost).filter((c) => c.frozen).map((c) => c.direct + c.mid + c.support));
+  const rows = asFrozen(byAccount(rowsOf(posted)), month, cost);
   const revenue = rows.filter((r) => r.account_type === "revenue");
   const expense = rows.filter((r) => r.account_type === "expense");
 
@@ -146,12 +146,16 @@ function byAccount(rows: any[]) {
 }
 const withVariance = (r: any) => ({ ...r, variance: r.actual - r.budget, variance_pct: r.budget ? ((r.actual - r.budget) / r.budget) * 100 : null });
 
-/** A month that Finance has frozen: the non payroll accounts are one line, with the cost of the department sheets. */
-function asFrozen(rows: any[], sheets: number[]) {
-  if (!sheets.length) return rows;
-  const old = rows.filter(isAdmin), at = rows.findIndex(isAdmin), rest = rows.filter((r) => !isAdmin(r));
-  const line = withVariance({ account_id: "admin", account_code: old[0]?.account_code ?? "", account_name: ADMIN_COST, account_type: "expense", actual: sheets.reduce((t, v) => t + v, 0), budget: sum(old, "budget") });
-  return at < 0 ? [...rest, line] : [...rest.slice(0, at), line, ...rest.slice(at)];
+/** A month that Finance has frozen: the accounts of that kind are one line, with the cost of the department sheets or of Payroll Cost. */
+function asFrozen(rows: any[], month: { id: string; start_date: string }, cost: MonthCost[]) {
+  for (const { name, is, pay } of FROZEN_KINDS) {
+    const entered = costIn(month, cost, pay).filter((c) => c.frozen);
+    if (!entered.length) continue;
+    const old = rows.filter(is), at = rows.findIndex(is), rest = rows.filter((r) => !is(r));
+    const line = withVariance({ account_id: name, account_code: old[0]?.account_code ?? "", account_name: name, account_type: "expense", actual: entered.reduce((t, c) => t + c.direct + c.mid + c.support, 0), budget: sum(old, "budget") });
+    rows = at < 0 ? [...rest, line] : [...rest.slice(0, at), line, ...rest.slice(at)];
+  }
+  return rows;
 }
 
 function sum(rows: any[], key: "actual" | "budget") {

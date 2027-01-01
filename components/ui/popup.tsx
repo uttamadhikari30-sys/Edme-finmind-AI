@@ -12,7 +12,7 @@ export default function Popup({ title, tags, sub, width = "max-w-lg", onClose, c
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[200] flex overflow-y-auto bg-black/40 p-4 sm:p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-[200] !m-0 flex overflow-y-auto bg-black/40 p-4 sm:p-6" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className={cn("m-auto w-full overflow-hidden rounded-[10px] border border-[var(--border)] bg-card shadow-deep", width)}>
         <div className="flex items-start gap-4 border-b border-[var(--border-2)] px-5 py-4">
           <div className="min-w-0 flex-1">

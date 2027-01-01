@@ -10,7 +10,7 @@ import { istDate } from "@/lib/dept-costs/timeline";
 import { momTotals, type MomAccount } from "@/lib/mom";
 import { monthIndex } from "@/lib/month-list";
 import { BUCKETS, BUCKET_LABEL } from "@/lib/pl/cost-control";
-import { accountName, ADMIN_COST, costIn, frozenNote } from "@/lib/pl/month-cost";
+import { accountName, costIn, FROZEN_KINDS, frozenNote } from "@/lib/pl/month-cost";
 import { groupAt, totalName } from "@/lib/groups";
 import { loadStructureFor } from "@/lib/groups-load";
 import { scopeIds } from "@/lib/scope";
@@ -46,7 +46,7 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
   const company = companies.find((c) => c.id === (searchParams?.company ?? vertical?.company_id));
   const group = groupAt(structure?.groupings ?? [], asked), ids = scopeIds(verticals as any[], company?.id ?? "", group ? asked : vertical?.id ?? "", structure?.groupings);
 
-  const { year, endedIds, current, frozen } = book, grouped = frozen.length > 0, today = istDate(), none = () => year.map(() => 0);
+  const { year, endedIds, current, frozen, payroll, grouped } = book, today = istDate(), none = () => year.map(() => 0);
   const months: YearMonth[] = year.map((p) => ({ label: p.period_label, state: endedIds.has(p.id) ? "done" : p.id === current?.id ? "running" : p.end_date < today ? "due" : "ahead" }));
   const at = new Map(year.map((p, i) => [p.id as string, i])), codes = new Map<string, string>();
   for (const a of rowsOf(accountsQ).sort((x, y) => y.account_code.localeCompare(x.account_code))) codes.set(`${a.account_type}|${accountName(a, grouped)}`, a.account_code);
@@ -66,8 +66,11 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
     add(r.business_unit_id, r.chart_of_accounts, r.journal_entries.period_id, r.chart_of_accounts.account_type === "revenue" ? net : -net, "actual");
   }
   for (const r of book.plan) add(r.business_unit_id, r.chart_of_accounts, r.period_id, Number(r.amount) || 0, "aop");
-  const admin = accounts.get(`expense|${ADMIN_COST}`), sheets = book.cost.filter((c) => c.frozen && (!ids || ids.includes(c.unit ?? "")));
-  if (grouped && admin) admin.parts = BUCKETS.map((b) => ({ name: BUCKET_LABEL[b], actual: year.map((p) => (frozen.includes(p) ? costIn(p, sheets).reduce((t, c) => t + c[b], 0) : null)) }));
+  const entered = book.cost.filter((c) => c.frozen && (!ids || ids.includes(c.unit ?? "")));
+  for (const { name, pay } of FROZEN_KINDS) {
+    const line = accounts.get(`expense|${name}`), at = pay ? payroll : frozen;
+    if (line && at.length) line.parts = BUCKETS.map((b) => ({ name: BUCKET_LABEL[b], actual: year.map((p) => (at.includes(p) ? costIn(p, entered, pay).reduce((t, c) => t + c[b], 0) : null)) }));
+  }
 
   const list = [...accounts.values()].sort((a, b) => a.code.localeCompare(b.code) || a.name.localeCompare(b.name)), ytd = momTotals(list, months), lakh = (v: number) => +(v / 1e5).toFixed(1);
   return (
@@ -76,7 +79,7 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
       <MoMTrackerClient
         months={months}
         accounts={list}
-        note={frozenNote({ fy: book.fy, frozen: frozen.map((p) => monthIndex(p.start_date)), done: endedIds.size })}
+        note={frozenNote({ fy: book.fy, frozen: frozen.map((p) => monthIndex(p.start_date)), payroll: payroll.map((p) => monthIndex(p.start_date)), done: endedIds.size })}
         units={[...units.values()]}
         tiers={tiers}
         bus={verticals}

@@ -9,7 +9,7 @@ import { istDate } from "@/lib/dept-costs/timeline";
 import { fyFor } from "@/lib/dept-costs/model";
 import { yearBeside } from "@/lib/aop/plan-year";
 import { enteredRevenue, estimateOf } from "@/lib/estimate";
-import { accountName, frozenIn, loadMonthCost, withFrozen } from "@/lib/pl/month-cost";
+import { accountName, frozenIn, groupedIn, loadMonthCost, withFrozen } from "@/lib/pl/month-cost";
 
 /** due: the month has ended and its books are not posted yet. */
 export type YearMonth = { label: string; state: "done" | "due" | "running" | "ahead"; /** Signed off in Month Close. */ final?: boolean };
@@ -22,7 +22,7 @@ export type Year = { fy: string; months: YearMonth[]; units: UnitYear[]; costs: 
 
 /** The posted ledger lines, the AOP lines and the Business Heads' own estimates of this year.
  *  The dashboard and the P&L statements both start here, so they cannot disagree. A month that Finance has
- *  frozen has the non payroll cost of the department sheets in the ledger's place (lib/pl/month-cost.ts).
+ *  frozen has the cost entered for it in the ledger's place (lib/pl/month-cost.ts).
  *  `before` adds last year's ledger, where there is one. */
 export async function loadLines(supabase: SupabaseClient, orgId: string, only?: Only, o: { /** Also the ledger of the year before. */ before?: boolean; /** Another year than the current one. */ fy?: string; /** Who is asking, when `supabase` is not theirs. */ asker?: SupabaseClient } = {}) {
   const fy = o.fy ?? fyFor(0);
@@ -63,7 +63,8 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, only?: 
   const { endedIds, current } = yearToDate(periods, istDate(), known, fy);
   return {
     fy, year, endedIds, current, plan, entered, priorYear, ledger: withFrozen(ledger, year, cost), priorLedger: withFrozen(priorLedger, priorYear, cost),
-    /** The department sheets by month, and the months of this year that are frozen. */ cost, frozen: frozenIn(year, cost),
+    /** The entered cost by month, the months of this year whose non payroll cost and whose payroll is frozen, and the accounts that are one line for it. */
+    cost, frozen: frozenIn(year, cost), payroll: frozenIn(year, cost, true), grouped: groupedIn(year, cost),
   };
 }
 
@@ -77,7 +78,7 @@ export const aopLines = (supabase: SupabaseClient, budgetId?: string, only?: Onl
     : Promise.resolve([]);
 
 export async function loadYear(supabase: SupabaseClient, orgId: string, only?: Only, ofYear?: string): Promise<Year> {
-  const { fy, year, endedIds, current, ledger, plan, entered, frozen } = await loadLines(supabase, orgId, only, { fy: ofYear }), today = istDate();
+  const { fy, year, endedIds, current, ledger, plan, entered, grouped } = await loadLines(supabase, orgId, only, { fy: ofYear }), today = istDate();
   const at = new Map(year.map((p, i) => [p.id, i]));
 
   const none = () => year.map(() => 0);
@@ -87,7 +88,7 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, only?: O
     return units.get(id)!;
   };
   const cost = (id: string | null, account: { account_name: string; account_type: string }) => {
-    const name = accountName(account, frozen.length > 0), k = `${id}|${name}`;
+    const name = accountName(account, grouped), k = `${id}|${name}`;
     if (!costs.has(k)) costs.set(k, { unit: id, name, v: none(), plan: none() });
     return costs.get(k)!;
   };

@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 
 /** Figures are worked out from the saved plan and cost, as on every other AOP page. */
 export type ApprovalRow = PlanRow & { /** Mid office and support cost has its own lines in the Cost Planner. */ planner: boolean; /** What was asked to change. */ note: string | null;
-  /** Mid office and support cost that Finance entered, and what comes from the department sheets by the Allocation Rules. */ entered: number; shared: number };
+  /** Mid office and support cost that Finance entered here, and what the Allocation Rules share out: of the department sheets and of Payroll Cost. */ entered: number; shared: number };
 
 const ACT = "whitespace-nowrap rounded-md px-2.5 py-1 text-[12px] font-semibold disabled:opacity-60", LINE = `${ACT} border border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy`;
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
@@ -55,7 +55,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
   async function addCost(r: ApprovalRow) {
     const cost = costOf(r);
     if (!cost && !(await ask(r.shared
-      ? { title: `Only department cost for ${r.name}?`, text: `The plan goes to the CEO / CFO with ${formatCurrencyLakhs(r.shared)} from the department sheets and no other mid office and support cost. You can change it until it is approved.`, action: "Continue" }
+      ? { title: `Only shared cost for ${r.name}?`, text: `The plan goes to the CEO / CFO with ${formatCurrencyLakhs(r.shared)} of payroll and department cost by the Allocation Rules, and no other mid office and support cost. You can change it until it is approved.`, action: "Continue" }
       : { title: `No mid office and support cost for ${r.name}?`, text: "The plan goes to the CEO / CFO with nil cost. You can change it until it is approved.", action: "Continue with nil" }))) return;
     await post("/api/aop/finance-update", { business_unit_id: r.id, overhead_cost: cost }, r.id, `Mid office and support cost is added to ${r.name}. It is ready for approval.`);
   }
@@ -106,7 +106,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
       <Stats>
         <Stat label="Plans submitted" value={`${sent.length} of ${rows.length}`} sub={`${approved} approved`} />
         <Stat label="Committed brokerage" value={<Money v={sum(sent, (r) => r.revenue)} />} sub={growth === null ? "Submitted verticals" : `${signed(growth)} on the ${basisYear} Latest Estimate`} />
-        <Stat label="Mid office and support" value={<Money v={sum(costed, (r) => r.overhead)} />} sub={sum(costed, (r) => r.shared) ? <><Money v={sum(costed, (r) => r.shared)} /> from the department sheets, the rest by Finance</> : "Added by Finance"} />
+        <Stat label="Mid office and support" value={<Money v={sum(costed, (r) => r.overhead)} />} sub={sum(costed, (r) => r.shared) ? <><Money v={sum(costed, (r) => r.shared)} /> shared by the Allocation Rules, the rest by Finance</> : "Added by Finance"} />
         <Stat label="EBITDA" value={<Money v={sum(costed, (r) => r.profit)} />} sub={`${costed.length} ${costed.length === 1 ? "vertical" : "verticals"} with all costs`} />
       </Stats>
 
@@ -132,7 +132,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
                       {canCost && r.planner ? <Link href="/aop-costs" title="From the Cost Planner. Open it to change the amount" className="underline decoration-dotted underline-offset-2"><Money v={r.overhead} /></Link>
                         : canCost ? <AmountInput label={`Mid office and support cost, ${r.name}`} value={costOf(r)} onChange={(v) => setTyped((t) => ({ ...t, [r.id]: v }))} />
                         : withCost ? <Money v={r.overhead} /> : none}
-                      {r.shared > 0 && (canCost || withCost) && <span className="ml-auto block max-w-[170px] font-sans text-[11.5px] text-ink-subtle">{canCost && !r.planner ? "plus" : "with"} <Money v={r.shared} /> from the department sheets</span>}
+                      {r.shared > 0 && (canCost || withCost) && <span className="ml-auto block max-w-[170px] font-sans text-[11.5px] text-ink-subtle">{canCost && !r.planner ? "plus" : "with"} <Money v={r.shared} /> by the Allocation Rules</span>}
                     </td>
                     <td className="r font-semibold">{withCost ? <Money v={r.profit} /> : none}</td>
                     <td>

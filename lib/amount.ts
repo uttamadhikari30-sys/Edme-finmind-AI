@@ -6,5 +6,12 @@ export function readAmount(text: string): number | null {
   const m = s.match(/^(-?(?:\d+\.?\d*|\.\d+))([a-z]*)$/), by = m && UNIT[m[2]];
   return m && by ? Math.round(Number(m[1]) * by * 100) / 100 : null;
 }
+/** What a cell of a cost sheet takes from the text typed in it: the digits with one decimal point, or an amount with its
+ *  unit, such as 35 L or 2.5 cr. An empty cell stays empty, which is not 0. null when it is not an amount (yet). */
+export function readCell(text: string): string | null {
+  if (/[a-z]/i.test(text)) { const v = /\d/.test(text) ? readAmount(text) : null; return v !== null && v >= 0 && v < 1e13 ? String(v) : null; }
+  const v = text.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+  return v.length <= 15 ? v : null;
+}
 /** 12345678 as 1,23,45,678. */
 export const grouped = (n: number) => Math.round(n).toLocaleString("en-IN");

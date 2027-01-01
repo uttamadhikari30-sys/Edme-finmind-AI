@@ -105,6 +105,9 @@ export function thisYear(aop: Line[], actual: StoredLine[], over: number, typed:
   return { rows: rows.filter((r) => r.aop !== null || r.added || r.ytd > 0 || r.entered !== null), last };
 }
 
+/** The vendor of next year's line: it follows a party name that was changed during this year. */
+export const vendorOf = (l: Pick<Line, "vendor_name">, base?: Pick<YearRow, "before" | "vendor_name"> | null) => (base?.before && sameName(l.vendor_name, base.before) ? base.vendor_name : l.vendor_name);
+
 /** Next year's lines beside this year's. A line of this year with no AOP for next year
  *  yet stays on the sheet with an empty amount; it is never stored. */
 export function sheetRows(year: YearRow[], saved: (Omit<Line, "amount_inr"> & Pick<SheetRow, "amount_inr" | "ytd" | "left">)[]): SheetRow[] {
@@ -114,9 +117,7 @@ export function sheetRows(year: YearRow[], saved: (Omit<Line, "amount_inr"> & Pi
   const of = new Map<YearRow, SheetRow[]>(), added: SheetRow[] = [];
   saved.forEach((l, i) => {
     const base = linked[i], had = base ? of.get(base) ?? [] : added;
-    // Next year's line follows a party name that was changed during this year.
-    const vendor_name = base?.before && plain(l.vendor_name) === plain(base.before) ? base.vendor_name : l.vendor_name;
-    had.push({ ...l, vendor_name, source_key: base?.key ?? l.source_key ?? null, base, first: !!base && !had.length });
+    had.push({ ...l, vendor_name: vendorOf(l, base), source_key: base?.key ?? l.source_key ?? null, base, first: !!base && !had.length });
     if (base) of.set(base, had);
   });
   return [...year.flatMap((r) => of.get(r) ?? [{ vendor_name: r.vendor_name, expense_head: r.expense_head, allocation: r.allocation, business_unit_id: r.business_unit_id, remarks: r.remarks, source_key: r.key, amount_inr: null, base: r, first: true }]), ...added];

@@ -3,14 +3,15 @@
  * month, the AOP P&L reads it, and approving the AOP writes it into MIS, so all three agree.
  * The rules are those of lib/aop/months.ts. A renewal falls in the month the client's own policies are
  * due; for a client that is not in the policy list, in the months typed for it, else as the vertical's
- * other renewals do. New business follows the percentages of Monthly Phasing, and new hiring costs from
- * the joining month.
+ * other renewals do. New business follows the percentages of Monthly Phasing, new hiring costs from
+ * the joining month, and payroll of the present team is the same every month.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { committedBrokerage, isCommitted } from "@/lib/aop/economics";
 import { loadMonthSplit, splitFor, type MonthSplit } from "@/lib/aop/month-split";
 import { add, dueMonth, EVEN, pattern, renewalMonths, since, spread, totalOf, type Due } from "@/lib/aop/months";
 import { readPlanCosts, type PlanCost } from "@/lib/aop/plan-costs";
+import type { TeamPay } from "@/lib/pl/dept-cost";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { monthIndex } from "@/lib/month-list";
 import { kindOf } from "@/lib/pl/kinds";
@@ -29,7 +30,7 @@ export type PhasedUnit = {
   /** Fraction of the payroll in its own cost that is fixed; null where it has none. */ fixed: number | null;
 };
 /** A saved plan as it is read from the database. */
-export type Planned = { lines: any[]; costs: PlanCost[]; accounts: Account[]; /** The percentages new business follows. */ split?: MonthSplit; /** Mid office and support cost is frozen. */ fixed?: boolean };
+export type Planned = { lines: any[]; costs: PlanCost[]; accounts: Account[]; /** The percentages new business follows. */ split?: MonthSplit; /** Mid office and support cost is frozen. */ fixed?: boolean; /** Its payroll as Finance entered it. It is among the costs as well. */ team?: TeamPay[] };
 /** A policy of the last twelve months, and a line of this year's AOP (`month`: April is 0). */
 export type Policy = Due & { business_unit_id: string | null; client_id: string | null; product_line_id: string | null; premium: unknown; brokerage_amt?: unknown };
 export type AopNow = { unit: string | null; code: string; type: string; month: number; amount: number };
@@ -136,14 +137,14 @@ export function misLines(units: PhasedUnit[], accounts: Account[]): AopLine[] {
 }
 
 /** The saved plans of a year, of every active vertical or of some. `live` as in loadPlanCosts. */
-export async function loadPlanned(supabase: SupabaseClient, orgId: string, fy: string, only?: Only, live = true): Promise<Planned> {
-  const [lines, { costs, fixed }, split, units, accounts] = await Promise.all([
+export async function loadPlanned(supabase: SupabaseClient, orgId: string, fy: string, only?: Only, live = true, server = false): Promise<Planned> {
+  const [lines, { costs, fixed, team }, split, units, accounts] = await Promise.all([
     loadPlanLines(supabase, orgId, fy, only),
-    readPlanCosts(supabase, orgId, fy, only, live),
+    readPlanCosts(supabase, orgId, fy, only, live, server),
     loadMonthSplit(supabase, orgId, fy),
     supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true),
     supabase.from("chart_of_accounts").select("account_code, account_name, account_type").eq("org_id", orgId).in("account_type", ["revenue", "expense"]).order("account_code"),
   ]);
   const active = new Set(rowsOf(units).map((u) => u.id)), kept = <T extends { business_unit_id: string | null }>(l: T[]) => l.filter((x) => x.business_unit_id && active.has(x.business_unit_id));
-  return { fixed, split, lines: kept(lines), costs: kept(costs), accounts: rowsOf(accounts).map((a) => ({ code: a.account_code, name: a.account_name, type: a.account_type })) };
+  return { fixed, split, team, lines: kept(lines), costs: kept(costs), accounts: rowsOf(accounts).map((a) => ({ code: a.account_code, name: a.account_name, type: a.account_type })) };
 }

@@ -4,18 +4,18 @@ import { requireUser } from "@/lib/auth";
 import { DEPT_COST_TITLE, fyFor } from "@/lib/dept-costs/model";
 import { monthsInWords } from "@/lib/month-list";
 import { loadPerformance } from "@/lib/performance";
+import { kindOf } from "@/lib/pl/kinds";
 import { isAdmin } from "@/lib/pl/month-cost";
 import { rowsOf } from "@/lib/supabase/rows";
 import PageHeader from "@/components/ui/page-header";
 import CostListingClient from "@/components/cost/cost-listing-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 
-/** Administrative Expenses and Payroll Cost: the ledger accounts of some cost categories,
- *  this year to date, and what the Allocation Rules make of them. */
-export default async function CostListing({ title, subtitle, covers, categories, advisor }: {
+/** Administrative Expenses: every expense account of the ledger except payroll, this year to date, and what the
+ *  Allocation Rules make of them. Payroll has a page of its own. */
+export default async function CostListing({ title, subtitle, covers, advisor }: {
   title: string; subtitle: string;
   /** What the accounts are, under the tables. */ covers: string;
-  categories: string[];
   advisor: { page: string; key: string; note: string };
 }) {
   const user = await requireUser(), supabase = createClient();
@@ -34,14 +34,15 @@ export default async function CostListing({ title, subtitle, covers, categories,
     supabase.from("allocation_drivers").select("business_unit_id, value").eq("org_id", orgId).eq("fiscal_year", fyFor(0)).eq("driver", "headcount"),
   ]);
   const units = rowsOf(unitsQ), rules = rowsOf(rulesQ);
-  const accounts = rowsOf(accountsQ).filter((a) => a.account_type === "expense" && categories.includes(a.cost_category ?? "other")).map((a) => ({ ...a, spend: perf.ledger.booked[a.account_code] ?? 0 }));
+  const accounts = rowsOf(accountsQ).filter((a) => a.account_type === "expense" && kindOf(a.account_name, "expense") !== "pay").map((a) => ({ ...a, spend: perf.ledger.booked[a.account_code] ?? 0 }));
 
+  const frozen = perf.frozen.find((k) => !k.pay)!;
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} />
-      {perf.frozen.months.length > 0 && accounts.some(isAdmin) && (
+      {frozen.months.length > 0 && accounts.some(isAdmin) && (
         <p className="mb-4 text-[13px] text-ink-muted">
-          These are the accounts of the ledger. For {monthsInWords(perf.frozen.months)} the P&amp;L takes non payroll cost from{" "}
+          These are the accounts of the ledger. For {monthsInWords(frozen.months)} the P&amp;L takes non payroll cost from{" "}
           <Link href="/department-costs" className="font-semibold text-navy hover:underline">{DEPT_COST_TITLE}</Link>, as frozen by Finance.
         </p>
       )}
@@ -51,7 +52,6 @@ export default async function CostListing({ title, subtitle, covers, categories,
         period={perf.label}
         waiting={perf.waiting}
         role={membership.role}
-        filterCategories={categories}
         accounts={accounts}
         bus={units}
         rules={rules}

@@ -82,8 +82,8 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
   const shown = tellApart([...start, ...rest]), lines = shown.slice(0, start.length), spare = shown.slice(start.length);
 
   const committed = lines.reduce((t, l) => t + committedBrokerage(l), 0), paper = lines.reduce((t, l) => t + (isCommitted(l) ? paperImpact(l) : 0), 0);
-  const deptCosts = costs.filter((c) => c.dept);
-  const costLines: CostLine[] = costs.filter((c) => !c.dept && (c.category === "hiring" || c.category === "direct")).map((c) => {
+  const deptCosts = costs.filter((c) => c.dept), team = costs.find((c) => c.pay === "direct");
+  const costLines: CostLine[] = costs.filter((c) => !c.dept && !c.pay && (c.category === "hiring" || c.category === "direct")).map((c) => {
     // Older rows hold only the total CTC, which is shown as fixed so that nothing is lost.
     const fixed = c.ctc_fixed || c.ctc_variable ? c.ctc_fixed : c.ctc_annual;
     return { category: c.category as CostLine["category"], label: c.label, headcount: c.headcount, ctc_fixed: fixed, ctc_variable: c.ctc_variable, ctc_annual: fixed + c.ctc_variable, start_month: c.start_month ?? 1, amount: c.amount };
@@ -93,13 +93,13 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
   const midOffice = seen ? sumCost(costs, (c) => c.category === "mid_office") : 0, support = seen ? sumCost(costs, (c) => c.category === "back_office") : 0;
 
   const sub = subQ.data as any, status = (sub?.status ?? "draft") as SubmissionStatus, inReview = IN_REVIEW.includes(status), canType = canEdit && !inReview;
-  const ownCost = costLines.reduce((t, c) => t + c.amount, 0) + sumCost(deptCosts), growth = growthOn(committed, base.of(unit).revenue), lakh = (v: number) => +(v / 1e5).toFixed(1);
+  const ownCost = costLines.reduce((t, c) => t + c.amount, 0) + sumCost(deptCosts) + (team?.amount ?? 0), growth = growthOn(committed, base.of(unit).revenue), lakh = (v: number) => +(v / 1e5).toFixed(1);
   const aiContext = {
     org: "Edme Insurance Brokers Limited", vertical: bu.name, plan_fy: planFy, basis_fy: thisFy,
     committed_brokerage_lakh: lakh(committed), planned_premium_lakh: lakh(lines.reduce((t, l) => t + l.planned_premium, 0)), pipeline_brokerage_lakh: lakh(lines.reduce((t, l) => t + (isCommitted(l) ? 0 : lineBrokerage(l)), 0)),
     consultation_paper_impact_lakh: lakh(paper), latest_estimate_revenue_lakh: lakh(base.of(unit).revenue), growth_on_latest_estimate_pct: growth === null ? null : +growth.toFixed(1), revenue_target_lakh: targets.of(unit) === null ? null : lakh(targets.of(unit)!),
     client_lines: lines.length, new_business_lines: lines.filter((l) => l.basis === "new").length, renewal_lines: lines.filter((l) => l.basis === "renewal").length,
-    my_cost_lakh: lakh(ownCost), direct_cost_from_departments_lakh: lakh(sumCost(deptCosts)), overhead_frozen: frozen, conversion_threshold_pct: AOP_CONV_THRESHOLD,
+    my_cost_lakh: lakh(ownCost), payroll_of_present_team_lakh: lakh(team?.amount ?? 0), direct_cost_from_departments_lakh: lakh(sumCost(deptCosts)), overhead_frozen: frozen, conversion_threshold_pct: AOP_CONV_THRESHOLD,
   };
 
   return (
@@ -119,11 +119,11 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
         <h2 className="mb-1 font-serif text-[18px] font-semibold text-ink">Cost Plan and AOP P&amp;L</h2>
         <p className="mb-3 text-[12.5px] text-ink-muted">
           {canEdit
-            ? "Enter your vertical's hiring and direct costs. Costs that departments mark direct to your vertical are added for you. The P&L uses the client plan as last saved."
-            : "Hiring and direct costs entered by the Business Head, with the costs that departments mark direct to this vertical."}
+            ? "Enter your vertical's new hiring and direct costs. Payroll of the present team, and costs that departments mark direct to your vertical, are added for you. The P&L uses the client plan as last saved."
+            : "New hiring and direct costs entered by the Business Head, with the payroll Finance enters and the costs that departments mark direct to this vertical."}
         </p>
         <CostPlannerClient
-          key={`cost-${unit}-${canType}`} fiscalYear={planFy} businessUnitId={unit} verticalName={bu.name} committedBrokerage={committed} paperImpact={paper} deptCosts={deptCosts}
+          key={`cost-${unit}-${canType}`} fiscalYear={planFy} businessUnitId={unit} verticalName={bu.name} committedBrokerage={committed} paperImpact={paper} deptCosts={deptCosts} team={team && { fixed: team.ctc_fixed, variable: team.ctc_variable }}
           midOffice={midOffice} support={support} overheadFrozen={frozen} initialLines={costLines} canEdit={canType}
         />
       </div>

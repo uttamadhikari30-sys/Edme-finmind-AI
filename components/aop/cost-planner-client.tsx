@@ -12,6 +12,7 @@ import { monthNames } from "@/lib/aop/plan-year";
 import { deptStatus, sumCost, type PlanCost } from "@/lib/aop/plan-costs";
 import { DEPT_COST_TITLE, deptLabel } from "@/lib/dept-costs/model";
 import { downloadBlob } from "@/lib/export";
+import type { Pay } from "@/lib/pl/kinds";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import { cn } from "@/lib/utils";
 
@@ -22,10 +23,11 @@ const NAME = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.
 const many = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const read = async (res: Response) => res.json().catch(() => ({ error: "The server did not respond. Please try again." }));
 
-export default function CostPlannerClient({ fiscalYear, businessUnitId, verticalName, committedBrokerage, paperImpact, deptCosts, midOffice, support, overheadFrozen, initialLines, canEdit = true }: {
+export default function CostPlannerClient({ fiscalYear, businessUnitId, verticalName, committedBrokerage, paperImpact, deptCosts, team, midOffice, support, overheadFrozen, initialLines, canEdit = true }: {
   fiscalYear: string; businessUnitId?: string; verticalName: string; committedBrokerage: number;
   /** Part of committed brokerage that comes from the consultation paper. */ paperImpact: number;
   /** Entered by departments and marked direct to this vertical. */ deptCosts: PlanCost[];
+  /** Payroll of the people it has today, as Finance entered it on Payroll Cost. Missing until then. */ team?: Pay;
   midOffice: number; support: number; overheadFrozen: boolean; initialLines: CostLine[]; canEdit?: boolean;
 }) {
   const router = useRouter(), file = useRef<HTMLInputElement>(null);
@@ -36,7 +38,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
   const set = (at: number, patch: Partial<CostLine>) => edit((ls) => ls.map((l, i) => (i === at ? costed({ ...l, ...patch }) : l)));
 
   const months = monthNames(fiscalYear), of = (category: CostLine["category"]) => lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === category), hiring = of("hiring"), direct = of("direct");
-  const sum = (list: { l: CostLine }[], f: (l: CostLine) => number = (l) => l.amount) => list.reduce((t, x) => t + f(x.l), 0), fromDepts = sumCost(deptCosts);
+  const sum = (list: { l: CostLine }[], f: (l: CostLine) => number = (l) => l.amount) => list.reduce((t, x) => t + f(x.l), 0), fromDepts = sumCost(deptCosts), payroll = team ? team.fixed + team.variable : 0;
 
   async function download() {
     setBusy("file"); setMsg(null);
@@ -82,7 +84,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
       <AopPl
         title={`${verticalName} AOP P&L, ${fiscalYear}`}
         view={view ?? firstView(paperImpact)} onView={setView}
-        figures={{ before: committedBrokerage - paperImpact, impact: paperImpact, hiring: sum(hiring), direct: sum(direct), dept: fromDepts, midOffice: overheadFrozen ? midOffice : null, support: overheadFrozen ? support : null }}
+        figures={{ before: committedBrokerage - paperImpact, impact: paperImpact, team: payroll, hiring: sum(hiring), direct: sum(direct), dept: fromDepts, midOffice: overheadFrozen ? midOffice : null, support: overheadFrozen ? support : null }}
         note={overheadFrozen ? undefined : "Contribution Margin 2 and EBITDA follow once Finance freezes mid office cost and support expenses."}
       />
 
@@ -106,6 +108,13 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
           </div>
         )}
         <CardBody className="space-y-5">
+          <Section title="Payroll of the Present Team" subtitle="Everyone the vertical employs today. Finance enters it on Payroll Cost" total={payroll}>
+            <table className="fm-table" style={{ minWidth: 420 }}>
+              <thead><tr><th>Team</th><th className="r">Fixed Pay</th><th className="r">Variable Pay</th><th className="r">Total CTC</th></tr></thead>
+              <tbody>{team ? <tr><td className="font-semibold">{verticalName}</td><td className="r"><Money v={team.fixed} /></td><td className="r"><Money v={team.variable} /></td><td className="r font-semibold"><Money v={payroll} /></td></tr> : <EmptyRow cols={4} text={`Finance has not entered the ${fiscalYear} payroll of this vertical yet.`} />}</tbody>
+            </table>
+          </Section>
+
           <Section title="New Hiring" subtitle="Head count × yearly CTC of one person, from the month they join" total={sum(hiring)} add={canEdit && { label: "Add role", go: () => edit((ls) => [...ls, newCost("hiring")]) }}>
             <table className="fm-table" style={{ minWidth: 880 }}>
               <thead><tr><th>Role</th><th className="r">Head Count</th><th>Joining Month</th><th className="r">Fixed CTC</th><th className="r">Variable CTC</th><th className="r">Total CTC</th><th className="r">{fiscalYear} Cost</th>{canEdit && <th aria-label="Remove" style={{ width: 46 }} />}</tr></thead>
@@ -157,7 +166,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
                   <tr key={i}>
                     <td className="font-semibold">{deptLabel(c.dept!.id)}</td>
                     <td>{c.dept!.vendor ?? "—"}</td>
-                    <td className="text-ink-muted">{c.dept!.head ?? "Detail opens after the department's head approves"}</td>
+                    <td className="text-ink-muted">{c.dept!.head ?? (c.dept!.status === "submitted" ? "Detail opens after the department's head approves" : "Not submitted yet")}</td>
                     <td><span className={cn("pill", c.dept!.status === "approved" ? "pill-green" : "pill-gold")}>{deptStatus(c.dept!.id, c.dept!.status)}</span></td>
                     <td className="r font-semibold"><Money v={c.amount} /></td>
                   </tr>
@@ -169,7 +178,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
         </CardBody>
       </Card>
       <p className="text-[12px] text-ink-muted">
-        {canEdit ? <>Enter the Sales Team cost of this vertical on <a href="/department-costs" className="font-semibold text-navy hover:underline">{DEPT_COST_TITLE}</a>; it is added here by itself. Leave out anything a department has already charged to this vertical. Mid office and support cost is entered by Finance.</> : "The Business Head enters these costs. Finance adds mid office and support cost after the plan is submitted."}
+        {canEdit ? <>Enter the Sales Team cost of this vertical on <a href="/department-costs" className="font-semibold text-navy hover:underline">{DEPT_COST_TITLE}</a>; it is added here by itself. Leave out the payroll of the present team, and anything a department has already charged to this vertical. Mid office and support cost is entered by Finance.</> : "The Business Head enters new hiring and direct costs. Finance adds mid office and support cost after the plan is submitted."}
       </p>
     </div>
   );

@@ -18,9 +18,10 @@ export type OverheadLine = { category: "mid_office" | "back_office"; label: stri
 export type VerticalCost = {
   id: string; name: string; /** Where its AOP stands. */ status: string;
   /** Committed brokerage of the plan. */ brokerage: number;
-  /** Hiring and direct cost, with what departments charge to the vertical. */ ownCost: number;
+  /** Payroll of its team, hiring and direct cost, with what departments charge to the vertical. */ ownCost: number;
   /** Mid office and support cost, entered here. */ lines: OverheadLine[];
-  /** Its part of the same cost on the department sheets, by the Allocation Rules. */ shared: Record<OverheadLine["category"], number>;
+  /** Its part of the same cost on the department sheets, and of the payroll Finance entered, by the Allocation Rules. */
+  shared: Record<OverheadLine["category"], number>; payroll: Record<OverheadLine["category"], number>;
 };
 
 const QUIET = "rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy disabled:opacity-60";
@@ -40,7 +41,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
   const v = verticals.find((x) => x.id === id) ?? verticals[0], lines = draft[v.id] ?? kept[v.id] ?? v.lines, approved = v.status === "approved", open = canEdit && !frozen && !locked && !approved;
   const edit = (next: OverheadLine[]) => { setDraft((d) => ({ ...d, [v.id]: next })); setMsg(null); };
   const set = (at: number, patch: Partial<OverheadLine>) => edit(lines.map((l, i) => (i === at ? { ...l, ...patch } : l)));
-  const overhead = sum(lines) + v.shared.mid_office + v.shared.back_office, ebitda = v.brokerage - v.ownCost - overhead;
+  const given = (k: OverheadLine["category"]) => v.shared[k] + v.payroll[k], overhead = sum(lines) + given("mid_office") + given("back_office"), ebitda = v.brokerage - v.ownCost - overhead;
 
   async function post(url: string, body: object): Promise<any | null> {
     setBusy(true); setMsg(null);
@@ -88,7 +89,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
 
       <Stats>
         <Stat label="Committed brokerage" value={<Money v={v.brokerage} />} />
-        <Stat label="Own cost" value={<Money v={v.ownCost} />} sub="Hiring, direct and departments" />
+        <Stat label="Own cost" value={<Money v={v.ownCost} />} sub="Payroll, hiring, direct and departments" />
         <Stat label="Mid office and support" value={<Money v={overhead} />} />
         <Stat label="EBITDA" value={<Money v={ebitda} />} tone={ebitda < 0 ? "red" : undefined} />
         <Stat label="EBITDA margin" value={v.brokerage > 0 ? `${((ebitda / v.brokerage) * 100).toFixed(1)}%` : "—"} tone={ebitda < 0 ? "red" : undefined} />
@@ -106,7 +107,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
                 <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
                   <div><h4 className="text-[13.5px] font-semibold text-ink">{k.title}</h4><p className="text-[12px] text-ink-muted">{k.sub}</p></div>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-[13px] font-semibold text-ink"><Money v={sum(rows.map((x) => x.l)) + v.shared[k.key]} /></span>
+                    <span className="font-mono text-[13px] font-semibold text-ink"><Money v={sum(rows.map((x) => x.l)) + given(k.key)} /></span>
                     {open && <button type="button" onClick={() => edit([...lines, { category: k.key, label: "", amount: 0 }])} className={QUIET}>{k.add}</button>}
                   </div>
                 </div>
@@ -114,13 +115,13 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
                   <table className="fm-table" style={{ minWidth: 420 }}>
                     <thead><tr><th>Cost Head</th><th className="r">Annual Cost</th>{open && <th aria-label="Remove" style={{ width: 46 }} />}</tr></thead>
                     <tbody>
-                      {v.shared[k.key] > 0 && (
-                        <tr>
-                          <td><span className="font-semibold">Department cost</span><span className="block text-[12px] text-ink-subtle">From <Link href="/department-costs" className="font-semibold text-navy hover:underline">{DEPT_COST_TITLE}</Link>, shared by the <Link href="/allocation-rules" className="font-semibold text-navy hover:underline">Allocation Rules</Link></span></td>
-                          <td className="r"><Money v={v.shared[k.key]} /></td>
+                      {([["Payroll", v.payroll[k.key], "/salary-costs", "Payroll Cost"], ["Department cost", v.shared[k.key], "/department-costs", DEPT_COST_TITLE]] as const).map(([name, amount, href, from]) => amount > 0 && (
+                        <tr key={name}>
+                          <td><span className="font-semibold">{name}</span><span className="block text-[12px] text-ink-subtle">From <Link href={href} className="font-semibold text-navy hover:underline">{from}</Link>, shared by the <Link href="/allocation-rules" className="font-semibold text-navy hover:underline">Allocation Rules</Link></span></td>
+                          <td className="r"><Money v={amount} /></td>
                           {open && <td />}
                         </tr>
-                      )}
+                      ))}
                       {rows.map(({ l, i }) => (
                         <tr key={i}>
                           <td className="min-w-[200px]">{open ? <input value={l.label} maxLength={200} aria-label="Cost head" placeholder={k.title} onChange={(e) => set(i, { label: e.target.value })} className="w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.5 text-[12.5px] text-ink outline-none focus:border-navy" /> : <span className="font-semibold">{l.label || k.title}</span>}</td>
@@ -128,7 +129,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
                           {open && <td><button type="button" onClick={() => edit(lines.filter((_, x) => x !== i))} aria-label={`Remove ${l.label || "this line"}`} title="Remove" className="rounded p-1 text-ink-subtle hover:text-edred"><X size={14} aria-hidden /></button></td>}
                         </tr>
                       ))}
-                      {rows.length === 0 && !v.shared[k.key] && <tr><td colSpan={open ? 3 : 2} className="py-4 text-center text-[12.5px] text-ink-subtle">No cost entered.</td></tr>}
+                      {rows.length === 0 && !given(k.key) && <tr><td colSpan={open ? 3 : 2} className="py-4 text-center text-[12.5px] text-ink-subtle">No cost entered.</td></tr>}
                     </tbody>
                   </table>
                 </div>

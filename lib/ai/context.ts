@@ -8,7 +8,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { computeHead, type Vals } from "@/lib/pl/head-structure";
-import { scopedValues, ALL_MONTHS, closedMonths, monthsLabel, planIsEstimate, planSource, planYears, type Dataset } from "@/lib/pl/head-data";
+import { scopedValues, ALL_MONTHS, closedMonths, hasPay, monthsLabel, planIsEstimate, planSource, planYears, type Dataset } from "@/lib/pl/head-data";
 import { frozenNote } from "@/lib/pl/month-cost";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { DATA_CUT_VIEWERS } from "@/lib/sales/data-cuts-access";
@@ -114,7 +114,7 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
       if (count) lines.push("CAUTION: the ledger still holds SAMPLE entries set up for demonstration, so the ledger figures below are not, or not fully, the company's real books. Say so whenever you quote an actual figure. Finance loads real revenue under Ledger Upload.");
       lines.push(`LEDGER ACTUALS, posted, ${perf.label} (₹Cr): Revenue ${cr1(v.revenue)} vs AOP ${cr1(v.revAOP)} for the same months; cost ${cr1(v.expense)} vs AOP ${cr1(v.expAOP)}; EBITDA ${cr1(v.revenue - v.expense)}. Full-year AOP revenue ${cr1(v.fyRevAOP)}. Use these for any question about what has actually happened.`);
     }
-    lines.push(`The P&L lines below use the same ledger and AOP totals. New and Renewal follow the policy register, and payroll, travel and other cost are split between Front Office, Mid Office and Common by the percentages in Cost Control; say so if you quote those splits. ${frozenNote(cost.books)}`);
+    lines.push(`The P&L lines below use the same ledger and AOP totals. New and Renewal follow the policy register, and payroll, travel and other cost are split between Front Office, Mid Office and Common by the percentages in Cost Control; say so if you quote those splits. ${frozenNote(cost.books)}${hasPay("mis_aop", cost) ? " The payroll AOP is as Finance entered it, with fixed and variable pay apart." : ""}`);
     lines.push(headSummary(`MIS P&L ACTUAL, ${ytd}`, actYTD));
     lines.push(headSummary(`MIS P&L AOP for the same months, ${ytd}`, aopYTD));
     lines.push(headSummary("LATEST ESTIMATE, full year (completed months as posted, the rest as the Business Head entered it, or at the AOP times the achievement so far)", leFY));

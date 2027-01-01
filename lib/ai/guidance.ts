@@ -19,10 +19,6 @@ const GUIDANCE: Record<string, Insight[]> = {
     say("info", "Start with the largest difference", "Compare each line with its AOP for the same months, and ask for the reason where the difference is largest."),
     say("opportunity", "Consolidate vendors", "Consider annual contracts for printing, IT and travel, beginning with vendors used by more than one department."),
   ],
-  "salary-costs": [
-    say("info", "Compare payroll with revenue", "Payroll that grows faster than revenue reduces the margin. Compare the two for the same months."),
-    say("protective", "Plan the mid office on workload", "Base mid office positions on the policies and claims handled rather than on the size of the sales team."),
-  ],
   vertical: [
     say("opportunity", "Watch the dependence on one vertical", "Where one vertical earns a large share of the revenue, its shortfall affects the whole company. Agree its recovery plan first."),
     say("info", "Begin renewals early", "Open renewal discussions well before the policies expire. Renewal Radar lists what falls due."),

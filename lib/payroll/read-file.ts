@@ -1,0 +1,66 @@
+/** Reads the payroll workbook back into the amounts of the page. Rows go by vertical code, columns by their headings. Nothing is stored. */
+import ExcelJS from "exceljs";
+import { grouped } from "@/lib/amount";
+import { monthLabel, monthsLabel, sheetKey } from "@/lib/dept-costs/model";
+import { paise, plain, text } from "@/lib/dept-costs/import-file";
+import { headings } from "@/lib/dept-costs/one-sheet";
+import { figures, put, putToDate, restKey, type Part, type PayrollYear, type Typed } from "./model";
+
+const YTD = "ytd", isMonth = (period: string) => / M\d\d$/.test(period);
+const clean = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** "Apr 2026" also for a heading that Excel turned into a date. */
+const heading = (v: unknown) => { const x = plain(v); return x instanceof Date ? monthLabel(`FY ${x.getUTCFullYear() - (x.getUTCMonth() < 3 ? 1 : 0)}-00`, ((x.getUTCMonth() + 9) % 12) + 1) : text(v); };
+
+export async function readPayroll(buf: ArrayBuffer, d: PayrollYear): Promise<{ typed: Typed; note: string } | { error: string }> {
+  const wb = new ExcelJS.Workbook();
+  try { await wb.xlsx.load(buf as any); } catch { return { error: "This file could not be read as Excel (.xlsx)." }; }
+  const f = figures(d), months = Array.from({ length: d.ended }, (_, i) => i + 1);
+  // What each heading stands for.
+  const periods: [RegExp, string][] = [
+    [/^ytd\b/, YTD],
+    [new RegExp(`^(aop )?${clean(d.fy)}( aop)?\\b(?! to)`), d.fy], [new RegExp(`^(aop )?${clean(d.next)}( aop)?\\b`), d.next], [new RegExp(`^${clean(headings(d.fy, d.next, d.last).rest)}\\b(?! \\d)`), restKey(d.fy)],
+    ...months.map((m): [RegExp, string] => [new RegExp(`^${clean(monthLabel(d.fy, m))}\\b`), sheetKey(d.fy, m)]),
+  ];
+  const rows = new Map(d.rows.flatMap((r) => [r.code, r.name].filter(Boolean).map((k) => [clean(k), r.id] as const)));
+  let typed: Typed = {}, found = 0;
+  const skipped = new Set<string>(), unknown = new Set<string>(), toDate: { id: string; name: string; part: Part; v: number }[] = [];
+
+  for (const ws of wb.worksheets) {
+    // The row with the words "Fixed Pay", and above it the period of each group of columns.
+    let at = 0;
+    for (let r = 1; r <= Math.min(20, ws.rowCount) && !at; r++) for (let c = 1; c <= Math.min(80, ws.columnCount); c++) if (/^fixed( pay| ctc)?$/.test(clean(text(ws.getCell(r, c).value)))) { at = r; break; }
+    if (!at) continue;
+    const cols: { c: number; period: string; part: Part }[] = [];
+    for (let c = 1, period = ""; c <= Math.min(80, ws.columnCount); c++) {
+      const top = at > 1 ? clean(heading(ws.getCell(at - 1, c).value)) : "", part = clean(text(ws.getCell(at, c).value));
+      if (top) period = periods.find(([re]) => re.test(top))?.[1] ?? "";
+      if (period && /^(fixed|variable)( pay| ctc)?$/.test(part)) cols.push({ c, period, part: part.startsWith("fixed") ? "fixed" : "variable" });
+    }
+    for (let n = at + 1; n <= ws.rowCount; n++) {
+      const name = [1, 2].map((c) => text(ws.getCell(n, c).value)), id = name.map((x) => rows.get(clean(x))).find(Boolean);
+      if (!id) { if (!name.some((x) => /^(grand )?total$/i.test(x)) && cols.some(({ c }) => Number(plain(ws.getCell(n, c).value)) > 0)) unknown.add(name.filter(Boolean).join(" ") || `row ${n}`); continue; }
+      for (const { c, period, part } of cols) {
+        const raw = text(ws.getCell(n, c).value).replace(/[,₹\s]/g, "");
+        if (raw === "" && (period === restKey(d.fy) || period === YTD)) continue; // left to the estimate, and to the months
+        const v = raw === "" || raw === "-" ? 0 : Number(raw);
+        if (!Number.isFinite(v) || v < 0 || v > 1e12) return { error: `${ws.name}, row ${n}: "${text(ws.getCell(n, c).value)}" is not a valid amount.` };
+        found++;
+        // The year to date is the sum of the months, unless an amount was typed over the formula.
+        if (period === YTD) { if (!ws.getCell(n, c).formula) toDate.push({ id, name: name.filter(Boolean).join(" "), part, v: paise(v) }); continue; }
+        if (Math.abs(paise(v) - f.pay(period, id)[part]) < 0.5) continue;
+        if (d.shut[period]) skipped.add(period); else typed = put(typed, period, id, part, paise(v));
+      }
+    }
+  }
+  if (unknown.size) return { error: `The file names ${[...unknown].slice(0, 3).join(", ")}${unknown.size > 3 ? ` and ${unknown.size - 3} more` : ""}, which ${unknown.size > 1 ? "are" : "is"} not in the system. Use the codes of Download Excel.` };
+  if (!found) return { error: "No payroll amounts were found. Use Download Excel for the template." };
+  // That amount goes into the months, as on the page. Where the file changes the months themselves, they decide.
+  for (const { id, name, part, v } of toDate) {
+    if (Math.abs(v - f.of.ytd(id)[part]) < 0.5 || Object.keys(typed).some((p) => isMonth(p) && typed[p][id]?.[part] !== undefined)) continue;
+    const r = putToDate(d, typed, id, part, v);
+    if ("least" in r) return { error: `${name}: ₹${grouped(r.least)} of the year to date is in months that are frozen or closed, so the amount cannot be lower.` };
+    typed = r.typed;
+  }
+  const shut = [...skipped], closed = shut.filter(isMonth).map((k) => Number(k.slice(-2))).sort((a, b) => a - b);
+  return { typed, note: ["The file has been read.", closed.length ? `${monthsLabel(d.fy, closed)} ${closed.length > 1 ? "are frozen or closed and stay as they are" : "is frozen or closed and stays as it is"}.` : "", ...shut.filter((k) => !isMonth(k)).map((k) => `The AOP of ${k.slice(0, 10)} stays as it is: ${d.shut[k]}`)].filter(Boolean).join(" ") };
+}

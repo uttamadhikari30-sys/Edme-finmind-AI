@@ -2,6 +2,8 @@
 export const KINDS = ["sales", "consult", "pay", "travel", "other"] as const;
 export type Kind = (typeof KINDS)[number];
 export type CostKind = Exclude<Kind, "sales" | "consult">;
+/** What people are paid. Together it is the Total CTC. */
+export type Pay = { fixed: number; variable: number };
 
 /** The kind an account belongs to, by its name. */
 export function kindOf(name: string, type: string): Kind | null {

@@ -52,9 +52,9 @@ export type Sheet = {
   submitted_by_name: string | null; submitted_at: string | null;
   hod_by_name: string | null; hod_at: string | null;
   reviewed_by_name: string | null; reviewed_at: string | null; note: string | null;
-  /** What the department submitted, and who in Finance or the CFO changed it since. */
   /** True while it is as Finance loaded it from Excel. */
   loaded?: boolean;
+  /** What the department submitted, and who in Finance or the CFO changed it since. */
   submitted_inr: number | null; edited_by_name: string | null; edited_at: string | null;
 };
 /** Direct = one vertical. Allocated = Mid Office or Support ("common"), shared by the allocation drivers. */
@@ -73,16 +73,19 @@ export type Vertical = { id: string; name: string };
 export type Actor = { kind: "cfo" | "finance" | "ceo" | "dept" | "hod"; department: SheetId | null; departments: SheetId[] };
 /** Each department enters its own cost; Finance staff enter Finance's, and the Sales Team cost of no vertical. */
 export const canEnter = (a: Actor, d: SheetId) => (a.kind === "dept" && a.departments.includes(d)) || (a.kind === "finance" && (d === "finance" || d === "sales"));
-/** Once a cost reaches them, Finance and the CFO can change, add or remove lines. */
-export const canRevise = (a: Actor, s: Status) => (a.kind === "finance" || a.kind === "cfo") && s === "hod_approved";
+/** From its submission until the CFO approves it, Finance and the CFO can change, add or remove lines. Kept in step with
+ *  fn_dept_cost_save (034). */
+export const canRevise = (a: Actor, s: Status) => (a.kind === "finance" || a.kind === "cfo") && (s === "submitted" || s === "hod_approved");
 /** In the current year the department itself and Finance may change a party name and add an expense, whatever
  *  the status of next year's AOP. Kept in step with fn_dept_year_save (029). */
 export const canChangeYear = (a: Actor, d: SheetId) => (a.kind === "dept" && a.departments.includes(d)) || a.kind === "finance" || a.kind === "cfo";
 /** The expenses month by month are for Finance, the CFO and the Owner. */
 export const seesMonths = (a: Pick<Actor, "kind">) => a.kind === "finance" || a.kind === "cfo";
-/** Finance, CFO and CEO see the detail only once the department's head approves. */
+/** Finance and the CFO see the detail once it is submitted, the CEO once the department's head approves. */
 export const isHidden = (a: Actor, d: SheetId, s: Status) =>
-  ["cfo", "finance", "ceo"].includes(a.kind) && !canEnter(a, d) && !["hod_approved", "approved"].includes(s);
+  ["cfo", "finance", "ceo"].includes(a.kind) && !canEnter(a, d) && !(s === "hod_approved" || s === "approved" || (s === "submitted" && a.kind !== "ceo"));
+/** What has to happen first: "the CHRO approves", "the department submits". */
+export const opensWhen = (a: Actor, d: SheetId) => (headOf(d) && a.kind === "ceo" ? `the ${headOf(d)} approves` : `${enteredBy(d)} submits`);
 
 /** Suggestions only; a department can type its own head. */
 export const EXPENSE_HEADS = [

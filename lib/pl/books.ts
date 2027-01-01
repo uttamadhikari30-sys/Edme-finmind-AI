@@ -12,8 +12,8 @@ import type { MonthSplit } from "@/lib/aop/month-split";
 import { renewalMonths } from "@/lib/aop/months";
 import { loadPlanned, nowOf, phasePlan, type Bucket } from "@/lib/aop/phasing";
 import { isOverhead, isOwn } from "@/lib/aop/plan-costs";
-import { KINDS, kindOf, type CostKind, type Kind } from "./kinds";
-import type { SheetCost } from "./month-cost";
+import { KINDS, kindOf, type CostKind, type Kind, type Pay } from "./kinds";
+import type { PayCost, SheetCost } from "./month-cost";
 import type { Splits } from "@/lib/allocation/model";
 
 export { KINDS, kindOf };
@@ -30,7 +30,7 @@ export type NextYear = {
   joiners: number[]; undated: number;
   /** Brokerage as a fraction of premium, and fixed pay of its payroll. */
   yield: number; fixed: number | null;
-  /** Its own cost, Mid Office and Support. One that nobody has entered yet is missing. */
+  /** Its own cost, Mid Office and Support, without the payroll Finance entered (`team`). One that nobody has entered yet is missing. */
   cost: Partial<Record<Bucket, Record<CostKind, number[]>>>;
 };
 export type UnitBook = {
@@ -46,6 +46,10 @@ export type UnitBook = {
   /** The department sheets by month: its own cost, and its part of what is shared. A frozen month is also in
    *  `actual` or `prior`; one that is not frozen is here for Finance only. */
   sheet?: Partial<Record<"actual" | "prior", (SheetCost | undefined)[]>>;
+  /** Payroll as entered: by month once it is frozen, and what this year's payroll AOP in MIS is made of (for the year). */
+  pay?: { actual?: (PayCost | undefined)[]; prior?: (PayCost | undefined)[]; aop?: PayCost };
+  /** Next year's payroll as entered, for the year: its own team, and once the AOP's shared cost is frozen its part of the other teams. */
+  team?: Partial<PayCost>;
   /** Fraction of company revenue. */
   share: number;
   /** From the policy register: New as a fraction of brokerage, and brokerage as a fraction of premium. */
@@ -64,8 +68,8 @@ export type Books = {
   partial: number[];
   /** Months signed off in Month Close. */
   closed: number[];
-  /** Months whose non payroll cost Finance has frozen. The others have the ledger's. */
-  frozen: number[];
+  /** Months whose non payroll cost Finance has frozen, and those whose payroll is. The others have the ledger's. */
+  frozen: number[]; payroll: number[];
   units: UnitBook[];
   /** The year after `fy`, which `next` of a vertical is for. */
   nextFy: string;
@@ -77,6 +81,9 @@ export type Books = {
   nextFixed: boolean;
   /** How that shared cost was split when it was frozen, for a reader of the whole company. A rule changed later does not move it. */
   nextShared?: Splits["aop"];
+  /** Next year's payroll of Mid Office, Support and Management as entered, for a reader of the whole company. Missing while
+   *  no payroll is entered for that year: until then it is estimated. */
+  team?: Omit<PayCost, "direct">;
   /** False for a Business Head or Managing Director, who receives their own verticals only: those in `mine`. */
   whole: boolean;
   mine?: string[];
@@ -86,7 +93,9 @@ export type Books = {
 export const NO_POLICIES = { newShare: 36 / 88, yield: 0.152 };
 
 const DAY = 86400000;
-const blank = (): Amounts => Object.fromEntries(KINDS.map((k) => [k, Array(12).fill(0)])) as Amounts;
+const zeros = (): number[] => Array(12).fill(0);
+const blank = (): Amounts => Object.fromEntries(KINDS.map((k) => [k, zeros()])) as Amounts;
+const noCost = (): Record<CostKind, number[]> => ({ pay: zeros(), travel: zeros(), other: zeros() });
 export const sumOf = (a: number[]) => a.reduce((t, v) => t + v, 0);
 
 /** The policies of the last twelve months. `more` adds columns. */
@@ -114,7 +123,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
   const [l, given, planned, version, policies] = await Promise.all([
     loadLines(supabase, orgId, only, { before: true, fy, asker }),
     asker ? null : loadVerticalShares(supabase),
-    loadPlanned(supabase, orgId, nextFy, only, false),
+    loadPlanned(supabase, orgId, nextFy, only, false, !!asker),
     supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", nextFy).maybeSingle(),
     loadRegister(supabase, orgId, only),
   ]);
@@ -161,18 +170,25 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
   post(l.priorLedger, monthOf(l.priorYear), "prior");
   const now = nowOf(l.plan);
   for (const r of now) { const k = kindOf(r.name, r.type); if (k) unit(r.unit).aop[k][r.month] += r.amount; }
-  for (const p of phasePlan(planned, policies, now)) {
-    const mine = planned.costs.filter((c) => c.business_unit_id === p.id && c.amount), cost: NextYear["cost"] = {};
+  // The payroll Finance entered is kept apart (`team`): by itself it is not yet the vertical's plan.
+  const costs = planned.costs.filter((c) => !c.pay);
+  for (const p of phasePlan({ ...planned, costs }, policies, now)) {
+    const mine = costs.filter((c) => c.business_unit_id === p.id && c.amount), cost: NextYear["cost"] = {};
     // A department's charge alone is not yet the vertical's own cost.
     const shared = nextFixed || mine.some(isOverhead), entered: Record<Bucket, boolean> = { direct: nextApproved || mine.some((c) => isOwn(c) && !c.dept), mid: shared, support: shared };
     for (const b of Object.keys(entered) as Bucket[]) {
       if (!entered[b]) continue;
-      const by = { pay: Array(12).fill(0), travel: Array(12).fill(0), other: Array(12).fill(0) } as Record<CostKind, number[]>;
+      const by = noCost();
       for (const c of p.cost) if (c.bucket === b) c.m.forEach((v, i) => { by[(kindOf(c.account.name, "expense") ?? "other") as CostKind][i] += v; });
       cost[b] = by;
     }
     if (p.revenue.some((v) => v) || nextApproved) unit(p.id).next = { revenue: p.revenue, fresh: p.fresh, joiners: p.joiners, undated: p.undated, yield: p.yield, fixed: p.fixed, cost };
   }
+  const team = planned.team ?? [], sumPay = (group: string): Pay => team.reduce((t, r) => (r.group === group ? { fixed: t.fixed + r.fixed, variable: t.variable + r.variable } : t), { fixed: 0, variable: 0 });
+  for (const t of team) if (t.group === "direct" && t.unit) (unit(t.unit).team ??= {}).direct = { fixed: t.fixed, variable: t.variable };
+  for (const c of planned.costs) if (c.pay && c.pay !== "direct") (unit(c.business_unit_id).team ??= {})[c.pay] = { fixed: c.ctc_fixed, variable: c.ctc_variable };
+  // In an approved AOP a vertical with payroll alone is planned as well.
+  if (nextApproved) for (const u of units.values()) if (u.team && !u.next) u.next = { revenue: zeros(), fresh: zeros(), joiners: zeros(), undated: 0, yield: 0, fixed: null, cost: { direct: noCost(), mid: noCost(), support: noCost() } };
   for (const e of l.entered) {
     const p = l.year.find((x) => x.period_label === e.month);
     if (p) (unit(e.unit).typed ??= Array(12).fill(null))[at.get(p.id)!] = e.revenue;
@@ -180,10 +196,15 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
   const before = yearBeside(fy, -1);
   for (const c of l.cost) {
     const s = parseSheet(c.key), into = s.fy === l.fy ? "actual" : s.fy === before ? "prior" : null;
-    if (into && (units.has(c.unit) || c.direct || c.mid || c.support)) ((unit(c.unit).sheet ??= {})[into] ??= Array(12).fill(undefined))[s.month - 1] = { direct: c.direct, mid: c.mid, support: c.support, frozen: c.frozen };
+    if (!into || !(units.has(c.unit) || c.direct || c.mid || c.support)) continue;
+    if (c.pay) {
+      const pay = (unit(c.unit).pay ??= {});
+      if (s.month) (pay[into] ??= Array(12).fill(undefined))[s.month - 1] = c.pay;
+      else if (into === "actual") pay.aop = c.pay;
+    } else ((unit(c.unit).sheet ??= {})[into] ??= Array(12).fill(undefined))[s.month - 1] = { direct: c.direct, mid: c.mid, support: c.support, frozen: c.frozen };
   }
 
-  const kept = (category: string) => { const rows = planned.costs.filter((c) => c.shared && c.category === category), all = sumOf(rows.map((c) => c.amount)); return all > 0 ? Object.fromEntries(rows.map((c) => [c.business_unit_id, c.amount / all])) : undefined; };
+  const kept = (category: string) => { const rows = costs.filter((c) => c.shared && c.category === category), all = sumOf(rows.map((c) => c.amount)); return all > 0 ? Object.fromEntries(rows.map((c) => [c.business_unit_id, c.amount / all])) : undefined; };
   const list = [...units.values()];
   const partial = l.year.filter((p) => !l.endedIds.has(p.id)).map((p) => at.get(p.id)!).filter((m) => list.some((u) => KINDS.some((k) => u.actual[k][m])));
   return {
@@ -192,9 +213,10 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
     done: l.endedIds.size,
     partial,
     closed: l.year.filter((p) => p.status === "closed").map((p) => at.get(p.id)!),
-    frozen: l.frozen.map((p) => at.get(p.id)!),
+    frozen: l.frozen.map((p) => at.get(p.id)!), payroll: l.payroll.map((p) => at.get(p.id)!),
     units: list,
     nextFy, split: planned.split, nextApproved, nextFixed, nextShared: nextFixed && !only ? { mid: kept("mid_office"), support: kept("back_office") } : undefined,
+    team: !only && team.length ? { mid: sumPay("mid"), support: sumPay("support"), mgmt: sumPay("mgmt") } : undefined,
     whole: !only, mine: only && [only].flat(),
   };
 }

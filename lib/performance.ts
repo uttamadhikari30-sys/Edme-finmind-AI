@@ -4,12 +4,12 @@
  * Every page that compares the ledger with the AOP reads from here, so they always
  * agree. "To date" means the months of this year that have ended and are posted, for the
  * actual and for the AOP alike: a part-year actual is never measured against a full-year AOP.
- * In a month that Finance has frozen, non payroll cost is that of the department sheets.
+ * In a month that Finance has frozen, cost is as it was entered: on the department sheets and on Payroll Cost.
  */
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { postedMonths, yearToDate } from "@/lib/periods";
 import { fyFor } from "@/lib/dept-costs/model";
-import { accountName, ADMIN_COST, costIn, frozenIn, isAdmin, loadMonthCost, withFrozen } from "@/lib/pl/month-cost";
+import { accountName, costIn, FROZEN_KINDS, frozenIn, groupedIn, loadMonthCost, withFrozen } from "@/lib/pl/month-cost";
 
 export type Perf = {
   /** Months to date. */
@@ -65,7 +65,7 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
   ]);
 
   const { year, ended, endedIds, label, waiting } = yearToDate(all, undefined, posted, fy), ledger = lines.filter((r) => endedIds.has(r.journal_entries.period_id));
-  const frozen = frozenIn(ended, cost), grouped = frozenIn(year, cost).length > 0;
+  const grouped = groupedIn(year, cost);
   const byBu = new Map<string, Perf>();
   const company = zero();
   const accounts = new Map<string, AccountPerf>();
@@ -77,24 +77,24 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
     fn(byBu.get(buId)!);
   };
   const account = (c: any): AccountPerf => {
-    const name = accountName(c, grouped), key = name === ADMIN_COST ? name : c.account_code;
+    const name = accountName(c, grouped), key = FROZEN_KINDS.some((k) => k.name === name) ? name : c.account_code;
     if (!accounts.has(key)) accounts.set(key, { code: c.account_code, name, type: c.account_type, actual: 0, aop: 0 });
-    // The line of the department sheets stands where the first of its accounts did.
+    // The line of an entered cost stands where the first of its accounts did.
     const a = accounts.get(key)!;
     if (c.account_code && (!a.code || c.account_code < a.code)) a.code = c.account_code;
     return a;
   };
 
-  /** Each expense account as it is posted, and what the sheets have replaced. */
-  const booked: Record<string, number> = {}, frozenIds = new Set(frozen.map((p) => p.id));
-  let replaced = 0;
+  /** Each expense account as it is posted, and what the entered cost has replaced. */
+  const booked: Record<string, number> = {};
+  const frozen = FROZEN_KINDS.map((k) => { const months = frozenIn(ended, cost, k.pay); return { ...k, months, ids: new Set(months.map((p) => p.id)), replaced: 0 }; });
   for (const r of ledger) {
     const dr = Number(r.debit_amount) || 0, cr = Number(r.credit_amount) || 0, c = r.chart_of_accounts;
     debits += dr;
     credits += cr;
     if (c.account_type !== "expense") continue;
     booked[c.account_code] = (booked[c.account_code] ?? 0) + dr - cr;
-    if (frozenIds.has(r.journal_entries.period_id) && isAdmin(c)) replaced += dr - cr;
+    for (const k of frozen) if (k.ids.has(r.journal_entries.period_id) && k.is(c)) k.replaced += dr - cr;
   }
   const months = new Map(ended.map((p) => [p.id, { label: p.period_label as string, revenue: 0, expense: 0 }]));
   for (const r of withFrozen(ledger, ended, cost)) {
@@ -132,7 +132,8 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
     /** Posted without a vertical. */
     unallocated: { revenue: company.revenue - sum("revenue"), expense: company.expense - sum("expense") },
     ledger: { debits, credits, booked },
-    /** Months to date with the cost Finance has frozen, and the ledger's non payroll cost it replaces. */
-    frozen: { months: frozen.map((p) => p.period_label as string), sheets: frozen.reduce((t, p) => t + costIn(p, cost).reduce((s, c) => s + c.direct + c.mid + c.support, 0), 0), ledger: replaced },
+    /** Cost that Finance has frozen: for the department sheets and for payroll, the months to date, the amount entered, and
+     *  what the ledger has in its place. */
+    frozen: frozen.map((k) => ({ name: k.name, pay: k.pay, months: k.months.map((p) => p.period_label as string), entered: k.months.reduce((t, p) => t + costIn(p, cost, k.pay).reduce((s, c) => s + c.direct + c.mid + c.support, 0), 0), ledger: k.replaced })),
   };
 }

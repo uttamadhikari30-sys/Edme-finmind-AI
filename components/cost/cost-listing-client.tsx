@@ -48,7 +48,6 @@ export default function CostListingClient({
   period,
   waiting,
   role,
-  filterCategories,
   accounts,
   bus,
   rules,
@@ -63,8 +62,6 @@ export default function CostListingClient({
   /** Months that have ended and are not posted yet. */
   waiting: string[];
   role: string;
-  filterCategories: string[];
-  /** The expense accounts of these categories. */
   accounts: Account[];
   bus: BU[];
   rules: Rule[];
@@ -127,7 +124,7 @@ export default function CostListingClient({
         <Stat
           label="Accounts in scope"
           value={accounts.length}
-          sub={`${filterCategories.map((c) => CATEGORY_LABEL[c]).join(" · ")}`}
+          sub="Every expense account except payroll"
         />
         <Stat
           label="MIS Allocation Rules"
@@ -158,7 +155,7 @@ export default function CostListingClient({
                 {accounts.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-8 text-ink-subtle text-sm">
-                      No accounts are classified in this category.
+                      The chart of accounts has no expense account yet.
                     </td>
                   </tr>
                 ) : (

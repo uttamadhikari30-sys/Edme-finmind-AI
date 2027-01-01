@@ -39,9 +39,10 @@ export type Opening = {
   mgmt_exception_annual: number; // annual exceptional items (expense)
 };
 
-/** `hiring` is people cost. `direct` is the other cost of the verticals, with what departments
- *  charged to them, and `overhead` is mid office cost and support expenses. */
-export type AopInputs = { revenue: number; hiring: number; direct: number; overhead: number };
+/** People cost is `hiring`, which follows the joining months, and `payroll` of the present team, the same every month.
+ *  `direct` is the other cost of the verticals, with what departments charged to them, and `overhead` the rest of mid
+ *  office cost and support expenses. */
+export type AopInputs = { revenue: number; hiring: number; payroll?: number; direct: number; overhead: number };
 
 export const DEFAULT_OPENING: Opening = {
   cash: 0, receivables: 0, other_current_assets: 0, fixed_assets_net: 0,
@@ -138,7 +139,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, fy: string, weight
   const revenue = aop.revenue;
   const commission = (revenue * o.commission_pct) / 100;
   const vpb = (revenue * o.vpb_pct) / 100;
-  const employee = aop.hiring + vpb; // people cost and variable pay
+  const payroll = aop.payroll ?? 0, employee = aop.hiring + payroll + vpb; // people cost and variable pay
   const other = aop.direct + aop.overhead;
   const totalExpenses = commission + employee + other;
   const ebitda = revenue - totalExpenses;
@@ -218,7 +219,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, fy: string, weight
     const rev = revenue * w[i];
     const comm = commission * w[i];
     const vpbM = vpb * w[i];
-    const emp = aop.hiring * hired[i] + vpbM;
+    const emp = aop.hiring * hired[i] + payroll / 12 + vpbM;
     const oth = other / 12;
     const texp = comm + emp + oth;
     const eb = rev - texp;

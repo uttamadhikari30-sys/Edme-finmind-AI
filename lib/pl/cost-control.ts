@@ -4,12 +4,13 @@
  *
  * Administrative cost is what the department sheets hold: direct cost at the vertical the department
  * chose, Mid Office and Support shared by the Allocation Rules. Its actual is in the P&L from the month
- * Finance freezes it; Finance, the CFO and the Owner see it here before that. Payroll and travel are taken
- * from the ledger and the AOP. The screen and its Excel file both read these functions.
+ * Finance freezes it; Finance, the CFO and the Owner see it here before that. Payroll is as entered on Payroll
+ * Cost: a month once Finance has frozen it, the AOP at once. Before that, and for travel, it is the ledger's and the
+ * AOP's. The screen and its Excel file both read these functions.
  */
 
 import { HEAD_ROWS, COST_LEAVES, costBucket, type Vals } from "./head-structure";
-import { ALL_MONTHS, booksOf, deptOf, planIsEstimate, planYears, scopedValues, type Dataset, type CostOverride } from "./head-data";
+import { ALL_MONTHS, booksOf, deptOf, hasPay, planIsEstimate, planYears, scopedValues, type Dataset, type CostOverride } from "./head-data";
 import type { DeptHead } from "./dept-cost";
 import { PLATFORM } from "@/lib/scope";
 import { UNASSIGNED } from "@/lib/unassigned";
@@ -142,8 +143,8 @@ export const SHARED: Record<Sharing, string> = {
   frozen: "shared as frozen with the AOP", booked: "as booked to each vertical",
 };
 export function sharing(dataset: Dataset, cat: CostCat, bucket: "mid" | "support", cost?: CostOverride): Sharing {
-  const plan = dataset === "aop_plan", dept = cat === "admin", books = booksOf(dataset, cost), rule = plan ? cost?.dept?.next?.commonSplit : cost?.dept?.rule;
-  if (plan && books?.nextFixed) return !dept || books.nextShared?.[bucket] ? "frozen" : "revenue";
+  const plan = dataset === "aop_plan", dept = cat === "admin" || (cat === "payroll" && hasPay(dataset, cost)), books = booksOf(dataset, cost), rule = cost?.rules?.[plan ? "aop" : "mis"];
+  if (plan && books?.nextFixed) return cat !== "admin" || books.nextShared?.[bucket] ? "frozen" : "revenue";
   if (dept && bucket === "support" && rule) return "rule";
   return cost?.splits?.[plan ? "aop" : "mis"]?.[bucket] ? "drivers" : dept ? "revenue" : "booked";
 }

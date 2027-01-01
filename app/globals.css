@@ -124,10 +124,10 @@ html, body {
 .fm-sheet tfoot td.aop, .fm-sheet tbody tr.sum td.aop { background: color-mix(in srgb, rgb(var(--navy-3-rgb)) 28%, rgb(var(--surface-2-rgb))); }
 .fm-sheet tfoot td.full, .fm-sheet tbody tr.sum td.full { background: color-mix(in srgb, rgb(var(--green-rgb)) 28%, rgb(var(--surface-2-rgb))); }
 @media (min-width: 900px) {
-  /* The column being filled never scrolls out of view. */
-  .fm-sheet td.plan { position: sticky; right: 0; z-index: 2; }
-  .fm-table.fm-sheet thead th.plan { right: 0; z-index: 5; }
-  .fm-sheet tfoot td.plan { z-index: 4; }
+  /* The column being filled never scrolls out of view. With fixed and variable pay beside it (.fm-split) it is three columns, and they scroll. */
+  .fm-sheet:not(.fm-split) td.plan { position: sticky; right: 0; z-index: 2; }
+  .fm-table.fm-sheet:not(.fm-split) thead th.plan { right: 0; z-index: 5; }
+  .fm-sheet:not(.fm-split) tfoot td.plan { z-index: 4; }
 }
 
 /* Pills */

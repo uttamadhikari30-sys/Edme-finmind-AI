@@ -60,7 +60,7 @@ export default function BhTargetPopup({
 
   // Outside the page: its entry movement would otherwise place the note by the height of the page, and scroll to it.
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-4" onClick={() => setOpen(false)}>
+    <div className="fixed inset-0 z-[200] !m-0 flex items-center justify-center bg-black/40 p-4" onClick={() => setOpen(false)}>
       <div role="dialog" aria-modal="true" aria-label="Performance summary" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
         className="w-full max-w-lg overflow-hidden rounded-[10px] border border-[var(--border)] bg-card shadow-deep">
         <div className="relative px-5 pb-4 pt-5">

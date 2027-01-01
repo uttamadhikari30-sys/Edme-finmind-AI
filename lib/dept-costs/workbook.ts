@@ -4,10 +4,10 @@ import ExcelJS from "exceljs";
 import { ALLOCATED_LABEL, DEPT_COST_TITLE, monthLabel, monthsLabel, type Vertical } from "@/lib/dept-costs/model";
 import { headings, vendorBefore, type SheetRow, type YearRow } from "@/lib/dept-costs/one-sheet";
 
-const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63", RULE = "FFD5DCEB";
+export const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63", RULE = "FFD5DCEB";
 /** Three columns have a colour of their own, as on screen: this year's AOP in blue, this year's total in
  *  green, and next year's AOP, which a department fills, in gold. Heading first, then the cells. */
-const AOP = ["FF2F5FC4", "FFE3ECFB"], FULL = ["FF1F7A4D", "FFE4F4EA"], PLAN = ["FF9A6B00", "FFFFF6DD"];
+export const AOP = ["FF2F5FC4", "FFE3ECFB"], FULL = ["FF1F7A4D", "FFE4F4EA"], PLAN = ["FF9A6B00", "FFFFF6DD"];
 const tone = (c: number, firstMoney: number, plan: number) => (c === firstMoney ? AOP : c === plan - 1 ? FULL : c === plan ? PLAN : null);
 const ROOM = 40; // empty lines for new vendors in a file that will be filled in
 type Heads = ReturnType<typeof headings>;
@@ -71,7 +71,7 @@ function addSummary(wb: ExcelJS.Workbook, o: Opts, tabs: string[]) {
 
 const note = (h: Heads) => `Amounts in rupees. ${h.rest} is the figure entered on the sheet, otherwise an estimate${h.notes.rest.includes("AOP") ? " from the AOP" : " at the average monthly actual"}.`;
 
-function banner(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, title: string, sub: string, logo?: Buffer) {
+export function banner(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, title: string, sub: string, logo?: Buffer) {
   if (logo) ws.addImage(wb.addImage({ buffer: logo as any, extension: "png" }), { tl: { col: 0.1, row: 0.2 } as any, ext: { width: 130, height: 31 }, editAs: "oneCell" });
   ws.getRow(1).height = 32;
   ws.getCell("B1").value = title;
@@ -84,13 +84,13 @@ function banner(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, title: string, sub:
 function headRow(ws: ExcelJS.Worksheet, heads: string[], firstMoney: number, plan: number) {
   const head = ws.getRow(4);
   head.height = 32;
-  heads.forEach((h, i) => {
-    const c = head.getCell(i + 1);
-    c.value = h;
-    c.font = { bold: true, size: 11, color: { argb: WHITE } };
-    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: tone(i + 1, firstMoney, plan)?.[0] ?? NAVY } };
-    c.alignment = { vertical: "middle", wrapText: true, horizontal: i + 1 >= firstMoney && i + 1 <= plan + 1 ? "right" : "left" };
-  });
+  heads.forEach((h, i) => headCell(head.getCell(i + 1), h, tone(i + 1, firstMoney, plan)?.[0] ?? NAVY, i + 1 >= firstMoney && i + 1 <= plan + 1 ? "right" : "left"));
+}
+export function headCell(c: ExcelJS.Cell, value: string, fill: string, horizontal: "left" | "center" | "right") {
+  c.value = value;
+  c.font = { bold: true, size: 11, color: { argb: WHITE } };
+  c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill } };
+  c.alignment = { vertical: "middle", wrapText: true, horizontal };
 }
 
 function paint(row: ExcelJS.Row, cols: number, firstMoney: number, plan: number, bold: boolean) {

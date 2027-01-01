@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@/lib/supabase/server";
-import { aopYears, controlRows, COST_CATS, monthsIn, notFrozen, SHARED, sharing } from "@/lib/pl/cost-control";
-import { ADMIN_COST, frozenNote } from "@/lib/pl/month-cost";
+import { aopYears, controlRows, COST_CATS, monthsIn, notFrozen, SHARED, sharing, type CostCat } from "@/lib/pl/cost-control";
+import { ADMIN_COST, frozenNote, PAYROLL_COST } from "@/lib/pl/month-cost";
 import { buildCostControlWorkbook, type Side } from "@/lib/pl/cost-control-workbook";
-import { monthsLabel, type Dataset } from "@/lib/pl/head-data";
+import { hasPay, monthsLabel, type Dataset } from "@/lib/pl/head-data";
 import { monthNames } from "@/lib/aop/plan-year";
 import { DEPT_COST_TITLE, monthsLabel as monthList } from "@/lib/dept-costs/model";
 import { PLATFORM } from "@/lib/scope";
@@ -48,13 +48,15 @@ export async function GET(req: NextRequest) {
     { sheet: "AOP", label: `AOP ${aop.fy}`, months: monthNames(aop.fy), totalLabel: `Total ${aop.fy}`, tone: next ? "plan" : "aop", cats: cats(aop.dataset) },
     { sheet: "Actual MIS", label: `Actual MIS ${fy}`, months: monthNames(fy), totalLabel: last >= 0 ? monthsLabel(cost, [0, last]) : "Total", tone: "full", cats: actual },
   ];
-  const how = (dataset: Dataset, name: string) => `${name}: Mid Office cost is ${SHARED[sharing(dataset, "admin", "mid", cost)]}, Support cost is ${SHARED[sharing(dataset, "admin", "support", cost)]}.`;
+  const how = (dataset: Dataset, cat: CostCat, name: string) => `${name}: Mid Office cost is ${SHARED[sharing(dataset, cat, "mid", cost)]}, Support cost is ${SHARED[sharing(dataset, cat, "support", cost)]}.`;
+  const payroll = ([[aop.dataset, "AOP"], ["mis_actual", "Actual MIS"]] as [Dataset, string][]).filter(([d]) => hasPay(d, cost));
   const open = notFrozen(actual.find((c) => c.label === ADMIN_COST)?.rows[0], cost);
   const notes = [
     `Administrative Cost comes from ${DEPT_COST_TITLE}. Direct cost is with the vertical the department chose. Its AOP is as approved by the CFO, spread evenly over the year.`,
     ...(open.length ? [`Administrative Cost of ${monthList(fy, open.map((m) => m + 1))} is not frozen yet, so it is not in the P&L.`] : []), ...[frozenNote(cost.books)].filter(Boolean),
-    how(aop.dataset, "Administrative Cost, AOP"), how("mis_actual", "Administrative Cost, Actual MIS"),
-    "Payroll Cost and Travel Cost come from the ledger and the AOP.",
+    how(aop.dataset, "admin", "Administrative Cost, AOP"), how("mis_actual", "admin", "Administrative Cost, Actual MIS"),
+    ...payroll.map(([d, name]) => how(d, "payroll", `${PAYROLL_COST}, ${name}`)),
+    payroll.length ? "Payroll Cost is as Finance entered it, with fixed pay and variable pay apart. Payroll that is not entered, and Travel Cost, come from the ledger and the AOP." : "Payroll Cost and Travel Cost come from the ledger and the AOP.",
   ];
 
   let logo: Buffer | undefined;

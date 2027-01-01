@@ -32,8 +32,9 @@ export default async function BoardPackPage({ searchParams }: { searchParams?: {
 
   const [{ rows: plans, details, version }, opening] = await Promise.all([loadAopSummary(supabase, member.org_id, planFy), loadOpening(supabase, member.org_id, planFy)]);
   const { total: plan, uncosted } = underScenario(plans), { rows, total } = underScenario(plans, drivers);
-  const hiring = plans.reduce((t, r) => t + (details[r.id]?.hiring ?? 0), 0) * (1 + drivers.cost / 100);
-  const fin = computeFinancials({ revenue: total.revenue, hiring, direct: total.ownCost - hiring, overhead: total.overhead }, opening, planFy);
+  const sum = (k: "hiring" | "team" | "payroll") => plans.reduce((t, r) => t + (details[r.id]?.[k] ?? 0), 0), own = 1 + drivers.cost / 100;
+  const hiring = sum("hiring") * own, team = sum("team") * own, shared = (sum("payroll") - sum("team")) * (1 + drivers.overhead / 100);
+  const fin = computeFinancials({ revenue: total.revenue, hiring, payroll: team + shared, direct: total.ownCost - team - hiring, overhead: total.overhead - shared }, opening, planFy);
 
   const deck: DeckData = {
     org: "Edme Insurance Brokers Limited", planFy, basisFy, status: version, scenario: text, plan, total, rows, uncosted,

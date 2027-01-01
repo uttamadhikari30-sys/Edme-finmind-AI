@@ -5,8 +5,9 @@
  * and vertical by vertical, so these statements always agree with the dashboard. The
  * ledger holds payroll, travel and other cost as three totals; the Cost Control
  * percentages decide how each total is split between the P&L heads, never how much it is.
- * Once Finance has frozen a month, its other cost is that of the department sheets, which
- * say themselves what is Direct, Mid Office and Support (lib/pl/month-cost.ts).
+ * Once Finance has frozen a month, its other cost is that of the department sheets and its payroll
+ * that of Payroll Cost, which say themselves what is Direct, Mid Office and Support, and what is
+ * fixed and variable pay (lib/pl/month-cost.ts).
  *
  *   mis_actual: posted to the ledger this year
  *   mis_aop:    this year's AOP
@@ -19,8 +20,9 @@
 
 import { LEAF_CODES, COST_LEAVES, costBucket, type Vals } from "./head-structure";
 import { KINDS, sumOf, type Amounts, type Books, type CostKind, type Kind, type UnitBook } from "./books";
-import type { SheetCost, Split } from "./month-cost";
-import { shareOf, type Splits } from "@/lib/allocation/model";
+import type { Pay } from "./kinds";
+import { PAY_GROUPS, type PayCost, type PayGroup, type SheetCost, type Split } from "./month-cost";
+import { shareOf, type Purpose, type Splits } from "@/lib/allocation/model";
 import { atPace, paceOf } from "@/lib/estimate";
 import { splitFor } from "@/lib/aop/month-split";
 import { add, pattern, spread } from "@/lib/aop/months";
@@ -39,6 +41,8 @@ export const PLAN_GROWTH = 1.15;
  */
 export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> & {
   dept?: DeptCosts; splits?: Splits; books?: Books;
+  /** The fixed percentage rule of MIS and of the AOP, for the common cost of departments and payroll. */
+  rules?: Partial<Record<Purpose, Record<string, number>>>;
   /** The books behind the AOP in hand, once its year has begun (lib/aop/plan-year.ts). Until then `books` has both. */
   ahead?: Books;
   /** For a Business Head or Managing Director, where cost drivers or a fixed percentage rule share cost: the part of each
@@ -191,14 +195,58 @@ const weights = (cost: CostOverride | undefined, heads: string[], plan: boolean)
   return w.some((x) => x > 0) ? w : heads.map((c) => PCT[c] ?? 0);
 };
 
-/** Every P&L head of some verticals over some months, as booked to them. */
-function booked(dataset: Dataset, months: number[], cost: CostOverride | undefined, units: UnitBook[]): Vals {
-  const out: Vals = Object.fromEntries(LEAF_CODES.map((c) => [c, 0]));
+/** The heads that fixed and variable pay go to. The percentages of Cost Control split an amount between them. */
+const PAY_HEADS: Record<PayGroup, Record<keyof Pay, string[]>> = {
+  direct: { fixed: ["FO_PAY_FIX", "FO_PAY_CAR"], variable: ["FO_PAY_VR", "FO_PAY_VJB", "FO_PAY_RI", "FO_PAY_LTIP"] },
+  mid: { fixed: ["MO_PAY_FIX", "MO_PAY_CAR"], variable: ["MO_PAY_VR", "MO_PAY_VJB", "MO_PAY_LTIP"] },
+  support: { fixed: ["CC_SUP_FIX", "CC_SUP_CAR"], variable: ["CC_SUP_VR", "CC_SUP_VJB", "CC_SUP_LTIP"] },
+  mgmt: { fixed: ["CC_MGMT_FIX", "CC_MGMT_CAR"], variable: ["CC_MGMT_VR", "CC_MGMT_VJB"] },
+};
+const GROUP_OF = Object.fromEntries(PAY_GROUPS.flatMap((g) => [...PAY_HEADS[g].fixed, ...PAY_HEADS[g].variable].map((code) => [code, g]))) as Record<string, PayGroup>;
+/** One month of entered payroll on those heads; `pay` is for the month, or with `of` 12 for the year. */
+function payHeads(pay: Partial<PayCost>, cost: CostOverride | undefined, plan: boolean, of = 1): [string, number][] {
+  return PAY_GROUPS.flatMap((g) => (["fixed", "variable"] as const).flatMap((part) => {
+    const heads = PAY_HEADS[g][part], v = (pay[g]?.[part] ?? 0) / of;
+    return v ? fit(v, weights(cost, heads, plan), heads.map(() => 0)).map((x, i): [string, number] => [heads[i], x]) : [];
+  }));
+}
+/** The payroll of a month on its heads where it was entered: the total is the P&L's, and the entry says what it is made of.
+ *  In an AOP approved here, what is above the entered payroll is new hiring. undefined where nothing was entered. */
+function enteredPay(dataset: Dataset, m: number, u: UnitBook, total: number, cost: CostOverride | undefined, books: Books): [string, number][] | undefined {
+  const past = dataset === "mis_py" || dataset === "mis_actual" || (dataset === "mis_le" && m < books.done);
+  const month = past ? u.pay?.[dataset === "mis_py" ? "prior" : "actual"]?.[m] : undefined, year = past ? undefined : u.pay?.aop;
+  const heads = month ? payHeads(month, cost, false) : year ? payHeads(year, cost, false, 12) : [], sum = heads.reduce((t, [, v]) => t + v, 0);
+  const more = year ? u.aop.pay[m] - sum : 0, hires = more > 0.005 ? more : 0, own = HEADS.pay.filter((code) => GROUP_OF[code] === "direct");
+  if (sum + hires <= 0) return undefined;
+  if (hires) fit(hires, weights(cost, own, false), own.map(() => 0)).forEach((v, i) => heads.push([own[i], v]));
+  return heads.map(([code, v]) => [code, (v * total) / (sum + hires)]);
+}
+/** Next year's payroll of a vertical as far as it is entered: its own team, and its part of the others by the Allocation
+ *  Rules of the AOP, or as the plans hold it once that is frozen. What is missing is estimated. */
+function teamOf(u: UnitBook, cost: CostOverride | undefined, books: Books): Partial<PayCost> {
+  const t = books.team, none: Pay = { fixed: 0, variable: 0 };
+  if (!t) return u.team ?? {};
+  if (books.nextFixed) return { direct: none, mid: none, support: none, mgmt: none, ...u.team };
+  const split = cost?.splits?.aop, revenue = commonIn(books)(u), mid = shareOf(u.id ?? "", revenue, split?.mid), rest = shareOf(u.id ?? "", revenue, cost?.rules?.aop, split?.support), part = (p: Pay, by: number): Pay => ({ fixed: p.fixed * by, variable: p.variable * by });
+  return { direct: u.team?.direct ?? none, mid: part(t.mid, mid), support: part(t.support, rest), mgmt: part(t.mgmt, rest) };
+}
+/** Whether a dataset holds payroll that Finance entered on Payroll Cost. */
+export const hasPay = (dataset: Dataset, cost?: CostOverride): boolean => {
   const books = booksOf(dataset, cost);
-  if (!books) return out;
+  return !books ? false : dataset === "mis_actual" ? books.payroll?.length > 0 : dataset === "mis_aop" ? books.units.some((u) => u.pay?.aop) : dataset === "aop_plan" ? !!books.team || books.units.some((u) => u.team) : false;
+};
+
+/** `kept` is the part of each head that was shared between the verticals as it was entered. */
+type Booked = { all: Vals; kept: Vals };
+/** Every P&L head of some verticals over some months, as booked to them. */
+function booked(dataset: Dataset, months: number[], cost: CostOverride | undefined, units: UnitBook[]): Booked {
+  const zero = (): Vals => Object.fromEntries(LEAF_CODES.map((c) => [c, 0])), out = zero(), kept = zero();
+  const keep = (code: string, v: number) => { out[code] += v; kept[code] += v; };
+  const books = booksOf(dataset, cost);
+  if (!books) return { all: out, kept };
   const plan = dataset === "aop_plan", le = dataset === "mis_le" || plan ? estimate(books.done) : null, held = commonIn(books);
   for (const u of units) {
-    const given = plan ? u.next : undefined;
+    const given = plan ? u.next : undefined, team = plan ? teamOf(u, cost, books) : {}, teamHeads = payHeads(team, cost, true, 12);
     if (plan && books.nextApproved && !given) continue;
     const ahead = plan ? grown(u, le!, books) : null, sold = given?.revenue ?? ahead?.sales, newly = given?.fresh ?? ahead?.fresh, earned = ahead ? sumOf(sold!) + (given ? 0 : sumOf(ahead.consult)) : 0;
     const amount = (k: Kind, m: number): number =>
@@ -222,44 +270,49 @@ function booked(dataset: Dataset, months: number[], cost: CostOverride | undefin
       const approved: Record<string, number> = dept ? { [DEPT_DIRECT_LEAF]: dept.direct, [DEPT_MID_LEAF]: dept.mid, [DEPT_COMMON_LEAF]: dept.common } : {};
       for (const k of COST_KINDS) {
         const heads = HEADS[k], sheet = k === "other" ? frozenOf(dataset, m, u, books) : undefined;
-        if (sheet) { for (const code of heads) out[code] += sheet[LEAF_OF[code]]; continue; }
+        if (sheet) { for (const code of heads) keep(code, sheet[LEAF_OF[code]]); continue; }
+        const pays = k === "pay" && !plan ? enteredPay(dataset, m, u, amount(k, m), cost, books) : undefined;
+        if (pays) { for (const [code, v] of pays) keep(code, v); continue; }
         if (!plan) { fit(amount(k, m), weights(cost, heads, false), heads.map((code) => floor[code] ?? 0)).forEach((v, i) => { out[heads[i]] += v; }); continue; }
         // Next year as entered: each part of the P&L is split over its own heads.
         for (const [bucket, entered] of Object.entries(given?.cost ?? {})) {
           const own = heads.filter((code) => costBucket(code) === bucket), pay = bucket === "direct" && k === "pay" && given!.fixed !== null;
           fit(entered[k][m], pay ? own.map((code) => (code === "FO_PAY_FIX" ? given!.fixed! : code === "FO_PAY_VR" ? 1 - given!.fixed! : 0)) : weights(cost, own, true), own.map(() => 0)).forEach((v, i) => { out[own[i]] += v; });
         }
+        if (k === "pay") for (const [code, v] of teamHeads) keep(code, v);
         // What nobody has entered is estimated: heads Finance has set count as set, and
         // approved department costs replace the estimate up to their amount. Where Finance has
-        // entered Mid Office and Support, the departments' part comes on top of it.
+        // entered Mid Office and Support, the departments' part comes on top of it. Entered payroll
+        // takes the place of its estimate.
         const parts = fit(amount(k, m), weights(cost, heads, true), heads.map(() => 0));
         heads.forEach((code, i) => {
           if (given?.cost[costBucket(code)!]) { if (code !== DEPT_DIRECT_LEAF) out[code] += floor[code] ?? 0; return; }
+          if (team[GROUP_OF[code]]) return;
           const set = cost?.plan?.[code], est = set == null ? parts[i] : ((earned / 12) * set) / 100;
           out[code] += (floor[code] ?? 0) + Math.max(0, est - (approved[code] ?? 0) * u.share);
         });
       }
     }
   }
-  return out;
+  return { all: out, kept };
 }
 
 /** P&L heads of the company over the given months (0 = April). */
 export function getHeadValues(dataset: Dataset, months: number[], cost?: CostOverride): Vals {
-  return booked(dataset, months, cost, booksOf(dataset, cost)?.units ?? []);
+  return booked(dataset, months, cost, booksOf(dataset, cost)?.units ?? []).all;
 }
 
 /**
  * P&L heads of the company, or of the verticals in `buIds`. A vertical shows what was
  * booked to it. Once the cost drivers are switched on, Mid Office and Support are pooled
- * and shared by them instead, except what Finance has frozen: that is shared already.
+ * and shared by them instead, except what Finance has frozen or entered as payroll: that is shared already.
  * The verticals always add back to the company. Without `buIds`, a reader of some verticals gets those together.
  */
 export function scopedValues(dataset: Dataset, months: number[], cost: CostOverride | undefined, buIds?: string[]): Vals {
   const books = booksOf(dataset, cost);
   buIds ??= books?.mine;
   if (!buIds || !books) return getHeadValues(dataset, months, cost);
-  const units = books.units.filter((u) => u.id !== null && buIds.includes(u.id)), out = booked(dataset, months, cost, units);
+  const units = books.units.filter((u) => u.id !== null && buIds.includes(u.id)), { all: out, kept } = booked(dataset, months, cost, units);
   const share = units.reduce((t, u) => t + u.share, 0), mine = (split: Record<string, number>) => buIds.reduce((t, id) => t + (split[id] ?? 0), 0);
   // One year is compared on one basis: this year's drivers also apply to its AOP
   // and to last year, so a variance is a change in cost and not in method. Next year's
@@ -270,13 +323,11 @@ export function scopedValues(dataset: Dataset, months: number[], cost: CostOverr
   if (!books.whole) for (const id of buIds) for (const [leaf, by] of Object.entries(cost?.allocated?.[dataset]?.[id] ?? {})) given[leaf] = months.reduce((t, m) => t + (by[m] ?? 0), given[leaf] ?? 0);
   Object.assign(out, given);
   if (splits?.mid || splits?.support) {
-    const pool = books.whole ? getHeadValues(dataset, months, cost) : null;
-    const shared = (leaf: string, list: UnitBook[]) => (LEAF_OF[leaf] ? months.reduce((t, m) => t + addUp(list.map((u) => frozenOf(dataset, m, u, books)))[LEAF_OF[leaf]], 0) : 0);
+    const pool = books.whole ? booked(dataset, months, cost, books.units) : null;
     for (const leaf of COST_LEAVES) {
       const bucket = costBucket(leaf), split = bucket === "mid" || bucket === "support" ? splits[bucket] : undefined;
       if (!split || leaf in given) continue;
-      const own = shared(leaf, units);
-      out[leaf] = own + (pool ? pool[leaf] - shared(leaf, books.units) : share > 0 ? (out[leaf] - own) / share : 0) * mine(split);
+      out[leaf] = kept[leaf] + (pool ? pool.all[leaf] - pool.kept[leaf] : share > 0 ? (out[leaf] - kept[leaf]) / share : 0) * mine(split);
     }
   }
   // A fixed percentage rule moves the approved common cost to the verticals it names. Next year it is there already,
@@ -307,9 +358,10 @@ export function planSource(cost: CostOverride | undefined): string {
   const books = booksOf("aop_plan", cost), units = books?.units.filter((u) => u.id !== null) ?? [], saved = units.filter((u) => u.next);
   if (books?.nextApproved) return "Approved AOP";
   const estimate = `the ${books?.fy} Latest Estimate plus ${Math.round((PLAN_GROWTH - 1) * 100)}%`;
-  if (!saved.length) return `Management estimate: ${estimate}`;
+  const pay = hasPay("aop_plan", cost) ? ". Payroll is as entered by Finance" : "";
+  if (!saved.length) return `Management estimate: ${estimate}${pay}`;
   const who = !books!.whole && units.length < 2 ? "The saved plan" : saved.length === units.length ? `The saved plans of ${books!.whole ? "every vertical" : "all your verticals"}` : `The saved plans of ${saved.length} of ${units.length} verticals`;
-  return saved.length < units.length || saved.some((u) => !u.next!.cost.direct || !u.next!.cost.mid) ? `${who}. What has not been entered is ${estimate}` : `${who}, not yet approved`;
+  return saved.length < units.length || saved.some((u) => !u.next!.cost.direct || !u.next!.cost.mid) ? `${who}. What has not been entered is ${estimate}${pay}` : `${who}, not yet approved`;
 }
 
 /** The percentage of revenue for every cost head, before Finance sets its own. */

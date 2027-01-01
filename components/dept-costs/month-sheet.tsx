@@ -9,24 +9,19 @@ import { ALLOCATED_LABEL, deptLabel, EXPENSE_HEADS, monthLabel, monthName, month
 import type { YearRow } from "@/lib/dept-costs/one-sheet";
 import { amountOf, changedCells, newExpenses, newProblem, STATE_LABEL, sumOf, type MonthState, type NewExpense, type Typed } from "@/lib/dept-costs/month-edit";
 import type { Freeze } from "@/lib/dept-costs/server";
-import { Btn, ChargeTo, field, rs, shownAs, Stat, typed as digits } from "@/components/dept-costs/cost-sheet";
+import { Amount, Btn, ChargeTo, field, rs, Stat } from "@/components/dept-costs/cost-sheet";
 import { Notice, when } from "@/components/dept-costs/dept-costs-client";
 import { ask } from "@/lib/ui/ask";
+import { sendTo } from "@/lib/ui/send";
 import { useUnsaved } from "@/lib/ui/unsaved";
 
 const n0 = (v: number) => Math.round(v).toLocaleString("en-IN");
 const TONE: Record<MonthState, string> = { open: "text-gold", frozen: "text-edgreen", closed: "text-edgreen" };
 
-async function send(body: object): Promise<string | null> {
-  try {
-    const r = await fetch("/api/dept-costs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) return null;
-    return j.error || (r.redirected ? "Your session has ended. Please sign in again in another tab, then return here." : "The request could not be completed. Please try again.");
-  } catch { return "The request could not be completed. Please check your connection and try again."; }
-}
+const send = async (body: object) => (await sendTo("/api/dept-costs", body)).error ?? null;
 
 /** The months that have ended, with their state under the name. */
-function MonthHeads({ fy, months, state, width, open = width }: { fy: string; months: number[]; state: Record<number, MonthState>; /** At least, in px. */ width: number; /** Of a month being edited. */ open?: number }) {
+export function MonthHeads({ fy, months, state, width, open = width }: { fy: string; months: number[]; state: Record<number, MonthState>; /** At least, in px. */ width: number; /** Of a month being edited. */ open?: number }) {
   return <>{months.map((m) => <th key={m} className="r" style={{ minWidth: state[m] === "open" ? open : width }} title={monthLabel(fy, m)}>{monthName(m)}<span className={cn("block text-[10.5px] font-semibold", TONE[state[m]])}>{STATE_LABEL[state[m]]}</span></th>)}</>;
 }
 
@@ -206,10 +201,6 @@ export default function MonthSheet({ department, fy, months, state, inPl, rows, 
       </CardBody></Card>
     </div>
   );
-}
-
-function Amount({ label, value, placeholder = "0", onChange }: { label: string; value: string; placeholder?: string; onChange: (v: string) => void }) {
-  return <input aria-label={label} inputMode="decimal" placeholder={placeholder} value={shownAs(value)} onChange={(e) => { const v = digits(e.target.value); if (v !== null) onChange(v); }} className={cn(field, "px-2 py-1.5 text-right font-mono")} />;
 }
 
 /** One line. Only the line that is typed in is drawn again. */

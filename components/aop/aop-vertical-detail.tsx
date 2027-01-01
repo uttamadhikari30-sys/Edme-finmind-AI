@@ -10,7 +10,7 @@ import Popup from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 
 /** Cost categories in the words used on every AOP page. */
-const CATEGORY: Record<string, string> = { hiring: "Hiring", direct: "Direct cost", mid_office: "Mid office cost", back_office: "Support expenses" };
+const CATEGORY: Record<string, string> = { team: "Payroll", hiring: "Hiring", direct: "Direct cost", mid_office: "Mid office cost", back_office: "Support expenses" };
 const BASIS: Record<string, string> = { renewal: "Renewal", new: "New" };
 
 /** One vertical's AOP: its P&L, where the brokerage goes, its clients and its cost lines.
@@ -24,7 +24,7 @@ export default function AopVerticalDetail({ title, subtitle, detail, onClose }: 
       <div className="space-y-5 p-5">
         <AopPl
           title="Profit & Loss" view={view ?? firstView(detail.paper)} onView={setView}
-          figures={{ before: detail.brokerage - detail.paper, impact: detail.paper, hiring: detail.hiring, direct: detail.ownCost - detail.hiring - detail.dept, dept: detail.dept, midOffice: detail.midOffice, support: detail.support }}
+          figures={{ before: detail.brokerage - detail.paper, impact: detail.paper, team: detail.team, hiring: detail.hiring, direct: detail.ownCost - detail.team - detail.hiring - detail.dept, dept: detail.dept, midOffice: detail.midOffice, support: detail.support }}
           note={<>{detail.clientCount} client lines, planned premium <Money v={detail.premiumTotal} />.</>}
         />
 
@@ -67,7 +67,7 @@ export default function AopVerticalDetail({ title, subtitle, detail, onClose }: 
                 {detail.costs.map((c, i) => (
                   <tr key={i}>
                     <td className="font-semibold text-ink">{CATEGORY[c.label] ?? c.label}</td>
-                    <td><span className="pill pill-navy">{CATEGORY[c.category] ?? c.category}</span>{(c.from || c.start) && <span className="ml-2 text-ink-muted">{c.from ?? `Joins in ${MONTH_NAMES[c.start! - 1]}`}</span>}</td>
+                    <td><span className="pill pill-navy">{CATEGORY[c.pay && !c.shared ? "team" : c.category] ?? c.category}</span>{(c.from || c.start) && <span className="ml-2 text-ink-muted">{c.from ?? `Joins in ${MONTH_NAMES[c.start! - 1]}`}</span>}</td>
                     <td className="r">{c.headcount || "—"}</td>
                     <td className="r font-semibold"><Money v={c.amount} /></td>
                   </tr>

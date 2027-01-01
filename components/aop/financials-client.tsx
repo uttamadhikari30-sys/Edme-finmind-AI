@@ -246,7 +246,7 @@ function SignedAmount({ label, value, onChange, disabled }: { label: string; val
   const [text, setText] = useState<string | null>(null), bad = text !== null && readAmount(text) === null;
   return (
     <input inputMode="decimal" autoComplete="off" aria-label={label} aria-invalid={bad || undefined} title="In rupees. You can also type 45 L or 2.5 cr" placeholder="0" disabled={disabled}
-      value={text ?? (value ? grouped(value) : "")} onFocus={(e) => { const box = e.currentTarget; setText(value ? String(value) : ""); requestAnimationFrame(() => box.select()); }}
+      value={text ?? (value ? grouped(value) : "")} onFocus={(e) => { const box = e.currentTarget, whole = value ? String(value) : ""; setText(whole); requestAnimationFrame(() => box.value === whole && box.select()); }}
       onChange={(e) => { setText(e.target.value); const v = readAmount(e.target.value); if (v !== null) onChange(v); }} onBlur={() => setText(null)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       className={`w-32 rounded-md border bg-card px-2 py-1 text-[12px] text-right font-mono text-ink focus:border-navy outline-none disabled:opacity-60 ${bad ? "border-edred" : "border-[var(--border)]"}`} />
   );

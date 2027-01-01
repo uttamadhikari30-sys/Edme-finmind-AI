@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
 import { formatCurrencyLakhs } from "@/lib/currency";
+import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
 import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
 import { alongWith, nextToClose, spanOf, type CloseMonth, type CloseStatus, type CloseStep } from "@/lib/month-close";
 import { ask } from "@/lib/ui/ask";
@@ -15,8 +17,9 @@ const STATE: Record<string, { label: string; pill: string }> = {
 };
 const stateOf = (m: CloseMonth) => STATE[m.state === "open" && !m.ended ? "ahead" : m.state];
 const DID: Record<CloseStep, string> = { ready: "Marked ready for sign-off", withdrawn: "Withdrawn from sign-off", closed: "Signed off and closed", reopened: "Reopened" };
-/** The checklist. Each line is open while the month has a block that fits it. */
-const CHECKS: [string, RegExp][] = [["The month has ended", /not ended/], ["Revenue is posted", /^Revenue/], ["Cost is posted", /^Cost/], ["No sample figures are left", /sample/], ["Every journal entry is posted", /journal .* not posted$/], ["Every journal entry balances", /journal .* not balance$/]];
+/** The checklist. Each line is open while the month has a block that fits it. One with a page is shown in a year whose cost is entered there. */
+const CHECKS: [string, RegExp, { name: string; href: string }?][] = [["The month has ended", /not ended/], ["Revenue is posted", /^Revenue/], ["Cost is posted", /^Cost/],
+  ["Non payroll cost is frozen", /^Department cost/, { name: DEPT_COST_TITLE, href: "/department-costs" }], ["Payroll cost is frozen", /^Payroll cost/, { name: "Payroll Cost", href: "/salary-costs" }], ["No sample figures are left", /sample/], ["Every journal entry is posted", /journal .* not posted$/], ["Every journal entry balances", /journal .* not balance$/]];
 const MAIN = "rounded-lg bg-navy px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-60", LINE = "rounded-lg border border-[var(--border)] bg-card px-4 py-2 text-[13px] font-semibold text-ink-muted hover:border-navy hover:text-navy disabled:opacity-60";
 const and = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : l[0] ?? "");
 
@@ -26,7 +29,8 @@ export default function MonthCloseClient({ status: { months, can_prepare, can_si
   const m = months.find((x) => x.id === pick), years = [...new Set(months.map((x) => yearOf(x.start)))];
   if (!m) return <Card><p className="px-5 py-10 text-center text-[13.5px] text-ink-muted">No months have been set up yet.</p></Card>;
 
-  const open = CHECKS.map(([label, re]) => ({ label, block: m.blocks.find((b) => re.test(b)) }));
+  const waits = (x: CloseMonth, re: RegExp) => x.blocks.find((b) => re.test(b));
+  const open = CHECKS.filter(([, re, page]) => !page || months.some((x) => yearOf(x.start) === yearOf(m.start) && waits(x, re))).map(([label, re, page]) => ({ label, page, block: waits(m, re) }));
   async function step(s: CloseStep) {
     const also = alongWith(months, m!, s), with_ = also.length ? ` ${spanOf(also)} ${also.length > 1 ? "are" : "is"} ${s === "ready" ? "marked ready" : s === "closed" ? "closed" : "reopened"} with it.` : "", sums = `Revenue ${formatCurrencyLakhs(m!.revenue)}, cost ${formatCurrencyLakhs(m!.cost)}.`;
     const q = {
@@ -70,9 +74,9 @@ export default function MonthCloseClient({ status: { months, can_prepare, can_si
           <div>
             <h4 className="text-[13px] font-semibold text-ink">Checklist</h4>
             <ul className="mt-2 divide-y divide-[var(--border-2)]">
-              {open.map(({ label, block }) => (
+              {open.map(({ label, block, page }) => (
                 <li key={label} className="flex items-center gap-3 py-2 text-[13.5px]">
-                  <span className={cn("min-w-0 flex-1", block ? "text-ink" : "text-ink-muted")}>{label}{block && /journal/.test(block) && <span className="block text-[12.5px] text-ink-subtle">{block}</span>}</span>
+                  <span className={cn("min-w-0 flex-1", block ? "text-ink" : "text-ink-muted")}>{label}{block && /journal/.test(block) && <span className="block text-[12.5px] text-ink-subtle">{block}</span>}{block && page && (can_prepare || can_sign) && <Link href={page.href} className="block text-[12.5px] font-semibold text-navy hover:underline">Open {page.name}</Link>}</span>
                   <span className={`pill ${block ? "pill-gold" : "pill-green"}`}>{block ? "Pending" : "Done"}</span>
                 </li>
               ))}

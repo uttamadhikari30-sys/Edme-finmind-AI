@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DeptCost, DeptCosts } from "./head-data";
 import { loadVerticalShares } from "./shares";
+import type { PayGroup } from "./month-cost";
 import { shareOf, shareOut, splitsFrom, type Purpose } from "@/lib/allocation/model";
 import { loadShareRows } from "@/lib/allocation/server";
 import { baseDept, parseSheet, sheetKey } from "@/lib/dept-costs/model";
@@ -25,7 +26,7 @@ async function readApproved(supabase: SupabaseClient, orgId: string, years: stri
 /** The first active fixed percentage rule of a book, as a fraction for each vertical. A rule kept for one
  *  ledger account is not for department cost, which has no ledger account; it shares that account in the
  *  expense listings. Without such a rule, common cost is shared like the rest of Support. */
-async function fixedRule(supabase: SupabaseClient, orgId: string, purpose: Purpose): Promise<Record<string, number> | undefined> {
+export async function fixedRule(supabase: SupabaseClient, orgId: string, purpose: Purpose): Promise<Record<string, number> | undefined> {
   const rules = rowsOf(await supabase
     .from("allocation_rules")
     .select("id, method, source_account")
@@ -41,6 +42,12 @@ async function fixedRule(supabase: SupabaseClient, orgId: string, purpose: Purpo
   const to = rule.method === "direct" ? t.slice(0, 1) : t, total = to.reduce((s, x) => s + Number(x.weight), 0);
   return total > 0 ? Object.fromEntries(to.map((x) => [x.business_unit_id, Number(x.weight) / total])) : undefined;
 }
+
+/** The fixed percentage rule of each book, where there is one. */
+export const fixedRules = async (supabase: SupabaseClient, orgId: string): Promise<Partial<Record<Purpose, Record<string, number>>>> => {
+  const [mis, aop] = await Promise.all([fixedRule(supabase, orgId, "mis"), fixedRule(supabase, orgId, "aop")]);
+  return { mis, aop };
+};
 
 function sum(mine: Approved[], commonSplit?: Record<string, number>): DeptCost | undefined {
   if (!mine.length) return undefined;
@@ -59,11 +66,21 @@ function sum(mine: Approved[], commonSplit?: Record<string, number>): DeptCost |
 const of = (rows: Approved[], fy: string) => rows.filter((r) => r.fiscal_year === fy);
 
 /** The AOP of a year, and the AOP in hand. `server`: read with the server's own client, for the whole company. */
-export async function loadDeptCost(supabase: SupabaseClient, orgId: string, year: string, planFy: string, server = false): Promise<DeptCosts | undefined> {
-  const rows = await (server ? readApproved(supabase, orgId, [year, planFy]) : loadApproved(supabase));
-  if (!rows.length) return undefined;
-  const [mis, aop] = await Promise.all([fixedRule(supabase, orgId, "mis"), fixedRule(supabase, orgId, "aop")]);
-  return { aop: sum(of(rows, year), mis), next: sum(of(rows, planFy), aop), rule: mis };
+export async function loadDeptCost(supabase: SupabaseClient, orgId: string, year: string, planFy: string, server = false, rules: ReturnType<typeof fixedRules> = fixedRules(supabase, orgId)): Promise<DeptCosts | undefined> {
+  const [rows, { mis, aop }] = await Promise.all([server ? readApproved(supabase, orgId, [year, planFy]) : loadApproved(supabase), rules]);
+  return rows.length ? { aop: sum(of(rows, year), mis), next: sum(of(rows, planFy), aop), rule: mis } : undefined;
+}
+
+/** Payroll of the present team in an AOP still being planned, for the year, as Finance entered it. */
+export type TeamPay = { group: PayGroup; unit: string | null; fixed: number; variable: number };
+const GROUP_OF: Record<string, PayGroup> = { vertical: "direct", mid: "mid", common: "support", mgmt: "mgmt" };
+/** A Business Head or Managing Director receives their own verticals, without what is shared. `server`: every row of
+ *  this organisation, for the server's own client. */
+export async function loadTeam(supabase: SupabaseClient, fy: string, server?: string): Promise<TeamPay[]> {
+  const rows = await fetchAll<any>((a, b) => server
+    ? supabase.from("payroll_lines").select("allocation, business_unit_id, fixed:fixed_inr, variable:variable_inr").eq("org_id", server).eq("period", fy).order("allocation").order("business_unit_id").range(a, b)
+    : supabase.rpc("fn_payroll_plan", { p_fy: fy }).order("allocation").order("business_unit_id").range(a, b));
+  return rows.map((r) => ({ group: GROUP_OF[r.allocation], unit: r.business_unit_id, fixed: Number(r.fixed) || 0, variable: Number(r.variable) || 0 }));
 }
 
 /** One expense head of a department on its approved sheets, the Sales Team's of all verticals together. `to`: where it goes, a vertical's id, "mid" or "common". */
@@ -93,17 +110,22 @@ export async function loadDeptHeads(supabase: SupabaseClient, orgId: string, yea
   return { heads: [...heads.values()], incomplete };
 }
 
-/** Each active vertical's part of the Mid Office and Support cost in next year's department sheets. For a
- *  reader of the whole company only: a Business Head knows no other share than their own. */
-export async function loadSharedCost(supabase: SupabaseClient, orgId: string, fy: string): Promise<{ unit: string; mid: number; support: number }[]> {
-  const d = sum(of(await loadApproved(supabase), fy).filter((r) => r.allocation !== "vertical"));
-  if (!d) return [];
+/** An amount of Mid Office or Support cost in a vertical's AOP. `pay`: it is payroll, and of which group. */
+export type SharedPart = { unit: string; bucket: "mid" | "support"; pay?: PayGroup; fixed: number; variable: number; amount: number };
+/** Each active vertical's part of the Mid Office and Support cost in next year's AOP: of the department sheets, and of
+ *  the payroll Finance entered. For a reader of the whole company only: a Business Head knows no other share than their own. */
+export async function loadSharedCost(supabase: SupabaseClient, orgId: string, fy: string, entered: Promise<TeamPay[]> = loadTeam(supabase, fy)): Promise<SharedPart[]> {
+  const [approved, team] = await Promise.all([loadApproved(supabase), entered]), d = sum(of(approved, fy).filter((r) => r.allocation !== "vertical")), pay = team.filter((t) => t.group !== "direct");
+  if (!d && !pay.length) return [];
   const [rule, revenue, rows, units] = await Promise.all([
     fixedRule(supabase, orgId, "aop"), loadVerticalShares(supabase), loadShareRows(supabase),
     supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true).order("code"),
   ]);
   const drivers = splitsFrom(rows).aop, ids = rowsOf<{ id: string }>(units as any).map((u) => u.id);
-  const by = (amount: number, ...splits: (Record<string, number> | undefined)[]) => shareOut(amount, ids.map((id) => shareOf(id, revenue[id] ?? 0, ...splits)));
-  const mid = by(d.mid, drivers?.mid), support = by(d.common, rule, drivers?.support);
-  return ids.map((unit, i) => ({ unit, mid: mid[i], support: support[i] }));
+  const weight = (...splits: (Record<string, number> | undefined)[]) => ids.map((id) => shareOf(id, revenue[id] ?? 0, ...splits)), by = { mid: weight(drivers?.mid), support: weight(rule, drivers?.support) };
+  const parts = (bucket: "mid" | "support", fixed: number, variable: number, other: number, group?: PayGroup) => {
+    const [f, v, o] = [fixed, variable, other].map((x) => shareOut(x, by[bucket]));
+    return ids.map((unit, i): SharedPart => ({ unit, bucket, pay: group, fixed: f[i], variable: v[i], amount: f[i] + v[i] + o[i] }));
+  };
+  return [...(d ? [...parts("mid", 0, 0, d.mid), ...parts("support", 0, 0, d.common)] : []), ...pay.flatMap((t) => parts(t.group === "mid" ? "mid" : "support", t.fixed, t.variable, 0, t.group))].filter((p) => p.amount);
 }

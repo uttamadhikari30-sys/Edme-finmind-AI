@@ -5,9 +5,10 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import { rowsOf } from "@/lib/supabase/rows";
 import { actualYears, fyFor, parseSheet, seesMonths, sheetKey, unitOf, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import type { Added, Estimate, Renamed } from "@/lib/dept-costs/one-sheet";
+import type { Was } from "@/lib/dept-costs/review";
 import type { Stand } from "@/lib/dept-costs/import-file";
 import { actualDue, aopDue, istDate, toSubmit, type Deadline, type MonthDays } from "@/lib/dept-costs/timeline";
-import { kindOf } from "@/lib/pl/kinds";
+import { kindOf, type CostKind } from "@/lib/pl/kinds";
 
 export async function getActor(supabase: SupabaseClient): Promise<(Actor & { orgId: string; person: string }) | null> {
   const rows = rowsOf(await supabase.rpc("fn_dept_actor"));
@@ -86,9 +87,9 @@ export async function loadStand(supabase: SupabaseClient, orgId: string, fy: str
 }
 
 /** For Finance: the non-payroll cost in the ledger by month, which a freeze replaces in the P&L, and the months
- *  signed off in Month Close. */
+ *  signed off in Month Close. `kind` asks for payroll instead. */
 export type Ledger = { cost: Record<string, number[]>; closed: string[] };
-async function loadLedger(supabase: SupabaseClient, orgId: string, years: string[]): Promise<Ledger> {
+export async function loadLedger(supabase: SupabaseClient, orgId: string, years: string[], kind: CostKind = "other"): Promise<Ledger> {
   const periods = await loadPeriods(supabase, orgId, years);
   const at = new Map(periods.map((p) => [p.id, p])), cost = Object.fromEntries(years.map((y) => [y, Array(12).fill(0) as number[]]));
   const rows = periods.length ? await fetchAll<any>((from, to) =>
@@ -96,7 +97,7 @@ async function loadLedger(supabase: SupabaseClient, orgId: string, years: string
       .eq("journal_entries.status", "posted").eq("journal_entries.org_id", orgId).eq("chart_of_accounts.account_type", "expense").in("journal_entries.period_id", periods.map((p) => p.id)).order("id").range(from, to)) : [];
   for (const r of rows) {
     const p = at.get(r.journal_entries.period_id);
-    if (p && kindOf(r.chart_of_accounts.account_name, "expense") === "other") cost[p.fy][p.month - 1] += (Number(r.debit_amount) || 0) - (Number(r.credit_amount) || 0);
+    if (p && kindOf(r.chart_of_accounts.account_name, "expense") === kind) cost[p.fy][p.month - 1] += (Number(r.debit_amount) || 0) - (Number(r.credit_amount) || 0);
   }
   return { cost, closed: periods.filter((p) => p.closed).map((p) => sheetKey(p.fy, p.month)) };
 }
@@ -108,6 +109,10 @@ export async function loadEstimates(supabase: SupabaseClient, orgId: string, fy:
   );
   return ((rows as any[]) ?? []).map((r) => ({ department: r.department, line_key: r.line_key, from_month: Number(r.from_month), amount_inr: Number(r.amount_inr) }));
 }
+
+/** Next year's AOP of each sheet as it was submitted, to show what was changed since. */
+const loadSubmitted = async (supabase: SupabaseClient, orgId: string, fy: string): Promise<Record<string, Was[]>> =>
+  Object.fromEntries(rowsOf(await supabase.from("dept_cost_submitted").select("department, lines").eq("org_id", orgId).eq("fiscal_year", fy)).map((r) => [r.department, r.lines.map((l: any) => ({ ...l, amount_inr: Number(l.amount_inr) }))]));
 
 /** The three sheets' years. `actual` has last year too until its books close. */
 export const deptYears = () => ({ current: fyFor(0), next: fyFor(1), actual: actualYears(istDate()) });
@@ -123,7 +128,7 @@ const loadHeadless = async (supabase: SupabaseClient, orgId: string): Promise<st
 
 export async function loadDeptCosts(supabase: SupabaseClient, orgId: string, actor: Pick<Actor, "kind" | "departments">) {
   const years = deptYears(), keys = sheetKeys(), monthly = seesMonths(actor), yearly = keys.filter((k) => !parseSheet(k).month), head = actor.departments.some(unitOf);
-  const [lines, toDate, verticals, sheets, deadlines, estimates, changes, freezes, ledger, last, headless] = await Promise.all([
+  const [lines, toDate, verticals, sheets, deadlines, estimates, changes, freezes, ledger, last, headless, submitted] = await Promise.all([
     loadLines(supabase, orgId, monthly ? keys : yearly),
     monthly ? [] : loadToDate(supabase, years.current),
     loadVerticals(supabase),
@@ -135,9 +140,10 @@ export async function loadDeptCosts(supabase: SupabaseClient, orgId: string, act
     monthly ? loadLedger(supabase, orgId, years.actual.map((y) => y.fy)) : undefined,
     head ? supabase.rpc("fn_dept_last_month", { p_fy: years.current }) : null,
     actor.departments.length ? [] : loadHeadless(supabase, orgId),
+    loadSubmitted(supabase, orgId, years.next),
   ]);
   if (last?.error) throw last.error;
-  return { lines: [...lines, ...toDate], estimates, ...changes, freezes, ledger, verticals, headless, salesLast: Number(last?.data) || 0, years, sheets: rowsOf<Sheet>(sheets as any), dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
+  return { lines: [...lines, ...toDate], estimates, ...changes, freezes, ledger, submitted, verticals, headless, salesLast: Number(last?.data) || 0, years, sheets: rowsOf<Sheet>(sheets as any), dates: { ...deadlines, today: istDate(), emailOn: !!process.env.RESEND_API_KEY && !!process.env.CRON_SECRET } };
 }
 
 async function loadDeadlines(supabase: SupabaseClient, orgId: string): Promise<{ deadlines: Deadline[]; monthDays?: MonthDays }> {

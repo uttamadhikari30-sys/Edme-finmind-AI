@@ -6,9 +6,10 @@ import PageHeader from "@/components/ui/page-header";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { askToLeave } from "@/lib/ui/unsaved";
-import { ALLOCATED_LABEL, DEPARTMENTS, enteredBy, headOf, isHidden, parseSheet, partLabel, seesMonths, sheetKey, sheetLabel, totals, unitOf, type Actor, type DeptId, type Sheet, type SheetId, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, DEPARTMENTS, headOf, isHidden, opensWhen, parseSheet, partLabel, seesMonths, sheetKey, sheetLabel, totals, unitOf, type Actor, type DeptId, type Sheet, type SheetId, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import { headings, sumYear, type Added, type Estimate, type Renamed } from "@/lib/dept-costs/one-sheet";
 import { openSheets, type Sheets } from "@/lib/dept-costs/sheets";
+import type { Was } from "@/lib/dept-costs/review";
 import { dueOf } from "@/lib/dept-costs/timeline";
 import type { MonthState } from "@/lib/dept-costs/month-edit";
 import type { Freeze, Ledger } from "@/lib/dept-costs/server";
@@ -27,9 +28,9 @@ export const statusOf = (s: Status, d: SheetId, loaded?: boolean): { label: stri
   approved: { label: loaded ? "Imported from Excel" : "Approved and frozen", pill: "pill-green" },
 }[s]);
 
-export default function DeptCostsClient({ title, subtitle, actor, years, lines, estimates, names, added, freezes, ledger, sheets, verticals, headless, salesLast, dates }: {
+export default function DeptCostsClient({ title, subtitle, actor, years, lines, estimates, names, added, freezes, ledger, submitted, sheets, verticals, headless, salesLast, dates }: {
   title: string; subtitle: string; actor: Actor; years: Years; lines: StoredLine[]; estimates: Estimate[]; /** Changed this year: vendor names, and expenses added. */ names: Renamed[]; added: Added[];
-  freezes: Freeze[]; /** For Finance only. */ ledger?: Ledger; sheets: Sheet[]; verticals: Vertical[]; /** Verticals without a Business Head login. */ headless: string[]; /** See openSheets(). */ salesLast: number; dates: Dates;
+  freezes: Freeze[]; /** For Finance only. */ ledger?: Ledger; /** Next year's AOP of each sheet as it was submitted. */ submitted: Record<string, Was[]>; sheets: Sheet[]; verticals: Vertical[]; /** Verticals without a Business Head login. */ headless: string[]; /** See openSheets(). */ salesLast: number; dates: Dates;
 }) {
   const [dept, setDept] = useState<SheetId | null>(actor.department);
   /** The Sales Team has a sheet for each vertical: the one that is open. */
@@ -125,7 +126,7 @@ export default function DeptCostsClient({ title, subtitle, actor, years, lines, 
       ) : (
         <>
           {team && <button type="button" onClick={() => leave(() => setPart(null))} className="text-[12.5px] font-semibold text-navy hover:underline">Back to all verticals</button>}
-          <CostSheet key={`${open}-${sheetOf(open)?.status ?? "draft"}`} actor={actor} department={open} current={current} fy={next} sheet={sheetOf(open)} thisSheet={sheets.find((s) => s.department === open && s.fiscal_year === current)} lines={book.sheet(open).plan} year={book.sheet(open).year}
+          <CostSheet key={`${open}-${sheetOf(open)?.status ?? "draft"}`} actor={actor} department={open} current={current} fy={next} sheet={sheetOf(open)} thisSheet={sheets.find((s) => s.department === open && s.fiscal_year === current)} lines={book.sheet(open).plan} submitted={submitted[open]} year={book.sheet(open).year}
             stored={book.sheet(open).stored} frozen={freezes.map((f) => parseSheet(f.fiscal_year)).filter((f) => f.fy === current).map((f) => f.month)} verticals={verticals} onDirty={setDirty} due={due([open], "mt-1.5")} />
         </>
       )}
@@ -191,7 +192,7 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
           <tbody>
             {rows.map(({ d, year, last: to, was: w, plan: p, have, full }) => {
               const one = d.ids.length === 1, s = one ? sheetOf(d.ids[0]) : undefined, st = one ? { ...statusOf(s?.status ?? "draft", d.id, s?.loaded), note: undefined } : standing(d.ids.map((id) => sheetOf(id)?.status ?? "draft"), d.id);
-              const hide = !p.length && !!s && isHidden(actor, d.id, s.status), v = totals(p).total, review = waits(d.ids), head = headOf(d.id), by = enteredBy(d.id);
+              const hide = !p.length && !!s && isHidden(actor, d.id, s.status), v = totals(p).total, review = waits(d.ids), head = headOf(d.id);
               return (
                 <tr key={d.id}>
                   <td className="pin text-[13px] font-semibold text-ink">{d.label}{d.note && <div className={cn("text-[11px] font-medium", d.note.startsWith("No ") ? "text-gold" : "text-ink-subtle")}>{d.note}</div>}{to < last && year.length > 0 && <div className="text-[11px] font-medium text-gold">{to ? `Actual to ${headings(years.current, years.next, to).ytd.slice(4, -7)}` : "No actual recorded"}</div>}</td>
@@ -200,9 +201,10 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
                   <td>
                     <span className={cn("pill", st.pill)}>{p.length || d.ids.some(sheetOf) ? st.label : "Not started"}</span>
                     {st.note && <div className="mt-1 text-[11.5px] text-ink-subtle">{st.note}</div>}
-                    {hide && <div className="mt-1 text-[11.5px] text-ink-subtle">Displayed once {head ? `the ${head} approves` : `${by} submits`}</div>}
+                    {hide && <div className="mt-1 text-[11.5px] text-ink-subtle">Displayed once {opensWhen(actor, d.id)}</div>}
                     {s?.status === "submitted" && <div className="mt-1 text-[11.5px] text-ink-subtle">Submitted by {s.submitted_by_name}, {when(s.submitted_at)}</div>}
                     {s?.status === "hod_approved" && <div className="mt-1 text-[11.5px] text-ink-subtle">{s.hod_at ? `${head} approved: ${s.hod_by_name}, ${when(s.hod_at)}` : `Submitted by ${s.submitted_by_name}, ${when(s.submitted_at)}`}</div>}
+                    {s?.edited_at && !hide && <div className="mt-1 text-[11.5px] text-ink-subtle">Changed during review by {s.edited_by_name}, {when(s.edited_at)}</div>}
                     {due(d.ids)}
                   </td>
                   <td className="text-right"><button onClick={() => open(d.id)} aria-label={`${review ? "Review" : "Open"} ${d.label}`} className={cn("px-3 py-1.5 rounded-lg text-[12px] font-semibold", review ? "bg-navy text-white" : "text-navy hover:underline")}>{review ? "Review" : "Open"}</button></td>

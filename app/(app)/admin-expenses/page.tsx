@@ -8,7 +8,6 @@ export default function AdminExpensesPage() {
       title="Administrative Expenses"
       subtitle="Mid office and support cost accounts from the ledger, distributed across verticals through the Allocation Rules"
       covers="Office rent, marketing, travel, professional fees, other overheads"
-      categories={["admin_overhead", "other"]}
       advisor={{
         page: "admin-expenses",
         key: "admin",

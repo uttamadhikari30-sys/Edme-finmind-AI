@@ -33,7 +33,7 @@ export function digests(items: Item[], people: People): Digest[] {
 
 const holder = (x: Item) => (x.step !== "submit" ? whoLabel(actor(x), x.department) : unitOf(x.department) ? "Business Head" : `${deptLabel(x.department === "sales" ? "finance" : x.department)} department`);
 
-/** Amounts are left out: a cost stays private until the department's head approves it. `name`: what a sheet is called. */
+/** Amounts are left out: until it is submitted a cost is the department's own. `name`: what a sheet is called. */
 export function digestEmail(d: Digest, name: (d: SheetId) => string = deptLabel) {
   const late = [...d.act, ...d.info].some((x) => x.daysLeft < 0);
   const one = d.act.length === 1 ? d.act[0] : null;
