@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
+import AddUsers from "@/components/admin/add-users";
 import DeptLogins, { type DeptLogin } from "@/components/admin/dept-logins";
 import UsersClient from "@/components/admin/users-client";
 
@@ -47,26 +48,28 @@ export default async function UsersPage() {
       : Promise.resolve({ data: [] as any[] }),
   ]);
 
+  const people = (members as any[]) ?? [], units = (bus as any[]) ?? [], logins = ((depts as any[]) ?? []) as DeptLogin[], isOwner = membership.role === "owner";
+  const nameOf = (id: string | null) => { const p = people.find((m) => m.user_id === id); return p ? p.full_name ?? p.email : null; };
+  const active = units.filter((b) => b.is_active);
   return (
     <>
-      <PageHeader
-        title="Users & Roles"
-        subtitle={
-          isAdmin
-            ? "Manage user access, roles and Business Head assignments."
-            : "Users of this workspace. Only administrators can invite users or change roles."
-        }
-      />
-      <UsersClient
-        orgId={membership.org_id}
-        isAdmin={isAdmin}
-        isOwner={membership.role === "owner"}
-        members={members ?? []}
-        invites={invites ?? []}
-        bus={(bus as any[]) ?? []}
-        openMds={(mds as any[]) ?? []}
-      />
-      {isAdmin && <DeptLogins users={((depts as any[]) ?? []) as DeptLogin[]} />}
+      {isAdmin ? (
+        <AddUsers
+          title="Users & Roles"
+          subtitle="Add users, and change their name, email address, role or password."
+          orgId={membership.org_id}
+          isOwner={isOwner}
+          taken={[...people, ...logins].map((p) => p.email).filter(Boolean)}
+          verticals={active.map((b) => ({ id: b.id, code: b.code, name: b.name, head: nameOf(b.manager_user_id) }))}
+          directors={((mds as any[]) ?? []).map((d) => ({ id: d.id, name: d.name, verticals: active.filter((b) => b.managing_director_id === d.id).map((b) => b.name).join(", ") }))}
+        />
+      ) : (
+        <PageHeader title="Users & Roles" subtitle="Users of this workspace. Only administrators can add users or change roles." />
+      )}
+      <div className="space-y-4">
+        <UsersClient me={me.id} isAdmin={isAdmin} isOwner={isOwner} members={people} invites={invites ?? []} bus={units} />
+        {isAdmin && <DeptLogins users={logins} />}
+      </div>
     </>
   );
 }

@@ -1,35 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { authAdmin } from "@/lib/supabase/auth-admin";
 import { sendTempPasswordEmail } from "@/lib/email/send-temp-password";
 import { logAudit } from "@/lib/audit";
 import { tempPassword } from "@/lib/temp-password";
 import { approverLabel, isApprover, isDept } from "@/lib/dept-costs/model";
+import { EMAIL, MIN_PASSWORD } from "@/lib/users/logins";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/admin/create-user
- * Body: { email, full_name, role, business_unit_id?, managing_director_id? }
+ * Body: { email, full_name, role, password?, business_unit_id?, managing_director_id?, department?, approver? }
  *
  * 1. Verifies the caller is an org admin (owner/cfo).
- * 2. Generates a random 10-char temp password.
+ * 2. Takes the starting password the admin typed, or generates one. It is never logged or stored here.
  * 3. Uses Supabase service-role admin API to create the user with that password.
  *    - user_metadata.must_change_password = true → forces change on first login.
  * 4. Adds them to org_members with the requested role + assigns vertical if BH. A Managing Director
  *    ("md") is a Business Head without a vertical, linked to their name on Reporting Structure.
- * 5. AUTO-EMAILS the temp password to the new user (via Resend, if RESEND_API_KEY is set).
- * 6. Returns the temp password + email-delivery status so the admin UI can show
+ * 5. AUTO-EMAILS the password to the new user (via Resend, if RESEND_API_KEY is set).
+ * 6. Returns a generated password + email-delivery status so the admin UI can show
  *    confirmation, or fall back to manual share if the email failed.
  *
  * The user is forced to change their password on first login (handled by
  * middleware.ts → /force-password-change route).
  */
 export async function POST(req: NextRequest) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceKey) {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return NextResponse.json(
       {
         error:
@@ -56,10 +56,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Only the Owner or CFO can create users." }, { status: 403 });
   }
 
-  const body = (await req.json()) as {
+  const body = (await req.json().catch(() => ({}))) as {
     email?: string;
     full_name?: string;
     role?: string;
+    password?: string;
     business_unit_id?: string;
     managing_director_id?: string;
     department?: string;
@@ -71,8 +72,12 @@ export async function POST(req: NextRequest) {
   const role = body.role?.trim() ?? "viewer";
   const buId = body.business_unit_id || null;
 
-  if (!email || !email.includes("@")) {
+  if (!email || !EMAIL.test(email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+  }
+  const typed = body.password?.trim() || null;
+  if (typed && typed.length < MIN_PASSWORD) {
+    return NextResponse.json({ error: `The password must have at least ${MIN_PASSWORD} characters.` }, { status: 400 });
   }
   if (!["owner", "cfo", "ceo", "finance", "bh", "viewer", "dept", "hod", "md"].includes(role)) {
     return NextResponse.json({ error: "Select a valid role." }, { status: 400 });
@@ -109,42 +114,31 @@ export async function POST(req: NextRequest) {
     fullName ??= data.name;
   }
 
-  // 2. Generate temp password — 10 chars, mixed case + digits + symbol
-  const password = tempPassword();
+  // 2. The starting password
+  const password = typed ?? tempPassword();
 
   // 3. Create the auth user via Supabase admin API (using service_role key)
-  const createRes = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
-    method: "POST",
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      "Content-Type": "application/json",
+  const made = await authAdmin("POST", "", {
+    email,
+    password,
+    email_confirm: true, // skip email verification — admin is vouching
+    user_metadata: {
+      full_name: fullName,
+      must_change_password: true,
+      // Only decides which page opens first. Access is decided by dept_users.
+      ...(portal ? { portal: "department" } : {}),
+      created_by: caller.email,
+      created_at: new Date().toISOString(),
     },
-    body: JSON.stringify({
-      email,
-      password,
-      email_confirm: true, // skip email verification — admin is vouching
-      user_metadata: {
-        full_name: fullName,
-        must_change_password: true,
-        // Only decides which page opens first. Access is decided by dept_users.
-        ...(portal ? { portal: "department" } : {}),
-        created_by: caller.email,
-        created_at: new Date().toISOString(),
-      },
-    }),
   });
 
   const admin = createAdminClient();
   let newUserId: string;
   let existed = false;
-  if (createRes.ok) {
-    newUserId = (await createRes.json()).id as string;
+  if (made.id) {
+    newUserId = made.id;
   } else {
-    const errText = await createRes.text();
-    if (!/already (been )?registered|already exists/i.test(errText)) {
-      return NextResponse.json({ error: `The user could not be created: ${errText.slice(0, 200)}` }, { status: 500 });
-    }
+    if (!made.taken) return NextResponse.json({ error: made.error }, { status: 500 });
     // The login exists. If it belongs to nobody any more (they were removed
     // earlier), bring it back; otherwise it is managed in the Members list.
     let found: string | null = null;
@@ -157,13 +151,10 @@ export async function POST(req: NextRequest) {
       ? await Promise.all([admin.from("org_members").select("user_id").eq("user_id", found).limit(1), admin.from("dept_users").select("user_id").eq("user_id", found).limit(1)])
       : [null, null];
     if (!found || !m || !d || m.error || d.error || m.data.length || d.data.length) {
-      return NextResponse.json({ error: md ? `${email} already has a login. Please choose it for ${md.name} on Reporting Structure.` : `${email} already has a login. Change their role or vertical in the Members list.` }, { status: 409 });
+      return NextResponse.json({ error: md ? `${email} already has a login. Please choose it for ${md.name} on Reporting Structure.` : `${email} already has a login. It can be changed in the lists below.` }, { status: 409 });
     }
-    const { error } = await admin.auth.admin.updateUserById(found, {
-      password,
-      user_metadata: { full_name: fullName, must_change_password: true, portal: portal ? "department" : null },
-    });
-    if (error) return NextResponse.json({ error: `This login could not be restored: ${error.message}` }, { status: 500 });
+    const back = await authAdmin("PUT", `/${found}`, { password, user_metadata: { full_name: fullName, must_change_password: true, portal: portal ? "department" : null } });
+    if (back.error) return NextResponse.json({ error: back.error }, { status: 500 });
     newUserId = found;
     existed = true;
   }
@@ -180,14 +171,9 @@ export async function POST(req: NextRequest) {
       : await admin.from("org_members").insert({ org_id: callerMember.org_id, user_id: newUserId, role: md ? "bh" : role, full_name: fullName, ...(md && { designation: "Managing Director" }) });
   if (memErr) {
     // Roll back the orphaned auth user so the admin can retry cleanly.
-    if (!existed) await fetch(`${supabaseUrl}/auth/v1/admin/users/${newUserId}`, {
-      method: "DELETE",
-      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
-    }).catch(() => {});
-    return NextResponse.json(
-      { error: `The user could not be added to the organisation: ${memErr.message}` },
-      { status: 500 }
-    );
+    if (!existed) await authAdmin("DELETE", `/${newUserId}`);
+    console.error("create-user", memErr.code, memErr.message);
+    return NextResponse.json({ error: "The user could not be added to the company. Please try again." }, { status: 500 });
   }
 
   let warning = "";
@@ -235,13 +221,9 @@ export async function POST(req: NextRequest) {
     full_name: fullName,
     role,
     business_unit_id: buId,
-    temp_password: password,
+    /** Only a password made here is sent back; the one the admin typed is known to them. */
+    temp_password: typed ? null : password,
     email_sent: emailResult.sent,
-    email_provider: emailResult.provider,
-    email_error: emailResult.sent ? null : emailResult.reason ?? null,
     warning: warning || null,
-    note: emailResult.sent
-      ? "The temporary password has been emailed to the user, who must change it at first sign-in."
-      : "Email delivery is not configured. Please share the temporary password securely; the user must change it at first sign-in.",
   });
 }
