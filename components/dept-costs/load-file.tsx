@@ -76,7 +76,7 @@ function Table({ title, head, upTo, rows, total }: { title: string; head: string
         <table className="fm-table">
           <thead><tr><th>{head}</th><th className="r">AOP (₹)</th><th className="r">{upTo} (₹)</th></tr></thead>
           <tbody>
-            {rows.map((r) => <tr key={r.name}><td className="text-[13px] text-ink">{r.name}<div className="text-[11.5px] text-ink-subtle">{r.sub}</div></td><td className="r">{n(r.aop)}</td><td className="r">{n(r.actual)}</td></tr>)}
+            {rows.map((r) => <tr key={r.name}><td className="text-[13px] text-ink">{r.name}<div className="text-[12px] text-ink-subtle">{r.sub}</div></td><td className="r">{n(r.aop)}</td><td className="r">{n(r.actual)}</td></tr>)}
             {total && <tr className="font-bold"><td className="text-[13px] text-ink">Total</td><td className="r">{n(rows.reduce((t, r) => t + r.aop, 0))}</td><td className="r">{n(rows.reduce((t, r) => t + r.actual, 0))}</td></tr>}
           </tbody>
         </table>

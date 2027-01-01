@@ -87,7 +87,7 @@ export default function MarketToTargetClient({
         />
         <CardBody>
           {/* Legend */}
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-muted">
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-ink-muted">
             {view === "target" && (<>
               <Legend color="var(--actual)" label="Actual (YTD)" />
               <Legend color="var(--aop)" label="AOP, full year" line />
@@ -107,7 +107,7 @@ export default function MarketToTargetClient({
           <div className="space-y-2.5">
             {chartRows.map((r) => (
               <div key={r.id} className="flex items-center gap-3">
-                <div className="w-[120px] sm:w-[150px] flex-shrink-0 truncate text-[12.5px] font-semibold text-ink" title={r.name}>{r.name}</div>
+                <div className="w-[120px] sm:w-[190px] flex-shrink-0 text-[12.5px] font-semibold text-ink max-sm:leading-tight sm:truncate" title={r.name}>{r.name}</div>
                 <div className="flex-1 min-w-0">
                   {view === "target" && <TargetBar r={r} maxVal={maxVal} pace={pace} />}
                   {view === "pnl" && <PnlBar r={r} maxRev={maxRev} />}
@@ -115,7 +115,7 @@ export default function MarketToTargetClient({
                 </div>
               </div>
             ))}
-            {chartRows.length === 0 && <div className="text-center text-ink-subtle py-6 text-[12px]">No vertical data is available.</div>}
+            {chartRows.length === 0 && <div className="text-center text-ink-subtle py-6 text-[12.5px]">No vertical data is available.</div>}
           </div>
         </CardBody>
       </Card>
@@ -154,7 +154,7 @@ export default function MarketToTargetClient({
                     <td className="r">{L(r.gap)}</td>
                     <td className="r">{L(r.estimate)}</td>
                     <td className="r font-semibold">{r.target > 0 ? `${r.expected.toFixed(0)}%` : "—"}</td>
-                    <td>{r.status ? <span className={`pill ${ATTAINMENT_PILL[r.status]}`}>{r.status}</span> : <span className="text-ink-muted text-[11px]">{r.target > 0 ? "—" : "No AOP"}</span>}</td>
+                    <td>{r.status ? <span className={`pill ${ATTAINMENT_PILL[r.status]}`}>{r.status}</span> : <span className="text-ink-muted text-[12px]">{r.target > 0 ? "—" : "No AOP"}</span>}</td>
                   </tr>
                 ))}
                 {rows.length === 0 && <tr><td colSpan={11} className="text-center text-ink-subtle py-6">No vertical revenue or AOP is available.</td></tr>}
@@ -181,7 +181,7 @@ export default function MarketToTargetClient({
         </CardBody>
       </Card>
 
-      <p className="text-[12px] leading-snug text-ink-muted">
+      <p className="text-[12.5px] leading-snug text-ink-muted">
         Revenue, cost and EBITDA are the posted months; margin is EBITDA ÷ revenue. Achievement is revenue to date ÷ full-year AOP, and the pace line marks the share of the year completed ({(pace * 100).toFixed(0)}%). The gap is AOP less revenue to date. The Latest Estimate takes the posted months at actual and the open months at the Business Head&apos;s own estimate or at the achievement to date. The status compares it with the AOP: {ATTAINMENT_NOTE}.
       </p>
     </div>
@@ -225,14 +225,14 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
       <CardHeader
         title="Growth Scenarios"
         tag={{ label: active ? active.name : "Custom" }}
-        right={<span className="text-[12px] text-ink-subtle">select a scenario or adjust the levers</span>}
+        right={<span className="text-[12.5px] text-ink-subtle">select a scenario or adjust the levers</span>}
       />
       <CardBody>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {PLAYS.map((p) => (
             <button key={p.key} type="button" onClick={() => pick(p)} aria-pressed={key === p.key} className={pickCard(key === p.key)}>
               <div className="text-[13.5px] font-semibold leading-snug text-ink">{p.name}</div>
-              <div className="mt-1 font-mono text-[12px] font-semibold text-ink-muted">Revenue +{p.u}% · Cost −{p.e}%</div>
+              <div className="mt-1 font-mono text-[12.5px] font-semibold text-ink-muted">Revenue +{p.u}% · Cost −{p.e}%</div>
               <p className="mt-1 text-[12.5px] leading-snug text-ink-muted">{p.blurb}</p>
             </button>
           ))}
@@ -243,12 +243,12 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
           <div>
             <div className="mb-1 flex items-baseline justify-between"><span>Revenue uplift</span><span className="font-mono font-semibold text-ink">+{u}%</span></div>
             <Range label="Revenue uplift" min={0} max={30} value={u} onChange={(v) => { setU(v); setKey("custom"); }} />
-            <div className="text-[12px] text-ink-subtle">adds {L(addRev)} of revenue</div>
+            <div className="text-[12.5px] text-ink-subtle">adds {L(addRev)} of revenue</div>
           </div>
           <div>
             <div className="mb-1 flex items-baseline justify-between"><span>Cost-to-serve efficiency</span><span className="font-mono font-semibold text-ink">−{e}%</span></div>
             <Range label="Cost-to-serve efficiency" min={0} max={25} value={e} onChange={(v) => { setE(v); setKey("custom"); }} />
-            <div className="text-[12px] text-ink-subtle">cost reduction through AI and automation</div>
+            <div className="text-[12.5px] text-ink-subtle">cost reduction through AI and automation</div>
           </div>
         </div>
 
@@ -273,7 +273,7 @@ function GrowthPlaybook({ totals }: { totals: MTTTotals }) {
           <b className="text-ink">{active ? active.name : "Custom scenario"}</b>: {u}% more revenue and {e}% less cost to serve would move EBITDA from <b>{L(p0)}</b> to <b className="text-ink">{L(p1)}</b> (<Money v={dProfit} plus />), a margin of <b>{m1.toFixed(0)}%</b>.
         </p>
 
-        <p className="mt-3 text-[12px] leading-snug text-ink-subtle">
+        <p className="mt-3 text-[12.5px] leading-snug text-ink-subtle">
           Planning levers on current business. New revenue is costed at the blended cost ratio ({(cr * 100).toFixed(0)}%); efficiency trims total cost-to-serve. Illustrative, not a forecast.
         </p>
       </CardBody>
@@ -293,7 +293,7 @@ function TargetBar({ r, maxVal, pace }: { r: MTTRow; maxVal: number; pace: numbe
         {r.target > 0 && <div className="absolute inset-y-0 w-[2px] -translate-x-full" style={{ left: pctW((r.target / maxVal) * 100), background: "var(--aop)" }} title={`AOP ${formatCurrencyLakhs(r.target)}`} />}
         {r.target > 0 && <div className="absolute inset-y-0 w-[2px] bg-[var(--ink-text)]" style={{ left: pctW((r.target * pace) / maxVal * 100) }} title={`Pace target ${(pace * 100).toFixed(0)}%`} />}
       </div>
-      <span className="w-[118px] flex-shrink-0 whitespace-nowrap text-right font-mono text-[12px] font-semibold text-ink">{L(r.actual)}{r.target > 0 ? `, ${r.attain.toFixed(0)}%` : ""}</span>
+      <span className="w-[118px] flex-shrink-0 whitespace-nowrap text-right font-mono text-[12.5px] font-semibold text-ink">{L(r.actual)}{r.target > 0 ? `, ${r.attain.toFixed(0)}%` : ""}</span>
     </div>
   );
 }
@@ -308,7 +308,7 @@ function PnlBar({ r, maxRev }: { r: MTTRow; maxRev: number }) {
         <div className="h-full" style={{ width: pctW(costPct), background: "var(--cost-b)" }} title={`Cost ${formatCurrencyLakhs(r.expense)}`} />
         <div className="h-full" style={{ width: pctW(profitPct), background: "var(--profit)" }} title={`EBITDA ${formatCurrencyLakhs(r.profit)}`} />
       </div>
-      <span className="whitespace-nowrap font-mono text-[12px] text-ink-muted">{L(r.actual)}, <b className="font-semibold text-ink">{r.margin.toFixed(0)}%</b></span>
+      <span className="whitespace-nowrap font-mono text-[12.5px] text-ink-muted">{L(r.actual)}, <b className="font-semibold text-ink">{r.margin.toFixed(0)}%</b></span>
     </div>
   );
 }
@@ -322,7 +322,7 @@ function AttainBar({ r, pace }: { r: MTTRow; pace: number }) {
         <div className="absolute inset-y-1 left-0 rounded-sm" style={{ width: pctW((r.attain / SCALE) * 100), background: r.status ? STATUS_HEX[r.status] : "var(--actual)" }} />
         <div className="absolute inset-y-0 w-[2px] bg-[var(--ink-text)]" style={{ left: pctW((pace * 100 / SCALE) * 100) }} title={`Pace ${(pace * 100).toFixed(0)}%`} />
       </div>
-      <span className="w-12 flex-shrink-0 whitespace-nowrap text-right font-mono text-[12px] font-semibold text-ink">{r.target > 0 ? `${r.attain.toFixed(0)}%` : "No AOP"}</span>
+      <span className="w-12 flex-shrink-0 whitespace-nowrap text-right font-mono text-[12.5px] font-semibold text-ink">{r.target > 0 ? `${r.attain.toFixed(0)}%` : "No AOP"}</span>
       <span className="w-[68px] flex-shrink-0">{r.status && <span className={`pill ${ATTAINMENT_PILL[r.status]}`}>{r.status}</span>}</span>
     </div>
   );

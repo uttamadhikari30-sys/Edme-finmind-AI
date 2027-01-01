@@ -53,7 +53,7 @@ export default async function CostBridgePage() {
         goodWhenUp={false}
       />
 
-      <p className="text-[11px] text-ink-muted mt-2">
+      <p className="text-[12px] text-ink-muted mt-2">
         Green indicates cost below AOP (favourable); red indicates cost above AOP. Largest movement: {biggest ? <>{biggest.label} (<Money v={biggest.actual - biggest.aop} plus />)</> : "—"}.
       </p>
 

@@ -205,7 +205,7 @@ export default function MisDeckClient({ deck }: { deck: MisDeck }) {
         <CardBody className="py-4 flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="text-[13.5px] font-semibold text-ink">Monthly MIS presentation, {deck.fy}, as at {asAt}</div>
-            <div className="text-[11.5px] text-ink-muted">Cover, executive summary, P&amp;L against AOP, revenue and cost trend, vertical scorecard, cost variance and summary. Downloads as an editable PowerPoint.</div>
+            <div className="text-[12px] text-ink-muted">Cover, executive summary, P&amp;L against AOP, revenue and cost trend, vertical scorecard, cost variance and summary. Downloads as an editable PowerPoint.</div>
           </div>
           <button onClick={downloadPPT} disabled={busy}
             className="px-5 py-2 rounded-lg bg-navy text-white text-[13px] font-semibold hover:bg-navy-800 disabled:opacity-60">

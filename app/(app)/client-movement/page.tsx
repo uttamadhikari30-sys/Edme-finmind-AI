@@ -75,8 +75,8 @@ export default async function ClientMovementPage() {
               {added.map((r) => (
                 <tr key={r.id}>
                   <td className="font-semibold">{r.name}</td>
-                  {!mine?.one && <td className="text-ink-muted text-[11.5px]">{r.vertical}</td>}
-                  <td className="text-[11.5px] text-ink-muted">{r.added.join(", ") || "—"}</td>
+                  {!mine?.one && <td className="text-ink-muted text-[12px]">{r.vertical}</td>}
+                  <td className="text-[12px] text-ink-muted">{r.added.join(", ") || "—"}</td>
                   <td><span className={`pill ${CLIENT_STATE[r.state].pill}`}>{CLIENT_STATE[r.state].label}</span></td>
                   <td className="r">{r.premium > 0 ? L(r.premium) : "—"}</td>
                   <td className="r font-semibold text-ink">{L(r.gained)}</td>
@@ -105,7 +105,7 @@ export default async function ClientMovementPage() {
               {open.map((r) => (
                 <tr key={r.id}>
                   <td className="font-semibold">{r.name}</td>
-                  {!mine?.one && <td className="text-ink-muted text-[11.5px]">{r.vertical}</td>}
+                  {!mine?.one && <td className="text-ink-muted text-[12px]">{r.vertical}</td>}
                   <td className="r">{r.last > 0 ? L(r.last) : "—"}</td>
                   <td className="whitespace-nowrap text-ink-muted">{r.due ? dayLabel(r.due) : "Expired"}</td>
                   <td><span className={`pill ${CLIENT_STATE[r.state].pill}`}>{CLIENT_STATE[r.state].label}</span></td>
@@ -116,7 +116,7 @@ export default async function ClientMovementPage() {
           </table>
         </CardBody>
       </Card>
-      <p className="mt-2 text-[11.5px] text-ink-muted">Brokerage as in the policy list, by the date each policy starts. A client without a policy this year counts as lost once the last policy has expired and has not been renewed.</p>
+      <p className="mt-2 text-[12px] text-ink-muted">Brokerage as in the policy list, by the date each policy starts. A client without a policy this year counts as lost once the last policy has expired and has not been renewed.</p>
 
       <div className="mt-4">
         <AIInsightsCard

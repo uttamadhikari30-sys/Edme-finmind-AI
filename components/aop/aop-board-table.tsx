@@ -16,7 +16,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
   const [openId, setOpenId] = useState<string | null>(null);
   const openRow = rows.find((r) => r.id === openId) ?? null;
   const withTarget = rows.some((r) => r.target !== null), asked = rows.reduce((t, r) => t + (r.target ?? 0), 0);
-  const Target = ({ t, plan }: { t: number | null; plan: number }) => (t === null ? <>—</> : <>{L(t)}{plan > 0 && shortOf(t, plan) > 0 && <span className="block whitespace-nowrap font-sans text-[11.5px] font-semibold text-edred">{L(shortOf(t, plan))} below</span>}</>);
+  const Target = ({ t, plan }: { t: number | null; plan: number }) => (t === null ? <>—</> : <>{L(t)}{plan > 0 && shortOf(t, plan) > 0 && <span className="block whitespace-nowrap font-sans text-[12px] font-semibold text-edred">{L(shortOf(t, plan))} below</span>}</>);
   const waits = (r: PlanRow) => awaitsCost({ brokerage: r.revenue, costed: r.costed });
   const margin = (r: PlanRow) => (r.revenue > 0 ? `${((r.profit / r.revenue) * 100).toFixed(1)}%` : "—");
 
@@ -25,7 +25,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
       <CardHeader
         title="AOP by Vertical"
         tag={{ label: `${rows.length} verticals` }}
-        right={<span className="text-[11px] text-ink-subtle">Select a vertical for its clients, costs and P&amp;L</span>}
+        right={<span className="text-[12px] text-ink-subtle">Select a vertical for its clients, costs and P&amp;L</span>}
       />
       <CardBody className="p-0">
         <div className="overflow-x-auto">
@@ -47,12 +47,12 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} onClick={() => setOpenId(r.id)} className="cursor-pointer hover:bg-navy/[0.04] transition">
-                  <td className="pin whitespace-nowrap font-semibold"><button className="text-left text-navy underline-offset-2 hover:underline">{r.name}</button><span className="block text-[11.5px] font-normal text-ink-subtle">{r.code}</span></td>
+                  <td className="pin whitespace-nowrap font-semibold"><button className="text-left text-navy underline-offset-2 hover:underline">{r.name}</button><span className="block text-[12px] font-normal text-ink-subtle">{r.code}</span></td>
                   <td><span className={`pill ${planStatus(r.status).pill}`}>{planStatus(r.status).label}</span></td>
                   <td className="r font-semibold text-ink">{r.revenue ? L(r.revenue) : "—"}</td>
                   {withTarget && <td className="r"><Target t={r.target} plan={r.revenue} /></td>}
                   <td className="r text-ink-subtle">{r.ownCost ? L(r.ownCost) : "—"}</td>
-                  <td className="r text-ink-subtle">{r.overhead ? L(r.overhead) : waits(r) ? "" : "—"}{waits(r) && <span className={`font-sans text-[12px] ${r.overhead ? "block" : ""}`}>{r.overhead ? "Finance cost pending" : "Pending"}</span>}</td>
+                  <td className="r text-ink-subtle">{r.overhead ? L(r.overhead) : waits(r) ? "" : "—"}{waits(r) && <span className={`font-sans text-[12.5px] ${r.overhead ? "block" : ""}`}>{r.overhead ? "Finance cost pending" : "Pending"}</span>}</td>
                   <td className="r font-semibold text-ink">{r.profit ? L(r.profit) : "—"}</td>
                   <td className="r">{margin(r)}</td>
                   <td className="r text-ink-subtle">{r.base ? L(r.base) : "—"}</td>
@@ -80,9 +80,9 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
           </table>
         </div>
         {total.planned < rows.length && total.planned > 0 && (
-          <p className="px-4 py-2.5 text-[11px] text-ink-muted">Company growth covers the {total.planned} of {rows.length} verticals that have a plan so far.</p>
+          <p className="px-4 py-2.5 text-[12px] text-ink-muted">Company growth covers the {total.planned} of {rows.length} verticals that have a plan so far.</p>
         )}
-        {total.uncosted > 0 && <p className="px-4 py-2.5 text-[12px] text-ink-muted">EBITDA is {beforeCost(total.uncosted).toLowerCase()}, which Finance adds after submission.</p>}
+        {total.uncosted > 0 && <p className="px-4 py-2.5 text-[12.5px] text-ink-muted">EBITDA is {beforeCost(total.uncosted).toLowerCase()}, which Finance adds after submission.</p>}
       </CardBody>
 
       <AopVerticalDetail

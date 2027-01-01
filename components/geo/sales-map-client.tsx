@@ -67,7 +67,7 @@ export default function SalesMapClient({
           <CardBody className="py-3 px-4">
             <div className="flex items-baseline gap-2">
               <h3 className="flex-1 font-serif text-[17px] font-semibold text-ink">{selected || "Select a state"}</h3>
-              {sel && <span className="text-[12px] text-ink-subtle">{total > 0 ? ((sel.revenue / total) * 100).toFixed(1) : "0"}% of India</span>}
+              {sel && <span className="text-[12.5px] text-ink-subtle">{total > 0 ? ((sel.revenue / total) * 100).toFixed(1) : "0"}% of India</span>}
             </div>
             {sel && (
               <>
@@ -119,7 +119,7 @@ export default function SalesMapClient({
           </div>
         </CardBody>
       </Card>
-      <p className="px-1 text-[11px] text-ink-subtle">{COVERAGE}</p>
+      <p className="px-1 text-[12px] text-ink-subtle">{COVERAGE}</p>
     </div>
   );
 }
@@ -132,7 +132,7 @@ function DrillList({ title, rows, C }: { title: string; rows: Rollup[]; C: (v: n
   return (
     <div className="mt-3">
       <h4 className="mb-1 text-[13.5px] font-semibold text-ink">{title}</h4>
-      {top.length === 0 && <div className="text-[12px] text-ink-subtle">—</div>}
+      {top.length === 0 && <div className="text-[12.5px] text-ink-subtle">—</div>}
       {top.map((r) => (
         <div key={r.key} className="py-1.5">
           <div className="flex items-center justify-between gap-2 text-[12.5px]">

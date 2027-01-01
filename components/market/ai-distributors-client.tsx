@@ -155,16 +155,10 @@ export default function AiDistributorsClient() {
 
   return (
     <Card>
-      <CardHeader
-        title="Go-to-Market Playbook"
-        tag={{ label: "Opportunities · Value · Model · Financials" }}
-        right={<span className="text-[12px] text-ink-subtle">priority markets, entry cost and P&amp;L</span>}
-      />
       <CardBody>
         {/* What is shown: the Edme Platform umbrella or one entity, and the capture */}
         <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
-            <div className="text-[12.5px] text-ink-muted">Showing</div>
             <div className="font-serif text-[18px] font-semibold leading-snug text-ink">{scopeName}</div>
             <div className="text-[12.5px] leading-snug text-ink-muted">
               {scopeSub}
@@ -192,7 +186,7 @@ export default function AiDistributorsClient() {
             <div className="mb-1 text-[12.5px] text-ink-muted">Capture ambition</div>
             <div className="flex flex-wrap items-center gap-2">
               <Choice label="Capture ambition" value={customShare !== null ? "" : captureKey} options={CAPTURE.map((c) => ({ id: c.key, label: c.label }))} onChange={(k) => { setCaptureKey(k); setCustomPct(""); }} />
-              <label className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold transition ${customShare !== null ? "border-navy" : "border-[var(--border)]"}`}>
+              <label className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold transition ${customShare !== null ? "border-navy" : "border-[var(--border)]"}`}>
                 <input
                   type="number" min={0} max={100} step={0.5} value={customPct}
                   onChange={(e) => setCustomPct(e.target.value)}
@@ -297,7 +291,7 @@ function MarketOpportunitiesTab({ segs, share, scenarioLabel }: TabProps) {
                     {(r as any).rank < 3 && <span className="pill pill-navy">#{(r as any).rank + 1} to profit</span>}
                     {r.seg.white && <Untapped />}
                   </div>
-                  <div className="text-[12px] leading-snug text-ink-subtle">{companyOf(r.seg.name)} · {ownerOf(r.seg.name)} · brokerage {r.seg.brokPct}%</div>
+                  <div className="text-[12.5px] leading-snug text-ink-subtle">{companyOf(r.seg.name)} · {ownerOf(r.seg.name)} · brokerage {r.seg.brokPct}%</div>
                 </td>
                 <td className="r text-ink-muted">{cr(r.seg.pool)}</td>
                 <td className="r font-semibold">{cr(r.revenue)}</td>
@@ -477,7 +471,7 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
                 <span className="text-[14px] font-semibold text-ink">{m.name}</span>
                 <span className="pill pill-plain">{MOTION_COMPANY[m.key]}</span>
                 {m.featured && <span className="pill pill-navy">Biggest</span>}
-                <span className="ml-auto font-mono text-[12px] text-ink-subtle">{grp.length} markets · ~{brok.toFixed(1)}% brokerage</span>
+                <span className="ml-auto font-mono text-[12.5px] text-ink-subtle">{grp.length} markets · ~{brok.toFixed(1)}% brokerage</span>
               </div>
               <p className="mt-1 text-[12.5px] leading-snug text-ink-muted">{m.note}</p>
               <div className="mt-2.5 divide-y divide-[var(--border-2)] text-[12.5px]">
@@ -496,7 +490,7 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
                 <Figure label="Op profit" value={cr(profit)} />
                 <Figure label="Margin" value={pct(margin)} />
               </div>
-              <p className="mt-2.5 text-[12px] leading-snug text-ink-subtle">{m.how}</p>
+              <p className="mt-2.5 text-[12.5px] leading-snug text-ink-subtle">{m.how}</p>
             </div>
           );
         })}
@@ -538,7 +532,7 @@ function ModelTab({ segs, share, scenarioLabel }: TabProps) {
 function Product({ p }: { p: NewBiz }) {
   return (
     <div className="rounded-[10px] border border-[var(--border)] p-3.5">
-      <div className="flex items-start justify-between gap-2"><span className="text-[13px] font-semibold leading-snug text-ink">{p.t}</span><span className="text-[12px] text-ink-subtle">{p.co}</span></div>
+      <div className="flex items-start justify-between gap-2"><span className="text-[13px] font-semibold leading-snug text-ink">{p.t}</span><span className="text-[12.5px] text-ink-subtle">{p.co}</span></div>
       <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{p.body}</p>
     </div>
   );
@@ -604,12 +598,12 @@ function TrajectoryChart({ series }: { series: { label: string; income: number; 
           <div className="flex h-[220px] items-end justify-center gap-1.5 border-b border-[var(--border)] sm:gap-2.5">
             {[{ name: "Income", v: s.income, color: "var(--actual-2)" }, { name: "Operating profit", v: s.profit, color: "var(--profit)" }].map((b) => (
               <div key={b.name} className="flex w-full max-w-[56px] flex-col items-center" title={`${b.name}, ${s.label}: ₹${b.v.toFixed(1)} Cr`}>
-                <span className="mb-1 whitespace-nowrap font-mono text-[11.5px] font-semibold text-ink sm:text-[12.5px]">{b.v.toFixed(1)}</span>
+                <span className="mb-1 whitespace-nowrap font-mono text-[12px] font-semibold text-ink sm:text-[12.5px]">{b.v.toFixed(1)}</span>
                 <span className="w-full rounded-t-[4px]" style={{ height: `${Math.max(2, (b.v / max) * 185)}px`, background: b.color }} />
               </div>
             ))}
           </div>
-          <div className="mt-1.5 text-center text-[12px] leading-snug text-ink-muted">{s.label}</div>
+          <div className="mt-1.5 text-center text-[12.5px] leading-snug text-ink-muted">{s.label}</div>
         </div>
       ))}
     </div>
@@ -662,7 +656,7 @@ function TargetMarketTab({ segs, share, scenarioLabel }: TabProps) {
                   <span className="font-semibold text-ink">{r.market}</span>
                   <span className="text-ink-subtle">income <b className="font-mono text-ink">{cr(r.income)}</b> · profit <b className="font-mono text-ink">{cr(r.profit)}</b> · <b className="font-mono text-ink">{pct(r.margin)}</b></span>
                 </div>
-                <div className="flex h-5 gap-px overflow-hidden rounded font-mono text-[11px] font-semibold" style={{ width: `${w}%`, minWidth: "40%" }}>
+                <div className="flex h-5 gap-px overflow-hidden rounded font-mono text-[12px] font-semibold" style={{ width: `${w}%`, minWidth: "40%" }}>
                   <div className="flex items-center overflow-hidden" style={{ width: `${costPct}%`, background: "var(--cost-b)", color: "var(--deep-1)" }}><span className="truncate pl-2">{cr(r.cost)}</span></div>
                   <div className="flex items-center justify-end overflow-hidden text-card" style={{ width: `${100 - costPct}%`, background: "var(--profit)" }}><span className="truncate pr-2">{cr(r.profit)}</span></div>
                 </div>
@@ -727,7 +721,7 @@ function GroupRows({ stance, grp, cr, pct }: { stance: Stance; grp: TMGroupRow[]
               <span className="font-semibold text-ink">{r.market}</span>
               {r.white && <Untapped />}
             </div>
-            <div className="text-[12px] leading-snug text-ink-subtle">{r.sub}</div>
+            <div className="text-[12.5px] leading-snug text-ink-subtle">{r.sub}</div>
           </td>
           <td className="r font-semibold">{cr(r.income)}</td>
           <td className="r">{cr(r.cost)}</td>
@@ -743,7 +737,7 @@ function GroupRows({ stance, grp, cr, pct }: { stance: Stance; grp: TMGroupRow[]
 
 const FRAME = "overflow-x-auto rounded-[10px] border border-[var(--border)]";
 const TOTAL = "border-t-2 border-[var(--border)] font-semibold";
-const FOOT = "mt-2.5 text-[12px] leading-snug text-ink-subtle";
+const FOOT = "mt-2.5 text-[12.5px] leading-snug text-ink-subtle";
 
 /** What a view says, above its figures. */
 function Lead({ title, children }: { title: ReactNode; children?: ReactNode }) {
@@ -764,7 +758,7 @@ function SelectCtl({ label, value, onChange, options }: { label: string; value: 
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="min-w-[200px] rounded-lg border border-[var(--border)] bg-card px-2.5 py-1.5 text-[12px] font-semibold text-ink outline-none transition focus:border-navy"
+        className="min-w-[200px] rounded-lg border border-[var(--border)] bg-card px-2.5 py-1.5 text-[12.5px] font-semibold text-ink outline-none transition focus:border-navy"
       >
         {options.map((o) => (
           <option key={o.v} value={o.v}>{o.l}</option>

@@ -23,7 +23,7 @@ export default function AopFile({ fy }: { fy: string }) {
               <tbody>{c.units.map((u) => <tr key={u.name}><td className="font-semibold text-ink">{u.name}</td><td className="r">{u.revenue ? <Money v={u.revenue} /> : "—"}</td><td className="r">{u.cost ? <Money v={u.cost} /> : "—"}</td><td className="r font-semibold">{c.revenue && c.cost ? <Money v={u.revenue - u.cost} /> : "—"}</td></tr>)}</tbody>
             </table>
           </div>
-          <p className="mt-3 max-w-[90ch] text-[13px] text-ink-muted">
+          <p className="mt-3 max-w-[130ch] text-[13px] text-ink-muted">
             {c.before === "sample" ? "The sample AOP is replaced. " : c.before !== "none" ? `The AOP loaded on ${c.before} is replaced. ` : ""}
             {!c.cost && c.before !== "none" ? "The file holds revenue only, so the AOP cost stays as it is. " : !c.revenue && c.before !== "none" ? "The file holds cost only, so the AOP revenue stays as it is. " : ""}
             {c.spread > 0 && `${c.spread} ${c.spread === 1 ? "row was" : "rows were"} given for the year only and ${c.spread === 1 ? "is" : "are"} spread evenly over the months. `}

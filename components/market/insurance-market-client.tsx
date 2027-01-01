@@ -168,12 +168,9 @@ export default function InsuranceMarketClient({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-serif text-[20px] font-semibold leading-snug text-ink">Insurance Market: {region}</h2>
-          <p className="text-[12.5px] text-ink-muted">Market intelligence · {live ? "Feed active" : "Feed unavailable"} · updated hourly{mounted ? ` · updated ${relTime(fetchedAt)}` : ""}</p>
-        </div>
+      <div className="flex flex-wrap items-center gap-3">
         <Choice label="Region" value={region} options={[{ id: "India", label: "India" }, { id: "Global", label: "Global" }]} onChange={(r) => setRegion(r)} />
+        <p className="text-[12.5px] text-ink-muted">{live ? `News updated hourly.${mounted ? ` Last update ${relTime(fetchedAt)}.` : ""}` : "News is unavailable at the moment."}</p>
       </div>
 
       {/* Industry at a glance */}
@@ -183,7 +180,7 @@ export default function InsuranceMarketClient({
           <Stats inset>
             {stats.map((s) => <Stat key={s.label} label={s.label} value={s.value} sub={<>{s.sub}{s.trend && <span className="block font-medium text-ink-muted">{TREND[s.trend]}</span>}</>} />)}
           </Stats>
-          <p className="text-[12px] text-ink-subtle">
+          <p className="text-[12.5px] text-ink-subtle">
             Indicative industry figures for orientation (IRDAI / Swiss Re sigma / Sigma-style estimates). Headlines are updated hourly.
           </p>
         </CardBody>
@@ -194,7 +191,7 @@ export default function InsuranceMarketClient({
         <CardHeader
           title={`${region} Insurance News`}
           tag={{ label: live ? "Auto-published" : "Unavailable", tone: live ? "navy" : "red" }}
-          right={<span className="text-[12px] text-ink-subtle"><span className="font-semibold">{live ? "Live" : "Offline"}</span> · Google News · hourly</span>}
+          right={<span className="text-[12.5px] text-ink-subtle"><span className="font-semibold">{live ? "Live" : "Offline"}</span> · Google News · hourly</span>}
         />
         {news.length === 0 ? (
           <div className="px-5 py-10 text-center text-[12.5px] text-ink-muted">
@@ -205,7 +202,7 @@ export default function InsuranceMarketClient({
             {news.map((n, i) => (
               <a key={i} href={n.link} target="_blank" rel="noopener noreferrer" className="group block px-5 py-3 transition hover:bg-card-alt">
                 <div className="text-[13.5px] font-semibold leading-snug text-ink group-hover:text-navy group-hover:underline">{n.title}</div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle">
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-ink-subtle">
                   <span className="font-medium text-ink-muted">{n.source}</span>
                   <span>·</span>
                   <span>{mounted ? relTime(n.publishedAt) : fmtAbs(n.publishedAt)}</span>
@@ -227,7 +224,7 @@ export default function InsuranceMarketClient({
             <a key={r.code} href={`https://${r.site}`} target="_blank" rel="noopener noreferrer" className="block bg-card p-5 transition hover:bg-card-alt">
               <div className="flex items-center justify-between gap-3">
                 <span className="pill pill-navy">{r.code}</span>
-                <span className="text-[12px] text-ink-subtle">{r.jurisdiction}</span>
+                <span className="text-[12.5px] text-ink-subtle">{r.jurisdiction}</span>
               </div>
               <div className="mt-2 text-[13.5px] font-semibold leading-snug text-ink">{r.name}</div>
               <div className="mt-1 text-[12.5px] leading-snug text-ink-muted">{r.role}</div>

@@ -59,7 +59,7 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {!locked && <CompanyVerticalFilter companies={companies} verticals={verticals} value={unit} company={company} onChange={setUnit} onCompanyChange={setCompany} compact />}
+        {!locked && <CompanyVerticalFilter companies={companies} verticals={verticals} value={unit} company={company} onChange={setUnit} onCompanyChange={setCompany} />}
         <div className="flex-1" />
         <Key className="bg-card">Actual</Key>
         <Key className={OPEN}>Latest Estimate</Key>
@@ -84,7 +84,7 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
               <thead>
                 <tr>
                   <th className="pin">{many ? "Vertical" : "Line"}</th>
-                  {year.months.map((m, i) => <th key={m.label} className="r"><span className="whitespace-nowrap">{m.label}</span>{i >= done && <span className="block whitespace-nowrap text-[11px] font-normal text-ink-muted">{m.state === "running" ? "in progress" : m.state === "due" ? "not posted yet" : "estimate"}</span>}</th>)}
+                  {year.months.map((m, i) => <th key={m.label} className="r"><span className="whitespace-nowrap">{m.label}</span>{i >= done && <span className="block whitespace-nowrap text-[12px] font-normal text-ink-muted">{m.state === "running" ? "in progress" : m.state === "due" ? "not posted yet" : "estimate"}</span>}</th>)}
                   <th className="r">Full year</th><th className="r">AOP</th><th className="r">Difference</th><th className="r">%</th>
                   {many && measured && <th className="r" title="How far the estimates entered by the Business Head were from the actual of those months">Past estimates</th>}
                 </tr>
@@ -146,9 +146,9 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
 }
 
 const OPEN = "bg-edgreen/10", TYPED = "bg-gold/20";
-const Span = ({ children }: { children: ReactNode }) => <span className="block text-[11px] font-normal text-ink-muted">{children}</span>;
+const Span = ({ children }: { children: ReactNode }) => <span className="block text-[12px] font-normal text-ink-muted">{children}</span>;
 const pct = (part: number, whole: number) => (whole > 0 ? `${share(part, whole).toFixed(1)}%` : "—");
-const Key = ({ className, children }: { className: string; children: ReactNode }) => <span className="flex items-center gap-1.5 text-[12px] text-ink-muted"><i className={cn("h-3 w-4 rounded-sm ring-1 ring-inset ring-ink-subtle/60", className)} />{children}</span>;
+const Key = ({ className, children }: { className: string; children: ReactNode }) => <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted"><i className={cn("h-3 w-4 rounded-sm ring-1 ring-inset ring-ink-subtle/60", className)} />{children}</span>;
 
 function Gap({ gap, aop, good, money }: { gap: number; aop: number; good: boolean; money: (v: number) => string }) {
   if (!aop) return <><td className="r">—</td><td className="r">—</td></>;

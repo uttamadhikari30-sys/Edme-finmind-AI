@@ -23,7 +23,7 @@ export function PickClients({ clients, picked, onChange, by }: { /** Open renewa
               <li key={c.key}><label className={cn("flex cursor-pointer items-center gap-3 px-3 py-2", picked.includes(c.clientId) && "bg-navy/[0.07]")}>
                 <input type="checkbox" checked={picked.includes(c.clientId)} onChange={(e) => onChange(e.target.checked ? [...picked, c.clientId] : picked.filter((x) => x !== c.clientId))} className="h-4 w-4 shrink-0 accent-navy" />
                 <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-semibold text-ink">{c.client}</span>
-                  <span className="block text-[12px] text-ink-subtle">{c.policies > 1 ? `${c.policies} policies, first expiry` : "Expires"} {dayLabel(c.expiry)}. Chance of renewal {(c.chance * 100).toFixed(0)}%</span></span>
+                  <span className="block text-[12.5px] text-ink-subtle">{c.policies > 1 ? `${c.policies} policies, first expiry` : "Expires"} {dayLabel(c.expiry)}. Chance of renewal {(c.chance * 100).toFixed(0)}%</span></span>
                 <span className="font-mono text-[13.5px] font-semibold text-ink"><Money v={c.amount} /></span>
               </label></li>
             ))}
@@ -47,7 +47,7 @@ export function NamedClients({ clients, today }: { clients: NamedClient[]; today
         return (
           <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
             <span className="min-w-[160px] flex-1"><span className="block text-[13.5px] font-semibold text-ink">{c.name}</span>
-              <span className="block text-[12px] text-ink-subtle">{c.policies > 1 ? `${c.policies} policies, first expiry` : "Expiry"} {dayLabel(c.expiry)}{k === "open" && c.expiry < today && <b className="font-semibold text-edred">. Expired, still open</b>}</span></span>
+              <span className="block text-[12.5px] text-ink-subtle">{c.policies > 1 ? `${c.policies} policies, first expiry` : "Expiry"} {dayLabel(c.expiry)}{k === "open" && c.expiry < today && <b className="font-semibold text-edred">. Expired, still open</b>}</span></span>
             <span className="font-mono text-[13.5px] font-semibold text-ink"><Money v={c.amount} /></span>
             <span className={`pill ${res.pill}`}>{res.label}</span>
           </li>

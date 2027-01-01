@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Card, CardBody } from "@/components/ui/card";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Stat, { Stats } from "@/components/ui/stat";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
@@ -71,7 +71,7 @@ export default function AopHeadPLClient({
   return (
     <div className="space-y-4">
       {/* Platform / vertical selector + export */}
-      <div className="flex items-center gap-3 flex-wrap">
+      <div className="flex flex-wrap items-center gap-2">
         <CompanyVerticalFilter
           companies={companies}
           verticals={bus}
@@ -79,8 +79,6 @@ export default function AopHeadPLClient({
           company={company}
           onChange={setVertical}
           onCompanyChange={setCompany}
-          consolidatedLabel="Edme Platform"
-          compact
         />
         <PlViewSelect value={view} onChange={setView} />
         <div className="flex-1" />
@@ -103,24 +101,16 @@ export default function AopHeadPLClient({
         ))}
       </Stats>
 
-      <Card>
-        <CardBody className="py-3 px-5 flex items-center gap-3 flex-wrap">
-          <h3 className="font-serif text-[17px] font-semibold text-ink">{planFy} · Annual Operating Plan</h3>
-          <div className="flex-1" />
-          <span className="pill pill-plain">Contribution margin structure</span>
-          <span className="text-[11px] text-ink-subtle">{scopeLabel}</span>
-        </CardBody>
-      </Card>
-
       <div ref={tableRef}>
         <Card>
+          <CardHeader title={`Annual Operating Plan ${planFy}, ${scopeLabel}`} right={<span className="text-[12.5px] text-ink-subtle">Contribution margin structure</span>} />
           <CardBody className="p-0">
             <PLHeadStatement columns={columns} currency={currency} />
           </CardBody>
         </Card>
       </div>
 
-      <div className="text-[11px] text-ink-subtle italic px-2">
+      <div className="px-1 text-[12.5px] text-ink-subtle">
         Numbers are in {currency.code}.{" "}
         {view === "paper" && (total ? "The Consultation Paper Impact is the change in committed brokerage entered by the verticals in AOP Builder. " : `${NO_PAPER} `)}
         {planIsEstimate(cost) && `Until the ${planFy} AOP is approved, cost heads set in Cost Control take the place of an estimate. `}

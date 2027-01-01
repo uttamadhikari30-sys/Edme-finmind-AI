@@ -37,7 +37,7 @@ export default function MonthTable({ first, sum, rows, totalLabel, tone, notes, 
                 <span>{r.name}</span>
               </button>
             ) : <span className={cn("block pl-[19px]", text)}>{r.name}</span>}
-            {r.note && <span className="block pl-[19px] text-[11.5px] text-ink-subtle">{r.note}</span>}
+            {r.note && <span className="block pl-[19px] text-[12px] text-ink-subtle">{r.note}</span>}
           </div>
         </td>
         {cells(r)}
@@ -51,7 +51,7 @@ export default function MonthTable({ first, sum, rows, totalLabel, tone, notes, 
         <thead>
           <tr>
             <th className="pin min-w-[140px] sm:min-w-[190px]">{first}</th>
-            {ALL_MONTHS.map((m) => <th key={m} className="r">{monthName(m + 1)}{notes[m] && <span className="block text-[11px] font-normal normal-case">{notes[m]}</span>}</th>)}
+            {ALL_MONTHS.map((m) => <th key={m} className="r">{monthName(m + 1)}{notes[m] && <span className="block text-[12px] font-normal normal-case">{notes[m]}</span>}</th>)}
             <th className={cn("r", tone)}>{totalLabel}</th>
           </tr>
         </thead>

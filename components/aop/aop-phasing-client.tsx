@@ -109,7 +109,7 @@ export default function AopPhasingClient({ fiscalYear, basisYear, rows, split, l
                         {l.id !== ALL && !locked && <button type="button" onClick={() => drop(l.id)} aria-label={`Remove the percentages of ${l.name}`} title="Follow the percentages for all verticals" className="rounded p-0.5 text-ink-subtle hover:text-edred"><X size={14} aria-hidden /></button>}
                       </div>
                       {!locked && (
-                        <select aria-label={`Fill the months, ${l.name}`} value="" onChange={(e) => put(l.id, asPct({ even: EVEN, aop: sum(l.list, falls), sold: sells }[e.target.value] ?? l.pct))} className="mt-1 w-full rounded-md border border-[var(--border)] bg-card px-1.5 py-1 text-[12px] text-ink-muted outline-none focus:border-navy">
+                        <select aria-label={`Fill the months, ${l.name}`} value="" onChange={(e) => put(l.id, asPct({ even: EVEN, aop: sum(l.list, falls), sold: sells }[e.target.value] ?? l.pct))} className="mt-1 w-full rounded-md border border-[var(--border)] bg-card px-1.5 py-1 text-[12.5px] text-ink-muted outline-none focus:border-navy">
                           <option value="">Fill with…</option><option value="even">The same every month</option><option value="aop">Months of the {basisYear} AOP</option>{totalOf(sells) > 0 && <option value="sold">New business, last 12 months</option>}
                         </select>
                       )}
@@ -117,12 +117,12 @@ export default function AopPhasingClient({ fiscalYear, basisYear, rows, split, l
                     {l.pct.map((p, i) => (
                       <td key={months[i]} data-month={i} className="r !px-1.5">
                         {locked ? `${p}%` : <PercentInput label={`${l.name}, ${months[i]}, percent`} value={p} blank={0} onChange={(v) => put(l.id, l.pct.map((x, at) => (at === i ? v : x)))} className="w-full px-1.5" />}
-                        <span className="mt-1 block whitespace-nowrap text-[11.5px] text-ink-subtle"><Money v={amounts[i]} /></span>
+                        <span className="mt-1 block whitespace-nowrap text-[12px] text-ink-subtle"><Money v={amounts[i]} /></span>
                       </td>
                     ))}
                     <td className="r">
                       <span className={cn("block py-1.5 font-semibold", left ? "text-edred" : "text-ink")}>{total}%</span>
-                      {left ? <button type="button" onClick={() => put(l.id, asPct(l.pct))} title="Keeps the shape and brings the total to 100%" className="font-sans text-[11.5px] font-semibold text-navy hover:underline">{left > 0 ? `${left}% left` : `${-left}% over`}. Fit</button> : <span className="mt-1 block whitespace-nowrap text-[11.5px] text-ink-subtle"><Money v={year} /></span>}
+                      {left ? <button type="button" onClick={() => put(l.id, asPct(l.pct))} title="Keeps the shape and brings the total to 100%" className="font-sans text-[12px] font-semibold text-navy hover:underline">{left > 0 ? `${left}% left` : `${-left}% over`}. Fit</button> : <span className="mt-1 block whitespace-nowrap text-[12px] text-ink-subtle"><Money v={year} /></span>}
                     </td>
                   </tr>
                 );
@@ -152,7 +152,7 @@ export default function AopPhasingClient({ fiscalYear, basisYear, rows, split, l
             {columns}{head(scope ? shown[0]?.name ?? "" : "Edme Platform", "Full Year", true)}
             <tbody>
               <tr aria-hidden className="!bg-transparent">
-                <td className="pin align-bottom text-[12px] text-ink-subtle">Renewals and new business</td>
+                <td className="pin align-bottom text-[12.5px] text-ink-subtle">Renewals and new business</td>
                 {months.map((m, i) => (
                   <td key={m} className="!px-2 !pb-0 align-bottom">
                     <div className="flex h-[84px] flex-col justify-end gap-[2px]" title={m}>
@@ -167,7 +167,7 @@ export default function AopPhasingClient({ fiscalYear, basisYear, rows, split, l
                 <tr key={r.label} className={cn(r.strong && "total font-semibold")}>
                   <td className="pin text-[13px] leading-snug text-ink">
                     {r.tint && <i aria-hidden className={cn("mr-2 inline-block h-2.5 w-2.5 rounded-[2px]", r.tint)} />}{r.label}
-                    {r.note && <span className={cn("block text-[11.5px] font-normal text-ink-subtle", r.tint && "pl-[18px]")}>{r.note}</span>}
+                    {r.note && <span className={cn("block text-[12px] font-normal text-ink-subtle", r.tint && "pl-[18px]")}>{r.note}</span>}
                   </td>
                   {r.v.map((v, i) => <td key={months[i]} className="r whitespace-nowrap !px-1.5">{Math.abs(v) < 1 ? <span className="text-ink-subtle">—</span> : <Money v={v} />}</td>)}
                   <td className="r hi whitespace-nowrap font-semibold"><Money v={totalOf(r.v)} /></td>

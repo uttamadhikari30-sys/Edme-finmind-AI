@@ -52,7 +52,7 @@ export default async function InsuranceMarketPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-5 text-[12px] text-ink-subtle">
+            <p className="mt-5 text-[12.5px] text-ink-subtle">
               Composite of: GWP share · client retention · new logo wins · pricing power · book quality.
             </p>
           </CardBody>

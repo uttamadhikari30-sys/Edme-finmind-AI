@@ -91,7 +91,7 @@ export default function IndiaChoropleth({
       </div>
 
       {tip && (
-        <div className="pointer-events-none fixed z-50 rounded-lg bg-navy text-white px-3 py-2 shadow-lg text-[11.5px]" style={{ left: Math.min(hover!.x + 14, (typeof window !== "undefined" ? window.innerWidth : 1200) - 180), top: hover!.y + 14, minWidth: 160 }}>
+        <div className="pointer-events-none fixed z-50 rounded-lg bg-navy text-white px-3 py-2 shadow-lg text-[12px]" style={{ left: Math.min(hover!.x + 14, (typeof window !== "undefined" ? window.innerWidth : 1200) - 180), top: hover!.y + 14, minWidth: 160 }}>
           <div className="font-bold text-[12.5px]">{tip.title}</div>
           {tip.rows.map((r, i) => (
             <div key={i} className="mt-0.5 flex justify-between gap-4">
@@ -106,8 +106,8 @@ export default function IndiaChoropleth({
         <span className="inline-flex items-center gap-1">
           {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className="w-3 h-3 rounded-sm" style={{ background: rgb(PALETTE[i]) }} />)}
         </span>
-        <span className="text-[11px] text-ink-subtle">Each state colour-coded · point to a state for details</span>
-        <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-ink-subtle"><span className="w-3 h-3 rounded-sm" style={{ background: rgb(SCOPE) }} /> Untapped market</span>
+        <span className="text-[12px] text-ink-subtle">Each state colour-coded · point to a state for details</span>
+        <span className="ml-auto inline-flex items-center gap-1 text-[12px] text-ink-subtle"><span className="w-3 h-3 rounded-sm" style={{ background: rgb(SCOPE) }} /> Untapped market</span>
       </div>
     </div>
   );

@@ -381,7 +381,7 @@ export default function LedgerUploadClient({
                   <span className="font-serif text-[17px] font-semibold text-ink">{info.title}</span>
                   {isActive && <span className="ml-auto pill pill-navy">Selected</span>}
                 </div>
-                <div className="text-[12px] text-ink-muted">{info.subtitle}</div>
+                <div className="text-[12.5px] text-ink-muted">{info.subtitle}</div>
               </button>
             );
           })}
@@ -421,7 +421,7 @@ export default function LedgerUploadClient({
                 />
               </label>
               {err && (
-                <div className="text-[11.5px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
+                <div className="text-[12px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
                   {err}
                 </div>
               )}
@@ -470,13 +470,13 @@ export default function LedgerUploadClient({
                 <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">{accounts.map((a) => <li key={a.id}><span className="mr-2 font-mono text-ink">{a.account_code}</span>{a.account_name}</li>)}</ul>
               </details>
             )}
-            <p className="mt-3 text-[12px] text-ink-subtle">
+            <p className="mt-3 text-[12.5px] text-ink-subtle">
               {mode === "sunsystem" ? "Total debits must equal total credits." : "One journal entry is created for each row, against Trade Receivables."} One file holds the whole month: a later file replaces the earlier one. The template holds example rows to be replaced with your own.
             </p>
             <a
               href={csvLink(mode === "sunsystem" ? sunTemplate(accounts, bus) : revTemplate(bus, month))}
               download={mode === "sunsystem" ? "SunSystem-Ledger-Template.csv" : "Revenue-System-Template.csv"}
-              className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-bg-alt text-[11.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy"
+              className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-bg-alt text-[12px] font-semibold text-ink-muted hover:border-navy hover:text-navy"
             >
               Download template
             </a>
@@ -535,11 +535,11 @@ export default function LedgerUploadClient({
                       {[...sunRows].sort((a, b) => Number(a.mapped) - Number(b.mapped)).slice(0, 80).map((r, i) => (
                         <tr key={i} className={!r.mapped ? "bg-edred-50/30" : ""}>
                           <td>
-                            <span className="font-mono text-[11px] text-ink-subtle mr-2">{r.account_code}</span>
+                            <span className="font-mono text-[12px] text-ink-subtle mr-2">{r.account_code}</span>
                             {r.account_name}
                           </td>
                           <td>
-                            {r.vertical_code ? <span className="pill pill-navy">{r.vertical_code}</span> : <span className="text-ink-subtle text-[11px]">—</span>}
+                            {r.vertical_code ? <span className="pill pill-navy">{r.vertical_code}</span> : <span className="text-ink-subtle text-[12px]">—</span>}
                           </td>
                           <td className="r font-mono">{r.debit ? formatCurrencyLakhs(r.debit, currency) : "—"}</td>
                           <td className="r font-mono">{r.credit ? formatCurrencyLakhs(r.credit, currency) : "—"}</td>
@@ -646,7 +646,7 @@ export default function LedgerUploadClient({
               </div>
               <div className="mt-3 border-t border-[var(--border-2)] pt-3 space-y-1.5">
                 {[...revSummary.byVertical.entries()].sort((a, b) => b[1] - a[1]).map(([code, total]) => (
-                  <div key={code} className="flex items-center text-[12px]">
+                  <div key={code} className="flex items-center text-[12.5px]">
                     <span className="pill pill-navy mr-2">{code}</span>
                     <span className="text-ink-muted">{buBy.get(code.toUpperCase())?.name ?? "Not in the system"}</span>
                     <span className="ml-auto font-mono font-semibold text-ink">{formatCurrencyLakhs(total, currency)}</span>

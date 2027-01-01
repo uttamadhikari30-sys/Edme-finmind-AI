@@ -106,7 +106,7 @@ export default function SalesTeamAopClient({
         <CardBody className="py-3 px-4">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <h3 className="font-serif text-[17px] font-semibold text-ink flex-1">{selName} — AOP P&L {PLAN_FY}</h3>
-            {teamId && <span className="text-[11px] text-ink-subtle">{members.map((m) => m.name).join(" · ")}</span>}
+            {teamId && <span className="text-[12px] text-ink-subtle">{members.map((m) => m.name).join(" · ")}</span>}
           </div>
           <PLHeadStatement columns={columns} currency={currency} />
         </CardBody>

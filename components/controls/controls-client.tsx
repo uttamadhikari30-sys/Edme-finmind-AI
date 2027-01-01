@@ -51,7 +51,7 @@ export default function ControlsClient({
                   ? "No control exceptions"
                   : `${alerts.length} control alert${alerts.length === 1 ? "" : "s"}`}
               </div>
-              <div className="text-[11.5px] text-ink-subtle">
+              <div className="text-[12px] text-ink-subtle">
                 Scanned {stats.scanned.toLocaleString()} entries · {linesScanned.toLocaleString()} posted lines
               </div>
             </div>
@@ -76,7 +76,7 @@ export default function ControlsClient({
           {filtered.map((a) => (
             <li key={a.id} className="flex items-start gap-3 px-5 py-3.5">
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle">
+                <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-subtle">
                   <span className={`pill ${SEV_META[a.severity].pill}`}>{SEV_META[a.severity].label}</span>
                   <span className="text-ink-muted">{a.category}</span>
                   {a.date && <span>· {dayLabel(a.date)}</span>}
@@ -94,7 +94,7 @@ export default function ControlsClient({
         </ul>
       </Card>
 
-      <div className="text-[11px] text-ink-subtle italic px-2">
+      <div className="px-1 text-[12.5px] text-ink-subtle">
         Rules: unbalanced entries, negative amounts, possible duplicates, outlier amounts (&gt;3× account average), pending postings,
         unallocated-to-vertical and future-dated postings. All checks run on posted data; this is a detective control and does not prevent posting.
       </div>
@@ -115,7 +115,7 @@ function SevStat({ label, n, sev, active, onClick }: { label: string; n: number;
         <span className={`w-2 h-2 rounded-full ${m.dot}`} />
         <span className="text-[16px] font-semibold text-ink">{n}</span>
       </div>
-      <div className="mt-0.5 text-[12px] text-ink-muted">{label}</div>
+      <div className="mt-0.5 text-[12.5px] text-ink-muted">{label}</div>
     </button>
   );
 }

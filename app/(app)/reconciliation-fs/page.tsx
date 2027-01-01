@@ -79,7 +79,7 @@ export default async function ReconciliationFSPage() {
                   <tr key={r.label} className={r.kind === "total" ? "font-bold border-t border-[var(--border)]" : ""}>
                     <td className={r.kind === "sub" ? "!pl-7 text-ink-subtle" : "font-semibold"}>
                       {r.label}
-                      {r.note && <span className="ml-1 text-[11px] text-ink-muted">({r.note})</span>}
+                      {r.note && <span className="ml-1 text-[12px] text-ink-muted">({r.note})</span>}
                     </td>
                     <td className={`r ${r.kind === "total" && r.amount < 0 ? "text-edred" : "text-ink"}`}>{L(r.amount)}</td>
                   </tr>
@@ -96,7 +96,7 @@ export default async function ReconciliationFSPage() {
               <tbody>
                 {checks.map((c) => (
                   <tr key={c.label}>
-                    <td><div className="font-semibold">{c.label}</div><div className="text-[11px] text-ink-subtle">{c.detail}</div></td>
+                    <td><div className="font-semibold">{c.label}</div><div className="text-[12px] text-ink-subtle">{c.detail}</div></td>
                     <td className="r"><span className={`pill ${c.ok ? "pill-green" : "pill-gold"}`}>{c.ok ? "Passed" : c.bad}</span></td>
                   </tr>
                 ))}
@@ -106,7 +106,7 @@ export default async function ReconciliationFSPage() {
         </Card>
       </div>
 
-      <p className="text-[11px] text-ink-muted mt-2">
+      <p className="text-[12px] text-ink-muted mt-2">
         This is the statutory P&amp;L worked out from the MIS ledger, with tax estimated at {(TAX * 100).toFixed(0)}%. It is not compared with the audited
         financial statements, because those are not in the system. Depreciation, finance cost and other income are nil in the chart of accounts.
       </p>

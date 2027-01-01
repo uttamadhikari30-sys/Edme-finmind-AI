@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Card, CardBody } from "@/components/ui/card";
-import { pickCard } from "@/components/ui/choice";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Choice from "@/components/ui/choice";
 import { useCurrency } from "@/lib/currency";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
@@ -13,7 +13,6 @@ import { hasPrior, priorColumns, type HeadCol } from "@/lib/pl/head-render";
 import { frozenNote } from "@/lib/pl/month-cost";
 import { scopeIds, scopeName } from "@/lib/scope";
 import { useGroupings, useTeamName } from "@/components/shell/org-context";
-import { cn } from "@/lib/utils";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 type Scope = "ftm" | "ytd" | "fy";
@@ -72,30 +71,8 @@ export default function PLStatementClient({
 
   return (
     <div className="space-y-4">
-      {/* Period scope toggle + Vertical selector + Export */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <div className="flex gap-2">
-          {(
-            [
-              { id: "ftm", label: "FTM", sub: monthsLabel(cost, ftm) },
-              { id: "ytd", label: "YTD", sub: monthsLabel(cost, ytd) },
-              { id: "fy", label: "Full Year", sub: fy },
-            ] as { id: Scope; label: string; sub: string }[]
-          ).map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setScope(s.id)}
-              aria-pressed={scope === s.id}
-              className={cn(pickCard(scope === s.id), "px-4 py-2.5", scope !== s.id && "bg-card")}
-            >
-              <div className="text-[13.5px] font-semibold text-ink">{s.label}</div>
-              <div className="text-[12px] text-ink-subtle">{s.sub}</div>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex-1" />
-
+      <div className="flex flex-wrap items-center gap-2">
+        <Choice<Scope> label="Period" value={scope} onChange={setScope} options={[{ id: "ftm", label: `FTM, ${monthsLabel(cost, ftm)}` }, { id: "ytd", label: `YTD, ${monthsLabel(cost, ytd)}` }, { id: "fy", label: `Full Year, ${fy}` }]} />
         {!lockedBuId && (
           <CompanyVerticalFilter
             companies={companies}
@@ -104,11 +81,10 @@ export default function PLStatementClient({
             company={company}
             onChange={setVertical}
             onCompanyChange={setCompany}
-            consolidatedLabel="Consolidated"
-            compact
           />
         )}
 
+        <div className="flex-1" />
         <HeadExportBar
           title={`P&L Statement — ${who} — ${scopeLabel}`}
           exportKind="mis"
@@ -117,28 +93,20 @@ export default function PLStatementClient({
         />
       </div>
 
-      {/* Header strip */}
-      <Card>
-        <CardBody className="py-3 px-5 flex items-center gap-3 flex-wrap">
-          <h3 className="font-serif text-[17px] font-semibold text-ink">{scopeLabel}</h3>
-          {state && <span className={`pill ${state === "Final" ? "pill-green" : "pill-plain"}`} title={state === "Final" ? "These months are signed off and closed" : "These months are not closed yet, so the figures can still change"}>{state}</span>}
-          <div className="flex-1" />
-          {!posted && <span className="text-[12px] text-ink-muted">No month of {fy} has been posted yet</span>}
-          {posted && aop.REV_TOTAL > 0 && <span className={`pill ${aboveAOP ? "pill-green" : "pill-red"}`}>{aboveAOP ? "Revenue at or above AOP" : "Revenue below AOP"}</span>}
-          <span className="text-[11px] text-ink-subtle">{who}</span>
-        </CardBody>
-      </Card>
-
-      {/* Statement */}
       <div ref={tableRef}>
         <Card>
+          <CardHeader title={`${who}, ${scopeLabel}`} right={<>
+            {!posted && <span className="text-[13px] text-ink-muted">No month of {fy} has been posted yet</span>}
+            {posted && aop.REV_TOTAL > 0 && <span className={`text-[13px] font-medium ${aboveAOP ? "text-edgreen" : "text-edred"}`}>{aboveAOP ? "Revenue at or above AOP" : "Revenue below AOP"}</span>}
+            {state && <span className={`pill ${state === "Final" ? "pill-green" : "pill-plain"}`} title={state === "Final" ? "These months are signed off and closed" : "These months are not closed yet, so the figures can still change"}>{state}</span>}
+          </>} />
           <CardBody className="p-0">
             <PLHeadStatement columns={columns} currency={currency} />
           </CardBody>
         </Card>
       </div>
 
-      <div className="text-[11px] text-ink-subtle italic px-2">
+      <div className="px-1 text-[12.5px] text-ink-subtle">
         Numbers are in {currency.code}. Revenue, cost and AOP are from the ledger and the approved AOP, the same as the
         dashboard. New and Renewal follow the policy register; payroll, travel and other cost are split between the heads
         by the percentages in Cost Control. {frozenNote(cost?.books)} A dash means nothing is recorded.

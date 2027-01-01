@@ -106,7 +106,7 @@ export default function DeptCostsClient({ title, subtitle, actor, years, lines, 
                 <button key={d.id ?? "all"} aria-pressed={dept === d.id} onClick={() => (dept !== d.id || part) && leave(() => go(d.id))}
                   className={cn("whitespace-nowrap rounded-t-lg border border-b-0 px-2.5 py-2 text-left transition", dept === d.id ? "border-[var(--border)] bg-card text-navy shadow-[inset_0_3px_0_var(--navy-3)]" : "border-transparent text-ink-muted hover:bg-bg-alt hover:text-navy")}>
                   <span className="block text-[13.5px] font-bold">{d.label}{d.id && waits(book.of(d.id)) && <span className="ml-2 pill pill-gold">Review</span>}</span>
-                  <span className="block text-[11.5px] text-ink-subtle">{v > 0 ? <span className="font-mono">{formatCurrencyLakhs(v, cur)}</span> : monthly ? "No actual" : "AOP not entered"}</span>
+                  <span className="block text-[12px] text-ink-subtle">{v > 0 ? <span className="font-mono">{formatCurrencyLakhs(v, cur)}</span> : monthly ? "No actual" : "AOP not entered"}</span>
                 </button>
               );
             })}
@@ -195,19 +195,19 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
               const hide = !p.length && !!s && isHidden(actor, d.id, s.status), v = totals(p).total, review = waits(d.ids), head = headOf(d.id);
               return (
                 <tr key={d.id}>
-                  <td className="pin text-[13px] font-semibold text-ink">{d.label}{d.note && <div className={cn("text-[11px] font-medium", d.note.startsWith("No ") ? "text-gold" : "text-ink-subtle")}>{d.note}</div>}{to < last && year.length > 0 && <div className="text-[11px] font-medium text-gold">{to ? `Actual to ${headings(years.current, years.next, to).ytd.slice(4, -7)}` : "No actual recorded"}</div>}</td>
+                  <td className="pin text-[13px] font-semibold text-ink">{d.label}{d.note && <div className={cn("text-[12px] font-medium", d.note.startsWith("No ") ? "text-gold" : "text-ink-subtle")}>{d.note}</div>}{to < last && year.length > 0 && <div className="text-[12px] font-medium text-gold">{to ? `Actual to ${headings(years.current, years.next, to).ytd.slice(4, -7)}` : "No actual recorded"}</div>}</td>
                   <td className="r aop text-ink">{C(w.aop)}</td><td className="r text-ink-muted">{C(w.ytd)}</td><td className="r text-ink-subtle">{C(w.rest)}</td><td className="r full font-semibold text-ink">{C(w.total)}</td>
-                  <td className="r plan font-semibold text-ink">{p.length ? C(v) : "—"}{p.length > 0 && !full && <div className="text-[11px] font-medium text-ink-subtle">{have} of {d.ids.length} sheets</div>}</td><td className="r">{full ? <Increase now={v} was={w.total} show={C} /> : <span className="text-ink-subtle">—</span>}</td>
+                  <td className="r plan font-semibold text-ink">{p.length ? C(v) : "—"}{p.length > 0 && !full && <div className="text-[12px] font-medium text-ink-subtle">{have} of {d.ids.length} sheets</div>}</td><td className="r">{full ? <Increase now={v} was={w.total} show={C} /> : <span className="text-ink-subtle">—</span>}</td>
                   <td>
                     <span className={cn("pill", st.pill)}>{p.length || d.ids.some(sheetOf) ? st.label : "Not started"}</span>
-                    {st.note && <div className="mt-1 text-[11.5px] text-ink-subtle">{st.note}</div>}
-                    {hide && <div className="mt-1 text-[11.5px] text-ink-subtle">Displayed once {opensWhen(actor, d.id)}</div>}
-                    {s?.status === "submitted" && <div className="mt-1 text-[11.5px] text-ink-subtle">Submitted by {s.submitted_by_name}, {when(s.submitted_at)}</div>}
-                    {s?.status === "hod_approved" && <div className="mt-1 text-[11.5px] text-ink-subtle">{s.hod_at ? `${head} approved: ${s.hod_by_name}, ${when(s.hod_at)}` : `Submitted by ${s.submitted_by_name}, ${when(s.submitted_at)}`}</div>}
-                    {s?.edited_at && !hide && <div className="mt-1 text-[11.5px] text-ink-subtle">Changed during review by {s.edited_by_name}, {when(s.edited_at)}</div>}
+                    {st.note && <div className="mt-1 text-[12px] text-ink-subtle">{st.note}</div>}
+                    {hide && <div className="mt-1 text-[12px] text-ink-subtle">Displayed once {opensWhen(actor, d.id)}</div>}
+                    {s?.status === "submitted" && <div className="mt-1 text-[12px] text-ink-subtle">Submitted by {s.submitted_by_name}, {when(s.submitted_at)}</div>}
+                    {s?.status === "hod_approved" && <div className="mt-1 text-[12px] text-ink-subtle">{s.hod_at ? `${head} approved: ${s.hod_by_name}, ${when(s.hod_at)}` : `Submitted by ${s.submitted_by_name}, ${when(s.submitted_at)}`}</div>}
+                    {s?.edited_at && !hide && <div className="mt-1 text-[12px] text-ink-subtle">Changed during review by {s.edited_by_name}, {when(s.edited_at)}</div>}
                     {due(d.ids)}
                   </td>
-                  <td className="text-right"><button onClick={() => open(d.id)} aria-label={`${review ? "Review" : "Open"} ${d.label}`} className={cn("px-3 py-1.5 rounded-lg text-[12px] font-semibold", review ? "bg-navy text-white" : "text-navy hover:underline")}>{review ? "Review" : "Open"}</button></td>
+                  <td className="text-right"><button onClick={() => open(d.id)} aria-label={`${review ? "Review" : "Open"} ${d.label}`} className={cn("px-3 py-1.5 rounded-lg text-[12.5px] font-semibold", review ? "bg-navy text-white" : "text-navy hover:underline")}>{review ? "Review" : "Open"}</button></td>
                 </tr>
               );
             })}
@@ -215,11 +215,11 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
           <tfoot><tr>
             <td className="pin text-[13px] text-ink">Total</td><td className="r aop">{C(was.aop)}</td><td className="r">{C(was.ytd)}</td><td className="r">{C(was.rest)}</td><td className="r full">{C(was.total)}</td>
             <td className="r plan">{entered ? C(plan) : "—"}</td>
-            <td className="r">{entered === rows.length && !part ? <Increase now={plan} was={was.total} show={C} /> : "—"}</td><td colSpan={2} className="text-[12px] font-medium text-ink-subtle">Includes {entered} of {rows.length} {of === "team" ? "sheets" : byUnit ? "verticals" : "departments"}{part && `, ${part.d.label} in part`}</td>
+            <td className="r">{entered === rows.length && !part ? <Increase now={plan} was={was.total} show={C} /> : "—"}</td><td colSpan={2} className="text-[12.5px] font-medium text-ink-subtle">Includes {entered} of {rows.length} {of === "team" ? "sheets" : byUnit ? "verticals" : "departments"}{part && `, ${part.d.label} in part`}</td>
           </tr></tfoot>
         </table>
       </CardBody></Card>
-      <p className="text-[12px] text-ink-subtle">{h.rest}: the {byUnit ? "Business Head" : "department"}&apos;s own figure where entered, otherwise {last ? `estimated at each line's average monthly actual, ${h.notes.ytd}` : "the AOP until an actual is recorded"}. The increase compares {h.next} with {h.total}.</p>
+      <p className="text-[12.5px] text-ink-subtle">{h.rest}: the {byUnit ? "Business Head" : "department"}&apos;s own figure where entered, otherwise {last ? `estimated at each line's average monthly actual, ${h.notes.ytd}` : "the AOP until an actual is recorded"}. The increase compares {h.next} with {h.total}.</p>
 
       {of === "company" && <Card><CardBody className="p-0 overflow-x-auto">
         <div className="flex flex-wrap items-start gap-x-6 gap-y-2 px-5 py-3.5">
@@ -232,7 +232,7 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
         </div>
         <table className="fm-table fm-sheet">
           <thead><tr><th>Charged To</th><th className="r aop">{h.aop}</th><th className="r">{h.ytd}</th><th className="r full">{h.total}</th><th className="r plan">{h.next}</th></tr></thead>
-          <tbody>{[...charged.direct, ...charged.shared].map((r) => <tr key={r.id || "none"}><td className="text-[13px] text-ink">{r.name}{charged.shared.includes(r) && <span className="block text-[11.5px] text-ink-subtle">Shared by the Allocation Rules</span>}</td><td className="r aop text-ink">{C(r.aop)}</td><td className="r text-ink-muted">{C(r.ytd)}</td><td className="r full font-semibold text-ink">{C(r.total)}</td><td className="r plan font-semibold text-ink">{r.plan > 0 ? C(r.plan) : "—"}</td></tr>)}</tbody>
+          <tbody>{[...charged.direct, ...charged.shared].map((r) => <tr key={r.id || "none"}><td className="text-[13px] text-ink">{r.name}{charged.shared.includes(r) && <span className="block text-[12px] text-ink-subtle">Shared by the Allocation Rules</span>}</td><td className="r aop text-ink">{C(r.aop)}</td><td className="r text-ink-muted">{C(r.ytd)}</td><td className="r full font-semibold text-ink">{C(r.total)}</td><td className="r plan font-semibold text-ink">{r.plan > 0 ? C(r.plan) : "—"}</td></tr>)}</tbody>
           <tfoot><tr><td className="text-[13px] text-ink">Total</td><td className="r aop">{C(was.aop)}</td><td className="r">{C(was.ytd)}</td><td className="r full">{C(was.total)}</td><td className="r plan">{plan > 0 ? C(plan) : "—"}</td></tr></tfoot>
         </table>
       </CardBody></Card>}

@@ -100,7 +100,7 @@ export default function TierRulesEditor({
           canEdit && (
             <button
               onClick={() => (showNew ? setShowNew(false) : startNew())}
-              className="px-3 py-1.5 rounded-lg bg-navy text-white text-xs font-semibold hover:bg-navy-800"
+              className="px-3 py-1.5 rounded-lg bg-navy text-white text-[12.5px] font-semibold hover:bg-navy-800"
             >
               {showNew ? "Cancel" : "New tier"}
             </button>
@@ -133,7 +133,7 @@ export default function TierRulesEditor({
             <button type="submit" disabled={busy} className="md:col-span-6 rounded-lg bg-navy text-white py-2.5 text-sm font-semibold hover:bg-navy-800 disabled:opacity-60">
               {busy ? "Saving…" : editing ? "Update tier" : "Create tier"}
             </button>
-            {err && <div className="md:col-span-6 text-[11.5px] text-edred">{err}</div>}
+            {err && <div className="md:col-span-6 text-[12px] text-edred">{err}</div>}
           </form>
         </CardBody>
       )}
@@ -165,16 +165,16 @@ export default function TierRulesEditor({
                 </td>
                 {canEdit && (
                   <>
-                    <td><button onClick={() => startEdit(t)} className="text-[11px] text-navy font-semibold hover:underline">Edit</button></td>
-                    <td><button onClick={() => toggle(t)} className="text-[11px] text-navy font-semibold hover:underline">{t.is_active ? "Pause" : "Activate"}</button></td>
-                    <td><button onClick={() => remove(t)} className="text-[11px] text-edred font-semibold hover:underline">Delete</button></td>
+                    <td><button onClick={() => startEdit(t)} className="text-[12px] text-navy font-semibold hover:underline">Edit</button></td>
+                    <td><button onClick={() => toggle(t)} className="text-[12px] text-navy font-semibold hover:underline">{t.is_active ? "Pause" : "Activate"}</button></td>
+                    <td><button onClick={() => remove(t)} className="text-[12px] text-edred font-semibold hover:underline">Delete</button></td>
                   </>
                 )}
               </tr>
             ))}
           </tbody>
         </table>
-        <div className="px-5 py-3 text-[11.5px] text-ink-muted border-t border-[var(--border-2)]">
+        <div className="px-5 py-3 text-[12px] text-ink-muted border-t border-[var(--border-2)]">
           <b>Method:</b> The average of a Business Head&apos;s revenue and EBITDA achievement places them in a tier, the highest active one reached; the tier determines what share of their pool they earn. The pool is {POOL_PCT}% of revenue achieved.
           {!tiers.length && ` No tiers have been saved, so the standard ones apply: ${STANDARD_TIERS.map((t) => `${t.label} from ${t.min_pct}%`).join(", ")}.`}
           {canEdit ? " A change applies at once to Variable Pay, Vertical Performance and Month-on-Month." : " Only the CFO or Owner can amend the tiers."}

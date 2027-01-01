@@ -52,8 +52,8 @@ export default function DeptLogins({ users }: { users: DeptLogin[] }) {
                     <td className="font-semibold">{u.approver ? `${approverLabel(u.approver)} (approver)` : deptLabel(u.department ?? "")}</td><td className="text-ink-muted">{u.full_name ?? "—"}</td><td>{u.email}</td>
                     <td><span className={`pill ${u.is_active ? "pill-green" : "pill-navy"}`}>{u.is_active ? "Active" : "Inactive"}</span></td>
                     <td className="whitespace-nowrap text-right">
-                      <button disabled={busy} onClick={() => setEditing(u)} className="mr-4 text-[12px] font-semibold text-navy hover:underline disabled:opacity-50">Edit</button>
-                      <button disabled={busy} onClick={() => toggle(u)} className="text-[12px] font-semibold text-navy hover:underline disabled:opacity-50">{u.is_active ? "Deactivate" : "Activate"}</button>
+                      <button disabled={busy} onClick={() => setEditing(u)} className="mr-4 text-[12.5px] font-semibold text-navy hover:underline disabled:opacity-50">Edit</button>
+                      <button disabled={busy} onClick={() => toggle(u)} className="text-[12.5px] font-semibold text-navy hover:underline disabled:opacity-50">{u.is_active ? "Deactivate" : "Activate"}</button>
                     </td>
                   </tr>
                 ))}

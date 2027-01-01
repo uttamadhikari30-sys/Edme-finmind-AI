@@ -21,7 +21,7 @@ export default function ActualRevenue() {
               <tbody>{check.months.map((m) => <tr key={m.label}><td className="font-semibold text-ink">{m.label}</td><td className="r font-semibold"><Money v={m.total} /></td><td className="r">{m.verticals}</td><td className="text-[12.5px] text-ink-muted">{m.blank.length ? `${m.blank.join(", ")}: counted as nil` : "None"}</td></tr>)}</tbody>
             </table>
           </div>
-          <p className="mt-3 max-w-[80ch] text-[13px] text-ink-muted">
+          <p className="mt-3 max-w-[130ch] text-[13px] text-ink-muted">
             {check.sample > 0 && `The sample revenue is taken out of every report${check.rest.length ? `, including ${check.rest.join(", ")}, which this file leaves empty` : ""}. `}
             {check.earlier > 0 && "Revenue imported earlier for these months will be replaced. "}
             {check.kept > 0 && `${check.kept} journal ${check.kept === 1 ? "entry" : "entries"} posted manually ${check.kept === 1 ? "stays" : "stay"} in addition. `}

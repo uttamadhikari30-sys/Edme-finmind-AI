@@ -1,13 +1,13 @@
 /** Decisions today: the few actions that move the year, each with its amount, who it
  *  rests with and where to act. Worked out from what the dashboard already holds, for the
  *  part of the business that is chosen; nothing is stored. */
-import { clientsOf, type ClientRow, type Renewal } from "@/lib/path-to-aop";
+import { clientsOf, NO_CLIENT, type ClientRow, type Renewal } from "@/lib/path-to-aop";
 import { addUp, share, type Totals } from "@/lib/dashboard-year";
 import type { Task } from "@/lib/tasks";
 
 export type Decision = {
   id: string; title: string; detail?: string; owner?: string; urgent?: boolean;
-  amount?: number; /** What the amount is. */ what?: string;
+  amount?: number; /** What the amount is. */ what?: string; /** The clients it is about. */ clients?: string;
   button: string; href?: string; /** Shows this vertical on the dashboard. */ unit?: string;
 };
 export type Place = { id: string; name: string; /** Vertical head, where one is named. */ head: string | null; /** Months that have ended, and the full year. */ ytd: Totals; year: Totals };
@@ -40,8 +40,9 @@ export function decide({ tasks, places, renewals, today, narrowed, mine, team, g
   if (next.length) {
     const part = gap > 0 ? share(adds, gap) : 0;
     work.push({
-      id: "renew", title: next.length === 1 ? `Secure the renewal of ${next[0].client}` : `Secure the renewal of these ${n(next.length, "client", "clients")}`,
-      detail: `${next.length > 1 ? `${some(next.map((c) => c.client))}. ` : ""}${part >= 100 ? "Enough to close the shortfall expected at year end." : part >= 1 ? `Closes ${part.toFixed(0)}% of the shortfall expected at year end.` : "Beyond what the outlook already counts."}`,
+      id: "renew", title: next.length === 1 ? `Secure the renewal of ${next[0].client}` : `Secure the renewal of ${n(next.length, "client", "clients")}`,
+      detail: part >= 100 ? "Closes the year-end shortfall." : part >= 1 ? `Closes ${part.toFixed(0)}% of the year-end shortfall.` : "In addition to the year-end estimate.",
+      clients: next.length > 1 ? some(next.map((c) => c.client), 5) : undefined,
       owner: heads(next.flatMap((c) => c.units)), amount: adds, what: "to gain", button: "Open clients", href: "/market-to-target#path",
     });
   }
@@ -52,15 +53,15 @@ export function decide({ tasks, places, renewals, today, narrowed, mine, team, g
     const by = new Map<string, number>();
     for (const r of late) by.set(r.unit, (by.get(r.unit) ?? 0) + r.amount);
     work.push({
-      id: "expired", title: `Record the result of ${n(late.length, "expired renewal", "expired renewals")}`, detail: `${late.length === 1 ? "The policy has" : "These policies have"} passed the expiry date and ${late.length === 1 ? "is" : "are"} neither renewed nor lost.`,
-      owner: heads([...by].sort((a, b) => b[1] - a[1]).map(([id]) => id)), amount: late.reduce((t, r) => t + r.amount, 0), what: "brokerage unresolved", button: "Open renewals", href: "/renewal-radar",
+      id: "expired", title: `Record the result of ${n(late.length, "expired renewal", "expired renewals")}`, detail: "Past the expiry date, with no result recorded.",
+      owner: heads([...by].sort((a, b) => b[1] - a[1]).map(([id]) => id)), amount: late.reduce((t, r) => t + r.amount, 0), what: "unresolved", button: "Open renewals", href: "/renewal-radar",
     });
   }
 
   // A difference below a tenth of a per cent of the AOP is not worth a decision.
   const now = addUp(places.map((p) => p.ytd)), revPace = share(now.rev, now.planRev), costPace = share(now.exp, now.planExp);
   if (now.planRev > 0 && now.planExp > 0 && costPace - revPace >= 0.1) {
-    work.push({ id: "cost", title: "Bring cost back in line with revenue", detail: `Cost is at ${costPace.toFixed(1)}% of its AOP and revenue at ${revPace.toFixed(1)}%.`, owner: narrowed && places.length === 1 ? heads([places[0].id]) : mine || team ? "You" : "CFO", amount: now.exp - (now.planExp * revPace) / 100, what: "cost ahead of revenue", ...(mine || team ? { button: "Open P&L", href: "/pl" } : { button: "Open cost", href: "/cost-bridge" }) });
+    work.push({ id: "cost", title: "Bring cost back in line with revenue", detail: `Cost is at ${costPace.toFixed(1)}% of its AOP, revenue at ${revPace.toFixed(1)}%.`, owner: narrowed && places.length === 1 ? heads([places[0].id]) : mine || team ? "You" : "CFO", amount: now.exp - (now.planExp * revPace) / 100, what: "excess cost", ...(mine || team ? { button: "Open P&L", href: "/pl" } : { button: "Open cost", href: "/cost-bridge" }) });
   }
 
   const short = places.filter((p) => p.ytd.planRev - p.ytd.rev >= Math.max(1, p.ytd.planRev / 1000)).sort((a, b) => b.ytd.planRev - b.ytd.rev - (a.ytd.planRev - a.ytd.rev))[0];
@@ -82,7 +83,7 @@ export function causes(renewals: Renewal[], unitIds: Set<string>, at: number[], 
   for (const r of renewals) {
     const i = (Number(r.expiry.slice(0, 4)) - april) * 12 + Number(r.expiry.slice(5, 7)) - 4;
     if (!unitIds.has(r.unit) || !at.includes(i) || r.status === "renewed" || (r.status === "open" && r.expiry >= today)) continue;
-    const k = by === "client" ? r.clientId : r.product ?? "", c = out.get(k) ?? { name: by === "client" ? r.client : r.product ?? "Product not named", lost: 0, late: 0 };
+    const k = by === "client" ? (r.client === NO_CLIENT ? "" : r.clientId) : r.product ?? "", c = out.get(k) ?? { name: by === "client" ? r.client : r.product ?? "Product not named", lost: 0, late: 0 };
     c[r.status === "lost" ? "lost" : "late"] += r.amount;
     out.set(k, c);
   }

@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 export type ApprovalRow = PlanRow & { /** Mid office and support cost has its own lines in the Cost Planner. */ planner: boolean; /** What was asked to change. */ note: string | null;
   /** Mid office and support cost that Finance entered here, and what the Allocation Rules share out: of the department sheets and of Payroll Cost. */ entered: number; shared: number };
 
-const ACT = "whitespace-nowrap rounded-md px-2.5 py-1 text-[12px] font-semibold disabled:opacity-60", LINE = `${ACT} border border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy`;
+const ACT = "whitespace-nowrap rounded-md px-2.5 py-1 text-[12.5px] font-semibold disabled:opacity-60", LINE = `${ACT} border border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy`;
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
 export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, rows, details, isFinance, isBoard, locked, cycle }: {
@@ -78,7 +78,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
           <p className={cn("text-[14px] font-semibold", cycle && left < 0 && pending ? "text-edred" : "text-ink")}>
             {!cycle ? "No submission cycle is open" : `Due ${dayLabel(cycle.dueOn)}, ${leftLabel(left)}`}{cycle && `. ${pending ? `${pending} of ${rows.length} verticals are pending` : "Every vertical has submitted"}`}
           </p>
-          <p className="mt-0.5 max-w-[95ch] text-[12.5px] text-ink-muted">
+          <p className="mt-0.5 max-w-[150ch] text-[12.5px] text-ink-muted">
             {cycle ? "A reminder goes every morning to the Business Head and the reporting manager, with Finance and the CFO copied. The CEO is copied from 3 days before the due date, and the Owner from the day after it." : "Set a due date to open the cycle and start daily reminders."}
           </p>
         </div>
@@ -121,28 +121,28 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
                 const waiting = ["not_submitted", "draft", "changes_requested"].includes(r.status), canCost = isFinance && inFinance && !locked;
                 return (
                   <tr key={r.id} className={cn(waiting && "text-ink-muted")}>
-                    <td className="pin whitespace-nowrap"><button type="button" onClick={() => setOpenId(r.id)} title="Clients, cost and P&L of this vertical" className="text-left font-semibold text-navy underline-offset-2 hover:underline">{r.name}</button><span className="block text-[11.5px] text-ink-subtle">{r.code}</span></td>
-                    <td><span className={`pill ${st.pill}`}>{st.label}</span>{r.note && <span className="mt-1 block max-w-[220px] text-[11.5px] text-ink-subtle">{r.note}</span>}{r.gapNote && !waiting && <span className="mt-1 block max-w-[220px] text-[11.5px] text-ink-subtle"><b>Below target:</b> {r.gapNote}</span>}</td>
+                    <td className="pin whitespace-nowrap"><button type="button" onClick={() => setOpenId(r.id)} title="Clients, cost and P&L of this vertical" className="text-left font-semibold text-navy underline-offset-2 hover:underline">{r.name}</button><span className="block text-[12px] text-ink-subtle">{r.code}</span></td>
+                    <td><span className={`pill ${st.pill}`}>{st.label}</span>{r.note && <span className="mt-1 block max-w-[220px] text-[12px] text-ink-subtle">{r.note}</span>}{r.gapNote && !waiting && <span className="mt-1 block max-w-[220px] text-[12px] text-ink-subtle"><b>Below target:</b> {r.gapNote}</span>}</td>
                     <td className="r font-semibold">{plan ? <Money v={r.revenue} /> : none}</td>
-                    {withTarget && <td className="r">{r.target === null ? none : <><Money v={r.target} />{plan && <span className={cn("block whitespace-nowrap font-sans text-[11.5px] font-semibold", shortOf(r.target, r.revenue) ? "text-edred" : "text-edgreen")}>{shortOf(r.target, r.revenue) ? <><Money v={shortOf(r.target, r.revenue)} /> below</> : r.revenue > r.target * 1.001 ? <><Money v={r.revenue - r.target} /> above</> : "On target"}</span>}</>}</td>}
-                    <td className="r">{r.growth === null ? none : <>{signed(r.growth)}<span className="block font-sans text-[11.5px] text-ink-subtle">{GROWTH_PROFILE[stanceFromGrowth(r.growth)].label}</span></>}</td>
+                    {withTarget && <td className="r">{r.target === null ? none : <><Money v={r.target} />{plan && <span className={cn("block whitespace-nowrap font-sans text-[12px] font-semibold", shortOf(r.target, r.revenue) ? "text-edred" : "text-edgreen")}>{shortOf(r.target, r.revenue) ? <><Money v={shortOf(r.target, r.revenue)} /> below</> : r.revenue > r.target * 1.001 ? <><Money v={r.revenue - r.target} /> above</> : "On target"}</span>}</>}</td>}
+                    <td className="r">{r.growth === null ? none : <>{signed(r.growth)}<span className="block font-sans text-[12px] text-ink-subtle">{GROWTH_PROFILE[stanceFromGrowth(r.growth)].label}</span></>}</td>
                     <td className="r">{r.ownCost ? <Money v={r.ownCost} /> : none}</td>
                     <td className="r">{plan ? <Money v={r.revenue - r.ownCost} /> : none}</td>
                     <td className="r">
                       {canCost && r.planner ? <Link href="/aop-costs" title="From the Cost Planner. Open it to change the amount" className="underline decoration-dotted underline-offset-2"><Money v={r.overhead} /></Link>
                         : canCost ? <AmountInput label={`Mid office and support cost, ${r.name}`} value={costOf(r)} onChange={(v) => setTyped((t) => ({ ...t, [r.id]: v }))} />
                         : withCost ? <Money v={r.overhead} /> : none}
-                      {r.shared > 0 && (canCost || withCost) && <span className="ml-auto block max-w-[170px] font-sans text-[11.5px] text-ink-subtle">{canCost && !r.planner ? "plus" : "with"} <Money v={r.shared} /> by the Allocation Rules</span>}
+                      {r.shared > 0 && (canCost || withCost) && <span className="ml-auto block max-w-[170px] font-sans text-[12px] text-ink-subtle">{canCost && !r.planner ? "plus" : "with"} <Money v={r.shared} /> by the Allocation Rules</span>}
                     </td>
                     <td className="r font-semibold">{withCost ? <Money v={r.profit} /> : none}</td>
                     <td>
-                      {locked ? <span className="text-[12px] text-ink-subtle">—</span> : (
+                      {locked ? <span className="text-[12.5px] text-ink-subtle">—</span> : (
                         <div className="flex items-center gap-1.5">
                           {canCost && (r.status === "submitted" || costOf(r) !== r.entered) && <button type="button" onClick={() => addCost(r)} disabled={!!busy} className={`${ACT} bg-navy text-white`}>{mine ? "Saving…" : r.status === "submitted" ? "Add cost" : "Update cost"}</button>}
                           {isBoard && r.status === "finance_updated" && costOf(r) === r.entered && <button type="button" onClick={() => approve(r)} disabled={!!busy} className={`${ACT} bg-navy text-white`}>{mine ? "Saving…" : "Approve"}</button>}
                           {isBoard && (inFinance || r.status === "approved") && <button type="button" onClick={() => giveBack(r)} disabled={!!busy} title="Return for revision" className={LINE}>Return</button>}
                           {r.status === "md_review" && <Link href="/md-review" title="Managing Director P&L" className={LINE}>Open review</Link>}
-                          {waiting && (isFinance ? <button type="button" onClick={() => remind(r)} disabled={!!busy} className={LINE}>{mine ? "Sending…" : "Send reminder"}</button> : <span className="text-[12px] text-ink-subtle">With the Business Head</span>)}
+                          {waiting && (isFinance ? <button type="button" onClick={() => remind(r)} disabled={!!busy} className={LINE}>{mine ? "Sending…" : "Send reminder"}</button> : <span className="text-[12.5px] text-ink-subtle">With the Business Head</span>)}
                         </div>
                       )}
                     </td>

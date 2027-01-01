@@ -182,7 +182,7 @@ function VarianceTable({ rows, positiveIsGood }: { rows: any[]; positiveIsGood: 
             const v = Number(r.variance), tone = (positiveIsGood ? v >= 0 : v <= 0) ? "text-edgreen" : "text-edred";
             return (
               <tr key={r.account_id}>
-                <td className="font-mono text-[11px] text-ink-subtle">{r.account_code}</td>
+                <td className="font-mono text-[12px] text-ink-subtle">{r.account_code}</td>
                 <td>{r.account_name}</td>
                 <td className="r"><Money v={r.actual} /></td>
                 <td className="r"><Money v={r.budget} /></td>

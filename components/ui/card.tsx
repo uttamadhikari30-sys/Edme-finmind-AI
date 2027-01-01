@@ -24,9 +24,9 @@ export function CardHeader({
     gold: "pill-gold",
   } as const;
   return (
-    <div className="px-5 py-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-[var(--border-2)]">
+    <div className="flex min-h-[54px] flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-[var(--border-2)] px-5 py-2">
       {/* Where there is no room for both, the controls go under the title. */}
-      <h3 className="font-serif text-[17px] font-semibold text-ink flex-1 min-w-[11rem]">{title}</h3>
+      <h3 className="min-w-fit flex-1 font-serif text-[17px] font-semibold leading-snug text-ink">{title}</h3>
       {tag && <span className={cn("pill", toneCls[tag.tone || "navy"])}>{tag.label}</span>}
       {right}
     </div>

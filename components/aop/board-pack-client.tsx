@@ -169,7 +169,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
             <tbody>
               {deck.rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="whitespace-nowrap font-semibold text-ink">{r.name}<span className="ml-1.5 text-[11.5px] font-normal text-ink-subtle">{r.code}</span></td>
+                  <td className="whitespace-nowrap font-semibold text-ink">{r.name}<span className="ml-1.5 text-[12px] font-normal text-ink-subtle">{r.code}</span></td>
                   <td className="r"><Money v={r.revenue} /></td>
                   <td className="r text-ink-muted"><Money v={r.cost} /></td>
                   <td className="r font-semibold text-ink"><Money v={r.ebitda} /></td>

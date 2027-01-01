@@ -41,7 +41,7 @@ export default function ImportPolicies({ sample, last }: { /** Sample policies s
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-[260px] flex-1">
             <h2 className="font-serif text-[18px] font-semibold text-ink">Import policy list</h2>
-            <p className="mt-1 max-w-[72ch] text-[13.5px] text-ink-muted">New policies are added, and policies already in the list are updated by policy number. To update renewals, two columns are enough: Policy Number and Renewal Status.
+            <p className="mt-1 max-w-[130ch] text-[13.5px] text-ink-muted">New policies are added, and policies already in the list are updated by policy number. To update renewals, two columns are enough: Policy Number and Renewal Status.
               {sample > 0 ? ` The first import replaces the ${num(sample)} sample policies.` : last && ` Last imported on ${last}.`}</p>
           </div>
           <a href="/api/policies" download className={quiet}>{sample > 0 ? "Download template" : "Download policy list"}</a>
@@ -59,7 +59,7 @@ export default function ImportPolicies({ sample, last }: { /** Sample policies s
                 <div key={t}><dt className="text-[12.5px] text-ink-muted">{t}</dt><dd className="font-mono text-[20px] font-semibold text-ink">{v}</dd></div>
               ))}
             </dl>
-            <ul className="mt-4 max-w-[86ch] list-disc space-y-1 pl-5 text-[13.5px] text-ink">
+            <ul className="mt-4 max-w-[130ch] list-disc space-y-1 pl-5 text-[13.5px] text-ink">
               {check.sample > 0 && <li><b className="font-semibold">{many(check.sample, "sample policy", "sample policies")} will be removed.</b> Every page that uses the policy list will then show only imported policies.</li>}
               {(check.renewed > 0 || check.lost > 0) && <li>{[check.renewed > 0 && `${many(check.renewed, "policy", "policies")} will be marked renewed`, check.lost > 0 && `${check.renewed > 0 ? num(check.lost) : many(check.lost, "policy will be", "policies will be")} marked lost`].filter(Boolean).join(" and ")}.</li>}
               {check.clients > 0 && <li>{many(check.clients, "new client", "new clients")} will be added.</li>}

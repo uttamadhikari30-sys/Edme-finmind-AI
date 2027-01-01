@@ -94,12 +94,12 @@ export default function FinmindCopilot() {
             <div className="flex items-center gap-3 border-b border-[var(--border-2)] px-5 py-4">
               <div className="flex-1">
                 <div className="font-serif text-[18px] font-semibold leading-snug text-ink">
-                  {ASSISTANT} <span className="align-middle font-sans text-[12px] font-medium text-ink-subtle">FINMIND AI</span>
+                  {ASSISTANT} <span className="align-middle font-sans text-[12.5px] font-medium text-ink-subtle">FINMIND AI</span>
                 </div>
                 <div className="text-[12.5px] text-ink-muted">Based on your current MIS and AOP data</div>
               </div>
               {messages.length > 0 && !busy && (
-                <button type="button" onClick={() => { setMessages([]); setErr(null); setPl(null); }} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12px] font-semibold text-navy hover:border-navy">
+                <button type="button" onClick={() => { setMessages([]); setErr(null); setPl(null); }} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy">
                   New chat
                 </button>
               )}
@@ -193,7 +193,7 @@ function inline(text: string, keyBase: string): React.ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
   return parts.map((p, i) => {
     if (p.startsWith("**") && p.endsWith("**")) return <strong key={`${keyBase}-${i}`} className="font-semibold text-ink">{p.slice(2, -2)}</strong>;
-    if (p.startsWith("`") && p.endsWith("`")) return <code key={`${keyBase}-${i}`} className="font-mono text-[12px] bg-bg-alt px-1 rounded">{p.slice(1, -1)}</code>;
+    if (p.startsWith("`") && p.endsWith("`")) return <code key={`${keyBase}-${i}`} className="font-mono text-[12.5px] bg-bg-alt px-1 rounded">{p.slice(1, -1)}</code>;
     return <span key={`${keyBase}-${i}`}>{p}</span>;
   });
 }

@@ -74,7 +74,7 @@ export default function OpportunityGeo({
         <div className="lg:col-span-2 lg:border-l lg:border-[var(--border-2)] lg:pl-6">
           <div className="flex items-baseline gap-2">
             <h4 className="flex-1 font-serif text-[17px] font-semibold text-ink">{sel || "Select a state"}</h4>
-            {selO && <span className="text-[12px] text-ink-subtle">{share(selO.revenue)} of opportunity</span>}
+            {selO && <span className="text-[12.5px] text-ink-subtle">{share(selO.revenue)} of opportunity</span>}
           </div>
           {selO && (
             <>

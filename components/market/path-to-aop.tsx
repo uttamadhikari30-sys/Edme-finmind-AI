@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
+import Pick from "@/components/ui/pick";
 import { dayLabel } from "@/lib/dept-costs/timeline";
 import { clientsOf, pathOf, type PathUnit, type Renewal } from "@/lib/path-to-aop";
 import { cn } from "@/lib/utils";
 
 const FIRST = 10;
 const pct = (part: number, whole: number) => `${((part / whole) * 100).toFixed(1)}%`;
-const mix = (n: number) => `color-mix(in oklab, var(--navy-3) ${n}%, rgb(var(--surface-rgb)))`;
+const mix = (n: number) => `color-mix(in srgb, var(--actual) ${n}%, rgb(var(--surface-rgb)))`;
 const tab = (on: boolean) => cn("-mb-px border-b-2 px-1 pb-2.5 pt-3 text-[13px] font-semibold", on ? "border-navy text-navy" : "border-transparent text-ink-subtle hover:text-navy");
 
 /** What the year still needs, what the renewals will bring, and the clients that decide it. */
@@ -32,7 +33,7 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
   const outlook = p.outlook + extra, missing = Math.max(0, p.aop - outlook), whole = Math.max(p.aop, outlook, 1), over = outlook > p.aop;
   const who = unit || scoped ? shown[0]?.name : team ? "Your team" : "Edme", rows = all ? clients : clients.slice(0, FIRST), lists = !scoped && !unit;
   const parts = [
-    { name: "Actual to date", v: p.actual, bg: "var(--navy-3)" }, { name: "Renewed", v: p.renewed, bg: mix(68) }, { name: "Likely renewals", v: p.likely, bg: mix(38) },
+    { name: "Actual to date", v: p.actual, bg: "var(--actual)" }, { name: "Renewed", v: p.renewed, bg: mix(56) }, { name: "Likely renewals", v: p.likely, bg: mix(28) },
     ...(extra > 0 ? [{ name: "Selected clients", v: extra, bg: "var(--green)" }] : []),
     { name: "New business required", v: missing, bg: "" },
   ];
@@ -42,17 +43,14 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
   return (
     <section id="path" className="mb-4 scroll-mt-20"><Card>
       <CardHeader title="Path to AOP" right={scoped ? undefined : (
-        <label className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-card px-3 py-1.5">
-          <span className="text-[12px] font-semibold text-ink-subtle">Vertical</span>
-          <select value={unit} onChange={(e) => choose(e.target.value)} className="max-w-[170px] cursor-pointer bg-card text-[12.5px] font-semibold text-navy outline-none">
-            <option value="">{team ? "All my verticals" : "All verticals"}</option>
-            {[...units].sort((a, b) => a.name.localeCompare(b.name)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
-        </label>
+        <Pick label="Vertical" value={unit} onChange={choose}>
+          <option value="">{team ? "All my verticals" : "All verticals"}</option>
+          {[...units].sort((a, b) => a.name.localeCompare(b.name)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+        </Pick>
       )} />
       <CardBody>
         {p.aop <= 0 ? <p className="text-[14px] text-ink-muted">No AOP has been entered for {who} this year.</p> : <>
-          <p className="max-w-[78ch] text-[15px] text-ink">
+          <p className="max-w-[130ch] text-[15px] text-ink">
             {p.required <= 0 ? <>{who} has already achieved its full-year AOP of <b className="font-semibold"><Money v={p.aop} /></b>.</> : <>
               {who} needs <b className="font-semibold"><Money v={p.required} /></b> more revenue by {end} to achieve its AOP of <Money v={p.aop} />.{" "}
               {missing > 0 ? <>Renewals{chosen.length > 0 && " and the selected clients"} are expected to bring <Money v={p.renewed + p.likely + extra} />, which leaves <b className="font-semibold"><Money v={missing} /></b> to come from new business.</>
@@ -61,8 +59,8 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
           </p>
 
           <div className="relative mt-5" aria-hidden>
-            <div className="flex h-9 gap-[2px]">
-              {parts.filter((x) => x.v / whole > 0.0005).map((x) => <div key={x.name} title={x.name} className={cn("min-w-[2px] rounded-[4px] transition-[width] duration-300", !x.bg && "border border-dashed border-ink-subtle")} style={{ width: `${(x.v / whole) * 100}%`, background: x.bg || undefined }} />)}
+            <div className="flex h-5 gap-[2px]">
+              {parts.filter((x) => x.v / whole > 0.0005).map((x) => <div key={x.name} title={x.name} className={cn("min-w-[2px] rounded-[2px] transition-[width] duration-300", !x.bg && "border border-dashed border-ink-subtle")} style={{ width: `${(x.v / whole) * 100}%`, background: x.bg || undefined }} />)}
             </div>
             {over && <i className="absolute -inset-y-1.5 w-[3px] rounded" style={{ left: `calc(${(p.aop / whole) * 100}% - 1px)`, background: "var(--aop)" }} />}
           </div>
@@ -116,9 +114,9 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
                 {rows.map((c) => (
                   <tr key={c.key} className={cn(picked.has(c.key) && "bg-navy/[0.07]")}>
                     <td className="w-10"><input type="checkbox" id={`path-${c.key}`} checked={picked.has(c.key)} onChange={() => tick(c.key)} aria-label={`Count ${c.client} as renewed`} className="h-4 w-4 cursor-pointer accent-navy" /></td>
-                    <td><label htmlFor={`path-${c.key}`} className="cursor-pointer font-semibold text-ink">{c.client}</label>{c.policies > 1 && <span className="block text-[12px] text-ink-subtle">{c.policies} policies</span>}</td>
+                    <td><label htmlFor={`path-${c.key}`} className="cursor-pointer font-semibold text-ink">{c.client}</label>{c.policies > 1 && <span className="block text-[12.5px] text-ink-subtle">{c.policies} policies</span>}</td>
                     {lists && <td>{names.get(c.unit)}</td>}
-                    <td className="whitespace-nowrap">{dayLabel(c.expiry)}{c.expiry < today && <span className="block text-[12px] font-semibold text-edred">Expired, still open</span>}</td>
+                    <td className="whitespace-nowrap">{dayLabel(c.expiry)}{c.expiry < today && <span className="block text-[12.5px] font-semibold text-edred">Expired, still open</span>}</td>
                     <td className="r"><Money v={c.amount} /></td>
                     <td className={cn("r font-semibold", c.chance < 0.55 ? "text-edred" : c.chance < 0.75 ? "text-gold" : "text-edgreen")}>{(c.chance * 100).toFixed(0)}%</td>
                     <td className="r font-semibold"><Money v={c.adds} plus /></td>

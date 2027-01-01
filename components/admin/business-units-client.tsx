@@ -168,7 +168,7 @@ export default function BusinessUnitsClient({
             isAdmin && (
               <button
                 onClick={() => (showForm ? setShowForm(false) : startCreate())}
-                className="px-3 py-1.5 rounded-lg bg-navy text-white text-xs font-semibold hover:bg-navy-800"
+                className="px-3 py-1.5 rounded-lg bg-navy text-white text-[12.5px] font-semibold hover:bg-navy-800"
               >
                 {showForm ? "Cancel" : "New vertical"}
               </button>
@@ -240,7 +240,7 @@ export default function BusinessUnitsClient({
                 {busy ? "Saving…" : editing ? "Update" : "Create"}
               </button>
               {err && (
-                <div className="md:col-span-6 text-[11.5px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
+                <div className="md:col-span-6 text-[12px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
                   {err}
                 </div>
               )}
@@ -268,11 +268,11 @@ export default function BusinessUnitsClient({
                   return (
                     <tr key={v.id}>
                       <td>
-                        <span className="font-mono text-[11px] text-navy font-bold">{v.code}</span>
+                        <span className="font-mono text-[12px] text-navy font-bold">{v.code}</span>
                       </td>
                       <td className="font-semibold">{v.name}</td>
-                      <td className="text-ink-muted text-[11.5px]">{v.description ?? "—"}</td>
-                      <td className="text-ink-muted text-[11.5px]">
+                      <td className="text-ink-muted text-[12px]">{v.description ?? "—"}</td>
+                      <td className="text-ink-muted text-[12px]">
                         {company ? (
                           <span className="pill pill-navy">{company.short_code ?? company.name}</span>
                         ) : (
@@ -286,7 +286,7 @@ export default function BusinessUnitsClient({
                             <span className="ml-1 pill pill-navy">{ROLE_LABEL[manager.role] ?? manager.role}</span>
                           </span>
                         ) : (
-                          <span className="whitespace-nowrap text-[11.5px] text-ink-subtle">Not assigned</span>
+                          <span className="whitespace-nowrap text-[12px] text-ink-subtle">Not assigned</span>
                         )}
                       </td>
                       <td>
@@ -299,7 +299,7 @@ export default function BusinessUnitsClient({
                           <td>
                             <button
                               onClick={() => startEdit(v)}
-                              className="text-[11px] text-navy font-semibold hover:underline"
+                              className="text-[12px] text-navy font-semibold hover:underline"
                             >
                               Edit
                             </button>
@@ -307,7 +307,7 @@ export default function BusinessUnitsClient({
                           <td>
                             <button
                               onClick={() => toggleActive(v)}
-                              className="text-[11px] font-semibold text-navy hover:underline"
+                              className="text-[12px] font-semibold text-navy hover:underline"
                             >
                               {v.is_active ? "Pause" : "Activate"}
                             </button>
@@ -315,7 +315,7 @@ export default function BusinessUnitsClient({
                           <td>
                             <button
                               onClick={() => remove(v)}
-                              className="text-[11px] text-edred font-semibold hover:underline"
+                              className="text-[12px] text-edred font-semibold hover:underline"
                             >
                               Delete
                             </button>
@@ -331,7 +331,7 @@ export default function BusinessUnitsClient({
         </CardBody>
       </Card>
 
-      <div className="text-[11px] text-ink-subtle italic px-2">
+      <div className="px-1 text-[12.5px] text-ink-subtle">
         Assigning a user as <b>Manager</b> here, together with the role of{" "}
         <b>Business Head</b>, limits their dashboard, P&L and vertical reports to their own vertical.
         The Owner, CFO, CEO and Finance always see consolidated figures.

@@ -69,7 +69,7 @@ export default function EditUser({ user, roles, self, onClose }: { user: EditedU
         <Field label="New password">
           <PasswordInput value={f.password} onChange={(password) => { setF((x) => ({ ...x, password })); setErr(null); }} show={show} setShow={setShow} placeholder="Leave blank to keep the current one" />
         </Field>
-        <div className="flex items-start justify-between gap-4 text-[12px] leading-relaxed text-ink-subtle">
+        <div className="flex items-start justify-between gap-4 text-[12.5px] leading-relaxed text-ink-subtle">
           <span>{self ? "This is your own account." : "They will be asked to set their own at the next sign-in."}</span>
           <button type="button" className="whitespace-nowrap font-semibold text-navy hover:underline" onClick={() => { setF((x) => ({ ...x, password: tempPassword() })); setShow(true); setErr(null); }}>Generate a password</button>
         </div>
@@ -80,7 +80,7 @@ export default function EditUser({ user, roles, self, onClose }: { user: EditedU
   );
 }
 
-export const QUIET = "rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12px] font-semibold text-navy hover:border-navy disabled:opacity-50";
+export const QUIET = "rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy disabled:opacity-50";
 export const INPUT = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:border-navy focus:bg-card";
 
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -100,7 +100,7 @@ export function PasswordInput({ value, onChange, show, setShow, placeholder }: {
   return (
     <span className="relative block">
       <input className={`${INPUT} pr-14`} type={show ? "text" : "password"} autoComplete="new-password" spellCheck={false} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
-      <button type="button" onClick={() => setShow(!show)} className="absolute inset-y-0 right-3 text-[12px] font-semibold text-navy hover:underline">{show ? "Hide" : "Show"}</button>
+      <button type="button" onClick={() => setShow(!show)} className="absolute inset-y-0 right-3 text-[12.5px] font-semibold text-navy hover:underline">{show ? "Hide" : "Show"}</button>
     </span>
   );
 }

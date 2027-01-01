@@ -53,7 +53,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
 
   return (
     <>
-      {row && <BhTargetPopup row={row} name={mine!.one ? own!.name : person} unit={mine!.one ? undefined : own!.name} period={done > 1 ? `${year.months[0].label.split(" ")[0]} to ${year.months[done - 1].label}` : year.months[0].label} />}
+      {row && <BhTargetPopup row={row} name={person} unit={mine!.one ? undefined : own!.name} period={done > 1 ? `${year.months[0].label.split(" ")[0]} to ${year.months[done - 1].label}` : year.months[0].label} />}
       <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book.rows} bookLabel={book.label} verticals={list} companies={rowsOf(companiesQ)} locked={!!mine?.one} person={person} sampleBook={!!seeded.count} org={(mine?.units.map((u) => u.name).join(", ") ?? member.organizations?.name ?? "The company") as string} tasks={tasks} renewals={due.renewals.filter((r) => r.status !== "renewed")} today={istDate()} />
     </>
   );

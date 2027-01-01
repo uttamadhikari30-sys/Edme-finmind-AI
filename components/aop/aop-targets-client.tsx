@@ -110,9 +110,9 @@ export default function AopTargetsClient({ fiscalYear, basisYear, rows, estimate
                 const b = bridge.get(r.id), t = given[r.id], short = shortOf(t, r.plan);
                 return (
                   <tr key={r.id}>
-                    <td className="pin whitespace-nowrap font-semibold text-ink">{r.name}<span className="block text-[11.5px] font-normal text-ink-subtle">{r.code}, {planStatus(r.status).label}</span></td>
+                    <td className="pin whitespace-nowrap font-semibold text-ink">{r.name}<span className="block text-[12px] font-normal text-ink-subtle">{r.code}, {planStatus(r.status).label}</span></td>
                     <td className="r">{r.base ? <Money v={r.base} /> : none}</td>
-                    <td className="r">{b ? <><Money v={b.renewals} /><span className="block font-sans text-[11.5px] text-ink-subtle">{Math.round(r.keep!.kept * 100)}%</span></> : none}</td>
+                    <td className="r">{b ? <><Money v={b.renewals} /><span className="block font-sans text-[12px] text-ink-subtle">{Math.round(r.keep!.kept * 100)}%</span></> : none}</td>
                     <td className="r">{b && b.paper < -1 ? <Money v={b.paper} /> : none}</td>
                     <td className="r">{b ? <Money v={b.fresh} /> : none}</td>
                     <td className="r font-semibold">{can ? <AmountInput label={`Target, ${r.name}`} value={t} onChange={(v) => setGiven((g) => ({ ...g, [r.id]: v }))} /> : <Money v={t} />}</td>

@@ -50,6 +50,11 @@ html, body {
 .fm-sidebar {
   background: color-mix(in oklab, var(--deep-1) 60%, var(--deep-2));
 }
+/* A tile of the slim menu. */
+.fm-tile { color: rgb(255 255 255 / .82); }
+.fm-tile:hover, .fm-tile[aria-expanded="true"] { background: rgb(255 255 255 / .1); color: #fff; }
+.fm-tile.active { background: rgb(var(--surface-rgb)); color: var(--ink-text); font-weight: 600; }
+[data-mode="dark"] .fm-tile.active { background: rgb(255 255 255 / .16); color: #fff; }
 .fm-sb-item {
   position: relative;
   transition: all 0.16s;
@@ -76,24 +81,23 @@ html, body {
 }
 
 /* Tables */
-.fm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fm-table thead th {
-  background: rgb(var(--surface-2-rgb));
-  color: var(--ink-text);
-  box-shadow: inset 0 -1.5px 0 var(--line, var(--navy-3)); /* a border would stay behind when the heading sticks */
-  padding: 9px 12px;
+  background: rgb(var(--surface-rgb));
+  color: var(--text-2);
+  box-shadow: inset 0 -1px 0 var(--line, var(--border)); /* a border would stay behind when the heading sticks */
+  padding: 8px 12px;
   text-align: left;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
+  font-size: 12.5px;
+  font-weight: 600;
   white-space: nowrap;
 }
 .fm-table thead th.r { text-align: right; }
 .fm-table tbody tr { border-bottom: 1px solid var(--border-2); }
 .fm-table tbody td.sticky, .fm-sheet tbody td.pin { box-shadow: inset 0 -1px 0 var(--border-2); } /* it covers the line of its row */
 .fm-table tbody tr:hover { background: rgb(var(--navy-3-rgb) / 0.07); }
-.fm-table td { padding: 8px 12px; vertical-align: middle; }
-.fm-table td.r { text-align: right; font-family: var(--font-jetbrains), ui-monospace, monospace; font-size: 12.5px; }
+.fm-table td { padding: 7px 12px; vertical-align: middle; }
+.fm-table td.r { text-align: right; font-family: var(--font-jetbrains), ui-monospace, monospace; font-size: 13.5px; }
 /* The year being planned is gold wherever it stands: in a statement (.hi) and in the sheet where it is entered (.plan). */
 :root {
   --plan-head: color-mix(in srgb, rgb(var(--gold-rgb)) 22%, rgb(var(--gold-50-rgb)));
@@ -112,7 +116,7 @@ html, body {
 .fm-sheet td.plan { background: var(--plan-cell); }
 .fm-sheet td.aop { background: color-mix(in srgb, rgb(var(--navy-3-rgb)) 13%, rgb(var(--surface-rgb))); }
 .fm-sheet td.full { background: color-mix(in srgb, rgb(var(--green-rgb)) 13%, rgb(var(--surface-rgb))); }
-.fm-table.fm-sheet thead th { white-space: normal; vertical-align: bottom; }
+.fm-table.fm-sheet thead th { background: rgb(var(--surface-2-rgb)); color: var(--ink-text); --line: var(--navy-3); white-space: normal; vertical-align: bottom; }
 .fm-sheet th, .fm-sheet td { padding-left: 8px; padding-right: 8px; }
 .fm-table.fm-sheet thead th.plan { background: var(--plan-head); --line: var(--gold); }
 .fm-table.fm-sheet thead th.aop { background: color-mix(in srgb, rgb(var(--navy-3-rgb)) 28%, rgb(var(--surface-2-rgb))); }
@@ -129,6 +133,11 @@ html, body {
   .fm-table.fm-sheet:not(.fm-split) thead th.plan { right: 0; z-index: 5; }
   .fm-sheet:not(.fm-split) tfoot td.plan { z-index: 4; }
 }
+
+/* The dashboard: on a wide screen everything fits the window, side by side. */
+.fm-board { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "months" "units" "decisions" "path" "mixes"; }
+@media (min-width: 1280px) { .fm-board { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 1fr auto auto; grid-template-areas: "months units" "mixes units" "decisions path"; } }
+@media (min-width: 1700px) { .fm-board { grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr) 400px; grid-template-rows: 1fr auto; grid-template-areas: "months units decisions" "mixes units path"; } }
 
 /* Pills */
 .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; white-space: nowrap; }

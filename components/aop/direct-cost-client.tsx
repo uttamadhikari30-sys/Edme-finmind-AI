@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import { AmountInput } from "@/components/ui/amount-input";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
+import Pick from "@/components/ui/pick";
 import Stat, { Stats } from "@/components/ui/stat";
 import { planStatus } from "@/lib/aop/status";
 import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
@@ -79,13 +80,10 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
         {canEdit && frozen && !locked && <button type="button" onClick={() => freeze("reopen")} disabled={busy} className={QUIET}>Reopen</button>}
       </section>
 
-      <label className="flex flex-wrap items-center gap-3 text-[12.5px] font-semibold text-ink-muted">
-        Vertical
-        <select value={v.id} onChange={(e) => { setId(e.target.value); setMsg(null); }} className="rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[13px] font-semibold text-navy outline-none focus:border-navy">
-          {verticals.map((x) => <option key={x.id} value={x.id}>{x.name}{draft[x.id] ? " (not saved)" : ""}</option>)}
-        </select>
+      <div className="flex flex-wrap items-center gap-3">
+        <Pick label="Vertical" value={v.id} onChange={(id) => { setId(id); setMsg(null); }}>{verticals.map((x) => <option key={x.id} value={x.id}>{x.name}{draft[x.id] ? " (not saved)" : ""}</option>)}</Pick>
         <span className={cn("pill", planStatus(v.status).pill)}>{planStatus(v.status).label}</span>
-      </label>
+      </div>
 
       <Stats>
         <Stat label="Committed brokerage" value={<Money v={v.brokerage} />} />
@@ -105,7 +103,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
             return (
               <section key={k.key} aria-label={k.title}>
                 <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-                  <div><h4 className="text-[13.5px] font-semibold text-ink">{k.title}</h4><p className="text-[12px] text-ink-muted">{k.sub}</p></div>
+                  <div><h4 className="text-[13.5px] font-semibold text-ink">{k.title}</h4><p className="text-[12.5px] text-ink-muted">{k.sub}</p></div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono text-[13px] font-semibold text-ink"><Money v={sum(rows.map((x) => x.l)) + given(k.key)} /></span>
                     {open && <button type="button" onClick={() => edit([...lines, { category: k.key, label: "", amount: 0 }])} className={QUIET}>{k.add}</button>}
@@ -117,7 +115,7 @@ export default function DirectCostClient({ fiscalYear, verticals, frozen, locked
                     <tbody>
                       {([["Payroll", v.payroll[k.key], "/salary-costs", "Payroll Cost"], ["Department cost", v.shared[k.key], "/department-costs", DEPT_COST_TITLE]] as const).map(([name, amount, href, from]) => amount > 0 && (
                         <tr key={name}>
-                          <td><span className="font-semibold">{name}</span><span className="block text-[12px] text-ink-subtle">From <Link href={href} className="font-semibold text-navy hover:underline">{from}</Link>, shared by the <Link href="/allocation-rules" className="font-semibold text-navy hover:underline">Allocation Rules</Link></span></td>
+                          <td><span className="font-semibold">{name}</span><span className="block text-[12.5px] text-ink-subtle">From <Link href={href} className="font-semibold text-navy hover:underline">{from}</Link>, shared by the <Link href="/allocation-rules" className="font-semibold text-navy hover:underline">Allocation Rules</Link></span></td>
                           <td className="r"><Money v={amount} /></td>
                           {open && <td />}
                         </tr>

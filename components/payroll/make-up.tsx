@@ -30,8 +30,8 @@ export default function PayrollMakeUp({ d, f, h, row, onClose }: { d: PayrollYea
           <tbody>
             {PARTS.map((p) => line(p.id, p.label, (c) => f.of[c](row.id)[p.id]))}
             {line("ctc", "Total CTC", (c) => ctc(f.of[c](row.id)), true)}
-            {own && made.aop.slice(1).map((x, i) => line(x.label, <>{x.label}<span className="block text-[11.5px] text-ink-subtle">{percent(x.share ?? 0)} by the Allocation Rules</span></>, (c) => ctc(made[c][i + 1].pay)))}
-            {own && joins > 0 && line("join", <>New joiners<span className="block text-[11.5px] text-ink-subtle">Entered in AOP Builder</span></>, (c) => (c === "next" ? joins : 0))}
+            {own && made.aop.slice(1).map((x, i) => line(x.label, <>{x.label}<span className="block text-[12px] text-ink-subtle">{percent(x.share ?? 0)} by the Allocation Rules</span></>, (c) => ctc(made[c][i + 1].pay)))}
+            {own && joins > 0 && line("join", <>New joiners<span className="block text-[12px] text-ink-subtle">Entered in AOP Builder</span></>, (c) => (c === "next" ? joins : 0))}
             {own && line("all", "Payroll in its P&L", (c) => made[c].reduce((t, x) => t + ctc(x.pay), 0) + (c === "next" ? joins : 0), true)}
           </tbody>
         </table>

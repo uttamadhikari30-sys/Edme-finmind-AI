@@ -55,7 +55,7 @@ export default function OnboardingPage() {
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
-          <label className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">
+          <label className="text-[12px] uppercase tracking-wider font-bold text-ink-subtle">
             Organisation name
           </label>
           <input
@@ -66,7 +66,7 @@ export default function OnboardingPage() {
           />
         </div>
         <div>
-          <label className="text-[11px] uppercase tracking-wider font-bold text-ink-subtle">Web address name</label>
+          <label className="text-[12px] uppercase tracking-wider font-bold text-ink-subtle">Web address name</label>
           <input
             value={slug}
             onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}

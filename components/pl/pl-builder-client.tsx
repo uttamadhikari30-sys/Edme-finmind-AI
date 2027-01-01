@@ -84,7 +84,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
             <button className="rounded-xl bg-navy px-5 py-2.5 text-[13.5px] font-semibold text-white">Create P&amp;L</button>
           </form>
           <div className="flex flex-wrap items-center gap-1.5">
-            {examples.map((x) => <button key={x} type="button" onClick={() => question(x)} className="rounded-full border border-[var(--border)] px-3 py-1 text-[12px] text-ink-muted hover:border-navy hover:text-navy">{x}</button>)}
+            {examples.map((x) => <button key={x} type="button" onClick={() => question(x)} className="rounded-full border border-[var(--border)] px-3 py-1 text-[12.5px] text-ink-muted hover:border-navy hover:text-navy">{x}</button>)}
           </div>
           {answer && (!answer.understood || answer.unknown.length > 0 || answer.notes.length > 0) && (
             <div role="status" className="space-y-0.5 text-[13px] text-ink-muted">
@@ -94,7 +94,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
             </div>
           )}
           {saved.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+            <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
               <span className="text-ink-subtle">Saved</span>
               {saved.map((x) => (
                 <span key={x.name} className="inline-flex items-center rounded-full border border-[var(--border)] bg-card">
@@ -179,7 +179,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
         </div>
       </Card>
 
-      <p className="px-2 text-[12px] text-ink-subtle">
+      <p className="px-2 text-[12.5px] text-ink-subtle">
         Each figure is the same as on P&amp;L Statement, added up for the verticals of a business. A period with a month still open shows the Latest Estimate.
         {double.length > 0 && ` ${double.map((u) => s.verticals.find((v) => v.id === u)?.name).join(", ")} ${double.length === 1 ? "is" : "are"} in more than one column; the total counts ${double.length === 1 ? "it" : "them"} once.`}
         {" "}{frozenNote(cost.books)} Numbers are in {currency.code}.
@@ -207,7 +207,7 @@ function Summary({ side, bands, currency }: { side: ReturnType<typeof sideBySide
         </thead>
         <tbody>
           {side.sets.map(({ b, cols: mine }, at) => {
-            const strong = b.kind === "total" || b.open, name = <><span className={cn("text-[13px]", strong ? "font-semibold text-ink" : b.level ? "text-ink-muted" : "font-semibold text-ink")}>{b.name}</span>{b.note && <span className="block text-[11px] text-ink-subtle">{b.note}</span>}</>, t = bands[at]?.toggle;
+            const strong = b.kind === "total" || b.open, name = <><span className={cn("text-[13px]", strong ? "font-semibold text-ink" : b.level ? "text-ink-muted" : "font-semibold text-ink")}>{b.name}</span>{b.note && <span className="block text-[12px] text-ink-subtle">{b.note}</span>}</>, t = bands[at]?.toggle;
             return (
               <tr key={b.id} className={strong ? "bg-navy-50/50" : ""}>
                 <td data-text={fileName(b)} className="sticky left-0 z-[2] border-r border-[var(--border-2)] bg-card" style={{ ...(b.level > 0 && { paddingLeft: 34 }), ...(strong && { background: "color-mix(in srgb, rgb(var(--navy-50-rgb)) 50%, rgb(var(--surface-rgb)))" }) }}>{t ? <button type="button" onClick={t} aria-expanded={!!b.open} className="flex items-start gap-2 text-left hover:underline"><span aria-hidden className="mt-0.5 font-mono text-[13px] font-bold leading-none text-navy">{b.open ? "−" : "+"}</span><span>{name}</span></button> : name}</td>
@@ -241,8 +241,8 @@ function Trial({ s, spec, e, months, set, canEdit }: { s: Structure; spec: Spec;
               <div key={g.id || "rest"} onDragOver={(ev) => { ev.preventDefault(); setOver(g.id); }} onDragLeave={() => setOver("-")} onDrop={(ev) => { ev.preventDefault(); setOver("-"); move(held.current || ev.dataTransfer.getData("text/plain"), g.id); held.current = ""; }}
                 className={cn("rounded-xl border p-3 transition", over === g.id ? "border-navy bg-navy-50" : "border-[var(--border)] bg-card")}>
                 <p className="text-[13.5px] font-bold text-ink">{g.name}</p>
-                <p className="mt-0.5 text-[12px] text-ink-muted">Revenue <Money v={a.REV_TOTAL} /></p>
-                <p className="text-[12px] text-ink-muted">EBITDA <Money v={a.EBITDA} />{Math.abs(d) > 0.5 && <span className={d > 0 ? "text-edgreen" : "text-ink"}> (<Money v={d} plus />)</span>}</p>
+                <p className="mt-0.5 text-[12.5px] text-ink-muted">Revenue <Money v={a.REV_TOTAL} /></p>
+                <p className="text-[12.5px] text-ink-muted">EBITDA <Money v={a.EBITDA} />{Math.abs(d) > 0.5 && <span className={d > 0 ? "text-edgreen" : "text-ink"}> (<Money v={d} plus />)</span>}</p>
                 <ul className="mt-2.5 space-y-1.5">
                   {g.units.map((id) => { const v = s.verticals.find((x) => x.id === id)!, moved = spec.moves[v.code] !== undefined; return (
                     <li key={id} draggable onDragStart={(ev) => { held.current = v.code; ev.dataTransfer.setData("text/plain", v.code); ev.dataTransfer.effectAllowed = "move"; }} className={cn("flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-1.5 active:cursor-grabbing", moved ? "border-navy bg-navy-50" : "border-[var(--border)] bg-[rgb(var(--surface-2-rgb))]")}>
@@ -255,7 +255,7 @@ function Trial({ s, spec, e, months, set, canEdit }: { s: Structure; spec: Spec;
                       </span>
                     </li>
                   ); })}
-                  {g.units.length === 0 && <li className="rounded-lg border border-dashed border-[var(--border)] px-2.5 py-2 text-[12px] text-ink-subtle">No vertical</li>}
+                  {g.units.length === 0 && <li className="rounded-lg border border-dashed border-[var(--border)] px-2.5 py-2 text-[12.5px] text-ink-subtle">No vertical</li>}
                 </ul>
               </div>
             );

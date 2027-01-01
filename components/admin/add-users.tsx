@@ -91,7 +91,7 @@ function CreateLogins({ taken, ...choices }: { taken: string[] } & Choices) {
                   <AccessSelect label={`Login for, line ${i + 1}`} groups={groups} value={r.access} onChange={(access) => change(r.key, { access, ...(access.startsWith("md:") && !r.name.trim() && { name: choices.directors.find((d) => `md:${d.id}` === access)?.name ?? "" }) })} />
                   <button type="button" aria-label={`Remove line ${i + 1}`} onClick={() => setRows((all) => (all.length > 1 ? all.filter((x) => x.key !== r.key) : [blank()]))} className={`${LINK} text-left md:text-right`}>Remove</button>
                 </fieldset>
-                {wrong && <p role="alert" className="mt-1 text-[12px] font-medium text-edred">{wrong.replace(/\.?$/, ".")}</p>}
+                {wrong && <p role="alert" className="mt-1 text-[12.5px] font-medium text-edred">{wrong.replace(/\.?$/, ".")}</p>}
               </div>
             );
           })}
@@ -135,7 +135,7 @@ function CreateLogins({ taken, ...choices }: { taken: string[] } & Choices) {
               <tbody>
                 {made.map((m) => (
                   <tr key={m.email}>
-                    <td className="font-semibold">{m.name || "—"}{m.warning && <div className="text-[12px] font-medium text-edred">{m.warning}</div>}</td><td>{m.email}</td><td className="text-ink-muted">{m.access}</td>
+                    <td className="font-semibold">{m.name || "—"}{m.warning && <div className="text-[12.5px] font-medium text-edred">{m.warning}</div>}</td><td>{m.email}</td><td className="text-ink-muted">{m.access}</td>
                     <td>{m.typed ? <span className="text-ink-muted">Starting password</span> : <code className="select-all font-mono font-semibold text-ink">{m.password}</code>}</td>
                     <td className="text-right"><button type="button" className={`${LINK} whitespace-nowrap`} onClick={() => { navigator.clipboard?.writeText(signInDetails(window.location.origin, m.email, m.password)); setCopied(m.email); }}>{copied === m.email ? "Copied" : "Copy sign-in details"}</button></td>
                   </tr>
@@ -191,7 +191,7 @@ function InviteByLink({ orgId, isOwner, verticals }: { orgId: string } & Choices
         <div role="status" className="rounded-[10px] border border-edgreen/40 p-4">
           <div className="text-[13.5px] font-semibold text-edgreen">{sent.emailed ? `An email with a sign-in link was sent to ${sent.email}` : `Invitation created. Please share this link with ${sent.email}`}</div>
           <div className="mt-2 flex items-center gap-2">
-            <code className="flex-1 break-all rounded border border-[var(--border)] px-2 py-1.5 font-mono text-[11.5px]">{sent.link}</code>
+            <code className="flex-1 break-all rounded border border-[var(--border)] px-2 py-1.5 font-mono text-[12px]">{sent.link}</code>
             <button type="button" onClick={() => navigator.clipboard?.writeText(sent.link)} className={QUIET}>Copy</button>
           </div>
           <p className="mt-1.5 text-[12.5px] text-ink-muted">The link stays valid until it is accepted.</p>

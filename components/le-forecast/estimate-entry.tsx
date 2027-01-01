@@ -81,7 +81,7 @@ export default function EstimateEntry({ fiscalYear, vertical, months, saved }: {
             <tbody>
               {months.map((m) => (
                 <tr key={m.label}>
-                  <td className="pin font-semibold text-ink">{m.label}{(m.state === "running" || m.state === "due") && <span className="ml-1.5 text-[11.5px] font-normal text-ink-muted">{m.state === "due" ? "not posted yet" : "in progress"}</span>}</td>
+                  <td className="pin font-semibold text-ink">{m.label}{(m.state === "running" || m.state === "due") && <span className="ml-1.5 text-[12px] font-normal text-ink-muted">{m.state === "due" ? "not posted yet" : "in progress"}</span>}</td>
                   <td className="r text-ink-muted">{money(m.aop)}</td>
                   {due && <td className="r text-ink-muted">{money(m.due!)}</td>}
                   <td className="r text-ink-muted">{money(m.atPace)}</td>

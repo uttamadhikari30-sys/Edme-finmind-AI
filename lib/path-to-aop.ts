@@ -7,6 +7,8 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import { ofUnits, type Only } from "@/lib/supabase/rows";
 import { istDate } from "@/lib/dept-costs/timeline";
 
+/** Shown for a policy without a client. */
+export const NO_CLIENT = "Client not named";
 export type Renewal = { id: string; unit: string; clientId: string; client: string; expiry: string; /** Brokerage in rupees. */ amount: number; /** 0 to 1. */ chance: number; status: "open" | "renewed" | "lost"; product?: string | null };
 /** Revenue of the months that have ended, and the AOP of the full year. */
 export type PathUnit = { id: string; name: string; actual: number; aop: number };
@@ -26,7 +28,7 @@ export async function loadRenewals(supabase: SupabaseClient, orgId: string, { fr
   return {
     sample: rows.some((r) => r.is_sample),
     renewals: rows.filter((r) => r.business_unit_id && Number(r.brokerage_amt) > 0).map((r) => ({
-      id: r.id, unit: r.business_unit_id, clientId: r.client_id ?? r.id, client: r.clients?.name ?? "Client not named", expiry: r.expiry_date, amount: Number(r.brokerage_amt),
+      id: r.id, unit: r.business_unit_id, clientId: r.client_id ?? r.id, client: r.clients?.name ?? NO_CLIENT, expiry: r.expiry_date, amount: Number(r.brokerage_amt),
       chance: Math.max(0, Math.min(1, (Number(r.renewal_probability) || 0) / 100)), status: r.renewal_status === "renewed" || r.renewal_status === "lost" ? r.renewal_status : "open", product: r.product_lines?.name ?? null,
     })),
   };

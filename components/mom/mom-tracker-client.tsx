@@ -49,20 +49,8 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardBody className="py-3">
-          <CompanyVerticalFilter
-            companies={companies}
-            verticals={bus}
-            value={vertical}
-            company={company}
-            onChange={(v) => go(wanted.current, v)}
-            onCompanyChange={(c) => { const ids = vertical ? scopeIds(bus, c, vertical, groupings) ?? [] : []; go(c, bus.some((b) => ids.includes(b.id) && (!c || b.company_id === c)) ? vertical : ""); }}
-            consolidatedLabel="Consolidated"
-            disabled={lockVertical}
-          />
-        </CardBody>
-      </Card>
+      <CompanyVerticalFilter companies={companies} verticals={bus} value={vertical} company={company} disabled={lockVertical} onChange={(v) => go(wanted.current, v)}
+        onCompanyChange={(c) => { const ids = vertical ? scopeIds(bus, c, vertical, groupings) ?? [] : []; go(c, bus.some((b) => ids.includes(b.id) && (!c || b.company_id === c)) ? vertical : ""); }} />
 
       <MoMDetailedPL months={months} accounts={accounts} note={note} />
 
@@ -101,7 +89,7 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
                 {!rows.length && <tr><td colSpan={12} className="py-8 text-center text-[13px] text-ink-muted">The year has not begun.</td></tr>}
                 {[...rows, ...(toDate ? [toDate] : [])].map((r) => {
                   const p = r.pay, total = r === toDate;
-                  if (!p) return <tr key={r.name}><td className="font-semibold text-ink-muted">{r.name}</td><td colSpan={11} className="text-[12px] text-ink-subtle">{r.note}</td></tr>;
+                  if (!p) return <tr key={r.name}><td className="font-semibold text-ink-muted">{r.name}</td><td colSpan={11} className="text-[12.5px] text-ink-subtle">{r.note}</td></tr>;
                   const revPct = rate(p.revenue, p.revAOP), ebitdaAOP = p.revAOP - p.expAOP, ebitdaPct = rate(p.revenue - p.expense, ebitdaAOP);
                   return (
                     <tr key={r.name} className={total ? "bg-navy-50/60 border-t-2 border-navy/30 font-bold" : undefined}>
@@ -113,7 +101,7 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
                       <td className="r font-mono text-ink-subtle">{ebitdaAOP > 0 ? money(ebitdaAOP) : "—"}</td>
                       <td className={cn("r font-mono font-bold", ebitdaPct === null ? "text-ink-subtle" : ebitdaPct >= 100 ? "text-edgreen" : "text-edred")}>{pct(ebitdaPct)}</td>
                       <td className="r font-mono">{p.one && p.revAOP > 0 ? pct(p.one.avgPct) : "—"}</td>
-                      <td>{p.one ? <span className={`pill pill-${p.one.tier.tone}`}>{p.one.tier.label}</span> : <span className="whitespace-nowrap text-[12px] text-ink-muted">{p.earning} of {p.of} verticals earn</span>}</td>
+                      <td>{p.one ? <span className={`pill pill-${p.one.tier.tone}`}>{p.one.tier.label}</span> : <span className="whitespace-nowrap text-[12.5px] text-ink-muted">{p.earning} of {p.of} verticals earn</span>}</td>
                       <td className="r font-mono font-bold text-ink-muted">{p.pool > 0 ? `${((p.earned / p.pool) * 100).toFixed(0)}%` : "—"}</td>
                       <td className="r font-mono">{money(p.pool)}</td>
                       <td className="r font-mono font-semibold">{money(p.earned)}</td>
@@ -126,7 +114,7 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
         </CardBody>
       </Card>
 
-      <div className="text-[11px] text-ink-subtle px-2">
+      <div className="text-[12px] text-ink-subtle px-2">
         The pool is {POOL_PCT}% of the revenue of each vertical. A vertical&apos;s tier follows the average of its revenue and EBITDA achievement, by the tiers set under{" "}
         {lockVertical ? "Variable Pay" : <a href="/vpb" className="text-navy font-semibold hover:underline">Variable Pay</a>}
         {vertical ? "" : ", and the total is its verticals added together"}. The year to date is measured as a whole, as on the Variable Pay page, so the months do not add up to it.

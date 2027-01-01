@@ -70,7 +70,7 @@ export default function ReconBridge({
                   <tr key={r.label}>
                     <td className="font-semibold">
                       {r.label}
-                      {r.sub && <span className="block text-[11px] text-ink-muted font-normal">{r.sub}</span>}
+                      {r.sub && <span className="block text-[12px] text-ink-muted font-normal">{r.sub}</span>}
                     </td>
                     <td className="r text-ink-subtle">{L(r.aop)}</td>
                     <td className="r">{L(r.actual)}</td>

@@ -156,11 +156,11 @@ export default function AllocationRulesClient({ orgId, rules, targets, accounts,
                   return (
                     <tr key={r.id}>
                       <td className="font-mono">{i + 1}</td>
-                      <td className="font-semibold text-ink">{r.name}{r.notes && <span className="block max-w-[260px] text-[11.5px] font-normal text-ink-subtle">{r.notes}</span>}</td>
+                      <td className="font-semibold text-ink">{r.name}{r.notes && <span className="block max-w-[260px] text-[12px] font-normal text-ink-subtle">{r.notes}</span>}</td>
                       <td className="text-ink-muted">{a ? `${a.account_code} · ${a.account_name}` : r.source_account ? "One ledger account" : purpose === "mis" ? "Department cost, and accounts without a rule" : "Department cost"}</td>
                       <td>{METHOD[r.method] ?? r.method}</td>
-                      <td className="max-w-[300px] text-[12px] text-ink-muted">{!t.length ? "—" : r.method === "direct" ? unit(t[0].business_unit_id)?.name ?? "—" : t.map((x) => `${unit(x.business_unit_id)?.code ?? "Inactive"} ${+Number(x.weight).toFixed(2)}%`).join(", ")}</td>
-                      <td><span className={cn("pill", s.pill)}>{s.label}</span>{s.why && <span className="mt-0.5 block text-[11.5px] text-ink-subtle">{s.why}</span>}</td>
+                      <td className="max-w-[300px] text-[12.5px] text-ink-muted">{!t.length ? "—" : r.method === "direct" ? unit(t[0].business_unit_id)?.name ?? "—" : t.map((x) => `${unit(x.business_unit_id)?.code ?? "Inactive"} ${+Number(x.weight).toFixed(2)}%`).join(", ")}</td>
+                      <td><span className={cn("pill", s.pill)}>{s.label}</span>{s.why && <span className="mt-0.5 block text-[12px] text-ink-subtle">{s.why}</span>}</td>
                       {canEdit && (
                         <td><div className="flex flex-wrap gap-x-3 gap-y-1">
                           <button type="button" disabled={busy} onClick={() => toggle(r)} className={quiet}>{r.is_active ? "Pause" : "Activate"}</button>

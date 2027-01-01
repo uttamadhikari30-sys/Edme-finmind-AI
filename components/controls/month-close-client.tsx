@@ -55,7 +55,7 @@ export default function MonthCloseClient({ status: { months, can_prepare, can_si
         <p className="text-[14px] font-semibold text-ink">{last ? `The books are closed up to ${last.label}.` : "No month has been closed yet."} {next && <span className="font-normal text-ink-muted">Next is {next.label}{next.state === "ready" ? ", which waits for sign-off" : ""}.</span>}</p>
         {years.map((y) => (
           <div key={y} className="mt-3">
-            {years.length > 1 && <p className="mb-1.5 text-[12px] font-semibold text-ink-subtle">{y}</p>}
+            {years.length > 1 && <p className="mb-1.5 text-[12.5px] font-semibold text-ink-subtle">{y}</p>}
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-12">
               {months.filter((x) => yearOf(x.start) === y).map((x) => (
                 <button key={x.id} type="button" aria-pressed={x.id === m.id} onClick={() => { setPick(x.id); setErr(""); }} className={cn("rounded-lg border px-2.5 py-2 text-left", x.id === m.id ? "border-navy ring-1 ring-navy" : "border-[var(--border)] hover:border-navy")}>
@@ -87,13 +87,13 @@ export default function MonthCloseClient({ status: { months, can_prepare, can_si
           </div>
           <div>
             <dl className="grid grid-cols-3 gap-4">
-              {([["Revenue", m.revenue], ["Cost", m.cost], ["EBITDA", m.revenue - m.cost]] as const).map(([label, v]) => <div key={label}><dt className="text-[12px] text-ink-subtle">{label}</dt><dd className="mt-0.5 font-mono text-[17px] font-semibold text-ink"><Money v={v} /></dd></div>)}
+              {([["Revenue", m.revenue], ["Cost", m.cost], ["EBITDA", m.revenue - m.cost]] as const).map(([label, v]) => <div key={label}><dt className="text-[12.5px] text-ink-subtle">{label}</dt><dd className="mt-0.5 font-mono text-[17px] font-semibold text-ink"><Money v={v} /></dd></div>)}
             </dl>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {can_prepare && m.ended && (m.state === "open" || (m.state === "ready" && m.moved)) && <button type="button" onClick={() => step("ready")} disabled={!!busy || m.blocks.length > 0} title={m.blocks.length ? "Finish the checklist first" : undefined} className={MAIN}>{busy === "ready" ? "Saving…" : m.moved ? "Mark ready again" : "Mark ready for sign-off"}</button>}
               {can_sign && m.state === "ready" && !m.mine && !m.moved && <button type="button" onClick={() => step("closed")} disabled={!!busy || m.blocks.length > 0} className={MAIN}>{busy === "closed" ? "Closing…" : "Sign off and close"}</button>}
               {can_prepare && m.state === "ready" && <button type="button" onClick={() => step("withdrawn")} disabled={!!busy} className={LINE}>{busy === "withdrawn" ? "Withdrawing…" : "Withdraw"}</button>}
-              {can_sign && m.state === "closed" && <button type="button" onClick={() => step("reopened")} disabled={!!busy} className={`${LINE} hover:!border-edred hover:!text-edred`}>{busy === "reopened" ? "Reopening…" : "Reopen"}</button>}
+              {can_sign && m.state === "closed" && <button type="button" onClick={() => step("reopened")} disabled={!!busy} className={`${LINE} hover:!border-edred hover:!text-[var(--red)]`}>{busy === "reopened" ? "Reopening…" : "Reopen"}</button>}
             </div>
             <p className="mt-2 text-[12.5px] text-ink-muted">
               {m.state === "ready" && m.moved ? "Its figures have changed since it was marked ready." : m.state === "ready" && m.mine ? "You marked it ready, so someone else signs it off." : m.state === "ready" && !can_sign ? "With the CFO for sign-off." : m.state === "closed" ? "Its entries are locked, and its figures are final." : !m.ended ? `The month ends on ${dayLabel(m.end)}.` : ""}

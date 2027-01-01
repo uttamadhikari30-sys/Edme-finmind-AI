@@ -84,4 +84,4 @@ export default function AopSubmitBar({ fiscalYear, basisYear, businessUnitId, st
 }
 
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
-const Figure = ({ label, sub, children }: { label: string; sub?: React.ReactNode; children: React.ReactNode }) => <div><dt className="text-[12px] text-ink-subtle">{label}</dt><dd className="mt-0.5 font-mono text-[17px] font-semibold text-ink">{children}</dd>{sub && <dd className="text-[11.5px] text-ink-subtle">{sub}</dd>}</div>;
+const Figure = ({ label, sub, children }: { label: string; sub?: React.ReactNode; children: React.ReactNode }) => <div><dt className="text-[12.5px] text-ink-subtle">{label}</dt><dd className="mt-0.5 font-mono text-[17px] font-semibold text-ink">{children}</dd>{sub && <dd className="text-[12px] text-ink-subtle">{sub}</dd>}</div>;

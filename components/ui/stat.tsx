@@ -41,7 +41,7 @@ export function Figure({ label, value, sub, tone, className }: { label: ReactNod
     <div className={cn("min-w-0", className)}>
       <div className="text-[12.5px] leading-snug text-ink-muted">{label}</div>
       <div className={cn("mt-0.5 font-mono text-[16px] font-semibold leading-snug", tone === "green" ? "text-edgreen" : tone === "red" ? "text-edred" : "text-ink")}>{value}</div>
-      {sub && <div className="text-[12px] leading-snug text-ink-subtle">{sub}</div>}
+      {sub && <div className="text-[12.5px] leading-snug text-ink-subtle">{sub}</div>}
     </div>
   );
 }

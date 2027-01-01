@@ -62,10 +62,10 @@ export default function MoMDetailedPL({ months, accounts, note }: { months: Year
               {months.map((m) => (
                 <th key={m.label} className="r">
                   {m.label.split(" ")[0]}
-                  {(m.state === "running" || m.state === "due") && <span className="block text-[11px] font-normal normal-case">{m.state === "due" ? "not posted yet" : "not complete"}</span>}
+                  {(m.state === "running" || m.state === "due") && <span className="block text-[12px] font-normal normal-case">{m.state === "due" ? "not posted yet" : "not complete"}</span>}
                 </th>
               ))}
-              <th className="r">Year to date<span className="block text-[11px] font-normal normal-case">{label}</span></th>
+              <th className="r">Year to date<span className="block text-[12px] font-normal normal-case">{label}</span></th>
               <th className="r">AOP, same months</th>
               <th className="r">Variance</th>
             </tr>

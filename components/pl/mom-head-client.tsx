@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Card, CardBody } from "@/components/ui/card";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Pick from "@/components/ui/pick";
 import { useCurrency } from "@/lib/currency";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import PLHeadStatement from "@/components/pl/pl-head-statement";
@@ -45,7 +46,7 @@ export default function MomHeadClient({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 flex-wrap">
+      <div className="flex flex-wrap items-center gap-2">
         <CompanyVerticalFilter
           companies={companies}
           verticals={bus}
@@ -53,34 +54,22 @@ export default function MomHeadClient({
           company={company}
           onChange={setVertical}
           onCompanyChange={setCompany}
-          consolidatedLabel="Edme Platform"
-          compact
         />
-        <select aria-label="Figures" value={dataset} onChange={(e) => setDataset(e.target.value as Dataset)} className="rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-[12.5px] font-semibold text-ink">
-          {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
+        <Pick label="Figures" value={dataset} onChange={(v) => setDataset(v as Dataset)}>{choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Pick>
         <div className="flex-1" />
         <HeadExportBar title={`Management P&L (Monthly) — ${scopeLabel} — ${title}`} exportKind="mom" exportOf={dataset} containerRef={tableRef} />
       </div>
 
-      <Card>
-        <CardBody className="py-3 px-5 flex items-center gap-3 flex-wrap">
-          <h3 className="font-serif text-[17px] font-semibold text-ink">{title} by month</h3>
-          <div className="flex-1" />
-          <span className="pill pill-plain">Contribution margin structure</span>
-          <span className="text-[11px] text-ink-subtle">{scopeLabel}</span>
-        </CardBody>
-      </Card>
-
       <div ref={tableRef}>
         <Card>
+          <CardHeader title={`${title} by month, ${scopeLabel}`} right={<span className="text-[12.5px] text-ink-subtle">Contribution margin structure</span>} />
           <CardBody className="p-0">
             <PLHeadStatement columns={columns} currency={currency} />
           </CardBody>
         </Card>
       </div>
 
-      <div className="text-[11px] text-ink-subtle italic px-2">
+      <div className="px-1 text-[12.5px] text-ink-subtle">
         Numbers are in {currency.code}.{" "}
         {dataset === "aop_plan" ? `${planSource(cost)}. ${monthNote(planYears(cost).basis, booksOf("aop_plan", cost)?.split)} ` : dataset === "mis_actual" ? "As posted to the ledger. The year to date counts the months that have ended and are posted; a dash means nothing is posted yet. " : dataset === "mis_le" ? "Posted months are actual, and the rest are the Business Head's own estimate or the AOP at the achievement so far. " : ""}
         {(dataset === "mis_actual" || dataset === "mis_le") && `${frozenNote(cost?.books)} `}

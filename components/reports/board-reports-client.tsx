@@ -66,12 +66,12 @@ export default function BoardReportsClient({ orgId }: { orgId: string }) {
   return (
     <>
       {err && (
-        <div className="mb-3 px-4 py-2 rounded-lg bg-edred-50 border border-edred/30 text-[12px] text-edred font-medium">
+        <div className="mb-3 px-4 py-2 rounded-lg bg-edred-50 border border-edred/30 text-[12.5px] text-edred font-medium">
           {err}
         </div>
       )}
       {lastSuccess && (
-        <div className="mb-3 px-4 py-2 rounded-lg bg-edgreen-50 border border-edgreen/30 text-[12px] text-edgreen font-medium">
+        <div className="mb-3 px-4 py-2 rounded-lg bg-edgreen-50 border border-edgreen/30 text-[12.5px] text-edgreen font-medium">
           {lastSuccess}
         </div>
       )}

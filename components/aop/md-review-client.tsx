@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import ExportButtons from "@/components/ui/export-buttons";
+import Pick from "@/components/ui/pick";
 import Money from "@/components/ui/money";
 import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
 import { combine, type PL } from "@/lib/aop/combine";
@@ -89,12 +90,10 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         {teams.length > 1 && (
-          <label className="text-[13px] font-semibold text-ink-muted">Managing Director
-            <select value={pick} onChange={(e) => { setPick(e.target.value); setBack(null); }} className="ml-2 rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-[13px] font-semibold text-ink">
-              <option value="">All</option>
-              {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </label>
+          <Pick label="Managing Director" value={pick} onChange={(v) => { setPick(v); setBack(null); }}>
+            <option value="">All Managing Directors</option>
+            {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Pick>
         )}
         <PlViewSelect value={view} onChange={setView} />
         <div className="flex-1" />
@@ -163,7 +162,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
                 {cols.map((c) => (
                   <th key={c.id} className="r" style={{ minWidth: 140 }}>
                     <button onClick={() => (c.unit ? setOpen(c.unit) : setPick(c.id))} className="hover:underline">{c.name}</button>
-                    {c.sub && <span className="block text-[11.5px] font-normal text-ink-subtle">{c.sub}</span>}
+                    {c.sub && <span className="block text-[12px] font-normal text-ink-subtle">{c.sub}</span>}
                   </th>
                 ))}
               </tr>
@@ -209,4 +208,4 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
   );
 }
 
-const Figure = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="min-w-[96px]"><div className="text-[12px] text-ink-subtle">{label}</div><div className="font-mono text-[16px] font-semibold text-ink">{children}</div></div>;
+const Figure = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="min-w-[96px]"><div className="text-[12.5px] text-ink-subtle">{label}</div><div className="font-mono text-[16px] font-semibold text-ink">{children}</div></div>;

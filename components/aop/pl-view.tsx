@@ -2,6 +2,7 @@
 
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
+import Pick from "@/components/ui/pick";
 import { cn } from "@/lib/utils";
 
 export type PlView = "normal" | "paper";
@@ -10,14 +11,10 @@ export const firstView = (impact: number): PlView => (Math.abs(impact) >= 1 ? "p
 
 export function PlViewSelect({ value, onChange }: { value: PlView; onChange: (v: PlView) => void }) {
   return (
-    <label className="flex items-center gap-2 text-[12.5px] text-ink-muted">
-      P&amp;L view
-      <select value={value} onChange={(e) => onChange(e.target.value as PlView)}
-        className="rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[13px] font-semibold text-navy focus:border-navy outline-none">
-        <option value="normal">Normal P&amp;L</option>
-        <option value="paper">Consultation Paper Impact P&amp;L</option>
-      </select>
-    </label>
+    <Pick label="P&L view" value={value} onChange={(v) => onChange(v as PlView)} className="max-w-[300px]">
+      <option value="normal">Normal P&amp;L</option>
+      <option value="paper">Consultation Paper Impact P&amp;L</option>
+    </Pick>
   );
 }
 

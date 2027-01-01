@@ -167,7 +167,7 @@ function PoolCard({ purpose, category, stored, shares, period, amount, fmt, canE
                 {[p.driver, p.driver2].includes("claims_count") && (
                   <tr><td className="text-[12.5px] text-ink-subtle">Effort weight per claim</td><td colSpan={canEdit ? 5 : 4}>
                     <div className="grid grid-cols-5 gap-2">{CLAIM_BANDS.map((band, n) => (
-                      <label key={band} className="text-[12px] text-ink-subtle">{band}<Num label={`Weight, claims ${band}`} disabled={!canEdit} value={p.band_weights[n]} max={1000} onChange={(v) => edit(i, { band_weights: p.band_weights.map((w, k) => (k === n ? v : w)) })} /></label>
+                      <label key={band} className="text-[12.5px] text-ink-subtle">{band}<Num label={`Weight, claims ${band}`} disabled={!canEdit} value={p.band_weights[n]} max={1000} onChange={(v) => edit(i, { band_weights: p.band_weights.map((w, k) => (k === n ? v : w)) })} /></label>
                     ))}</div>
                   </td></tr>
                 )}

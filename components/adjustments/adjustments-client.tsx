@@ -176,7 +176,7 @@ export default function AdjustmentsClient({
           right={
             <button
               onClick={() => setShowForm((v) => !v)}
-              className={`px-3 py-1.5 rounded-lg text-white text-xs font-semibold ${
+              className={`px-3 py-1.5 rounded-lg text-white text-[12.5px] font-semibold ${
                 "bg-navy hover:bg-navy-800"
               }`}
             >
@@ -247,7 +247,7 @@ export default function AdjustmentsClient({
                   {busy ? "Saving…" : "Save adjustment"}
                 </button>
                 {err && (
-                  <span className="text-[11.5px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
+                  <span className="text-[12px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
                     {err}
                   </span>
                 )}
@@ -284,7 +284,7 @@ export default function AdjustmentsClient({
                         <td className="text-ink-muted">{dayLabel(istDate(a.created_at))}</td>
                         <td className="text-ink-muted">{a.fiscal_periods?.period_label}</td>
                         <td>
-                          <span className="font-mono text-[11px] text-ink-subtle mr-2">
+                          <span className="font-mono text-[12px] text-ink-subtle mr-2">
                             {a.chart_of_accounts?.account_code}
                           </span>
                           {a.chart_of_accounts?.account_name}
@@ -293,7 +293,7 @@ export default function AdjustmentsClient({
                           {a.business_units?.code ? (
                             <span className="pill pill-navy">{a.business_units.code}</span>
                           ) : (
-                            <span className="text-ink-subtle text-[11px]">Company</span>
+                            <span className="text-ink-subtle text-[12px]">Company</span>
                           )}
                         </td>
                         <td>
@@ -315,7 +315,7 @@ export default function AdjustmentsClient({
                         <td>
                           <button
                             onClick={() => remove(a.id)}
-                            className="text-[11px] text-edred font-semibold hover:underline"
+                            className="text-[12px] text-edred font-semibold hover:underline"
                           >
                             Delete
                           </button>
@@ -330,7 +330,7 @@ export default function AdjustmentsClient({
         </CardBody>
       </Card>
 
-      <div className="text-[11px] text-ink-subtle italic px-2">
+      <div className="px-1 text-[12.5px] text-ink-subtle">
         Use this list for accruals, prepayments, write-backs and year-end corrections while they are being agreed. They
         are not part of the P&L, MIS, Dashboard or Latest Estimate until the ledger of their month includes them.
       </div>

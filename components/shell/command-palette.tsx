@@ -218,7 +218,7 @@ export default function CommandPalette() {
             aria-label="Search"
             className="flex-1 bg-transparent outline-none text-[14px] text-ink placeholder:text-ink-subtle"
           />
-          <kbd className="text-[11px] font-semibold text-ink-subtle bg-bg-alt border border-[var(--border)] rounded px-1.5 py-0.5">
+          <kbd className="text-[12px] font-semibold text-ink-subtle bg-bg-alt border border-[var(--border)] rounded px-1.5 py-0.5">
             Esc
           </kbd>
         </div>
@@ -227,7 +227,7 @@ export default function CommandPalette() {
         <div ref={listRef} className="max-h-[52vh] overflow-y-auto py-1.5">
           {rows.map((r, i) =>
             r.header ? (
-              <div key={`h-${i}`} className="px-4 pb-1 pt-2.5 text-[12px] font-medium text-ink-subtle">
+              <div key={`h-${i}`} className="px-4 pb-1 pt-2.5 text-[12.5px] font-medium text-ink-subtle">
                 {r.header}
               </div>
             ) : (
@@ -244,10 +244,10 @@ export default function CommandPalette() {
                   <span className={`block text-[13px] font-semibold truncate ${r.idx === active ? "text-navy" : "text-ink"}`}>
                     {r.item!.label}
                   </span>
-                  {r.item!.sub && <span className="block text-[11px] text-ink-subtle truncate">{r.item!.sub}</span>}
+                  {r.item!.sub && <span className="block text-[12px] text-ink-subtle truncate">{r.item!.sub}</span>}
                 </span>
                 {r.idx === active && (
-                  <kbd className="flex-shrink-0 text-[11px] font-semibold text-navy bg-navy/10 rounded px-1.5 py-0.5">↵</kbd>
+                  <kbd className="flex-shrink-0 text-[12px] font-semibold text-navy bg-navy/10 rounded px-1.5 py-0.5">↵</kbd>
                 )}
               </button>
             )
@@ -255,7 +255,7 @@ export default function CommandPalette() {
         </div>
 
         {/* Footer hint */}
-        <div className="flex items-center gap-3 px-4 py-2 border-t border-[var(--border)] bg-bg-alt/50 text-[11px] text-ink-subtle">
+        <div className="flex items-center gap-3 px-4 py-2 border-t border-[var(--border)] bg-bg-alt/50 text-[12px] text-ink-subtle">
           <span><kbd className="font-semibold">↑↓</kbd> navigate</span>
           <span><kbd className="font-semibold">↵</kbd> open</span>
           <span><kbd className="font-semibold">Esc</kbd> close</span>

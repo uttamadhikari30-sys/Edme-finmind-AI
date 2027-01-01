@@ -438,7 +438,7 @@ export default function ProductLabClient() {
               </button>
             ))}
           </div>
-          <p className="mt-4 max-w-[120ch] text-[12px] leading-snug text-ink-muted">
+          <p className="mt-4 max-w-[120ch] text-[12.5px] leading-snug text-ink-muted">
             Concepts under evaluation. Each requires reinsurer capacity and IRDAI product approval before launch. The differentiators are the <b>trigger</b> (parametric, instant, no claim form) and the <b>story</b> (prompt, visible claim payments). As a broker, Edme can co-design these with insurers under a Design / Run / Service model and own the distribution.
           </p>
         </CardBody>
@@ -494,7 +494,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
               <Note title="Distribution partners">{GTM[p.name].partner}</Note>
               <Note title="Referral approach">{GTM[p.name].loop}</Note>
             </div>
-            <p className="mt-3 text-[12px] text-ink-subtle">
+            <p className="mt-3 text-[12.5px] text-ink-subtle">
               Edme&apos;s edge is distribution: co-design the cover with an insurer under a Design / Run / Service model, then distribute it at the point of need through these partners.
             </p>
           </section>
@@ -525,7 +525,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
                   <span className="whitespace-nowrap font-mono font-semibold text-ink">{INR(si)} {c.siUnit !== "₹" ? c.siUnit.replace("₹", "") : ""}</span>
                 </div>
                 <Range label={c.siLabel} min={c.min} max={c.max} step={c.step} value={si} onChange={setSi} />
-                <div className="flex justify-between text-[12px] text-ink-subtle"><span>{INR(c.min)}</span><span>{INR(c.max)}</span></div>
+                <div className="flex justify-between text-[12.5px] text-ink-subtle"><span>{INR(c.min)}</span><span>{INR(c.max)}</span></div>
               </div>
               <div>
                 <div className={LEVER}>Risk tier</div>
@@ -543,7 +543,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
             <div className="lg:border-l lg:border-[var(--border-2)] lg:pl-6">
               <div>Indicative annual premium</div>
               <div className="font-mono text-[28px] font-semibold leading-tight text-ink">{INR(quote.gross)}</div>
-              <div className="mb-2.5 text-[12px] text-ink-subtle">incl. 18% GST · {quote.tier.label}{c.periods.length > 1 ? ` · ${quote.period.label}` : ""}</div>
+              <div className="mb-2.5 text-[12.5px] text-ink-subtle">incl. 18% GST · {quote.tier.label}{c.periods.length > 1 ? ` · ${quote.period.label}` : ""}</div>
               <div className="space-y-1 border-t border-[var(--border-2)] pt-2.5">
                 <QRow label="Risk premium" value={INR(quote.riskPremium)} />
                 <QRow label="Expense loading (15%)" value={INR(quote.expenseLoad)} />
@@ -555,7 +555,7 @@ function ProductModal({ product: p, onClose }: { product: ViralProduct; onClose:
               <div className="mt-2.5 border-t border-[var(--border-2)] pt-2.5">{c.payoutLabel}: <b className="font-mono text-ink">{INR(quote.payout)}</b></div>
             </div>
           </div>
-          <p className="mt-4 text-[12px] text-ink-subtle">
+          <p className="mt-4 text-[12.5px] text-ink-subtle">
             Indicative only. Risk premium = sum insured × base rate ({c.baseRatePct}%/yr) × tier × period, plus standard expense and margin loadings and 18% GST. Final pricing requires reinsurer capacity, experience data and IRDAI product approval.
           </p>
         </section>

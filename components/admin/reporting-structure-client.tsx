@@ -118,7 +118,7 @@ function Structure({ data, people, canEdit, saved, setSaved }: Props & { saved: 
                       {g.groups.map((x) => (
                         <div key={x.id} className="flex w-[230px] items-center gap-1 rounded-lg border border-[var(--border)] bg-card py-1 pl-1 pr-1.5 focus-within:border-navy">
                           <input aria-label={`Name of a group of ${g.name || "the new grouping"}`} value={x.name} maxLength={60} disabled={!canEdit} placeholder="Name, such as Asset 1" onChange={(e) => change(g.id, (a) => ({ ...a, groups: a.groups.map((b) => (b.id === x.id ? { ...b, name: e.target.value } : b)) }))} className="min-w-0 flex-1 bg-transparent px-2 py-1 text-[13px] text-ink outline-none" />
-                          <span className="shrink-0 text-[12px] text-ink-subtle" title="Verticals in this group">{count(x.units)}</span>
+                          <span className="shrink-0 text-[12.5px] text-ink-subtle" title="Verticals in this group">{count(x.units)}</span>
                           {canEdit && <button onClick={() => change(g.id, (a) => ({ ...a, groups: a.groups.filter((b) => b.id !== x.id) }))} aria-label={`Remove ${x.name || "this group"}`} className="rounded p-1 text-ink-subtle hover:text-edred"><X className="h-3.5 w-3.5" aria-hidden /></button>}
                         </div>
                       ))}
@@ -147,7 +147,7 @@ function Structure({ data, people, canEdit, saved, setSaved }: Props & { saved: 
                       <option value="">None (routed directly to Finance)</option>
                       {mds.map((m) => <option key={m.id} value={m.id}>{m.name || "New Managing Director"}</option>)}
                     </select>
-                    {ready && u.head && mds.some((m) => m.id === units[u.id] && m.user_id === u.head) && <span className="mt-1 block text-[12px] text-ink-subtle">Heads this vertical, so its AOP goes directly to Finance</span>}
+                    {ready && u.head && mds.some((m) => m.id === units[u.id] && m.user_id === u.head) && <span className="mt-1 block text-[12.5px] text-ink-subtle">Heads this vertical, so its AOP goes directly to Finance</span>}
                   </td>
                   {ready && (
                     <td style={{ minWidth: 190 }}>

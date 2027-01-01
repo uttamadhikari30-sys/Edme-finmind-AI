@@ -81,7 +81,7 @@ export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: Pla
                 const p = plan.rows[i], by = s.ebitda - p.ebitda;
                 return (
                   <tr key={s.id}>
-                    <td className="whitespace-nowrap font-semibold text-ink">{s.name}<span className="ml-1.5 text-[11.5px] font-normal text-ink-subtle">{s.code}</span></td>
+                    <td className="whitespace-nowrap font-semibold text-ink">{s.name}<span className="ml-1.5 text-[12px] font-normal text-ink-subtle">{s.code}</span></td>
                     <td className="r text-ink-muted"><Money v={p.revenue} /></td><td className="r font-semibold text-ink" style={TINT}><Money v={s.revenue} /></td>
                     <td className="r text-ink-muted"><Money v={p.ebitda} /></td><td className="r font-semibold text-ink" style={TINT}><Money v={s.ebitda} /></td>
                     <td className={cn("r font-semibold", better(by))}>{nil(by) ? "—" : <Money v={by} plus />}</td>
@@ -154,7 +154,7 @@ function Slider({ label, value, max, step = 1, cost, onChange }: { label: string
         <span className={cn("font-mono text-[14px] font-bold", value === 0 ? "text-ink-subtle" : better(cost ? -value : value))}>{signed(value)}</span>
       </span>
       <Range label={label} min={-max} max={max} step={step} value={value} onChange={onChange} />
-      <span className="mt-0.5 flex justify-between text-[11.5px] text-ink-subtle"><span>−{max}%</span><span>0</span><span>+{max}%</span></span>
+      <span className="mt-0.5 flex justify-between text-[12px] text-ink-subtle"><span>−{max}%</span><span>0</span><span>+{max}%</span></span>
     </label>
   );
 }
@@ -165,7 +165,7 @@ function Line({ label, plan, now, cost, strong }: { label: string; plan: number;
     <div className="flex items-center justify-between gap-3 py-1">
       <span className={cn("text-[13px]", strong ? "font-semibold text-ink" : "text-ink-muted")}>{label}</span>
       <span className="flex items-baseline gap-2 font-mono text-[13px]">
-        {Math.abs(by) >= 1 && <span className={cn("text-[12px]", better(cost ? -by : by))}><Money v={by} plus /></span>}
+        {Math.abs(by) >= 1 && <span className={cn("text-[12.5px]", better(cost ? -by : by))}><Money v={by} plus /></span>}
         <span className={strong ? "font-semibold text-ink" : "text-ink"}><Money v={now} /></span>
       </span>
     </div>

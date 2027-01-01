@@ -166,14 +166,14 @@ export default function CostListingClient({
                     const cat = a.cost_category ?? "other";
                     return (
                       <tr key={a.id}>
-                        <td className="font-mono text-[11px] text-ink-subtle">{a.account_code}</td>
+                        <td className="font-mono text-[12px] text-ink-subtle">{a.account_code}</td>
                         <td className="font-semibold">{a.account_name}</td>
                         <td>
                           {canEdit ? (
                             <select
                               value={cat}
                               onChange={(e) => setCategory(a.id, e.target.value)}
-                              className="rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[11.5px] focus:border-navy outline-none"
+                              className="rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12px] focus:border-navy outline-none"
                             >
                               {Object.entries(CATEGORY_LABEL).map(([k, v]) => (
                                 <option key={k} value={k}>{v}</option>
@@ -185,7 +185,7 @@ export default function CostListingClient({
                             </span>
                           )}
                         </td>
-                        <td className="text-[11.5px]">
+                        <td className="text-[12px]">
                           {rule ? (
                             <span>
                               <span className="font-semibold text-navy">{rule.name}</span>{" "}
@@ -203,7 +203,7 @@ export default function CostListingClient({
                         <td className="r font-mono font-semibold text-ink">
                           {spend !== 0 ? formatCurrencyLakhs(spend, currency) : "—"}
                         </td>
-                        <td className="text-[11px] text-ink-muted">
+                        <td className="text-[12px] text-ink-muted">
                           {Object.keys(dist).length === 0 ? (
                             <span className="text-ink-subtle">—</span>
                           ) : (
@@ -271,7 +271,7 @@ export default function CostListingClient({
         </Card>
       )}
 
-      <div className="text-[11px] text-ink-subtle px-2">
+      <div className="text-[12px] text-ink-subtle px-2">
         {noHeadCount && <>A rule shares cost by head count, but no head count has been entered for this year. Enter it under <a href="/allocation-rules" className="text-navy font-semibold hover:underline">Allocation Rules</a>. </>}
         {subtitle}. Allocations use the live <a href="/allocation-rules" className="text-navy font-semibold hover:underline">MIS Allocation Rules</a>. Amend the rules to change the distribution across verticals.
       </div>

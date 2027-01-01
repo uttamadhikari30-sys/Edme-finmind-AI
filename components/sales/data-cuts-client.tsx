@@ -85,9 +85,9 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
           </Select>
         ))}
         {(active.length > 0 || scope.id !== "all") && (
-          <button onClick={() => { setFilters({}); setScopeId("all"); }} className="px-3 py-2 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-ink-muted hover:text-ink">Clear</button>
+          <button onClick={() => { setFilters({}); setScopeId("all"); }} className="px-3 py-2 rounded-lg border border-[var(--border)] text-[12.5px] font-semibold text-ink-muted hover:text-ink">Clear</button>
         )}
-        <a href={exportHref} download className="ml-auto px-3 py-2 rounded-lg border border-[var(--border)] bg-card text-[12px] font-semibold text-ink-muted hover:border-navy hover:text-navy">Excel</a>
+        <a href={exportHref} download className="ml-auto px-3 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy">Excel</a>
       </div>
 
       {(dc.demo.inputs > 0 || dc.demo.businessType) && (
@@ -99,7 +99,7 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
       )}
 
       <div>
-        <div className="mb-2 text-[12px] text-ink-muted"><b className="text-ink">{scope.label}</b> · {dc.labels[basis]}{active.map((d) => ` · ${dc.dims[d][filters[d]!]}`).join("")}</div>
+        <div className="mb-2 text-[12.5px] text-ink-muted"><b className="text-ink">{scope.label}</b> · {dc.labels[basis]}{active.map((d) => ` · ${dc.dims[d][filters[d]!]}`).join("")}</div>
         <KpiStrip items={kpis} />
       </div>
 
@@ -138,7 +138,7 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
       {tab === "intel" && <DataCutsIntelligence dc={dc} heads={scope.heads} filters={filters} />}
       {tab === "setup" && canEdit && <DataCutsSetup dc={dc} />}
 
-      <p className="text-[11px] text-ink-subtle leading-relaxed">
+      <p className="text-[12px] text-ink-subtle leading-relaxed">
         MIS revenue is the posted ledger revenue of each sales head, split by the policies that started in the same months. The Latest Estimate and the AOP are full-year figures and agree with the
         Management P&amp;L; the AOP&apos;s New / Renewal and LOB follow each head&apos;s plan where entered, while geography and branch follow today&apos;s mix because the plan has none. Revenue includes reward.
         Premium and yield are as recorded in the policy register. Revenue per RM and per CTC compare a full year&apos;s revenue with a full year&apos;s cost.
@@ -226,8 +226,8 @@ function CutChart({ rows, view, C }: { rows: ({ label: string } & Trio)[]; view:
 function Select({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="block mb-1 text-[11px] font-semibold text-ink-subtle">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[180px] rounded-lg border border-[var(--border)] bg-card px-2.5 py-1.5 text-[12px] font-semibold text-ink">{children}</select>
+      <span className="block mb-1 text-[12px] font-semibold text-ink-subtle">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[180px] rounded-lg border border-[var(--border)] bg-card px-2.5 py-1.5 text-[12.5px] font-semibold text-ink">{children}</select>
     </label>
   );
 }

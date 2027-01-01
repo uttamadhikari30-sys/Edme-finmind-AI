@@ -119,7 +119,7 @@ export default async function AOPComparisonPage() {
                     <td>{r.status ? <span className={`pill ${ATTAINMENT_PILL[r.status]}`}>{r.status}</span> : "—"}</td>
                     <td className="r text-ink-subtle">{L(r.fy)}</td>
                     <td className="r">{r.le > 0 ? L(r.le) : "—"}</td>
-                    <td className="r">{r.planned ? L(r.ny) : r.active ? <span className="text-[11.5px] text-ink-muted">To be planned</span> : "—"}</td>
+                    <td className="r">{r.planned ? L(r.ny) : r.active ? <span className="text-[12px] text-ink-muted">To be planned</span> : "—"}</td>
                     <td className={`r font-semibold ${r.growth == null ? "" : r.growth >= 0 ? "text-edgreen" : "text-edred"}`}>{r.growth == null ? "—" : signed(r.growth)}</td>
                   </tr>
                 ))}

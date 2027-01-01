@@ -37,7 +37,7 @@ export default function ImportCard<Check>({ title, text, url, show, done: say, c
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-[260px] flex-1">
             <h2 className="font-serif text-[18px] font-semibold text-ink">{title}</h2>
-            <p className="mt-1 max-w-[72ch] text-[13.5px] text-ink-muted">{text}</p>
+            <p className="mt-1 max-w-[130ch] text-[13.5px] text-ink-muted">{text}</p>
           </div>
           <a href={url} download className={quiet}>Download template</a>
           <button type="button" className={check ? quiet : main} disabled={busy} onClick={() => pick.current?.click()}>{busy && !check ? "Reading…" : check ? "Choose another file" : "Upload completed template"}</button>

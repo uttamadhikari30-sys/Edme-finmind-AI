@@ -53,15 +53,15 @@ export default function DimensionPerfClient({
 
       <Card>
         <CardBody className="py-3 px-4">
-          <h3 className="font-serif text-[17px] font-semibold text-ink mb-2">Revenue by {dimLabel} (₹ Cr)</h3>
-          <div style={{ width: "100%", height: Math.max(240, chartData.length * 34) }}>
+          <h3 className="font-serif text-[17px] font-semibold text-ink mb-2">Revenue by {dimHeader.toLowerCase()} (₹ Cr)</h3>
+          <div style={{ width: "100%", height: 44 + chartData.length * 36 }}>
             <ResponsiveContainer>
               <BarChart data={chartData} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
                 <CartesianGrid horizontal={false} stroke={gridStroke} />
                 <XAxis type="number" tick={axisTick} />
                 <YAxis type="category" dataKey="name" width={140} tick={axisTickStrong} />
                 <Tooltip formatter={(v: any) => [`₹${v} Cr`, "Revenue"]} cursor={tooltipCursor} contentStyle={tooltipStyle} itemStyle={tooltipItemStyle} labelStyle={tooltipLabelStyle} />
-                <Bar dataKey="revenue" fill="var(--actual)" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="revenue" fill="var(--actual)" radius={[0, 2, 2, 0]} barSize={18} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -104,7 +104,7 @@ export default function DimensionPerfClient({
           </div>
         </CardBody>
       </Card>
-      <p className="px-1 text-[11px] text-ink-subtle">{COVERAGE}</p>
+      <p className="px-1 text-[12px] text-ink-subtle">{COVERAGE}</p>
     </div>
   );
 }

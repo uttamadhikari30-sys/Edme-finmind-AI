@@ -76,14 +76,14 @@ export default async function ClientsPage() {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="font-semibold">{r.name}</td>
-                  {!mine?.one && <td className="text-ink-muted text-[11.5px]">{r.vertical}</td>}
-                  <td className="text-[11.5px] text-ink-muted">{r.products.join(", ") || "—"}</td>
+                  {!mine?.one && <td className="text-ink-muted text-[12px]">{r.vertical}</td>}
+                  <td className="text-[12px] text-ink-muted">{r.products.join(", ") || "—"}</td>
                   <td className="r">{r.premium > 0 ? L(r.premium) : "—"}</td>
                   <td className="r font-semibold">{r.brokerage > 0 ? L(r.brokerage) : "—"}</td>
                   <td className="r text-ink-subtle">{r.last > 0 ? L(r.last) : "—"}</td>
                   <td>
                     <span className={`pill ${CLIENT_STATE[r.state].pill}`}>{CLIENT_STATE[r.state].label}</span>
-                    {r.due && <span className="mt-0.5 block whitespace-nowrap text-[11px] text-ink-subtle">expires {dayLabel(r.due)}</span>}
+                    {r.due && <span className="mt-0.5 block whitespace-nowrap text-[12px] text-ink-subtle">expires {dayLabel(r.due)}</span>}
                   </td>
                 </tr>
               ))}
@@ -98,7 +98,7 @@ export default async function ClientsPage() {
           </table>
         </CardBody>
       </Card>
-      <p className="mt-2 text-[11.5px] text-ink-muted">
+      <p className="mt-2 text-[12px] text-ink-muted">
         Premium and brokerage as in the policy list, by the date each policy starts. A client without a policy this year counts as lost once the last policy has expired and has not been renewed.
         {!history && ` The policy list has no policies of ${PRIOR} yet, so new and lost clients cannot be fully told apart.`}
       </p>

@@ -79,7 +79,7 @@ export default function AuditTrail({ rows, most }: { rows: AuditRow[]; /** The m
 
   return (
     <Card>
-      <CardHeader title="Entries" tag={{ label: rows.length < most ? `${rows.length} recorded` : `Latest ${most}` }} right={<span className="text-[12px] text-ink-subtle">Entries cannot be changed or removed</span>} />
+      <CardHeader title="Entries" tag={{ label: rows.length < most ? `${rows.length} recorded` : `Latest ${most}` }} right={<span className="text-[12.5px] text-ink-subtle">Entries cannot be changed or removed</span>} />
       <div className="flex flex-wrap items-center gap-2 px-5 py-3">
         <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} aria-label="Search the audit trail" placeholder="Search by person or description" className="min-w-[220px] flex-1 rounded-lg border border-[var(--border)] bg-card px-3 py-1.5 text-[13px] text-ink outline-none focus:border-navy" />
         {areas.length > 1 && ["", ...areas].map((a) => (
@@ -95,16 +95,16 @@ export default function AuditTrail({ rows, most }: { rows: AuditRow[]; /** The m
               return (
                 <tr key={r.id}>
                   <td className="max-sm:w-[104px] sm:whitespace-nowrap">{when(r.created_at)}</td>
-                  <td className="whitespace-nowrap font-semibold text-ink max-sm:hidden">{who}{r.actor_role && <span className="block text-[11.5px] font-normal text-ink-subtle">{ROLE[r.actor_role.toLowerCase()] ?? r.actor_role}</span>}</td>
+                  <td className="whitespace-nowrap font-semibold text-ink max-sm:hidden">{who}{r.actor_role && <span className="block text-[12px] font-normal text-ink-subtle">{ROLE[r.actor_role.toLowerCase()] ?? r.actor_role}</span>}</td>
                   <td className="whitespace-nowrap max-sm:hidden">{areaOf(r.action)}</td>
                   <td className="text-ink sm:min-w-[280px]">
-                    <span className="block text-[11.5px] text-ink-subtle sm:hidden">{who}, {areaOf(r.action)}</span>
+                    <span className="block text-[12px] text-ink-subtle sm:hidden">{who}, {areaOf(r.action)}</span>
                     {r.summary || "No description"}
                     {note && <span className="mt-0.5 block text-ink-muted">Note: {note}</span>}
                     {facts.length > 0 && (
                       <details className="mt-0.5">
-                        <summary className="w-fit cursor-pointer text-[12px] text-ink-subtle hover:text-navy">Details</summary>
-                        <dl className="mt-1 grid max-w-[720px] grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-[12px]">{facts.map(([label, v]) => <Fragment key={label}><dt className="text-ink-subtle">{label}</dt><dd className="break-words text-ink-muted">{v}</dd></Fragment>)}</dl>
+                        <summary className="w-fit cursor-pointer text-[12.5px] text-ink-subtle hover:text-navy">Details</summary>
+                        <dl className="mt-1 grid max-w-[720px] grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-[12.5px]">{facts.map(([label, v]) => <Fragment key={label}><dt className="text-ink-subtle">{label}</dt><dd className="break-words text-ink-muted">{v}</dd></Fragment>)}</dl>
                       </details>
                     )}
                   </td>

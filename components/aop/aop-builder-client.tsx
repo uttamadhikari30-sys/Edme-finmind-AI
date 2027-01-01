@@ -177,7 +177,7 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
             <summary className="cursor-pointer font-semibold text-navy">{many(left.length, "client line")} from {last} and {now} {left.length === 1 ? "is" : "are"} not in this plan</summary>
             <div className="mt-2 flex max-h-[220px] flex-wrap gap-1.5 overflow-y-auto">
               {left.map((l) => (
-                <button key={lineKey(l)} type="button" onClick={() => edit((ls) => [l, ...ls])} className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[12px] text-ink-muted hover:border-navy hover:text-navy">
+                <button key={lineKey(l)} type="button" onClick={() => edit((ls) => [l, ...ls])} className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[12.5px] text-ink-muted hover:border-navy hover:text-navy">
                   Add {l.client}, {l.product}, <Money v={yearPremium(l) || l.last_year_premium} />
                 </button>
               ))}
@@ -203,7 +203,7 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
                       <td className="r"><Money v={p.before} /></td>
                       <td className="r">
                         <PercentInput label={`Consultation Paper % for ${p.code}`} value={p.pct} min={-100} disabled={!canEdit} onChange={(v) => edit((ls) => ls.map((l) => (l.product_line_id === id ? { ...l, irdai_pct: v } : l)))} />
-                        <div className="mt-0.5 text-[11.5px] text-ink-subtle">{p.auto ? "From the paper" : canEdit ? <button type="button" onClick={() => followPaper(id)} className="font-semibold text-navy hover:underline">Use the paper</button> : "Entered"}</div>
+                        <div className="mt-0.5 text-[12px] text-ink-subtle">{p.auto ? "From the paper" : canEdit ? <button type="button" onClick={() => followPaper(id)} className="font-semibold text-navy hover:underline">Use the paper</button> : "Entered"}</div>
                       </td>
                       <td className="r">{p.impact ? <Money v={p.impact} plus /> : "—"}</td>
                       <td className="r font-semibold"><Money v={p.before + p.impact} /></td>
@@ -247,22 +247,22 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
                 const had = yearPremium(l), counts = isCommitted(l), impact = paperImpact(l), who = `${l.client}, ${l.product}`;
                 return (
                   <tr key={lineKey(l)}>
-                    <td className="pin font-semibold text-ink">{l.client}{l.clients ? <span className="block text-[11.5px] font-normal text-ink-subtle">{many(l.clients, "client")}</span> : null}</td>
+                    <td className="pin font-semibold text-ink">{l.client}{l.clients ? <span className="block text-[12px] font-normal text-ink-subtle">{many(l.clients, "client")}</span> : null}</td>
                     <td className="text-ink-muted" title={products.find((p) => p.id === l.product_line_id)?.name}>{l.product}</td>
                     <td>{canEdit ? <select aria-label={`Type, ${who}`} value={l.basis} onChange={(e) => set(i, { basis: e.target.value as PlanLine["basis"] })} className={cn(BOX, "px-1")}><option value="renewal">Renewal</option><option value="new">New</option></select> : l.basis === "new" ? "New" : "Renewal"}</td>
                     {months && <><td className="r text-ink-muted">{typed(l, i, "last_year_premium", last)}</td><td className="r">{typed(l, i, "ytd_actual", `${now} Apr to Nov`)}</td>{MONTHS_LEFT.map(([k, m]) => <td key={k} className="r">{typed(l, i, k, `${now} ${m}`)}</td>)}</>}
-                    <td className="r">{had ? <Money v={had} /> : <span className="text-ink-subtle">—</span>}{!!l.lost && <span className="block font-sans text-[11.5px] text-ink-subtle"><Money v={l.lost} /> will not renew</span>}</td>
+                    <td className="r">{had ? <Money v={had} /> : <span className="text-ink-subtle">—</span>}{!!l.lost && <span className="block font-sans text-[12px] text-ink-subtle"><Money v={l.lost} /> will not renew</span>}</td>
                     <td className={cn("r", gold)}>{canEdit ? <AmountInput label={`AOP premium ${next}, ${who}`} value={l.planned_premium} onChange={(v) => set(i, { planned_premium: v })} /> : <Money v={l.planned_premium} />}</td>
                     <td className="r text-ink-muted">{had > 0 ? signed(((l.planned_premium - had) / had) * 100) : "—"}</td>
                     <td className={cn("r", gold)}>{canEdit ? <PercentInput label={`Brokerage %, ${who}`} value={l.brokerage_pct} onChange={(v) => set(i, { brokerage_pct: v })} /> : `${l.brokerage_pct}%`}</td>
                     <td className={cn("r", counts ? "text-ink" : "text-ink-subtle")} title="AOP premium at the normal brokerage rate, before the consultation paper"><Money v={brokerageBefore(l)} /></td>
                     <td className={cn("r", gold)}>
                       {canEdit ? <PercentInput label={`Consultation Paper %, ${who}`} value={l.irdai_pct} min={-100} onChange={(v) => set(i, { irdai_pct: v })} /> : `${l.irdai_pct}%`}
-                      {!!l.irdai_pct && <span className="block font-sans text-[11.5px] text-ink-subtle">{((l.brokerage_pct * (100 + l.irdai_pct)) / 100).toFixed(2)}% after</span>}
+                      {!!l.irdai_pct && <span className="block font-sans text-[12px] text-ink-subtle">{((l.brokerage_pct * (100 + l.irdai_pct)) / 100).toFixed(2)}% after</span>}
                     </td>
                     <td className={cn("r", counts ? "text-ink-muted" : "text-ink-subtle")}>{impact ? <Money v={impact} plus /> : "—"}</td>
                     <td className={cn("r", gold)}>{l.basis === "renewal" ? <span className="text-ink-subtle">—</span> : canEdit ? <PercentInput label={`Conversion %, ${who}`} value={l.conversion_pct} onChange={(v) => set(i, { conversion_pct: v })} /> : `${l.conversion_pct}%`}</td>
-                    <td className={cn("r", counts ? "font-semibold text-ink" : "text-ink-subtle")}><Money v={lineBrokerage(l)} />{!counts && <span className="block font-sans text-[11.5px]">Pipeline</span>}</td>
+                    <td className={cn("r", counts ? "font-semibold text-ink" : "text-ink-subtle")}><Money v={lineBrokerage(l)} />{!counts && <span className="block font-sans text-[12px]">Pipeline</span>}</td>
                     {canEdit && <td><button type="button" onClick={() => remove(i)} aria-label={`Remove ${who}`} title="Remove" className="rounded p-1 text-ink-subtle hover:text-edred"><X size={15} /></button></td>}
                   </tr>
                 );
@@ -292,4 +292,4 @@ const capText = (code: string) => {
   const c = PAPER_CAPS[code?.toUpperCase()];
   return !c ? "Not in the paper" : c.fresh === c.renewal ? `${c.renewal}%` : `${c.renewal}%, new ${c.fresh}%`;
 };
-const Field = ({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) => <label className={cn("block text-[12px] font-semibold text-ink-muted", className)}><span className="mb-1 block">{label}</span>{children}</label>;
+const Field = ({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) => <label className={cn("block text-[12.5px] font-semibold text-ink-muted", className)}><span className="mb-1 block">{label}</span>{children}</label>;

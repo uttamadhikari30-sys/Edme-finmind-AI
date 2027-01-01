@@ -112,6 +112,9 @@ export function formatCurrency(inrValue: number, currency: Currency = CURRENCIES
   return `${currency.symbol}${converted.toFixed(0)}`;
 }
 
+/** The unit of a table that shows numbers alone: "₹ Cr". */
+export const unitOf = (c: Currency): string => `${c.symbol}${{ actual: "", lakhs: " Lakhs", crores: " Cr", millions: " M" }[c.unit ?? view.unit]}`;
+
 /** Rupees in Lakhs whatever the header says: for presentations and files. */
 export const LAKHS: Currency = { ...CURRENCIES.INR!, unit: "lakhs" };
 

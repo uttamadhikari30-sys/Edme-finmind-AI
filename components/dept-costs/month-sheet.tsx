@@ -22,7 +22,7 @@ const send = async (body: object) => (await sendTo("/api/dept-costs", body)).err
 
 /** The months that have ended, with their state under the name. */
 export function MonthHeads({ fy, months, state, width, open = width }: { fy: string; months: number[]; state: Record<number, MonthState>; /** At least, in px. */ width: number; /** Of a month being edited. */ open?: number }) {
-  return <>{months.map((m) => <th key={m} className="r" style={{ minWidth: state[m] === "open" ? open : width }} title={monthLabel(fy, m)}>{monthName(m)}<span className={cn("block text-[10.5px] font-semibold", TONE[state[m]])}>{STATE_LABEL[state[m]]}</span></th>)}</>;
+  return <>{months.map((m) => <th key={m} className="r" style={{ minWidth: state[m] === "open" ? open : width }} title={monthLabel(fy, m)}>{monthName(m)}<span className={cn("block text-[12px] font-semibold", TONE[state[m]])}>{STATE_LABEL[state[m]]}</span></th>)}</>;
 }
 
 /** All departments by month, for Finance, the CFO and the Owner. A month is frozen here, and from then on its cost is in the P&L. */
@@ -83,13 +83,13 @@ export function MonthOverview({ actor, fy, months, state, freezes, depts, by, le
                   const f = whoFroze(m);
                   return (
                     <td key={m} className="r" title={f ? `Frozen by ${f.by_name ?? "Finance"}, ${when(f.at)}` : undefined}>
-                      <span className="block font-sans text-[12px] text-ink">{f ? "These sheets" : "Ledger"}</span>
-                      {state[m] === "open" && totalIn(m) > 0 && <button type="button" disabled={busy} aria-label={`Freeze ${monthLabel(fy, m)}`} onClick={() => change([m], true)} className="font-sans text-[11.5px] font-semibold text-navy hover:underline disabled:opacity-50">Freeze</button>}
-                      {state[m] === "frozen" && actor.kind === "cfo" && <button type="button" disabled={busy} aria-label={`Unfreeze ${monthLabel(fy, m)}`} onClick={() => change([m], false)} className="font-sans text-[11.5px] font-semibold text-navy hover:underline disabled:opacity-50">Unfreeze</button>}
+                      <span className="block font-sans text-[12.5px] text-ink">{f ? "These sheets" : "Ledger"}</span>
+                      {state[m] === "open" && totalIn(m) > 0 && <button type="button" disabled={busy} aria-label={`Freeze ${monthLabel(fy, m)}`} onClick={() => change([m], true)} className="font-sans text-[12px] font-semibold text-navy hover:underline disabled:opacity-50">Freeze</button>}
+                      {state[m] === "frozen" && actor.kind === "cfo" && <button type="button" disabled={busy} aria-label={`Unfreeze ${monthLabel(fy, m)}`} onClick={() => change([m], false)} className="font-sans text-[12px] font-semibold text-navy hover:underline disabled:opacity-50">Unfreeze</button>}
                     </td>
                   );
                 })}
-                <td className="r full font-sans text-[12px] text-ink-muted">{months.filter(whoFroze).length} of {months.length} frozen</td>
+                <td className="r full font-sans text-[12.5px] text-ink-muted">{months.filter(whoFroze).length} of {months.length} frozen</td>
               </tr>
             </tbody>
           </table>
@@ -165,7 +165,7 @@ export default function MonthSheet({ department, fy, months, state, inPl, rows, 
         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-5 py-3.5">
           {editing && <Btn onClick={() => { setFind(""); setFresh((l) => [...l, { id: crypto.randomUUID(), vendor_name: "", expense_head: "", allocation: "common", business_unit_id: null, remarks: null, months: {} }]); setDirty(true); setMsg(null); }}>Add expense</Btn>}
           {rows.length > 12 && <input type="search" aria-label="Find a line" placeholder="Find a vendor or expense" value={find} onChange={(e) => setFind(e.target.value)} className={cn(field, "max-w-[280px] py-1.5")} />}
-          <span className="text-[12px] text-ink-subtle">{q ? `${shown.length} of ${rows.length} lines` : `${rows.length} lines`}</span>
+          <span className="text-[12.5px] text-ink-subtle">{q ? `${shown.length} of ${rows.length} lines` : `${rows.length} lines`}</span>
           <div className="flex-1" />
           {dirty && <span className="text-[12.5px] font-semibold text-gold">Unsaved changes</span>}
           {editing ? <><Btn busy={busy} onClick={() => { clear(); setDirty(false); setEditing(false); setMsg(null); }}>Cancel</Btn><Btn main busy={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save changes"}</Btn></>
@@ -184,7 +184,7 @@ export default function MonthSheet({ department, fy, months, state, inPl, rows, 
                       <td className="pin">{editing ? <div className="space-y-1.5">
                         <input aria-label={`Vendor, new expense ${i + 1}`} placeholder="Vendor name" maxLength={200} autoFocus value={r.vendor_name} onChange={(e) => change(r.id, { vendor_name: e.target.value })} className={cn(field, "py-1.5", mark(!r.vendor_name.trim()))} />
                         <input aria-label={`Expenses head, new expense ${i + 1}`} list="dm-heads" placeholder="Expenses head" maxLength={200} value={r.expense_head} onChange={(e) => change(r.id, { expense_head: e.target.value })} className={cn(field, "py-1.5 text-[12.5px]", mark(!r.expense_head.trim()))} />
-                      </div> : <><div className="text-[13px] font-semibold leading-snug text-ink">{r.vendor_name}</div><div className="text-[12px] text-ink-subtle">{r.expense_head}</div></>}</td>
+                      </div> : <><div className="text-[13px] font-semibold leading-snug text-ink">{r.vendor_name}</div><div className="text-[12.5px] text-ink-subtle">{r.expense_head}</div></>}</td>
                       <td>{editing ? <ChargeTo compact label={`Charged to, new expense ${i + 1}`} row={r} verticals={verticals} onChange={(p) => change(r.id, p)} /> : <span className="text-[12.5px] text-ink-muted">{r.allocation === "vertical" ? names.get(r.business_unit_id ?? "") : ALLOCATED_LABEL[r.allocation]}</span>}</td>
                       {months.map((m) => <td key={m} className="r text-ink-muted">{editing && state[m] === "open" ? <Amount label={`${monthLabel(fy, m)}, new expense ${i + 1}`} value={r.months[m] ?? ""} onChange={(v) => change(r.id, { months: { ...r.months, [m]: v } })} /> : Number(r.months[m]) > 0 ? n0(Number(r.months[m])) : "—"}</td>)}
                       <td className="r full font-semibold text-ink">{n0(months.reduce((t, m) => t + (Number(r.months[m]) || 0), 0))}</td>
@@ -209,7 +209,7 @@ const Line = memo(function Line({ row: r, fy, months, state, typed, editing, to,
 }) {
   return (
     <tr>
-      <td className="pin"><div className="text-[13px] font-semibold leading-snug text-ink">{r.vendor_name}</div><div className="text-[12px] leading-snug text-ink-subtle">{r.expense_head}{r.added ? ` · Added in ${fy}` : ""}</div></td>
+      <td className="pin"><div className="text-[13px] font-semibold leading-snug text-ink">{r.vendor_name}</div><div className="text-[12.5px] leading-snug text-ink-subtle">{r.expense_head}{r.added ? ` · Added in ${fy}` : ""}</div></td>
       <td className="text-[12.5px] text-ink-muted">{to}</td>
       {months.map((m) => {
         const v = amountOf(r, m, typed);

@@ -17,8 +17,8 @@ const percent = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed
 export function RowHead({ row, open }: { row: Row; open: (r: Row) => void }) {
   return (
     <>
-      <td className="whitespace-nowrap font-mono text-[12px] text-ink-muted">{row.code}</td>
-      <td className="pin"><button type="button" onClick={() => open(row)} className="text-left text-[13px] leading-snug text-ink hover:text-navy hover:underline">{row.name}</button>{row.group !== "vertical" && <span className="block text-[11.5px] text-ink-subtle">Shared by the Allocation Rules</span>}</td>
+      <td className="whitespace-nowrap font-mono text-[12.5px] text-ink-muted">{row.code}</td>
+      <td className="pin"><button type="button" onClick={() => open(row)} className="text-left text-[13px] leading-snug text-ink hover:text-navy hover:underline">{row.name}</button>{row.group !== "vertical" && <span className="block text-[12px] text-ink-subtle">Shared by the Allocation Rules</span>}</td>
     </>
   );
 }
@@ -50,7 +50,7 @@ export default function PayrollYearTable({ d, f, h, split, entering, type, paste
     return (
       <>
         <td className="r whitespace-nowrap">{f.planned && now ? <Increase now={now} was={was} show={C} /> : <span className="text-ink-subtle">—</span>}</td>
-        <td className={cn("r whitespace-nowrap", room !== null && room < 0 ? "text-edred" : "text-ink")}>{percent(at)}<span className="block text-[11px] text-ink-subtle">AOP {percent(plan)}</span></td>
+        <td className={cn("r whitespace-nowrap", room !== null && room < 0 ? "text-edred" : "text-ink")}>{percent(at)}<span className="block text-[12px] text-ink-subtle">AOP {percent(plan)}</span></td>
       </>
     );
   };
@@ -60,7 +60,7 @@ export default function PayrollYearTable({ d, f, h, split, entering, type, paste
         <thead>
           <tr>
             <th style={{ width: 92 }}>Code</th><th className="pin min-w-[150px] sm:min-w-[200px]">Charged To</th>
-            {cols.map((c) => [...(wide(c.id) ? PARTS : []), { id: "ctc", label: "Total CTC" }].map((x) => <th key={c.id + x.id} className={cn("r", c.cls)}>{c.head}{wide(c.id) && <span className="block text-[10.5px] font-semibold text-ink-muted">{x.label}</span>}</th>))}
+            {cols.map((c) => [...(wide(c.id) ? PARTS : []), { id: "ctc", label: "Total CTC" }].map((x) => <th key={c.id + x.id} className={cn("r", c.cls)}>{c.head}{wide(c.id) && <span className="block text-[12px] font-semibold text-ink-muted">{x.label}</span>}</th>))}
             <th className="r" title={`Against ${h.total}`}>{h.up}</th><th className="r" title={`Total ${d.fy} against the revenue estimate of the year`}>Payroll to Revenue</th>
           </tr>
         </thead>
@@ -70,7 +70,7 @@ export default function PayrollYearTable({ d, f, h, split, entering, type, paste
               <RowHead row={r} open={open} />
               {cols.map((c) => <Cells key={c.id}>{cells(c, f.of[c.id](r.id), r, i)}</Cells>)}
               {r.group === "vertical" ? tail(ctc(f.of.next(r.id)), ctc(f.of.total(r.id)), ctc(f.of.total(r.id)), ctc(f.of.aop(r.id)), r.id)
-                : <><td className="r whitespace-nowrap">{f.planned && ctc(f.of.next(r.id)) ? <Increase now={ctc(f.of.next(r.id))} was={ctc(f.of.total(r.id))} show={C} /> : <span className="text-ink-subtle">—</span>}</td><td className="r text-ink">{percent(ofRevenue(ctc(f.of.total(r.id)), d.revenue.year[""]))}<span className="block text-[11px] text-ink-subtle">AOP {percent(ofRevenue(ctc(f.of.aop(r.id)), d.revenue.aop[""]))}</span></td></>}
+                : <><td className="r whitespace-nowrap">{f.planned && ctc(f.of.next(r.id)) ? <Increase now={ctc(f.of.next(r.id))} was={ctc(f.of.total(r.id))} show={C} /> : <span className="text-ink-subtle">—</span>}</td><td className="r text-ink">{percent(ofRevenue(ctc(f.of.total(r.id)), d.revenue.year[""]))}<span className="block text-[12px] text-ink-subtle">AOP {percent(ofRevenue(ctc(f.of.aop(r.id)), d.revenue.aop[""]))}</span></td></>}
             </tr>
           ))}
         </tbody>

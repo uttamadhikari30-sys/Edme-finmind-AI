@@ -13,18 +13,16 @@ export default function DeptShell({ user, children }: { user: { department: stri
     <>
       <UnsavedGuard />
       <AskBox />
-      <header className="fm-sidebar sticky top-0 z-[90] flex h-[66px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
-        <Image src="/edme-logo.png" alt="Edme Insurance Brokers" width={140} height={34} priority style={{ filter: "brightness(0) invert(1)", opacity: 0.93, height: "28px", width: "auto" }} />
-        <div className="hidden sm:block border-l border-white/20 pl-4 font-serif text-[15px] font-bold text-white">FINMIND AI</div>
-        <div className="flex-1" />
-        <div className="hidden text-right leading-tight sm:block">
-          <div className="text-[13px] font-semibold text-white">{user.full_name || user.email}</div>
-          <div className="text-[12px] text-white/65">{user.approver ? approverLabel(user.approver) : `${deptLabel(user.department ?? "")} Department`}</div>
+      <header className="sticky top-0 z-[90] flex h-[60px] items-center gap-3 border-b border-[var(--border)] bg-card px-4 sm:px-5 print:hidden">
+        <Image src="/edme-logo.png" alt="Edme Insurance Brokers" width={167} height={40} priority className="h-8 w-auto sm:h-10" />
+        <span className="hidden border-l border-[var(--border)] py-1.5 pl-3.5 text-[14px] font-bold text-ink sm:block">FINMIND AI</span>
+        <div className="ml-auto hidden text-right leading-tight sm:block">
+          <div className="text-[13.5px] font-semibold text-ink">{user.full_name || user.email}</div>
+          <div className="text-[12.5px] text-ink-subtle">{user.approver ? approverLabel(user.approver) : `${deptLabel(user.department ?? "")} Department`}</div>
         </div>
-        <ThemeSwitcher />
-        <SignOutButton />
+        <div className="flex items-center gap-1 max-sm:ml-auto"><ThemeSwitcher /><SignOutButton /></div>
       </header>
-      <main className="mx-auto max-w-[1440px] p-6 page-in">
+      <main className="page-in mx-auto max-w-[1880px] p-4 pb-16 sm:px-5">
         {user.is_active ? children : (
           <div className="mx-auto mt-16 max-w-md rounded-[10px] border border-[var(--border)] bg-card p-8 text-center">
             <h1 className="font-serif text-[20px] font-semibold text-ink">This login is inactive</h1>

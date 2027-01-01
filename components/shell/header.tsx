@@ -1,23 +1,25 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Menu, Search, Star } from "lucide-react";
+import PageTabs, { fitOf } from "@/components/shell/page-tabs";
 import ThemeSwitcher, { AmountsSwitcher } from "@/components/shell/theme-switcher";
 import SignOutButton from "@/components/shell/sign-out";
 import TaskBell from "@/components/shell/task-bell";
 import { useOrg } from "@/components/shell/org-context";
 import { HOME, locate, navFor } from "@/lib/nav";
 import { togglePin, useMyPages, visited } from "@/lib/ui/my-pages";
+import { tool } from "@/lib/ui/drop";
 import type { Task } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
+/** The top bar. In its middle are the tabs of the page, or its name; the dashboard puts its lists there. */
 export default function Header({ tasks }: { tasks: Task[] }) {
-  const org = useOrg();
-  const pathname = usePathname();
-  const hit = locate(navFor(org.role, org), pathname);
-  const page = hit?.page ?? (pathname === HOME.href ? HOME : null);
-  const pinned = useMyPages().pins.includes(page?.href ?? "");
+  const org = useOrg(), pathname = usePathname(), hit = locate(navFor(org.role, org), pathname);
+  const home = pathname === HOME.href, page = hit?.page ?? (home ? HOME : null), pinned = useMyPages().pins.includes(page?.href ?? ""), fit = hit && fitOf(hit.item.pages);
 
   useEffect(() => {
     document.title = page ? `${page.label} · FINMIND AI` : "FINMIND AI";
@@ -26,44 +28,36 @@ export default function Header({ tasks }: { tasks: Task[] }) {
   }, [page?.href]);
 
   return (
-    <header className="fixed left-0 right-0 top-0 z-[90] flex h-[58px] items-center gap-2 border-b border-[var(--glass-brd)] bg-card/75 px-3 backdrop-blur-xl backdrop-saturate-150 sm:px-5 lg:left-[256px] print:hidden">
+    <header className="fixed left-0 right-0 top-0 z-[90] flex h-[60px] items-center gap-1 border-b border-[var(--border)] bg-card px-2 sm:px-5 lg:left-[104px] print:hidden">
       <button type="button" aria-label="Open the menu" onClick={() => window.dispatchEvent(new Event("fm:menu"))} className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg text-ink-muted hover:text-navy lg:hidden">
         <Menu className="h-5 w-5" aria-hidden />
       </button>
-      <nav aria-label="You are here" className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px]">
-        {hit && (
-          <span className="hidden items-center gap-1.5 whitespace-nowrap text-ink-subtle md:flex">
-            {hit.section.label}
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-          </span>
-        )}
-        {hit && hit.item.pages.length > 1 && hit.item.label !== hit.page.label && (
-          <span className="hidden items-center gap-1.5 whitespace-nowrap text-ink-subtle xl:flex">
-            {hit.item.label}
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-          </span>
-        )}
-        <span className="truncate font-bold text-navy">{page?.label ?? "FINMIND AI"}</span>
-        {hit && (
-          <button type="button" onClick={() => togglePin(hit.page.href)} aria-pressed={pinned} title={pinned ? "Remove from pinned pages" : "Add to pinned pages"} aria-label={pinned ? `Unpin ${hit.page.label}` : `Pin ${hit.page.label}`} className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-md text-ink-subtle hover:text-gold">
-            <Star className={cn("h-[15px] w-[15px]", pinned && "fill-gold text-gold")} aria-hidden />
-          </button>
-        )}
+      <Link href={HOME.href} className="mr-4 hidden flex-shrink-0 items-center gap-3.5 lg:flex">
+        <Image src="/edme-logo.png" alt="Edme Insurance Brokers" width={167} height={40} priority style={{ height: "40px", width: "auto" }} />
+        <span className="hidden border-l border-[var(--border)] py-1.5 pl-3.5 text-[14px] font-bold text-ink xl:block">FINMIND AI</span>
+      </Link>
+
+      <div id="bar" className="hidden min-w-0 items-center gap-2 2xl:flex" />
+      {fit && <PageTabs at="bar" />}
+      <nav aria-label="You are here" className={cn("flex min-w-0 items-center gap-1.5 text-[14px]", home ? "2xl:hidden" : fit?.[1])}>
+        {hit && <span className="hidden items-center gap-1.5 whitespace-nowrap text-ink-subtle md:flex lg:hidden">{hit.section.label}<ChevronRight className="h-3.5 w-3.5" aria-hidden /></span>}
+        <span className="truncate font-semibold text-ink">{page?.label ?? "FINMIND AI"}</span>
       </nav>
-      <button
-        type="button"
-        onClick={() => window.dispatchEvent(new Event("fm:command-open"))}
-        aria-label="Search pages, verticals and actions"
-        className="flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-bg-alt px-2.5 text-[12.5px] font-medium text-ink-subtle hover:border-navy hover:text-navy"
-      >
-        <Search className="h-4 w-4" aria-hidden />
-        <span className="hidden lg:inline">Search or ask</span>
-        <kbd className="hidden rounded border border-[var(--border)] bg-card px-1.5 py-0.5 text-[11px] font-semibold lg:inline">Ctrl K</kbd>
-      </button>
-      <ThemeSwitcher />
-      <AmountsSwitcher />
-      <TaskBell tasks={tasks} />
-      <SignOutButton />
+      {hit && (
+        <button type="button" onClick={() => togglePin(hit.page.href)} aria-pressed={pinned} title={pinned ? "Remove from pinned pages" : "Add to pinned pages"} aria-label={pinned ? `Unpin ${hit.page.label}` : `Pin ${hit.page.label}`} className="grid h-8 w-8 flex-shrink-0 place-items-center rounded-md text-ink-subtle hover:text-gold">
+          <Star className={cn("h-4 w-4", pinned && "fill-gold text-gold")} aria-hidden />
+        </button>
+      )}
+
+      <div className="ml-auto flex flex-shrink-0 items-center gap-0.5 sm:gap-1">
+        <button type="button" onClick={() => window.dispatchEvent(new Event("fm:command-open"))} title="Ctrl K" aria-label="Search pages, verticals and actions" className={tool}>
+          <Search className="h-4 w-4" aria-hidden /><span className="hidden xl:inline">Search or ask</span>
+        </button>
+        <ThemeSwitcher />
+        <AmountsSwitcher />
+        <TaskBell tasks={tasks} />
+        <SignOutButton />
+      </div>
     </header>
   );
 }

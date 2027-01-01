@@ -233,7 +233,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
           <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-5 py-2.5">
             {review && <Choice label="Lines" value={filter ? "changed" : "all"} options={[{ id: "all", label: "All lines" }, { id: "changed", label: `Changed (${n!.all})` }]} onChange={(v) => setChangedOnly(v === "changed")} />}
             {rows.length > 12 && <input type="search" aria-label="Find a line" placeholder="Find a vendor or expense" value={find} onChange={(e) => setFind(e.target.value)} className={cn(field, "max-w-[280px] py-1.5")} />}
-            <span className="text-[12px] text-ink-subtle">{q || filter ? `${shown.length} of ${rows.length} lines` : `${rows.length} lines`}{nextEdit && empty > 0 && !filter ? `, ${empty} without ${h.next}. Leave it blank for a cost that will not continue.` : ""}</span>
+            <span className="text-[12.5px] text-ink-subtle">{q || filter ? `${shown.length} of ${rows.length} lines` : `${rows.length} lines`}{nextEdit && empty > 0 && !filter ? `, ${empty} without ${h.next}. Leave it blank for a cost that will not continue.` : ""}</span>
           </div>
         )}
         {!rows.length ? (
@@ -261,22 +261,22 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
                     <tr key={r.id}>
                       <td className={cn("pin", state && BAR)}>
                         <div className="flex items-start gap-2">
-                          <span className="w-5 shrink-0 pt-px text-right text-[11px] text-ink-subtle">{i + 1}</span>
+                          <span className="w-5 shrink-0 pt-px text-right text-[12px] text-ink-subtle">{i + 1}</span>
                           <div className="min-w-0 flex-1">
                             {typing
                               ? <input aria-label={`Vendor, line ${i + 1}`} list="dc-vendors" placeholder="Vendor name" maxLength={200} autoFocus={!!r.open || (!r.base && !r.vendor_name)} value={vendor} onChange={(e) => edit(r.id, typeVendor(r, e.target.value))} className={cn(field, "py-1.5", mark(!vendor.trim()))} />
                               : <div className="text-[13px] font-semibold leading-snug text-ink">{r.vendor_name}</div>}
                             {typing && r.open && (nextEdit && yearEdit && r.first
-                              ? <select aria-label={`The new vendor applies, line ${i + 1}`} value={r.open.from} onChange={(e) => edit(r.id, typeVendor(r, vendor, e.target.value as "year" | "next"))} className="mt-1 w-full rounded-md border border-[var(--border)] bg-card px-1 py-1 text-[11.5px] text-ink outline-none focus:border-navy"><option value="year">From {current}</option><option value="next">From {fy}</option></select>
-                              : <div className="mt-0.5 text-[11px] text-ink-subtle">From {r.open.from === "year" ? current : fy}</div>)}
-                            {another && <div className="mt-0.5 text-[11px] leading-snug text-ink-subtle">{current}: {r.party}</div>}
-                            {renamed && <div className="mt-0.5 text-[11px] leading-snug text-ink-subtle">Earlier: {planned(r)}</div>}
-                            {r.base?.added && r.first && <div className="mt-0.5 text-[11px] leading-snug text-ink-subtle">Added in {current}</div>}
+                              ? <select aria-label={`The new vendor applies, line ${i + 1}`} value={r.open.from} onChange={(e) => edit(r.id, typeVendor(r, vendor, e.target.value as "year" | "next"))} className="mt-1 w-full rounded-md border border-[var(--border)] bg-card px-1 py-1 text-[12px] text-ink outline-none focus:border-navy"><option value="year">From {current}</option><option value="next">From {fy}</option></select>
+                              : <div className="mt-0.5 text-[12px] text-ink-subtle">From {r.open.from === "year" ? current : fy}</div>)}
+                            {another && <div className="mt-0.5 text-[12px] leading-snug text-ink-subtle">{current}: {r.party}</div>}
+                            {renamed && <div className="mt-0.5 text-[12px] leading-snug text-ink-subtle">Earlier: {planned(r)}</div>}
+                            {r.base?.added && r.first && <div className="mt-0.5 text-[12px] leading-snug text-ink-subtle">Added in {current}</div>}
                             {state === "added" ? <Sent>Added after submission</Sent> : d.vendor && <Sent>Submitted: {d.vendor}</Sent>}
                             {canEdit && r.base && (nextEdit || r.first) && (r.open
-                              ? <button type="button" aria-label={`Keep the earlier vendor, line ${i + 1}`} onClick={() => edit(r.id, keepVendor(r, yearEdit, nextEdit))} className="text-[11px] font-semibold text-navy hover:underline">Keep earlier vendor</button>
-                              : <button type="button" aria-label={`Change vendor, line ${i + 1}`} onClick={() => setRows((x) => x.map((y) => (y.id === r.id ? { ...y, ...openVendor(y, yearEdit, nextEdit) } : y)))} className="text-[11px] font-semibold text-navy hover:underline">Change vendor</button>)}
-                            {nextEdit && state && state !== "added" && <button type="button" aria-label={`Restore the submitted line, line ${i + 1}`} onClick={() => edit(r.id, putBack(r))} className="block text-[11px] font-semibold text-navy hover:underline">Restore as submitted</button>}
+                              ? <button type="button" aria-label={`Keep the earlier vendor, line ${i + 1}`} onClick={() => edit(r.id, keepVendor(r, yearEdit, nextEdit))} className="text-[12px] font-semibold text-navy hover:underline">Keep earlier vendor</button>
+                              : <button type="button" aria-label={`Change vendor, line ${i + 1}`} onClick={() => setRows((x) => x.map((y) => (y.id === r.id ? { ...y, ...openVendor(y, yearEdit, nextEdit) } : y)))} className="text-[12px] font-semibold text-navy hover:underline">Change vendor</button>)}
+                            {nextEdit && state && state !== "added" && <button type="button" aria-label={`Restore the submitted line, line ${i + 1}`} onClick={() => edit(r.id, putBack(r))} className="block text-[12px] font-semibold text-navy hover:underline">Restore as submitted</button>}
                           </div>
                         </div>
                       </td>
@@ -306,7 +306,7 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
                 })}
                 {!q && gone.map((w, i) => (
                   <tr key={`gone-${i}`} className="text-ink-subtle">
-                    <td className={cn("pin", BAR)}><div className="pl-7"><s className="text-[13px] font-semibold">{w.vendor_name}</s><Sent>Removed after submission</Sent>{nextEdit && <button type="button" aria-label={`Restore ${w.vendor_name}`} onClick={() => add([rowFor(w, rows, year.rows)])} className="text-[11px] font-semibold text-navy hover:underline">Restore as submitted</button>}</div></td>
+                    <td className={cn("pin", BAR)}><div className="pl-7"><s className="text-[13px] font-semibold">{w.vendor_name}</s><Sent>Removed after submission</Sent>{nextEdit && <button type="button" aria-label={`Restore ${w.vendor_name}`} onClick={() => add([rowFor(w, rows, year.rows)])} className="text-[12px] font-semibold text-navy hover:underline">Restore as submitted</button>}</div></td>
                     <td className="text-[13px]"><s>{w.expense_head}</s></td><td className="text-[13px]"><s>{charged(w)}</s></td><td className="text-[12.5px]"><s>{w.remarks}</s></td>
                     <td className="r aop">—</td><td className="r">—</td><td className="r">—</td><td className="r full">—</td><td className="r plan">—<Sent>Submitted {n0(w.amount_inr)}</Sent></td><td className="r">—</td>{canEdit && <td />}
                   </tr>
@@ -330,20 +330,20 @@ const n0 = (v: number) => Math.round(v).toLocaleString("en-IN");
 const sumOf = (l: Pick<Line, "amount_inr">[]) => l.reduce((s, x) => s + x.amount_inr, 0);
 /** A line that is not as submitted: a bar at its left edge, and what was submitted in small below. */
 const BAR = "!shadow-[inset_3px_0_0_var(--navy-3),inset_0_-1px_0_var(--border-2)]"; // the table draws the line of the row there
-const Sent = ({ children }: { children: React.ReactNode }) => <span className="mt-0.5 block text-[11px] font-medium leading-snug text-ink-muted">{children}</span>;
+const Sent = ({ children }: { children: React.ReactNode }) => <span className="mt-0.5 block text-[12px] font-medium leading-snug text-ink-muted">{children}</span>;
 /** An amount in rupees, or an empty cell. Digits get their commas while they are typed; 35 L and 2.5 cr are understood as well. */
 export function Amount({ label, value, placeholder = "0", title = "In rupees. You can also type 35 L or 2.5 cr", className, onChange }: { label: string; value: string; placeholder?: string; title?: string; className?: string; onChange: (v: string) => void }) {
   const [text, setText] = useState<string | null>(null), bad = text !== null && readCell(text) === null; // what is typed, once it has a unit
   return <input aria-label={label} aria-invalid={bad || undefined} inputMode="decimal" autoComplete="off" placeholder={placeholder} title={title} value={text ?? (value === "" || value.endsWith(".") ? value : grouped(value))} onBlur={() => setText(null)}
     onChange={(e) => { const raw = e.target.value, v = readCell(raw); setText(/[a-z]/i.test(raw) ? raw : null); if (v !== null) onChange(v); }} className={cn(field, "px-2 py-1.5 text-right font-mono", bad && "border-edred", className)} />;
 }
-const Sub = ({ children }: { children: React.ReactNode }) => <span className="block text-[10.5px] font-medium text-ink-subtle">{children}</span>;
+const Sub = ({ children }: { children: React.ReactNode }) => <span className="block text-[12px] font-medium text-ink-subtle">{children}</span>;
 /** "+8.0%" */
 export const pct = (now: number, was: number) => { const p = ((now - was) / was) * 100; return `${p < 0 ? "−" : "+"}${Math.abs(p).toFixed(1)}%`; };
 /** The change on the year before, as an amount and a percentage. More cost is red, less is green. */
 export function Increase({ now, was, fresh, show = n0 }: { now: number; was: number; /** Not on this year's sheet at all. */ fresh?: boolean; show?: (v: number) => string }) {
   const d = now - was;
-  return <span className={Math.round(d) > 0 ? "text-edred" : Math.round(d) < 0 ? "text-edgreen" : "text-ink-subtle"}>{Math.round(d) === 0 ? "0" : `${d > 0 ? "+" : "−"}${show(Math.abs(d))}`}<span className="block text-[11px]">{was > 0 ? pct(now, was) : fresh ? "New" : ""}</span></span>;
+  return <span className={Math.round(d) > 0 ? "text-edred" : Math.round(d) < 0 ? "text-edgreen" : "text-ink-subtle"}>{Math.round(d) === 0 ? "0" : `${d > 0 ? "+" : "−"}${show(Math.abs(d))}`}<span className="block text-[12px]">{was > 0 ? pct(now, was) : fresh ? "New" : ""}</span></span>;
 }
 
 type Charge = Pick<Line, "allocation" | "business_unit_id">;
@@ -361,7 +361,7 @@ function grouped(v: string) {
   return (a ? Number(a).toLocaleString("en-IN") : "0") + (b === undefined ? "" : `.${b}`);
 }
 export function Stat({ label, value, note, strong }: { label: string; value: string; note?: string; strong?: boolean }) {
-  return <div><div className="text-[12px] font-semibold text-ink-subtle">{label}</div><div className={cn("mt-1 font-mono tabular font-bold", strong ? "text-[20px] text-navy" : "text-[16px] text-ink")}>{value}</div>{note && <div className="text-[12px] text-ink-subtle">{note}</div>}</div>;
+  return <div><div className="text-[12.5px] font-semibold text-ink-subtle">{label}</div><div className={cn("mt-1 font-mono tabular font-bold", strong ? "text-[20px] text-navy" : "text-[16px] text-ink")}>{value}</div>{note && <div className="text-[12.5px] text-ink-subtle">{note}</div>}</div>;
 }
 export function Btn({ main, busy, onClick, children }: { main?: boolean; busy?: boolean; onClick: () => void; children: React.ReactNode }) {
   return <button type="button" disabled={busy} onClick={onClick} className={cn("px-3.5 py-2 rounded-lg text-[12.5px] font-semibold transition disabled:opacity-50", main ? "bg-navy text-white hover:brightness-110" : "border border-[var(--border)] bg-card text-ink-muted hover:text-navy hover:border-navy")}>{children}</button>;

@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 type BU = { id: string; code: string; name: string };
 const link = "font-semibold text-navy hover:underline";
-const button = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-navy/20 bg-card text-[11.5px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50";
+const button = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-navy/20 bg-card text-[12px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50";
 const OTHER = [DEPT_DIRECT_LEAF, DEPT_MID_LEAF, DEPT_COMMON_LEAF];
 
 /**
@@ -164,7 +164,7 @@ export default function CostControlClient({ bus, cost, heads, incomplete, canEdi
         </a>
       </div>
 
-      {msg && <div role="status" className={cn("text-[12px] rounded-lg px-3 py-2 border", msg.kind === "ok" ? "border-edgreen/40 bg-edgreen/[0.07] text-edgreen" : "border-edred/40 bg-edred/[0.07] text-edred")}>{msg.text}</div>}
+      {msg && <div role="status" className={cn("text-[12.5px] rounded-lg px-3 py-2 border", msg.kind === "ok" ? "border-edgreen/40 bg-edgreen/[0.07] text-edgreen" : "border-edred/40 bg-edred/[0.07] text-edred")}>{msg.text}</div>}
 
       <Choice label="Cost" value={cat} options={COST_CATS.map((c) => ({ id: c.key, label: c.label }))} onChange={(v) => { setCat(v); setEditing(false); }} />
 
@@ -203,7 +203,7 @@ export default function CostControlClient({ bus, cost, heads, incomplete, canEdi
 
       {admin && company && <Reconciliation dataset={dataset} fy={fy} sheet={company} cost={live} estimated={!fixed} onUse={canEdit && !busy ? approvedOnly : undefined} />}
 
-      <p className="px-2 text-[12px] text-ink-subtle">
+      <p className="px-2 text-[12.5px] text-ink-subtle">
         Direct cost is with the vertical that incurs it. {how[0] === how[1] ? `Mid Office and Support cost are ${how[0]}` : `Mid Office cost is ${how[0]} and Support cost is ${how[1]}`}, see <Link href="/allocation-rules" className={link}>Allocation Rules</Link>.{" "}
         {admin ? "Administrative Cost is the full amount of the department sheets, including the travel entered there." : meta.note}{booked.length > 0 && ` ${frozenNote({ ...live.books!, frozen: [] })}`}
         {canEdit && ` Edit expense heads sets how the P&L Statement, the Management P&L and ${ASSISTANT} split a cost between its heads.`}
@@ -228,7 +228,7 @@ function Reconciliation({ dataset, fy, sheet, cost, estimated, onUse }: { datase
       <CardBody className="py-4 px-5">
         <div className="flex items-center gap-3 flex-wrap">
           <h3 className="flex-1 font-serif text-[17px] font-semibold text-ink">Reconciliation to the P&amp;L{dataset === "mis_actual" && `, ${monthsLabel(cost, months)}`}</h3>
-          {onUse && estimated && gap >= 1 && <button onClick={onUse} className="px-3 py-1.5 rounded-lg border border-navy/30 text-[12px] font-semibold text-navy hover:bg-navy/[0.06]">Use approved costs only</button>}
+          {onUse && estimated && gap >= 1 && <button onClick={onUse} className="px-3 py-1.5 rounded-lg border border-navy/30 text-[12.5px] font-semibold text-navy hover:bg-navy/[0.06]">Use approved costs only</button>}
           <Link href="/pl" className={cn("text-[12.5px]", link)}>Open P&amp;L Statement</Link>
         </div>
         <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-3">

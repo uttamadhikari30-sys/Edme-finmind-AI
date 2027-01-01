@@ -75,12 +75,12 @@ export default function AopPresentationClient({ planFy, basisFy, status, rows }:
             <CardHeader title="Range for the Board" />
             <CardBody className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {range.map((s) => (
-                <button key={s.key} type="button" aria-pressed={key === s.key} onClick={() => setKey(s.key)} className={cn("flex flex-col", pickCard(key === s.key))}>
-                  <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">{s.label}{key === s.key && <span className="ml-auto text-[11.5px] font-normal text-ink-subtle">On view</span>}</span>
+                <button key={s.key} type="button" aria-pressed={key === s.key} onClick={() => setKey(s.key)} className={pickCard(key === s.key)}>
+                  <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">{s.label}{key === s.key && <span className="ml-auto text-[12px] font-normal text-ink-subtle">On view</span>}</span>
                   <Row label="Committed brokerage"><Money v={s.t.revenue} /></Row>
                   <Row label="EBITDA" strong><Money v={s.t.ebitda} /></Row>
                   <Row label="EBITDA margin">{s.t.margin.toFixed(1)}%</Row>
-                  <span className="mt-1.5 block text-[11.5px] text-ink-subtle">{assumes(s.d)}</span>
+                  <span className="mt-1.5 block text-[12px] text-ink-subtle">{assumes(s.d)}</span>
                 </button>
               ))}
             </CardBody>
@@ -145,7 +145,7 @@ function Slider({ label, value, min, max, cost, onChange }: { label: string; val
         <span className={cn("font-mono text-[14px] font-bold", value === 0 ? "text-ink-subtle" : (cost ? value < 0 : value > 0) ? "text-edgreen" : "text-edred")}>{value > 0 ? "+" : value < 0 ? "−" : ""}{Math.abs(value)}%</span>
       </span>
       <Range label={label} min={min} max={max} value={value} onChange={onChange} />
-      <span className="mt-0.5 flex justify-between text-[11.5px] text-ink-subtle"><span>−{-min}%</span><span>+{max}%</span></span>
+      <span className="mt-0.5 flex justify-between text-[12px] text-ink-subtle"><span>−{-min}%</span><span>+{max}%</span></span>
     </label>
   );
 }

@@ -10,7 +10,7 @@ import { monthLabel, monthsLabel, sheetKey } from "@/lib/dept-costs/model";
 import type { MonthState } from "@/lib/dept-costs/month-edit";
 import { ctc, type Figures, type Part, type PayrollYear, type Row } from "@/lib/payroll/model";
 
-const LINK = "font-sans text-[11.5px] font-semibold text-navy hover:underline disabled:opacity-50";
+const LINK = "font-sans text-[12px] font-semibold text-navy hover:underline disabled:opacity-50";
 
 /** The actual payroll by month. A month is frozen here, and from then on its payroll is in the P&L. */
 export default function PayrollMonthTable({ d, f, part, entering, type, paste, open, busy, unfreezes, freeze }: {
@@ -45,14 +45,14 @@ export default function PayrollMonthTable({ d, f, part, entering, type, paste, o
               const e = entry(m), by = e?.frozen;
               return (
                 <td key={m} className="r" title={by ? `Frozen by ${by.by ?? "Finance"}, ${when(by.at)}` : e ? `Entered by ${e.by ?? "Finance"}, ${when(e.at)}` : undefined}>
-                  <span className="block font-sans text-[12px] text-ink">{by ? "This page" : "Ledger"}</span>
+                  <span className="block font-sans text-[12.5px] text-ink">{by ? "This page" : "Ledger"}</span>
                   {state[m] === "open" && e && <button type="button" disabled={busy} aria-label={`Freeze ${monthLabel(d.fy, m)}`} onClick={() => freeze([m], true)} className={LINK}>Freeze</button>}
                   {state[m] === "frozen" && unfreezes && <button type="button" disabled={busy} aria-label={`Unfreeze ${monthLabel(d.fy, m)}`} onClick={() => freeze([m], false)} className={LINK}>Unfreeze</button>}
-                  {state[m] === "open" && !e && <span className="font-sans text-[11.5px] text-ink-subtle">Not entered</span>}
+                  {state[m] === "open" && !e && <span className="font-sans text-[12px] text-ink-subtle">Not entered</span>}
                 </td>
               );
             })}
-            <td className="r full font-sans text-[12px] text-ink-muted">{months.filter((m) => entry(m)?.frozen).length} of {months.length} frozen</td>
+            <td className="r full font-sans text-[12.5px] text-ink-muted">{months.filter((m) => entry(m)?.frozen).length} of {months.length} frozen</td>
           </tr>
         </tbody>
       </table>

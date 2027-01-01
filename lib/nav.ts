@@ -186,7 +186,7 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     id: "admin",
-    label: "Administration",
+    label: "Admin",
     items: [
       one("users", "Users & Roles", "/users", "members team permissions department login"),
       {

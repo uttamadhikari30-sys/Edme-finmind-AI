@@ -138,12 +138,12 @@ export default function VPBClient({
                       <tr key={c.id}>
                         <td className="pin">
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-navy text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0">
+                            <div className="w-7 h-7 rounded-full bg-navy text-white flex items-center justify-center text-[12px] font-bold flex-shrink-0">
                               {initials}
                             </div>
                             <div className="whitespace-nowrap">
-                              <div className="font-semibold text-navy text-[12px]">{c.headName}</div>
-                              <div className="text-[11px] text-ink-subtle">{c.code}</div>
+                              <div className="font-semibold text-navy text-[12.5px]">{c.headName}</div>
+                              <div className="text-[12px] text-ink-subtle">{c.code}</div>
                             </div>
                           </div>
                         </td>
@@ -175,7 +175,7 @@ export default function VPBClient({
                         <td className="r font-mono">{formatCurrencyLakhs(c.pool, currency)}</td>
                         <td className="r font-mono font-semibold">{formatCurrencyLakhs(c.earned, currency)}</td>
                         <td className="r font-mono text-ink-muted">{formatCurrencyLakhs(c.remaining, currency)}</td>
-                        <td className="whitespace-nowrap text-[11px] text-ink-muted" title={c.next ? `The ${c.next.label} tier begins at an average of ${c.next.min_pct}%` : undefined}>
+                        <td className="whitespace-nowrap text-[12px] text-ink-muted" title={c.next ? `The ${c.next.label} tier begins at an average of ${c.next.min_pct}%` : undefined}>
                           {c.next ? `${c.next.label}, ${c.gap.toFixed(1)} points away` : "—"}
                         </td>
                       </tr>
@@ -232,7 +232,7 @@ export default function VPBClient({
                 </tbody>
               </table>
             </div>
-            <p className="px-5 py-3 text-[11px] text-ink-subtle">Latest Estimate: posted months at actual, open months at the Business Head&apos;s own estimate or at the achievement to date. Each vertical&apos;s tier follows its full-year achievement.</p>
+            <p className="px-5 py-3 text-[12px] text-ink-subtle">Latest Estimate: posted months at actual, open months at the Business Head&apos;s own estimate or at the achievement to date. Each vertical&apos;s tier follows its full-year achievement.</p>
           </CardBody>
         </Card>
       )}

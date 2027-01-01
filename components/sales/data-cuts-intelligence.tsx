@@ -31,19 +31,19 @@ export default function DataCutsIntelligence({ dc, heads, filters }: { dc: DataC
   return (
     <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
       <Card className="xl:col-span-3">
-        <CardHeader title="Priority findings" right={<span className="text-[11px] text-ink-subtle">by amount</span>} />
+        <CardHeader title="Priority findings" right={<span className="text-[12px] text-ink-subtle">by amount</span>} />
         <ul>
           {list.map((f) => (
             <li key={f.id} className="flex items-start gap-4 px-5 py-3.5 border-b border-[var(--border)] last:border-0">
               <div className="flex-1 min-w-0">
                 <span className={cn("pill", KIND[f.kind].cls)}>{KIND[f.kind].label}</span>
                 <div className="mt-1.5 text-[13.5px] font-semibold text-ink">{f.title}</div>
-                <div className="mt-0.5 text-[12px] text-ink-muted">{f.detail}</div>
+                <div className="mt-0.5 text-[12.5px] text-ink-muted">{f.detail}</div>
               </div>
               {f.impact !== null && (
                 <div className="text-right whitespace-nowrap">
                   <div className="font-mono text-[15px] font-bold text-ink">{f.kind === "plan" ? S(f.impact) : C(f.impact)}</div>
-                  <div className="text-[11px] text-ink-subtle">{KIND[f.kind].amount}</div>
+                  <div className="text-[12px] text-ink-subtle">{KIND[f.kind].amount}</div>
                 </div>
               )}
             </li>
@@ -66,7 +66,7 @@ export default function DataCutsIntelligence({ dc, heads, filters }: { dc: DataC
           </Card>
         )}
         <Card>
-          <CardHeader title="Scenario analysis: closing the gap to AOP" right={<button onClick={() => setL(ZERO)} className="text-[11.5px] font-semibold text-ink-muted hover:text-ink">Reset</button>} />
+          <CardHeader title="Scenario analysis: closing the gap to AOP" right={<button onClick={() => setL(ZERO)} className="text-[12px] font-semibold text-ink-muted hover:text-ink">Reset</button>} />
           <CardBody>
             <Lever label="Yield" unit=" bps" max={100} step={5} value={l.yieldBps} effect={S(sim.parts.yield)} onChange={(v) => setL({ ...l, yieldBps: v })} />
             <Lever label="Renewal retention" unit=" pts" max={20} step={1} value={l.retentionPts} effect={S(sim.parts.retention)} onChange={(v) => setL({ ...l, retentionPts: v })} />
@@ -77,11 +77,11 @@ export default function DataCutsIntelligence({ dc, heads, filters }: { dc: DataC
               {closes !== null && (
                 <>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-bg-alt"><div className="h-full" style={{ width: `${Math.min(100, closes)}%`, background: "var(--actual)" }} /></div>
-                  <div className="mt-1.5 text-[12px] text-ink-muted">Closes {closes.toFixed(0)}% of the {C(sim.gap)} gap to AOP.</div>
+                  <div className="mt-1.5 text-[12.5px] text-ink-muted">Closes {closes.toFixed(0)}% of the {C(sim.gap)} gap to AOP.</div>
                 </>
               )}
-              {l.newRms > 0 && <div className="mt-1 text-[12px] text-ink-muted">{l.newRms} new RMs cost {C(sim.hiringCost)} a year at average CTC. Year one assumes half the average productivity.</div>}
-              <div className="mt-1 text-[11px] text-ink-subtle">Each lever is measured on its own, so combined effects are approximate.</div>
+              {l.newRms > 0 && <div className="mt-1 text-[12.5px] text-ink-muted">{l.newRms} new RMs cost {C(sim.hiringCost)} a year at average CTC. Year one assumes half the average productivity.</div>}
+              <div className="mt-1 text-[12px] text-ink-subtle">Each lever is measured on its own, so combined effects are approximate.</div>
             </div>
           </CardBody>
         </Card>

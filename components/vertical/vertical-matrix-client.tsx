@@ -138,12 +138,12 @@ export default function VerticalMatrixClient({
                       <tr key={v.id}>
                         <td>
                           <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-full bg-navy text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-navy text-white flex items-center justify-center text-[12px] font-bold flex-shrink-0">
                               {v.id ? initials : "—"}
                             </div>
                             <div>
                               <div className="font-semibold text-navy">{v.headName}</div>
-                              <div className="text-[11px] text-ink-subtle">
+                              <div className="text-[12px] text-ink-subtle">
                                 {v.name}
                               </div>
                             </div>
@@ -163,7 +163,7 @@ export default function VerticalMatrixClient({
                                 style={{ width: `${Math.min(Math.abs(revPct) / widest, 1) * 100}%` }}
                               />
                             </div>
-                            <span className={`font-mono font-bold text-[12px] ${revPct >= 0 ? "text-edgreen" : "text-edred"}`}>
+                            <span className={`font-mono font-bold text-[12.5px] ${revPct >= 0 ? "text-edgreen" : "text-edred"}`}>
                               {v.revAOP > 0 ? `${revPct >= 0 ? "+" : ""}${revPct.toFixed(1)}%` : "—"}
                             </span>
                           </div>
@@ -182,7 +182,7 @@ export default function VerticalMatrixClient({
                           {tier ? <span className={`pill pill-${tier.tone}`}>{tier.label}</span> : "—"}
                         </td>
                         <td>
-                          {status ? <span className={`pill ${ATTAINMENT_PILL[status]}`}>{status}</span> : <span className="text-[11px] text-ink-muted">{v.id ? "No AOP" : "—"}</span>}
+                          {status ? <span className={`pill ${ATTAINMENT_PILL[status]}`}>{status}</span> : <span className="text-[12px] text-ink-muted">{v.id ? "No AOP" : "—"}</span>}
                         </td>
                       </tr>
                     );
@@ -190,7 +190,7 @@ export default function VerticalMatrixClient({
               </tbody>
             </table>
           </div>
-          <p className="px-5 py-3 text-[11px] text-ink-subtle">The status compares revenue to date with the AOP of the same months: {ATTAINMENT_NOTE}.</p>
+          <p className="px-5 py-3 text-[12px] text-ink-subtle">The status compares revenue to date with the AOP of the same months: {ATTAINMENT_NOTE}.</p>
         </CardBody>
       </Card>
     </div>

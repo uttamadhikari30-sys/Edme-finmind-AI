@@ -32,7 +32,7 @@ type Invite = {
   created_at: string;
 };
 
-const ACTION = "text-[12px] font-semibold text-navy hover:underline disabled:opacity-50";
+const ACTION = "text-[12.5px] font-semibold text-navy hover:underline disabled:opacity-50";
 
 /** Open invitations, and everyone who belongs to the company. */
 export default function UsersClient({ me, isAdmin, isOwner, members, invites, bus }: {
@@ -112,7 +112,7 @@ export default function UsersClient({ me, isAdmin, isOwner, members, invites, bu
                         <div className="flex justify-end gap-4 whitespace-nowrap">
                           <button onClick={() => resend(i)} disabled={busy} className={ACTION}>Resend email</button>
                           <button onClick={() => navigator.clipboard?.writeText(linkOf(i))} className={ACTION}>Copy link</button>
-                          <button onClick={() => revokeInvite(i.id)} disabled={busy} className={`${ACTION} !text-edred`}>Withdraw</button>
+                          <button onClick={() => revokeInvite(i.id)} disabled={busy} className={`${ACTION} !text-[var(--red)]`}>Withdraw</button>
                         </div>
                       </td>
                     </tr>
@@ -142,7 +142,7 @@ export default function UsersClient({ me, isAdmin, isOwner, members, invites, bu
                       {canEdit(m) && (
                         <div className="flex justify-end gap-4 whitespace-nowrap">
                           <button onClick={() => setEditing({ user_id: m.user_id, email: m.email, full_name: m.full_name, role: m.role, department: m.department, designation: m.designation })} className={ACTION}>Edit</button>
-                          <button onClick={() => removeMember(m)} disabled={busy} className={`${ACTION} !text-edred`}>Remove</button>
+                          <button onClick={() => removeMember(m)} disabled={busy} className={`${ACTION} !text-[var(--red)]`}>Remove</button>
                         </div>
                       )}
                     </td>

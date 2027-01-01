@@ -24,13 +24,13 @@ export default function HeadEditor({ title, note, heads, now, busy, onSave, onRe
             <h3 className="font-serif text-[17px] font-semibold text-ink">{title}</h3>
             <p className="mt-0.5 text-[12.5px] text-ink-muted">{note}</p>
           </div>
-          <button onClick={onReset} disabled={busy} className="px-3 py-1.5 rounded-lg border border-edred/30 text-[11.5px] font-semibold text-edred hover:bg-edred/[0.08] disabled:opacity-50">
+          <button onClick={onReset} disabled={busy} className="px-3 py-1.5 rounded-lg border border-edred/30 text-[12px] font-semibold text-edred hover:bg-edred/[0.08] disabled:opacity-50">
             Reset to default
           </button>
-          <button onClick={onCancel} disabled={busy} className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-[11.5px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50">
+          <button onClick={onCancel} disabled={busy} className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50">
             Cancel
           </button>
-          <button onClick={() => onSave(Object.fromEntries(heads.map((h) => [h.code, amount(h)])))} disabled={busy} className="px-4 py-1.5 rounded-lg bg-navy text-white text-[11.5px] font-bold hover:bg-navy/90 disabled:opacity-50">
+          <button onClick={() => onSave(Object.fromEntries(heads.map((h) => [h.code, amount(h)])))} disabled={busy} className="px-4 py-1.5 rounded-lg bg-navy text-white text-[12px] font-bold hover:bg-navy/90 disabled:opacity-50">
             {busy ? "Saving…" : "Save changes"}
           </button>
         </div>

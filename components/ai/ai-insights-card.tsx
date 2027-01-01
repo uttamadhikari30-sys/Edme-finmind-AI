@@ -64,10 +64,10 @@ export default function AIInsightsCard({
       </div>
       <div className="p-5">
         {loading && !insights && (
-          <div className="text-[12px] text-ink-subtle italic">Analysing the figures…</div>
+          <div className="text-[12.5px] text-ink-subtle italic">Analysing the figures…</div>
         )}
         {err && (
-          <div className="text-[11.5px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
+          <div className="text-[12px] font-medium text-edred bg-edred-50 border border-edred/20 rounded-lg px-3 py-2">
             {err}
           </div>
         )}
@@ -79,7 +79,7 @@ export default function AIInsightsCard({
           </div>
         )}
         {!loading && !err && (!insights || insights.length === 0) && (
-          <div className="text-[12px] text-ink-subtle italic">No insights are available for this data.</div>
+          <div className="text-[12.5px] text-ink-subtle italic">No insights are available for this data.</div>
         )}
       </div>
     </div>

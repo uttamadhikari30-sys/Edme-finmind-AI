@@ -13,7 +13,7 @@ export type Dates = { deadlines: Deadline[]; today: string; emailOn: boolean };
 /** One line under a status: when the current step is due. */
 export function DueLine({ at: x, className }: { at: Due | null | undefined; className?: string }) {
   if (!x) return null;
-  return <div className={cn("text-[11.5px]", x.daysLeft < 0 ? "font-semibold text-edred" : x.daysLeft <= 3 ? "font-semibold text-gold" : "text-ink-subtle", className)}>{dueLabel(x)}</div>;
+  return <div className={cn("text-[12px]", x.daysLeft < 0 ? "font-semibold text-edred" : x.daysLeft <= 3 ? "font-semibold text-gold" : "text-ink-subtle", className)}>{dueLabel(x)}</div>;
 }
 
 /** The three dates for a year. Finance and the CFO can change them. */
@@ -67,7 +67,7 @@ export default function Timeline({ actor, fy, sheets, verticals, deadline, today
                 {edit
                   ? <input type="date" aria-label={`${s.label} by`} value={f[s.key]} min={i === 0 ? undefined : f[steps[i - 1].key] || undefined} onChange={(e) => setF({ ...f, [s.key]: e.target.value })} className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-2 text-[13px] text-ink outline-none focus:border-navy" />
                   : <div className="mt-1 text-[15px] font-semibold text-ink">{dayLabel(deadline![s.key])}</div>}
-                {!edit && <div className={cn("mt-0.5 text-[12px]", !done && n < 0 ? "font-semibold text-edred" : "text-ink-subtle")}>{s.done} of {s.of} done{done ? "" : `, ${n < 0 ? leftLabel(n).replace("late", "past the date") : leftLabel(n)}`}</div>}
+                {!edit && <div className={cn("mt-0.5 text-[12.5px]", !done && n < 0 ? "font-semibold text-edred" : "text-ink-subtle")}>{s.done} of {s.of} done{done ? "" : `, ${n < 0 ? leftLabel(n).replace("late", "past the date") : leftLabel(n)}`}</div>}
               </div>
             );
           })}
@@ -84,7 +84,7 @@ export default function Timeline({ actor, fy, sheets, verticals, deadline, today
       {err && <p role="alert" className="mt-2 text-[12.5px] font-medium text-edred">{err}</p>}
 
       {manage && (
-        <p className="mt-3 text-[12px] leading-relaxed text-ink-subtle">
+        <p className="mt-3 text-[12.5px] leading-relaxed text-ink-subtle">
           {deadline || edit ? "Reminders are sent to the responsible person 3 days before, 1 day before, on the due date, and while the cost is overdue. An overdue department is escalated to its head after 1 day, to Finance and the CFO after 3, and to the CEO and Owner after 5. Sales Team and Finance cost has no department head: it goes to the CFO after 1 day, and to the CEO and Owner after 3." : "No dates have been set for this year, so reminders are inactive."}
           {!emailOn && <b className="block text-gold">Reminder emails are not active. Dates and overdue costs are shown on screen only.</b>}
         </p>

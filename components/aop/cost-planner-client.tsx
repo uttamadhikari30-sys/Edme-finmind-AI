@@ -133,7 +133,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
                     <td className="r">{amount(l, i, "ctc_fixed", "Fixed CTC")}</td>
                     <td className="r">{amount(l, i, "ctc_variable", "Variable CTC")}</td>
                     <td className="r text-ink-muted"><Money v={l.ctc_annual} /></td>
-                    <td className="r font-semibold"><Money v={l.amount} />{l.start_month > 1 && l.amount > 0 && <span className="block font-sans text-[11.5px] font-normal text-ink-subtle">Full year <Money v={hiringCost(l.headcount, l.ctc_annual, 1)} /></span>}</td>
+                    <td className="r font-semibold"><Money v={l.amount} />{l.start_month > 1 && l.amount > 0 && <span className="block font-sans text-[12px] font-normal text-ink-subtle">Full year <Money v={hiringCost(l.headcount, l.ctc_annual, 1)} /></span>}</td>
                     {remove(l, i)}
                   </tr>
                 ))}
@@ -177,7 +177,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
           </Section>
         </CardBody>
       </Card>
-      <p className="text-[12px] text-ink-muted">
+      <p className="text-[12.5px] text-ink-muted">
         {canEdit ? <>Enter the Sales Team cost of this vertical on <a href="/department-costs" className="font-semibold text-navy hover:underline">{DEPT_COST_TITLE}</a>; it is added here by itself. Leave out the payroll of the present team, and anything a department has already charged to this vertical. Mid office and support cost is entered by Finance.</> : "The Business Head enters new hiring and direct costs. Finance adds mid office and support cost after the plan is submitted."}
       </p>
     </div>
@@ -190,7 +190,7 @@ function Section({ title, subtitle, total, add, children }: { title: string; sub
       <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h4 className="text-[13.5px] font-semibold text-ink">{title}</h4>
-          <p className="text-[12px] text-ink-muted">{subtitle}</p>
+          <p className="text-[12.5px] text-ink-muted">{subtitle}</p>
         </div>
         <div className="flex items-center gap-3">
           <span className="font-mono text-[13px] font-semibold text-ink"><Money v={total} /></span>

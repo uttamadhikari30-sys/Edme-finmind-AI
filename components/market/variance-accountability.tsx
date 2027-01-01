@@ -56,7 +56,7 @@ export default function VarianceAccountability({ board, renewals = [] }: { board
             : <span className="text-[12.5px] text-ink-subtle">Limit {limit}%, reply in {days} working {days === 1 ? "day" : "days"}</span>} />
         {settings && <Settings board={board} busy={busy} send={send} close={() => setSettings(false)} />}
         <CardBody className="pb-4">
-          <p className="max-w-[80ch] text-[15px] text-ink">
+          <p className="max-w-[130ch] text-[15px] text-ink">
             {short.length === 0 ? <>As at {month.label}, {board.all ? "every vertical is" : units.length === 1 ? `${units[0].name} is` : "every vertical in your team is"} within {limit}% of its AOP.</>
               : <>As at {month.label}, <b className="font-semibold">{units.length === 1 ? `${units[0].name} is` : `${short.length} of ${verticals(units.length)} ${short.length === 1 ? "is" : "are"}`}</b> more than {limit}% below AOP, year to date.</>}
             {toExplain.length > 0 && <> {toExplain.length === 1 ? "One explanation is" : `${toExplain.length} explanations are`} pending, <span className={late ? "font-semibold text-edred" : ""}>{late ? "overdue since" : "due by"} {dayLabel(month.due)}</span>.</>}
@@ -74,10 +74,10 @@ export default function VarianceAccountability({ board, renewals = [] }: { board
                   return (
                     <Fragment key={u.id}>
                       <tr>
-                        <td className="min-w-[150px]"><span className="font-semibold text-ink">{u.name}</span>{u.state === "explain" && !u.has_head ? <span className="block text-[12px] text-edred">No Business Head login</span> : u.md && <span className="block text-[12px] text-ink-subtle">Reports to {u.md}</span>}</td>
+                        <td className="min-w-[150px]"><span className="font-semibold text-ink">{u.name}</span>{u.state === "explain" && !u.has_head ? <span className="block text-[12.5px] text-edred">No Business Head login</span> : u.md && <span className="block text-[12.5px] text-ink-subtle">Reports to {u.md}</span>}</td>
                         <Pct v={variancePct(u.revenue, u.revenue_aop)} limit={limit} off={u.state === "awaiting"} />
                         <Pct v={variancePct(u.ebitda, u.ebitda_aop)} limit={limit} off={u.state === "awaiting"} />
-                        <td className="r">{u.measure && u.state !== "awaiting" ? <><Money v={gapOf(u)} /><span className="block text-[12px] text-ink-subtle">{MEASURE[u.measure]}</span></> : "—"}</td>
+                        <td className="r">{u.measure && u.state !== "awaiting" ? <><Money v={gapOf(u)} /><span className="block text-[12.5px] text-ink-subtle">{MEASURE[u.measure]}</span></> : "—"}</td>
                         <td><span className={`pill ${STATES[u.state].pill}`}>{STATES[u.state].label}</span></td>
                         <td className="r">{(writes || r) && <button onClick={() => setOpen(on ? "" : u.id)} aria-expanded={on} className={cn("whitespace-nowrap text-[13px] font-semibold hover:underline", writes || reviews ? "text-edred" : "text-navy")}>{on ? "Close" : writes ? "Explain" : reviews ? "Review" : "View"}</button>}</td>
                       </tr>
@@ -108,11 +108,11 @@ export default function VarianceAccountability({ board, renewals = [] }: { board
                   return (
                     <Fragment key={r.id}><tr>
                       <td className="font-semibold text-ink">{r.name}</td><td>{r.month}</td><td>{CAUSES[r.cause] ?? r.cause}</td>
-                      <td className="r"><Money v={r.amount} /><span className="block text-[12px] text-ink-subtle">{MEASURE[r.measure]}</span></td>
+                      <td className="r"><Money v={r.amount} /><span className="block text-[12.5px] text-ink-subtle">{MEASURE[r.measure]}</span></td>
                       <td>{monthOf(r.by!)}</td>
                       <td>{named.length === 0 ? "None" : <button onClick={() => setClientsOpen(on ? "" : r.id)} aria-expanded={on} className="whitespace-nowrap text-[13px] font-semibold text-navy hover:underline">{named.filter((c) => clientResult(c) === "renewed").length} of {named.length} renewed</button>}
-                        {named.some((c) => c.lost > 0) && <span className="block text-[12px] font-semibold text-edred">{named.filter((c) => c.lost > 0).length} with lost renewals</span>}</td>
-                      <td className="r">{r.recovered === null ? "—" : Math.abs(r.recovered) < 1 ? "No change" : <span className={r.recovered > 0 ? "text-edgreen" : "text-edred"}><Money v={Math.abs(r.recovered)} /><span className="block text-[12px]">{r.recovered > 0 ? "recovered" : "wider"}</span></span>}</td>
+                        {named.some((c) => c.lost > 0) && <span className="block text-[12.5px] font-semibold text-edred">{named.filter((c) => c.lost > 0).length} with lost renewals</span>}</td>
+                      <td className="r">{r.recovered === null ? "—" : Math.abs(r.recovered) < 1 ? "No change" : <span className={r.recovered > 0 ? "text-edgreen" : "text-edred"}><Money v={Math.abs(r.recovered)} /><span className="block text-[12.5px]">{r.recovered > 0 ? "recovered" : "wider"}</span></span>}</td>
                       <td><span className={`pill ${res.pill}`}>{res.label}</span></td>
                     </tr>
                     {on && <tr><td colSpan={8} className="!whitespace-normal bg-navy/[0.03] !p-0"><div className="sticky left-0 w-[100cqw] p-5"><NamedClients clients={named} today={board.today} /></div></td></tr>}

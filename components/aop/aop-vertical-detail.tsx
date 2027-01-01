@@ -46,7 +46,7 @@ export default function AopVerticalDetail({ title, subtitle, detail, onClose }: 
                     <td>{c.product}</td>
                     <td><span className="pill pill-navy">{BASIS[c.basis] ?? "—"}</span></td>
                     <td className="r"><Money v={c.premium} /></td>
-                    <td className="r">{c.basis === "renewal" ? "—" : `${c.conversionPct}%`}{!c.counts && <span className="block font-sans text-[11.5px]">Not counted</span>}</td>
+                    <td className="r">{c.basis === "renewal" ? "—" : `${c.conversionPct}%`}{!c.counts && <span className="block font-sans text-[12px]">Not counted</span>}</td>
                     <td className="r">{+c.brokPct.toFixed(2)}%</td>
                     <td className="r"><Money v={c.brokerage - c.paper} /></td>
                     <td className="r">{c.paper ? <Money v={c.paper} plus /> : "—"}</td>
@@ -92,7 +92,7 @@ export default function AopVerticalDetail({ title, subtitle, detail, onClose }: 
 function Block({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border)]">
-      <h4 className="border-b border-[var(--border)] px-4 py-2.5 text-[13px] font-semibold text-ink">{title}<span className="ml-2 text-[12px] font-normal text-ink-subtle">{count} {count === 1 ? "line" : "lines"}</span></h4>
+      <h4 className="border-b border-[var(--border)] px-4 py-2.5 text-[13px] font-semibold text-ink">{title}<span className="ml-2 text-[12.5px] font-normal text-ink-subtle">{count} {count === 1 ? "line" : "lines"}</span></h4>
       {children}
     </div>
   );

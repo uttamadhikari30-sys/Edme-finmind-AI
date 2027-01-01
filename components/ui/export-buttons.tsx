@@ -1,55 +1,30 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { exportTableToExcel, exportTableToCSV, exportTableToPDF } from "@/lib/export";
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { exportTableToCSV, exportTableToExcel, exportTableToPDF } from "@/lib/export";
+import { picker, useDrop } from "@/lib/ui/drop";
 
-/**
- * Drop-in export button bar. Wraps any children in a div with a ref.
- * Finds the first <table> inside the wrapped content and exports it.
- */
-export default function ExportButtons({
-  reportName,
-  containerRef,
-}: {
-  reportName: string;
-  containerRef?: React.RefObject<HTMLElement>;
-}) {
-  const internalRef = useRef<HTMLDivElement>(null);
-  const [busy, setBusy] = useState(false);
+const FILES = [["Excel", exportTableToExcel], ["CSV", exportTableToCSV], ["PDF", exportTableToPDF]] as const;
+const row = "block w-full rounded-md px-3 py-1.5 text-left text-[13.5px] text-ink hover:bg-navy/[0.07] hover:text-navy";
 
-  function getTable(): HTMLTableElement | null {
-    const root = containerRef?.current ?? internalRef.current;
-    if (!root) return document.querySelector("table");
-    return root.querySelector("table");
-  }
-
-  async function excel() {
-    setBusy(true);
-    await exportTableToExcel(reportName, getTable());
-    setBusy(false);
-  }
-
+/** The first table inside `containerRef`, or of the page, as a file. */
+export default function ExportButtons({ reportName, containerRef, workbook }: { reportName: string; containerRef?: React.RefObject<HTMLElement>; /** Excel is a workbook of its own, made on the server: a plain download link. */ workbook?: { href: string; title: string } }) {
+  const { open, setOpen, box } = useDrop(), [busy, setBusy] = useState(false);
+  const save = async (to: (typeof FILES)[number][1]) => {
+    setOpen(false); setBusy(true);
+    try { await to(reportName, (containerRef ? containerRef.current : document)?.querySelector("table") ?? null); } finally { setBusy(false); }
+  };
   return (
-    <div ref={internalRef} className="flex items-center gap-1.5">
-      <button
-        onClick={excel}
-        disabled={busy}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-edgreen hover:text-edgreen disabled:opacity-60"
-      >
-        {busy ? "Preparing…" : "Excel"}
-      </button>
-      <button
-        onClick={() => exportTableToCSV(reportName, getTable())}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy"
-      >
-        CSV
-      </button>
-      <button
-        onClick={() => exportTableToPDF(reportName, getTable())}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-card text-[11.5px] font-semibold text-ink-muted hover:border-edred hover:text-edred"
-      >
-        PDF
-      </button>
+    <div ref={box} className="relative">
+      <button type="button" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)} className={picker}>{busy ? "Preparing…" : "Export"}<ChevronDown aria-hidden className="h-4 w-4 text-ink-subtle" /></button>
+      {open && (
+        <div className="absolute right-0 top-full z-[96] mt-1.5 min-w-full rounded-lg border border-[var(--border)] bg-card p-1 shadow-card">
+          {FILES.map(([name, to]) => name === "Excel" && workbook
+            ? <a key={name} href={workbook.href} title={workbook.title} download onClick={() => setOpen(false)} className={row}>{name}</a>
+            : <button key={name} type="button" onClick={() => save(to)} className={row}>{name}</button>)}
+        </div>
+      )}
     </div>
   );
 }

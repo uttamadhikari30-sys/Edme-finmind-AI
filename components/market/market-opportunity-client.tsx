@@ -243,7 +243,7 @@ function Opportunity() {
         <CardHeader
           title="Total Market Opportunity — all targets combined"
           tag={{ label: `${scenario} · ${capturePct}%` }}
-          right={<span className="text-[12px] text-ink-subtle">auto-updates with the capture slider</span>}
+          right={<span className="text-[12.5px] text-ink-subtle">auto-updates with the capture slider</span>}
         />
         <CardBody>
           <Stats inset>
@@ -256,7 +256,7 @@ function Opportunity() {
           </Stats>
           <Landing title="Projected company position across all target markets" today={base.brokerage} add={portfolio.brokerage}
             by={`+${CrBig(portfolio.brokerage)} · ${portfolio.multiple.toFixed(1)}×`} over={`over ~${sc.years} yrs (phased)`} afterLabel="Company brokerage after" after={CrBig(portfolio.combined)} />
-          <p className="mt-4 text-[12px] leading-snug text-ink-muted">
+          <p className="mt-4 text-[12.5px] leading-snug text-ink-muted">
             Theoretical ceiling if every target market is entered at the current <b>{capturePct}%</b> capture — a planning upper bound, not a forecast. Adjust the capture slider or strategy below to update this P&L. In practice, entry is phased over two to four markets at a time.
           </p>
         </CardBody>
@@ -267,7 +267,7 @@ function Opportunity() {
         <CardHeader
           title="Opportunity Map — India"
           tag={{ label: `${scenario} · ${capturePct}%` }}
-          right={<span className="text-[12px] text-ink-subtle">select a state for its opportunity</span>}
+          right={<span className="text-[12.5px] text-ink-subtle">select a state for its opportunity</span>}
         />
         <CardBody>
           <OpportunityGeo rows={geoRows} scenarioLabel={scenario} sharePct={`${capturePct}%`} totals={false} />
@@ -281,7 +281,7 @@ function Opportunity() {
           <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Market">
             {SEGMENTS.map((s, i) => (
               <button key={s.name} type="button" aria-pressed={i === idx} onClick={() => setIdx(i)} title={s.white ? "Untapped in India" : undefined}
-                className={cn("inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition", i === idx ? "border-navy bg-navy text-white" : "border-[var(--border)] text-ink-muted hover:border-navy hover:text-navy")}>
+                className={cn("inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold transition", i === idx ? "border-navy bg-navy text-white" : "border-[var(--border)] text-ink-muted hover:border-navy hover:text-navy")}>
                 {s.white && <span className="h-1.5 w-1.5 rounded-full bg-current opacity-60" />}
                 {s.name}
               </button>
@@ -304,7 +304,7 @@ function Opportunity() {
                   <span className="min-w-0 flex-1"><Range label="Share of the pool captured, percent" min={1} max={30} value={capturePct} onChange={setCapture} /></span>
                   <span className="w-12 text-right font-mono text-[13px] font-semibold text-ink">{capturePct}%</span>
                 </div>
-                <div className="mt-1 text-[12px] text-ink-subtle">Addressable premium pool ≈ {Cr(seg.pool)}</div>
+                <div className="mt-1 text-[12.5px] text-ink-subtle">Addressable premium pool ≈ {Cr(seg.pool)}</div>
               </div>
             </div>
 
@@ -385,8 +385,8 @@ function Opportunity() {
                                 <p className="text-[12.5px] leading-snug text-ink-muted">{s.scope}</p>
                                 <p className="mt-2 text-[12.5px] leading-snug text-ink-muted"><span className="font-semibold text-ink">Trend:</span> {s.trend}</p>
                                 <div className="mt-3 flex gap-2">
-                                  <button type="button" onClick={(e) => { e.stopPropagation(); setIdx(i); setStrategyOpen(true); }} className="flex-1 rounded-lg bg-navy py-1.5 text-[12px] font-semibold text-white hover:bg-navy-800">Strategy</button>
-                                  <button type="button" onClick={(e) => { e.stopPropagation(); setIdx(i); }} className="flex-1 rounded-lg border border-[var(--border)] py-1.5 text-[12px] font-semibold text-navy hover:border-navy">Focus above</button>
+                                  <button type="button" onClick={(e) => { e.stopPropagation(); setIdx(i); setStrategyOpen(true); }} className="flex-1 rounded-lg bg-navy py-1.5 text-[12.5px] font-semibold text-white hover:bg-navy-800">Strategy</button>
+                                  <button type="button" onClick={(e) => { e.stopPropagation(); setIdx(i); }} className="flex-1 rounded-lg border border-[var(--border)] py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy">Focus above</button>
                                 </div>
                               </div>
                               <div className="grid grid-cols-2 content-start gap-x-6 gap-y-3 sm:grid-cols-4 lg:col-span-2">
@@ -416,7 +416,7 @@ function Opportunity() {
               </tfoot>
             </table>
           </div>
-          <p className="px-5 py-3.5 text-[12px] leading-snug text-ink-muted">
+          <p className="px-5 py-3.5 text-[12.5px] leading-snug text-ink-muted">
             Each market&apos;s P&L at the current <b>{scenario}</b> strategy ({capturePct}% capture). Select a row for the detail & per-market breakdown; toggle <b>Untapped only</b> to see the untapped P&L. Bars scale to the largest pool; all figures update with the capture slider.
           </p>
         </CardBody>
@@ -436,7 +436,7 @@ function Opportunity() {
         </div>
       </Card>
 
-      <p className="text-[12px] text-ink-muted">
+      <p className="text-[12.5px] text-ink-muted">
         Figures are planning estimates (addressable pools, broker economics) drawn from public market commentary, not investment advice.
         Select an entry strategy and a target to assess the level of investment in each market and the projected company position.
       </p>
@@ -479,7 +479,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, onCl
         <section>
           <div className="mb-2.5 flex items-baseline justify-between gap-3">
             <h4 className={HEAD}>Profit &amp; Loss — capturing {capturePct}% of {s.name}</h4>
-            <span className="text-[12px] text-ink-subtle">{scenario} · ~{years} yr ramp</span>
+            <span className="text-[12.5px] text-ink-subtle">{scenario} · ~{years} yr ramp</span>
           </div>
           <div className="space-y-1.5">
             <PLLine label="Premium intermediated" value={Cr(pnl.premium)} />
@@ -489,11 +489,11 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, onCl
             <PLLine label="Total cost-to-serve" value={`(${Cr(pnl.cost)})`} strong border />
             <PLLine label={`Operating profit (${pnl.margin.toFixed(0)}% margin)`} value={Cr(pnl.profit)} strong border />
           </div>
-          <div className="mt-3.5 flex h-5 w-full overflow-hidden rounded text-[11px] font-semibold">
+          <div className="mt-3.5 flex h-5 w-full overflow-hidden rounded text-[12px] font-semibold">
             <div className="flex items-center overflow-hidden" style={{ width: `${costPctOfBrok}%`, background: "var(--cost-b)", color: "var(--deep-1)" }}><span className="truncate pl-2">Cost {Cr(pnl.cost)}</span></div>
             <div className="flex items-center justify-end overflow-hidden text-card" style={{ width: `${profitPctOfBrok}%`, background: "var(--profit)" }}><span className="truncate pr-2">Profit {Cr(pnl.profit)}</span></div>
           </div>
-          <p className="mt-1.5 text-[12px] text-ink-subtle">For every ₹100 of brokerage, ₹{costPctOfBrok.toFixed(0)} is cost-to-serve and ₹{profitPctOfBrok.toFixed(0)} is profit.</p>
+          <p className="mt-1.5 text-[12.5px] text-ink-subtle">For every ₹100 of brokerage, ₹{costPctOfBrok.toFixed(0)} is cost-to-serve and ₹{profitPctOfBrok.toFixed(0)} is profit.</p>
         </section>
 
         {/* Where the company lands — revenue & profit jump */}
@@ -503,7 +503,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, onCl
             <JumpBar label="Brokerage revenue" today={base.brokerage} after={newBrokerage} of="revenue" />
             <JumpBar label="Operating profit" today={base.profit} after={newProfit} of="profit" />
           </div>
-          <p className="mt-2.5 text-[12px] text-ink-subtle">From today&apos;s <b>{Cr(base.brokerage)}</b> brokerage and <b>{Cr(base.profit)}</b> profit ({base.label}). This one market alone takes the company to <b className="text-ink">{Cr(newBrokerage)}</b> revenue and <b className="text-ink">{Cr(newProfit)}</b> profit at {capturePct}% capture.</p>
+          <p className="mt-2.5 text-[12.5px] text-ink-subtle">From today&apos;s <b>{Cr(base.brokerage)}</b> brokerage and <b>{Cr(base.profit)}</b> profit ({base.label}). This one market alone takes the company to <b className="text-ink">{Cr(newBrokerage)}</b> revenue and <b className="text-ink">{Cr(newProfit)}</b> profit at {capturePct}% capture.</p>
         </section>
 
         <p>{s.scope}</p>
@@ -539,7 +539,7 @@ function StrategyModal({ segment: s, scenario, capturePct, costMult, years, onCl
           </div>
         </section>
 
-        <p className="text-[12px] text-ink-subtle">
+        <p className="text-[12.5px] text-ink-subtle">
           Strategy is an illustrative planning playbook for a broker-led entry (Design / Run / Service). Addressable pool and economics are estimates, not advice; any product needs insurer/reinsurer capacity and IRDAI approval.
         </p>
       </div>
@@ -562,7 +562,7 @@ function Landing({ title, today, add, by, over, afterLabel, after }: { title: st
       <h4 className={HEAD}>{title}</h4>
       <div className="mt-2 grid grid-cols-3 items-end gap-3">
         <Figure label="Brokerage today" value={Cr(today)} />
-        <div className="text-center"><div className="font-mono text-[13px] font-semibold text-ink">{by}</div><div className="text-[12px] text-ink-subtle">{over}</div></div>
+        <div className="text-center"><div className="font-mono text-[13px] font-semibold text-ink">{by}</div><div className="text-[12.5px] text-ink-subtle">{over}</div></div>
         <Figure className="text-right" label={afterLabel} value={after} />
       </div>
       <div className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full">
@@ -588,15 +588,15 @@ function JumpBar({ label, today, after, of }: { label: string; today: number; af
   const todayW = after > 0 ? (today / after) * 100 : 100;
   return (
     <div>
-      <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px]">
+      <div className="mb-1 flex items-baseline justify-between gap-2 text-[12.5px]">
         <span className="font-semibold text-ink">{label}</span>
         <span className="font-mono text-ink-subtle"><b className="text-ink">{Cr(today)}</b> to <b className="text-ink">{Cr(after)}</b></span>
       </div>
-      <div className="flex h-5 w-full overflow-hidden rounded text-[11px] font-semibold">
+      <div className="flex h-5 w-full overflow-hidden rounded text-[12px] font-semibold">
         <div className="flex items-center overflow-hidden text-card" style={{ width: `${todayW}%`, background: "var(--actual)" }}><span className="truncate pl-2">today</span></div>
         <div className="flex items-center justify-end overflow-hidden text-ink" style={{ width: `${100 - todayW}%`, background: "var(--actual-2)" }}><span className="truncate pr-2">+{Cr(jump)}</span></div>
       </div>
-      <div className="mt-1 text-[12px] font-medium text-ink">+{jumpPct.toFixed(0)}% {of}</div>
+      <div className="mt-1 text-[12.5px] font-medium text-ink">+{jumpPct.toFixed(0)}% {of}</div>
     </div>
   );
 }

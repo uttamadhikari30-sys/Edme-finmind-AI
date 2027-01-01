@@ -126,12 +126,12 @@ export default function FinancialsClient({
           {view === "pl" && <PlViewSelect value={plView} onChange={setPlView} />}
           <span className="text-[12.5px] font-medium text-ink-muted">Target Achievement</span>
           <Choice label="Target Achievement" value={String(achievement)} options={["70", "80", "90", "100"].map((p) => ({ id: p, label: `${p}%` }))} onChange={(p) => setAchievement(Number(p))} />
-          <span className="text-[11px] text-ink-subtle">or</span>
+          <span className="text-[12px] text-ink-subtle">or</span>
           <div className="flex items-center gap-1.5">
             <PercentInput label="Target achievement, percent" value={achievement} onChange={setAchievement} max={200} />
-            <span className="text-[12px] text-ink-muted">% custom</span>
+            <span className="text-[12.5px] text-ink-muted">% custom</span>
           </div>
-          <span className="ml-auto text-[11px] text-ink-muted">
+          <span className="ml-auto text-[12px] text-ink-muted">
             Revenue varies with achievement and cost is held at AOP. All three statements update accordingly.
           </span>
         </CardBody>
@@ -183,13 +183,13 @@ export default function FinancialsClient({
           tag={{ label: canEdit ? "Entered by Finance" : "View only" }}
           right={canEdit && (
             <button onClick={save} disabled={saving || !dirty}
-              className="px-4 py-1.5 rounded-lg bg-navy text-white text-[12px] font-semibold hover:bg-navy-800 disabled:opacity-60">
+              className="px-4 py-1.5 rounded-lg bg-navy text-white text-[12.5px] font-semibold hover:bg-navy-800 disabled:opacity-60">
               {saving ? "Saving…" : "Save"}
             </button>
           )}
         />
         <CardBody>
-          {version !== "draft" && <p className="mb-3 text-[12px] text-ink-muted">The AOP is {version === "approved" ? "approved by the Board" : "frozen"}, so these figures cannot be changed. Board Review can reopen it.</p>}
+          {version !== "draft" && <p className="mb-3 text-[12.5px] text-ink-muted">The AOP is {version === "approved" ? "approved by the Board" : "frozen"}, so these figures cannot be changed. Board Review can reopen it.</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
             <OpeningGroup title="Opening Assets" fields={assets} o={o} set={set} canEdit={canEdit} />
             <OpeningGroup title="Opening Equity & Liabilities" fields={liabs} o={o} set={set} canEdit={canEdit} />
@@ -197,7 +197,7 @@ export default function FinancialsClient({
             <OpeningGroup title="Schedules" fields={sched} o={o} set={set} canEdit={canEdit} />
           </div>
           {Math.abs(fin.openingImbalance) >= 1 && (
-            <p className="text-[11px] text-edred mt-3">
+            <p className="text-[12px] text-edred mt-3">
               Opening assets differ from opening equity and liabilities by {L(fin.openingImbalance)}. The statements balance once this difference is nil.
             </p>
           )}
@@ -207,7 +207,7 @@ export default function FinancialsClient({
         </CardBody>
       </Card>
 
-      <p className="text-[11px] text-ink-muted">
+      <p className="text-[12px] text-ink-muted">
         Prepared from {version === "approved" ? "the approved AOP" : version === "frozen" ? "the frozen AOP" : "the plans entered so far (the AOP is still open for entry)"} and the opening balance sheet above.
         Receivables and payables follow the days entered, and cash is the balancing figure. {monthNote}
         {after.pl.commission + after.pl.vpb > 0 && <> EBITDA here is after fees and commission and variable pay of {L(after.pl.commission + after.pl.vpb)} from the schedules, which Board Review does not include.</>}
@@ -221,15 +221,15 @@ function OpeningGroup({ title, fields, o, set, canEdit }: {
 }) {
   return (
     <div>
-      <div className="text-[12px] font-semibold text-ink mb-2">{title}</div>
+      <div className="text-[12.5px] font-semibold text-ink mb-2">{title}</div>
       <div className="space-y-1.5">
         {fields.map((f) => (
           <div key={f.key} className="flex items-center justify-between gap-2">
-            <span className="text-[11.5px] text-ink-muted">{f.label}</span>
+            <span className="text-[12px] text-ink-muted">{f.label}</span>
             {f.suffix ? (
               <div className="flex items-center gap-1">
-                <PercentInput label={`${f.label}, ${f.suffix}`} value={o[f.key]} onChange={(v) => set(f.key, v)} disabled={!canEdit} max={f.suffix === "days" ? 365 : 100} className="py-1 text-[12px]" />
-                <span className="text-[11px] text-ink-subtle w-8">{f.suffix}</span>
+                <PercentInput label={`${f.label}, ${f.suffix}`} value={o[f.key]} onChange={(v) => set(f.key, v)} disabled={!canEdit} max={f.suffix === "days" ? 365 : 100} className="py-1 text-[12.5px]" />
+                <span className="text-[12px] text-ink-subtle w-8">{f.suffix}</span>
               </div>
             ) : (
               <SignedAmount label={f.label} value={o[f.key]} onChange={(v) => set(f.key, v)} disabled={!canEdit} />
@@ -248,6 +248,6 @@ function SignedAmount({ label, value, onChange, disabled }: { label: string; val
     <input inputMode="decimal" autoComplete="off" aria-label={label} aria-invalid={bad || undefined} title="In rupees. You can also type 45 L or 2.5 cr" placeholder="0" disabled={disabled}
       value={text ?? (value ? grouped(value) : "")} onFocus={(e) => { const box = e.currentTarget, whole = value ? String(value) : ""; setText(whole); requestAnimationFrame(() => box.value === whole && box.select()); }}
       onChange={(e) => { setText(e.target.value); const v = readAmount(e.target.value); if (v !== null) onChange(v); }} onBlur={() => setText(null)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      className={`w-32 rounded-md border bg-card px-2 py-1 text-[12px] text-right font-mono text-ink focus:border-navy outline-none disabled:opacity-60 ${bad ? "border-edred" : "border-[var(--border)]"}`} />
+      className={`w-32 rounded-md border bg-card px-2 py-1 text-[12.5px] text-right font-mono text-ink focus:border-navy outline-none disabled:opacity-60 ${bad ? "border-edred" : "border-[var(--border)]"}`} />
   );
 }
