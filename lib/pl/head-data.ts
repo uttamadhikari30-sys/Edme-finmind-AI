@@ -206,6 +206,8 @@ const PAY_HEADS: Record<PayGroup, Record<keyof Pay, string[]>> = {
   support: { fixed: ["CC_SUP_FIX", "CC_SUP_CAR"], variable: ["CC_SUP_VR", "CC_SUP_VJB", "CC_SUP_LTIP"] },
   mgmt: { fixed: ["CC_MGMT_FIX", "CC_MGMT_CAR"], variable: ["CC_MGMT_VR", "CC_MGMT_VJB"] },
 };
+/** The payroll in P&L values, by group, as Payroll Cost shows it: a car is fixed pay; bonus, incentive and LTIP are variable pay. */
+export const payIn = (v: Vals): PayCost => Object.fromEntries(PAY_GROUPS.map((g) => [g, Object.fromEntries((["fixed", "variable"] as const).map((p) => [p, PAY_HEADS[g][p].reduce((t, c) => t + (v[c] ?? 0), 0)]))])) as PayCost;
 const GROUP_OF = Object.fromEntries(PAY_GROUPS.flatMap((g) => [...PAY_HEADS[g].fixed, ...PAY_HEADS[g].variable].map((code) => [code, g]))) as Record<string, PayGroup>;
 /** One month of entered payroll on those heads; `pay` is for the month, or with `of` 12 for the year. */
 function payHeads(pay: Partial<PayCost>, cost: CostOverride | undefined, plan: boolean, of = 1): [string, number][] {

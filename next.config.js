@@ -29,6 +29,7 @@ const nextConfig = {
       { source: "/allocation-rules", destination: "/rule-engine/allocation", permanent: false },
       { source: "/adjustments", destination: "/rule-engine/adjustments", permanent: false },
       { source: "/aop-costs", destination: "/aop-approvals", permanent: false },
+      { source: "/admin-expenses", destination: "/cost-control", permanent: false },
       ...["/journal-entries/:path*", "/debtors-payables", "/chart-of-accounts"].map((source) => ({ source, destination: "/ledger-upload", permanent: false })),
     ];
   },

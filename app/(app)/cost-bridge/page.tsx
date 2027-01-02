@@ -59,7 +59,7 @@ export default async function CostBridgePage() {
 
       <div className="mt-4">
         <AIInsightsCard
-          page="admin-expenses"
+          page="cost-bridge"
           density="wide"
           context={{
             org: "Edme Insurance Brokers Limited",

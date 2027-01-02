@@ -15,7 +15,7 @@ const GUIDANCE: Record<string, Insight[]> = {
     say("info", "Look at the cost mix", "Compare the shares of front office, mid office and support cost with the AOP. A change between them usually explains a change in margin."),
     say("warn", "Review payroll first", "Where payroll is above AOP, review new positions and variable pay before the smaller lines."),
   ],
-  "admin-expenses": [
+  "cost-bridge": [
     say("info", "Start with the largest difference", "Compare each line with its AOP for the same months, and ask for the reason where the difference is largest."),
     say("opportunity", "Consolidate vendors", "Consider annual contracts for printing, IT and travel, beginning with vendors used by more than one department."),
   ],

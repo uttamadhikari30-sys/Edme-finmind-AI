@@ -9,6 +9,7 @@ import { loadDeptHeads } from "@/lib/pl/dept-cost";
 import { planYears } from "@/lib/pl/head-data";
 import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
 import { PAYROLL_EDITORS } from "@/lib/payroll/model";
+import { loadOpenPay } from "@/lib/payroll/server";
 import { unitLabel } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
@@ -33,16 +34,16 @@ export default async function CostControlPage() {
 
   const bus = rowsOf(await supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code")).map((b) => ({ ...b, name: unitLabel(b) }));
   const cost = await loadCostConfig(supabase, orgId);
-  const { heads, incomplete } = await loadDeptHeads(supabase, orgId, cost.books!.fy, planYears(cost).fy);
+  const [{ heads, incomplete }, open] = await Promise.all([loadDeptHeads(supabase, orgId, cost.books!.fy, planYears(cost).fy), loadOpenPay(supabase, orgId, cost.books!.fy)]);
   const role = (member.role || "").toLowerCase();
 
   return (
     <>
       <PageHeader
         title="Cost Control"
-        subtitle={`AOP and Actual MIS month on month, as Direct, Mid Office and Support cost of each vertical. Administrative cost comes from ${DEPT_COST_TITLE} and payroll from Payroll Cost`}
+        subtitle={`AOP and Actual MIS month on month. Every figure comes from ${DEPT_COST_TITLE} and Payroll Cost`}
       />
-      <CostControlClient bus={bus} cost={cost} heads={heads} incomplete={incomplete} payroll={PAYROLL_EDITORS.includes(role)} />
+      <CostControlClient bus={bus} cost={cost} heads={heads} incomplete={incomplete} open={open} payroll={PAYROLL_EDITORS.includes(role)} />
     </>
   );
 }

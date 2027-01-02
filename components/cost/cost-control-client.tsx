@@ -3,68 +3,91 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Card, CardBody } from "@/components/ui/card";
-import Choice from "@/components/ui/choice";
+import Choice, { pickCard } from "@/components/ui/choice";
 import Money from "@/components/ui/money";
-import Stat, { Figure, Stats } from "@/components/ui/stat";
+import { Figure } from "@/components/ui/stat";
 import MonthTable, { openable } from "@/components/cost/month-table";
-import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
-import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
-import { aopYears, BUCKETS, companyCost, controlRows, COST_CATS, departmentRows, headRows, monthsIn, notFrozen, SHARED, sharing, total, type CostCat, type MonthRow } from "@/lib/pl/cost-control";
-import { frozenNote, PAYROLL_COST } from "@/lib/pl/month-cost";
-import { ALL_MONTHS, DEPT_COMMON_LEAF, DEPT_DIRECT_LEAF, DEPT_MID_LEAF, getHeadValues, hasPay, monthsLabel, planIsEstimate, planSource, type CostOverride, type Dataset } from "@/lib/pl/head-data";
+import { DEPARTMENTS, DEPT_COST_TITLE, monthsLabel as monthList } from "@/lib/dept-costs/model";
+import { aopYears, bothRows, companyCost, CONTROL, controlRows, COST_HEADS, departmentRows, expenseRows, monthsIn, NON_PAYROLL, notFrozen, paySource, payRows, SHARED, sharing, total, type ControlCat, type CostCat, type MonthRow, type OpenPay } from "@/lib/pl/cost-control";
+import { PAYROLL_COST } from "@/lib/pl/month-cost";
+import { ALL_MONTHS, getHeadValues, hasPay, monthsLabel, planIsEstimate, type CostOverride, type Dataset } from "@/lib/pl/head-data";
 import type { CostConfig } from "@/lib/pl/cost-config";
 import type { DeptHead } from "@/lib/pl/dept-cost";
 import { cn } from "@/lib/utils";
 
 type BU = { id: string; code: string; name: string };
+type By = "vertical" | "line" | "head";
 const link = "font-semibold text-navy hover:underline";
 const button = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-navy/20 bg-card text-[12px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50";
-const OTHER = [DEPT_DIRECT_LEAF, DEPT_MID_LEAF, DEPT_COMMON_LEAF];
+const SOURCES = ["admin", "payroll"] as const;
 
 /**
- * Cost Control: one sheet for the AOP and one for the actual MIS, both by month and by vertical.
- * Administrative cost comes from the department sheets and payroll from Payroll Cost; an actual month of either is in
- * the P&L once Finance has frozen it. Travel comes from the ledger and the AOP, and so does payroll that is not entered.
+ * Cost Control: one sheet for the AOP and one for the actual MIS, both by month and by vertical. Its figures flow in from two
+ * pages, Department wise (Non Payroll Cost) and Payroll Cost; nothing is entered here. The last card leads from them to the P&L.
  */
-export default function CostControlClient({ bus, cost: live, heads, incomplete, payroll = false }: {
-  bus: BU[]; cost: CostConfig; /** May open Payroll Cost. */ payroll?: boolean;
+export default function CostControlClient({ bus, cost: live, heads, incomplete, open: entered, payroll = false }: {
+  bus: BU[]; cost: CostConfig; /** May open Payroll Cost. */ payroll?: boolean; /** Payroll entered and not frozen yet, for who may see it. */ open: OpenPay;
   /** The department sheets by expense head, for a reader who may see them, and the months a department still owes. */ heads: DeptHead[]; incomplete: number[];
 }) {
-  const [side, setSide] = useState<"aop" | "mis">("aop");
-  const [ahead, setAhead] = useState(false);
-  const [cat, setCat] = useState<CostCat>("admin");
-  const [byLine, setByLine] = useState(false);
-  const [open, setOpen] = useState<Set<string>>(new Set(BUCKETS));
+  const [side, setSide] = useState<"aop" | "mis">("aop"), [ahead, setAhead] = useState(false), [cat, setCat] = useState<ControlCat>("all"), [by, setBy] = useState<By>("vertical"), [open, setOpen] = useState<Set<string>>(new Set());
+  const years = aopYears(live), aop = years[ahead ? years.length - 1 : 0], actual = side === "mis";
+  const dataset: Dataset = actual ? "mis_actual" : aop.dataset, fy = actual ? live.books?.fy ?? "" : aop.fy, name = `${actual ? "Actual MIS" : "AOP"} ${fy}`;
 
-  const years = aopYears(live), aop = years[ahead ? years.length - 1 : 0];
-  const dataset: Dataset = side === "aop" ? aop.dataset : "mis_actual", fy = side === "aop" ? aop.fy : live.books?.fy ?? "", name = `${side === "aop" ? "AOP" : "Actual MIS"} ${fy}`;
-  const meta = COST_CATS.find((c) => c.key === cat)!, admin = cat === "admin", typed = cat === "payroll" && hasPay(dataset, live);
+  const sheets = useMemo(() => Object.fromEntries(CONTROL.map(({ key }) => [key, controlRows(dataset, key, bus, live, entered)])) as Record<ControlCat, MonthRow[]>, [dataset, bus, live, entered]);
+  const company: MonthRow | undefined = sheets[cat][0], label = CONTROL.find((c) => c.key === cat)!.label;
+  const ways: { id: By; label: string }[] = [
+    { id: "vertical", label: "By Vertical" },
+    ...(cat === "all" ? [{ id: "line" as const, label: "By Cost Type" }] : cat === "payroll" ? [{ id: "line" as const, label: "Fixed and Variable" }] : heads.length ? [{ id: "line" as const, label: "By Department" }, { id: "head" as const, label: "By Expense Head" }] : []),
+  ], way = ways.some((w) => w.id === by) ? by : "vertical";
+  const rows = useMemo(() => {
+    if (way === "vertical") return (cat === "all" ? bothRows(dataset, bus, live, entered) : sheets[cat]).slice(1);
+    const departments = () => departmentRows(dataset, heads, bus, live), pay = () => payRows(dataset, bus, live, entered);
+    if (cat === "payroll") return pay();
+    if (cat === "admin") return way === "head" ? expenseRows(departments()) : departments();
+    return SOURCES.flatMap((c) => { const [all] = sheets[c]; return all ? [{ ...all, key: `cost-${c}`, name: c === "admin" ? NON_PAYROLL : PAYROLL_COST, rows: c === "payroll" ? pay() : heads.length ? departments() : all.rows }] : []; });
+  }, [way, cat, sheets, dataset, heads, bus, live, entered]);
 
-  const all = useMemo(() => controlRows(dataset, cat, bus, live), [dataset, cat, bus, live]), company: MonthRow | undefined = all[0];
-  const canDetail = !admin || heads.length > 0, detail = byLine && canDetail;
-  const rows = useMemo(() => (!detail ? all.slice(1) : cat === "admin" ? departmentRows(dataset, heads, bus, live) : headRows(dataset, cat, bus, live)), [detail, all, dataset, cat, heads, bus, live]);
-  const months = company ? monthsIn(company) : [], sum = company ? total(company) : 0;
-  const planned = side === "mis" ? companyCost("mis_aop", cat, months, live) : 0;
-  const waiting = side === "mis" && admin ? notFrozen(company, live) : [], booked = side === "mis" && typed ? months.filter((m) => !live.books!.payroll.includes(m)) : [];
-  const notes = ALL_MONTHS.map((m) => (booked.includes(m) ? "ledger" : !waiting.includes(m) ? undefined : incomplete.includes(m) ? "not complete" : "not frozen"));
+  const months = company ? monthsIn(company) : [], sum = company ? total(company) : 0, done = live.books?.done ?? 0, list = (m: number[]) => monthList(fy, m.map((x) => x + 1));
+  const [sheet, pay] = [sheets.admin[0], sheets.payroll[0]], waiting = actual ? notFrozen(sheet, live) : [], from = (s: string) => (actual && pay ? monthsIn(pay).filter((m) => paySource(m, live, entered) === s) : []);
+  const typed = from("entered"), booked = from("ledger"), missing = actual ? ALL_MONTHS.filter((m) => m < done && (!sheet || sheet.months[m] === null)) : [];
+  // What to know about a month, under its name.
+  const notes = ALL_MONTHS.map((m) => {
+    const d = waiting.includes(m) ? (incomplete.includes(m) ? "not complete" : "not frozen") : undefined, p = typed.includes(m) ? "not frozen" : booked.includes(m) ? "ledger" : undefined;
+    if (!actual || cat !== "all") return cat === "admin" ? d : p;
+    const has = [sheet?.months[m] != null, pay?.months[m] != null];
+    return has[0] === has[1] ? d ?? (p && "not frozen") : has[1] ? "payroll only" : "no payroll";
+  });
+  const planned = (c: (typeof SOURCES)[number]) => (actual && sheets[c][0] ? companyCost("mis_aop", c, monthsIn(sheets[c][0]), live) : 0);
+  const approved = DEPARTMENTS.filter((d) => heads.some((h) => h.department === d.id && (dataset === "aop_plan" ? h.next : h.aop) > 0)).length;
+  const say = (...parts: [number[], string][]) => parts.filter(([m]) => m.length).map(([m, what]) => `${list(m)} ${what}`).join(". ");
+  const status: Record<ControlCat, string> = {
+    admin: actual ? say([sheet ? monthsIn(sheet).filter((m) => !waiting.includes(m)) : [], "frozen"], [waiting, "not frozen yet"], [missing, "not entered yet"]) || "No month is entered yet" : sheet ? (approved ? `${approved} of ${DEPARTMENTS.length} departments, approved by the CFO` : "Approved by the CFO") : "No department is approved yet",
+    payroll: actual ? say([from("frozen"), "frozen"], [typed, "not frozen yet"], [booked, "as in the ledger, until it is entered"]) || "No month is entered yet" : !pay ? "Not entered yet" : dataset === "aop_plan" ? "Present team, and new joiners of AOP Builder" : hasPay(dataset, live) ? "As entered" : `As in the ${fy} AOP in MIS`,
+    all: actual ? "To date, as entered" : `Year ${fy}`,
+  };
   const every = openable(rows), allOpen = every.length > 0 && every.every((k) => open.has(k));
   const toggle = (key: string) => setOpen((s) => { const n = new Set(s); if (!n.delete(key)) n.add(key); return n; });
+  const page = { admin: heads.length ? <Link href="/department-costs" className={link}>{DEPT_COST_TITLE}</Link> : DEPT_COST_TITLE, payroll: payroll ? <Link href="/salary-costs" className={link}>{PAYROLL_COST}</Link> : PAYROLL_COST };
+  const how = [...new Set((cat === "all" ? [...SOURCES] : [cat]).map((c) => { const [mid, support] = (["mid", "support"] as const).map((b) => SHARED[sharing(dataset, c, b, live)]); return mid === support ? `Mid Office and Support cost are ${mid}` : `Mid Office cost is ${mid} and Support cost is ${support}`; }))];
 
-  const sheets = heads.length ? <Link href="/department-costs" className={link}>{DEPT_COST_TITLE}</Link> : DEPT_COST_TITLE;
-  const payrollPage = payroll ? <Link href="/salary-costs" className={link}>{PAYROLL_COST}</Link> : PAYROLL_COST;
-  const source = admin ? (side === "aop" ? <>From {sheets}, as approved by the CFO. Spread evenly over the year</> : <>From {sheets}. A month reaches the P&amp;L once Finance has frozen it</>)
-    : typed && dataset === "mis_actual" ? <>From {payrollPage} in the months Finance has frozen{booked.length > 0 && ", and from the ledger in the others"}</>
-    : typed && dataset === "mis_aop" ? <>From the {fy} AOP in MIS, divided as entered on {payrollPage}</>
-    : dataset === "mis_actual" ? "From the ledger" : dataset === "mis_aop" ? `From the ${fy} AOP in MIS` : planSource(live);
-  const nothing = admin ? (side === "aop" ? `No department cost has been approved for the ${fy} AOP yet. It is shown here once the CFO approves a department sheet.` : `No month of ${fy} has been frozen yet. The actual department cost is shown here once Finance freezes it.`)
-    : side === "aop" ? `There is no ${fy} AOP in MIS yet.` : `No month of ${fy} has been posted yet.`;
-  const how = [sharing(dataset, cat, "mid", live), sharing(dataset, cat, "support", live)].map((s) => SHARED[s]);
+  const tile = (c: ControlCat) => {
+    const one = sheets[c][0], v = one ? total(one) : 0, plan = c === "all" ? planned("admin") + planned("payroll") : planned(c);
+    return (
+      <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={cn(pickCard(cat === c), "min-w-0 flex-1 bg-card")}>
+        <span className={cn("text-[14px] font-semibold", cat === c ? "text-navy" : "text-ink-muted")}>{CONTROL.find((x) => x.key === c)!.label}</span>
+        <span className="mt-1 font-mono text-[24px] font-semibold leading-tight text-ink">{one ? <Money v={v} /> : "—"}</span>
+        {plan >= 1 && <span className="mt-1 text-[13px] text-ink-muted">AOP for these months <Money v={plan} />, <b className={cn("font-semibold", v > plan ? "text-edred" : "text-edgreen")}>{Math.abs((v / plan - 1) * 100).toFixed(1)}% {v > plan ? "above" : "below"}</b></span>}
+        <span className="mt-1 text-[12.5px] leading-snug text-ink-subtle">{status[c]}</span>
+      </button>
+    );
+  };
+  const sign = (s: string) => <span aria-hidden className="hidden self-center font-serif text-[24px] text-ink-subtle lg:block">{s}</span>;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
         <Choice big label="Sheet" value={side} options={[{ id: "aop", label: "AOP" }, { id: "mis", label: "Actual MIS" }]} onChange={(v) => setSide(v)} />
-        {side === "aop" && years.length > 1 && <Choice label="AOP year" value={aop.fy} options={years.map((y) => ({ id: y.fy, label: y.fy }))} onChange={(v) => setAhead(v !== years[0].fy)} />}
+        {!actual && years.length > 1 && <Choice label="AOP year" value={aop.fy} options={years.map((y) => ({ id: y.fy, label: y.fy }))} onChange={(v) => setAhead(v !== years[0].fy)} />}
         <div className="flex-1" />
         <a href={`/api/export/cost-control-xlsx${ahead && years.length > 1 ? "?aop=next" : ""}`} download title="AOP and Actual MIS by month, with a sheet for each vertical"
           className={button}>
@@ -72,67 +95,73 @@ export default function CostControlClient({ bus, cost: live, heads, incomplete, 
         </a>
       </div>
 
-      <Choice label="Cost" value={cat} options={COST_CATS.map((c) => ({ id: c.key, label: c.label }))} onChange={(v) => setCat(v)} />
-
-      {company && (
-        <Stats>
-          <Stat label={`${meta.label} · ${side === "aop" ? name : `Actual ${monthsLabel(live, months)}`}`} value={<Money v={sum} />} sub={planned >= 1 ? <>AOP for these months <Money v={planned} /></> : <>Average <Money v={sum / months.length} /> a month</>} />
-          {["Direct", "Mid Office", "Support"].map((label, i) => {
-            const v = total(company.rows![i]);
-            return <Stat key={label} label={label} value={<Money v={v} />} sub={`${sum > 0 ? ((v / sum) * 100).toFixed(1) : "0.0"}% of the total`} />;
-          })}
-        </Stats>
-      )}
+      {/* The two sources and what they come to; each one opens its own sheet below. */}
+      <div role="group" aria-label="Cost" className="flex flex-col gap-3 lg:flex-row">{tile("admin")}{sign("+")}{tile("payroll")}{sign("=")}{tile("all")}</div>
 
       <Card>
         <CardBody className="p-0">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
             <div className="min-w-[260px] flex-1">
-              <h3 className="font-serif text-[17px] font-semibold text-ink">{meta.label} month on month, {name}</h3>
-              <p className="mt-0.5 text-[12.5px] text-ink-subtle">{source}</p>
+              <h3 className="font-serif text-[17px] font-semibold text-ink">{label} month on month, {name}</h3>
+              <p className="mt-0.5 text-[12.5px] text-ink-subtle">From {cat === "all" ? <>{page.admin} and {page.payroll}</> : page[cat]}.{actual ? " A month reaches the P&L once Finance has frozen it." : cat === "payroll" ? "" : " Non payroll cost is spread evenly over the year."}</p>
             </div>
             {company && every.length > 0 && <button type="button" onClick={() => setOpen(allOpen ? new Set() : new Set([...open, ...every]))} className={cn("text-[12.5px]", link)}>{allOpen ? "Close all" : "Open all"}</button>}
-            {company && canDetail && <Choice label="Rows" value={detail ? "line" : "vertical"} options={[{ id: "vertical", label: "By Vertical" }, { id: "line", label: admin ? "By Department" : "By Head" }]} onChange={(v) => setByLine(v === "line")} />}
+            {company && ways.length > 1 && <Choice label="Rows" value={way} options={ways} onChange={(v) => setBy(v)} />}
           </div>
-          {company ? (
-            <MonthTable first={!detail ? "Vertical" : admin ? "Department" : "Expense Head"} sum={company} rows={rows} totalLabel={side === "aop" ? `Total ${fy}` : monthsLabel(live, months)}
-              tone={side === "mis" ? "full" : years.length > 1 && ahead ? "plan" : "aop"} notes={notes} open={open} onToggle={toggle} />
-          ) : <p className="border-t border-[var(--border)] px-5 py-6 text-[13px] text-ink-muted">{nothing}</p>}
+          {company ? <>
+            <div className="grid grid-cols-3 gap-x-4 border-t border-[var(--border)] px-5 py-3 sm:gap-x-6">
+              {["Direct", "Mid Office", "Support"].map((part, i) => { const v = total(company.rows![i]); return <Figure key={part} label={part} value={<Money v={v} />} sub={`${sum > 0 ? ((v / sum) * 100).toFixed(1) : "0.0"}% of ${label.toLowerCase()}`} />; })}
+            </div>
+            <MonthTable first={way === "vertical" ? "Vertical" : way === "head" ? "Expense Head" : cat === "admin" ? "Department" : "Cost"} sum={company} rows={rows} totalLabel={actual ? monthsLabel(live, months) : `Total ${fy}`}
+              tone={actual ? "full" : years.length > 1 && ahead ? "plan" : "aop"} notes={notes} open={open} onToggle={toggle} />
+          </> : (
+            <p className="border-t border-[var(--border)] px-5 py-6 text-[13px] text-ink-muted">
+              {cat === "payroll" ? <>No payroll has been entered for {name} yet. It is shown here once it is entered on {page.payroll}.</> : cat === "admin" ? <>{actual ? `No month of ${fy} has been entered yet. The cost is shown here once Finance enters it on ` : `No department cost has been approved for the ${fy} AOP yet. It is shown here once the CFO approves a sheet on `}{page.admin}.</> : <>Nothing has been entered for {name} yet. Its cost comes from {page.admin} and {page.payroll}.</>}
+            </p>
+          )}
         </CardBody>
       </Card>
 
-      {admin && company && <Reconciliation dataset={dataset} fy={fy} sheet={company} cost={live} estimated={dataset === "aop_plan" && planIsEstimate(live)} />}
+      <ToThePL dataset={dataset} fy={fy} sheet={sheet} pay={pay} cost={live} />
 
-      <p className="px-2 text-[12.5px] text-ink-subtle">
-        Direct cost is with the vertical that incurs it. {how[0] === how[1] ? `Mid Office and Support cost are ${how[0]}` : `Mid Office cost is ${how[0]} and Support cost is ${how[1]}`}, see <Link href="/rule-engine/allocation" className={link}>Allocation Rules</Link>.{" "}
-        {admin ? "Administrative Cost is the full amount of the department sheets, including the travel entered there." : meta.note}{booked.length > 0 && ` ${frozenNote({ ...live.books!, frozen: [] })}`}
-      </p>
+      {company && <p className="px-2 text-[12.5px] text-ink-subtle">
+        Direct cost is with the vertical that incurs it. {how.length > 1 ? `${NON_PAYROLL}: ${how[0]}. ${PAYROLL_COST}: ${how[1]}` : how[0]}, see <Link href="/rule-engine/allocation" className={link}>Allocation Rules</Link>.
+      </p>}
     </div>
   );
 }
 
-/** The department sheets beside the administrative cost of the P&L, over the months both have. */
-function Reconciliation({ dataset, fy, sheet, cost, estimated }: { dataset: Dataset; fy: string; sheet: MonthRow; cost: CostOverride; estimated: boolean }) {
-  const currency = useCurrency(), months = monthsIn(sheet).filter((m) => dataset !== "mis_actual" || m < (cost.books?.done ?? 0));
+/** From the two pages to the cost of the P&L, over the months the P&L has. */
+function ToThePL({ dataset, fy, sheet, pay, cost }: { dataset: Dataset; fy: string; sheet?: MonthRow; pay?: MonthRow; cost: CostOverride }) {
+  const actual = dataset === "mis_actual", done = cost.books?.done ?? 0, months = ALL_MONTHS.filter((m) => !actual || m < done);
   if (!months.length) return null;
-  const pl = getHeadValues(dataset, months, cost), inPL = OTHER.reduce((t, c) => t + (pl[c] ?? 0), 0), onSheets = months.reduce((t, m) => t + (sheet.months[m] ?? 0), 0), gap = inPL - onSheets;
-  const open = notFrozen(sheet, cost).filter((m) => months.includes(m)), note = dataset === "mis_actual" && cost.books ? frozenNote({ ...cost.books, payroll: [] }) : "";
-  const tiles: [string, number, string][] = [
-    ["On the department sheets", onSheets, dataset === "mis_actual" ? (open.length ? "Not all months are frozen" : "Frozen by Finance") : "Approved by the CFO"],
-    ["Administrative cost in the P&L", inPL, dataset === "mis_actual" ? (!open.length ? "As on the department sheets" : open.length < months.length ? "The ledger's in the months not frozen" : "Posted to the ledger") : dataset === "mis_aop" ? `${fy} AOP in MIS` : estimated ? "With an estimate for what is not entered" : "Approved AOP"],
-    [gap < 0 ? "On the sheets, not in the P&L" : "In the P&L, not on the sheets", Math.abs(gap), Math.abs(gap) < 1 ? "The P&L agrees with the sheets" : dataset === "mis_actual" ? "Agrees once every month is frozen" : gap < 0 ? "To be posted" : estimated ? "Estimate" : "Other administrative cost"],
-  ];
+  const pl = getHeadValues(dataset, months, cost), inPL = (c: CostCat) => COST_HEADS.reduce((t, h) => (h.cat === c ? t + (pl[h.code] ?? 0) : t), 0), on = (r?: MonthRow) => months.reduce((t, m) => t + (r?.months[m] ?? 0), 0);
+  const a = on(sheet), p = on(pay), travel = inPL("travel"), other = inPL("admin") - a, rest = inPL("payroll") - p, whole = a + p + travel + other + rest, fees = pl.FEES ?? 0, plan = dataset === "aop_plan", estimated = plan && planIsEstimate(cost);
+  if (Math.abs(whole) < 1) return null;
+  const ledger = "The P&L has the ledger's cost in the months that Finance has not frozen";
+  const rows: [string, string, number][] = ([
+    [NON_PAYROLL, `As on ${DEPT_COST_TITLE}`, a],
+    [PAYROLL_COST, `As on ${PAYROLL_COST}`, p],
+    [other < 0 ? "Non payroll cost not in the P&L" : "Other non payroll cost in the P&L", actual ? ledger : plan ? `Direct cost from AOP Builder${estimated ? ", and an estimate for what is not entered" : ""}` : `In the ${fy} AOP in MIS and not on a department sheet`, other],
+    [rest < 0 ? "Payroll not in the P&L" : "Other payroll in the P&L", actual ? ledger : estimated ? "Estimate, until payroll is entered" : "New hiring and what is not entered", rest],
+    ["Travel", actual ? "Posted to the ledger" : plan ? "Direct cost from AOP Builder, and the estimate" : `In the ${fy} AOP in MIS`, travel],
+  ] as [string, string, number][]).filter(([, , v], i) => i < 2 || Math.abs(v) >= 1);
   return (
     <Card>
-      <CardBody className="py-4 px-5">
-        <div className="flex items-center gap-3 flex-wrap">
-          <h3 className="flex-1 font-serif text-[17px] font-semibold text-ink">Reconciliation to the P&amp;L{dataset === "mis_actual" && `, ${monthsLabel(cost, months)}`}</h3>
+      <CardBody className="p-0">
+        <div className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+          <h3 className="flex-1 font-serif text-[17px] font-semibold text-ink">From here to the P&amp;L, {actual ? monthsLabel(cost, months) : fy}</h3>
           <Link href="/pl" className={cn("text-[12.5px]", link)}>Open P&amp;L Statement</Link>
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-3">
-          {tiles.map(([label, v, sub]) => <Figure key={label} label={label} value={formatCurrencyLakhs(v, currency)} sub={sub} />)}
+        <div className="overflow-x-auto border-t border-[var(--border)]">
+          <table className="fm-table">
+            <tbody>
+              {rows.map(([label, why, v]) => <tr key={label}><td className="!pl-5 font-semibold text-ink">{label}</td><td className="text-ink-muted">{why}</td><td className="r !pr-5 font-mono font-semibold"><Money v={v} /></td></tr>)}
+              <tr className="total font-semibold text-navy"><td className="!pl-5">Cost in the P&amp;L</td><td /><td className="r !pr-5 font-mono"><Money v={whole} /></td></tr>
+            </tbody>
+          </table>
         </div>
-        {note && <p className="mt-3 text-[12.5px] text-ink-muted">{note}</p>}
+        {fees >= 1 && <p className="px-5 py-3 text-[12.5px] text-ink-subtle">Distribution fees of <Money v={fees} /> are taken from revenue in the P&amp;L, so they are not part of this cost.</p>}
       </CardBody>
     </Card>
   );
