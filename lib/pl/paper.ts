@@ -2,7 +2,8 @@
  *  is what the verticals entered in AOP Builder, in rupees. */
 import type { Vals } from "./head-structure";
 import type { Books } from "./books";
-import { isCommitted, paperImpact } from "@/lib/aop/economics";
+import { isCommitted, paperImpact } from "@/lib/aop/brokerage";
+import { totalOf } from "@/lib/aop/months";
 
 export type PaperImpact = Record<string, { fresh: number; renewal: number }>;
 
@@ -23,10 +24,10 @@ export function beforeAndAfter(plan: Vals, impact: PaperImpact, books?: Books, b
   const before = { ...plan }, after = { ...plan };
   for (const [id, d] of Object.entries(impact)) {
     if (buIds && !buIds.includes(id)) continue;
-    const planned = !!books?.units.find((u) => u.id === id)?.next, to = planned ? before : after, sign = planned ? -1 : 1;
+    const unit = books?.units.find((u) => u.id === id), plan = unit?.next, sold = plan ? totalOf(plan.revenue) : 0, to = plan ? before : after, sign = plan ? -1 : 1;
     to.NEW = (to.NEW ?? 0) + sign * d.fresh;
     to.RENEWAL = (to.RENEWAL ?? 0) + sign * d.renewal;
-    to.FEES = (to.FEES ?? 0) + sign * (d.fresh + d.renewal) * (books?.units.find((u) => u.id === id)?.feeRate ?? 0);
+    to.FEES = (to.FEES ?? 0) + sign * (d.fresh + d.renewal) * (plan && sold > 0 ? totalOf(plan.fees) / sold : unit?.feeRate ?? 0);
   }
   return { before, after };
 }

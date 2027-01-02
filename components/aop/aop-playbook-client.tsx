@@ -122,6 +122,7 @@ export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: Pla
               <div className="rounded-xl border border-[var(--border)] p-4">
                 <h4 className="mb-2 text-[13.5px] font-semibold text-ink">P&amp;L of {unitLabel(one)}</h4>
                 <Line label="Committed brokerage" plan={own.plan.revenue} now={own.scen.revenue} />
+                {own.plan.fees > 0 && <><Line label="Distribution fees" plan={own.plan.fees} now={own.scen.fees} cost /><Line label="Net Revenue after Distribution Fees" plan={own.plan.revenue - own.plan.fees} now={own.scen.revenue - own.scen.fees} strong /></>}
                 <Line label="Own cost" plan={own.plan.ownCost} now={own.scen.ownCost} cost />
                 <Line label="Contribution Margin 1" plan={own.plan.cm1} now={own.scen.cm1} strong />
                 <Line label="Mid office and support" plan={own.plan.overhead} now={own.scen.overhead} cost />

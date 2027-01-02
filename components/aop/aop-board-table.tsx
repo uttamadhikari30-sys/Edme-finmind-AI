@@ -15,7 +15,7 @@ const Growth = ({ v }: { v: number | null }) => (v == null ? <span className="te
 export default function AopBoardTable({ fiscalYear, basisYear, rows, details, total }: { fiscalYear: string; basisYear: string; rows: PlanRow[]; details: Record<string, AopDetail>; total: AopSummary["total"] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const openRow = rows.find((r) => r.id === openId) ?? null;
-  const withTarget = rows.some((r) => r.target !== null), asked = rows.reduce((t, r) => t + (r.target ?? 0), 0);
+  const withFees = total.fees > 0, withTarget = rows.some((r) => r.target !== null), asked = rows.reduce((t, r) => t + (r.target ?? 0), 0);
   const Target = ({ t, plan }: { t: number | null; plan: number }) => (t === null ? <>—</> : <>{L(t)}{plan > 0 && shortOf(t, plan) > 0 && <span className="block whitespace-nowrap font-sans text-[12px] font-semibold text-edred">{L(shortOf(t, plan))} below</span>}</>);
   const waits = (r: PlanRow) => awaitsCost({ brokerage: r.revenue, costed: r.costed });
   const margin = (r: PlanRow) => (r.revenue > 0 ? `${((r.profit / r.revenue) * 100).toFixed(1)}%` : "—");
@@ -36,6 +36,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
                 <th>Status</th>
                 <th className="r hi">Committed Brokerage</th>
                 {withTarget && <th className="r">Target</th>}
+                {withFees && <th className="r">Distribution Fees</th>}
                 <th className="r">Own Cost</th>
                 <th className="r">Mid Office and Support</th>
                 <th className="r hi">EBITDA</th>
@@ -51,6 +52,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
                   <td><span className={`pill ${planStatus(r.status).pill}`}>{planStatus(r.status).label}</span></td>
                   <td className="r font-semibold text-ink">{r.revenue ? L(r.revenue) : "—"}</td>
                   {withTarget && <td className="r"><Target t={r.target} plan={r.revenue} /></td>}
+                  {withFees && <td className="r text-ink-subtle">{r.fees ? L(r.fees) : "—"}</td>}
                   <td className="r text-ink-subtle">{r.ownCost ? L(r.ownCost) : "—"}</td>
                   <td className="r text-ink-subtle">{r.overhead ? L(r.overhead) : waits(r) ? "" : "—"}{waits(r) && <span className={`font-sans text-[12.5px] ${r.overhead ? "block" : ""}`}>{r.overhead ? "Finance cost pending" : "Pending"}</span>}</td>
                   <td className="r font-semibold text-ink">{r.profit ? L(r.profit) : "—"}</td>
@@ -59,7 +61,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
                   <td className="r font-semibold"><Growth v={r.growth} /></td>
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td colSpan={10} className="text-center text-ink-subtle py-6">No active verticals are set up.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={11} className="text-center text-ink-subtle py-6">No active verticals are set up.</td></tr>}
             </tbody>
             {rows.length > 0 && (
               <tfoot>
@@ -68,6 +70,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
                   <td />
                   <td className="r">{L(total.revenue)}</td>
                   {withTarget && <td className="r"><Target t={asked} plan={total.revenue} /></td>}
+                  {withFees && <td className="r">{L(total.fees)}</td>}
                   <td className="r">{L(total.ownCost)}</td>
                   <td className="r">{L(total.overhead)}</td>
                   <td className="r">{L(total.profit)}</td>

@@ -39,10 +39,10 @@ export type Opening = {
   mgmt_exception_annual: number; // annual exceptional items (expense)
 };
 
-/** People cost is `hiring`, which follows the joining months, and `payroll` of the present team, the same every month.
+/** `fees` are the distribution fees Retail pays, which are part of fees and commission. People cost is `hiring`, which follows the joining months, and `payroll` of the present team, the same every month.
  *  `direct` is the other cost of the verticals, with what departments charged to them, and `overhead` the rest of mid
  *  office cost and support expenses. */
-export type AopInputs = { revenue: number; hiring: number; payroll?: number; direct: number; overhead: number };
+export type AopInputs = { revenue: number; fees?: number; hiring: number; payroll?: number; direct: number; overhead: number };
 
 export const DEFAULT_OPENING: Opening = {
   cash: 0, receivables: 0, other_current_assets: 0, fixed_assets_net: 0,
@@ -62,7 +62,7 @@ export type PL = {
   ebitda: number; depreciation: number; financeCost: number; ebit: number; exceptional: number; pbt: number;
   currentTax: number; deferredTax: number; totalTax: number; pat: number;
   ebitdaMargin: number; patMargin: number;
-  vpb: number;
+  vpb: number; /** Commission and variable pay by the schedules, which no other AOP page has. */ schedules: number;
 };
 
 export type BS = {
@@ -133,11 +133,12 @@ function normalizeWeights(weights?: number[]): number[] {
 }
 
 /** `fy` is the plan year, as in "FY 2027-28". `weights` is how revenue falls over its months, April first, and what is
- *  worked out from revenue with it. `joiners` is how new hiring does. Other cost is the same every month (lib/aop/months.ts). */
-export function computeFinancials(aop: AopInputs, o: Opening, fy: string, weights?: number[], joiners?: number[]): Financials {
-  const w = normalizeWeights(weights), hired = normalizeWeights(joiners), year = Number(fy.slice(3, 7));
+ *  worked out from revenue with it. `joiners` is how new hiring does, and `due` how distribution fees do. Other cost is the
+ *  same every month (lib/aop/months.ts). */
+export function computeFinancials(aop: AopInputs, o: Opening, fy: string, weights?: number[], joiners?: number[], due?: number[]): Financials {
+  const w = normalizeWeights(weights), hired = normalizeWeights(joiners), paid = normalizeWeights(due ?? weights), year = Number(fy.slice(3, 7));
   const revenue = aop.revenue;
-  const commission = (revenue * o.commission_pct) / 100;
+  const fees = aop.fees ?? 0, scheduled = (revenue * o.commission_pct) / 100, commission = scheduled + fees;
   const vpb = (revenue * o.vpb_pct) / 100;
   const payroll = aop.payroll ?? 0, employee = aop.hiring + payroll + vpb; // people cost and variable pay
   const other = aop.direct + aop.overhead;
@@ -160,7 +161,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, fy: string, weight
     currentTax, deferredTax, totalTax, pat,
     ebitdaMargin: revenue > 0 ? (ebitda / revenue) * 100 : 0,
     patMargin: revenue > 0 ? (pat / revenue) * 100 : 0,
-    vpb,
+    vpb, schedules: scheduled + vpb,
   };
 
   // Closing balance sheet
@@ -217,7 +218,7 @@ export function computeFinancials(aop: AopInputs, o: Opening, fy: string, weight
   let cumPbt = 0, taxSoFar = 0;
   const monthly: MonthRow[] = FY_MONTHS.map((mm, i) => {
     const rev = revenue * w[i];
-    const comm = commission * w[i];
+    const comm = scheduled * w[i] + fees * paid[i];
     const vpbM = vpb * w[i];
     const emp = aop.hiring * hired[i] + payroll / 12 + vpbM;
     const oth = other / 12;

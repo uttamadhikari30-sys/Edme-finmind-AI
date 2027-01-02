@@ -62,7 +62,7 @@ export default async function AopBoardPage() {
 
       <Stats className="mb-4">
         <Stat label="Committed Brokerage" value={L(total.revenue)} sub={target ? <>Target {L(target.revenue)}</> : undefined} />
-        <Stat label="Total Cost" value={L(total.cost)} />
+        <Stat label="Total Cost" value={L(total.cost)} sub={total.fees > 0 ? <>With distribution fees of {L(total.fees)}</> : undefined} />
         <Stat label="EBITDA" value={L(total.profit)} sub={<>{total.margin.toFixed(1)}% margin{target && <>. Target {L(target.ebitda)}</>}{total.uncosted > 0 && <span className="block">{beforeCost(total.uncosted)}</span>}</>} />
         <Stat label={`Growth on ${basisFy}`} value={total.growth == null ? "—" : `${total.growth >= 0 ? "+" : ""}${total.growth.toFixed(1)}%`} tone={total.growth == null ? undefined : total.growth >= 0 ? "green" : "red"} sub="on this year's Latest Estimate" />
         <Stat label="Plans approved" value={`${approved}/${rows.length}`} sub={`${total.planned} with a plan so far`} />
@@ -81,6 +81,7 @@ export default async function AopBoardPage() {
             status: version,
             committed_brokerage_lakh: +(total.revenue / 1e5).toFixed(1),
             total_cost_lakh: +(total.cost / 1e5).toFixed(1),
+            ...(total.fees > 0 && { distribution_fees_in_cost_lakh: +(total.fees / 1e5).toFixed(1) }),
             ebitda_lakh: +(total.profit / 1e5).toFixed(1),
             ebitda_margin_pct: +total.margin.toFixed(1),
             ...(target && { revenue_target_lakh: +(target.revenue / 1e5).toFixed(1), ebitda_target_lakh: +(target.ebitda / 1e5).toFixed(1) }),

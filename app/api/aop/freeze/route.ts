@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
 import { loadPhased } from "@/lib/aop/phased";
-import { saveShared } from "@/lib/aop/plan-costs";
+import { saveFees, saveShared } from "@/lib/aop/plan-costs";
 import { dbMessage } from "@/lib/supabase/message";
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
  * approve → status "approved" (final board sign-off, also locked), and the AOP becomes
  *           what MIS compares actuals with, by vertical, account and month
  * reopen  → status "draft"    (entry re-enabled)
- * Locking also saves each vertical's part of the department sheets, as it stands.
+ * Locking also saves each vertical's part of the department sheets and the distribution fees of Retail, as they stand.
  */
 const BOARD_ROLES = ["owner", "cfo", "ceo"];
 
@@ -63,6 +63,8 @@ export async function POST(req: NextRequest) {
   if (action !== "reopen") {
     const failed = await saveShared(supabase, orgId, fy);
     if (failed) { console.error("aop.freeze", failed); return NextResponse.json({ error: "The department cost could not be saved with the verticals, so the AOP is unchanged. Please try again." }, { status: 500 }); }
+    const unpaid = await saveFees(supabase, orgId, fy);
+    if (unpaid) { console.error("aop.freeze", unpaid); return NextResponse.json({ error: "The distribution fees could not be saved with the verticals, so the AOP is unchanged. Please try again." }, { status: 500 }); }
   }
 
   if (action === "approve") {

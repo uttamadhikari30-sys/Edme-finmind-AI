@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { growthOn, loadBase } from "@/lib/aop/base";
-import { isOwn, loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
+import { committedBrokerage } from "@/lib/aop/brokerage";
+import { isFee, isOwn, loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
 import { yearBeside } from "@/lib/aop/plan-year";
 import { GROWTH_STEPS } from "@/lib/aop/status";
 import { fetchAll } from "@/lib/supabase/fetch-all";
@@ -13,22 +14,10 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
  * never trusting numbers posted from the client.
  */
 
-export const AOP_CONV_THRESHOLD = 60; // new business counts only at ≥ 60% conversion
+export * from "@/lib/aop/brokerage";
 
 /** The label of the mid office and support cost that Finance types in AOP Approvals. */
 export const OVERHEAD_LINE = "Mid & support cost";
-
-type Line = { planned_premium: any; brokerage_pct: any; irdai_pct?: any; conversion_pct: any; basis: any };
-/** Renewals always count; new business only from the threshold up. */
-export const isCommitted = (l: Pick<Line, "basis" | "conversion_pct">) => l.basis === "renewal" || Number(l.conversion_pct) >= AOP_CONV_THRESHOLD;
-/** Brokerage on a plan line before the IRDAI consultation paper. */
-export const brokerageBefore = (l: Line) => (Number(l.planned_premium) * Number(l.brokerage_pct)) / 100;
-/** What the consultation paper adds to a line, or takes off it. */
-export const paperImpact = (l: Line) => (brokerageBefore(l) * (Number(l.irdai_pct) || 0)) / 100;
-/** Brokerage on a plan line, after the consultation paper. */
-export const lineBrokerage = (l: Line) => brokerageBefore(l) + paperImpact(l);
-/** What a plan line adds to committed brokerage. Every AOP page uses this. */
-export const committedBrokerage = (l: Line) => (isCommitted(l) ? lineBrokerage(l) : 0);
 
 export type Stance = "conservative" | "moderate" | "aggressive";
 
@@ -40,6 +29,8 @@ export function stanceFromGrowth(growthPct: number): Stance {
 
 export type VerticalEconomics = {
   committedBrokerage: number;
+  /** Distribution fees, which come off it. Retail pays them. */
+  fees: number;
   ownCost: number;
   operatingProfit: number;
   growthPct: number;
@@ -49,7 +40,7 @@ export type VerticalEconomics = {
 
 /**
  * Committed brokerage (effective rate after IRDAI), BH own cost (hiring +
- * direct, with what departments charged to it), operating profit and growth on the Latest Estimate of the year before, for a single BU.
+ * direct, with what departments charged to it), operating profit after distribution fees, and growth on the Latest Estimate of the year before, for a single BU.
  */
 export async function computeVerticalEconomics(
   supabase: SupabaseClient,
@@ -62,13 +53,14 @@ export async function computeVerticalEconomics(
     loadPlanCosts(supabase, orgId, planFy, buId, false),
     loadBase(supabase, orgId, buId, yearBeside(planFy, -1)),
   ]);
-  const committed = plan.reduce((t: number, p: any) => t + committedBrokerage(p), 0), ownCost = sumCost(costs, isOwn);
+  const committed = plan.reduce((t: number, p: any) => t + committedBrokerage(p), 0), ownCost = sumCost(costs, isOwn), fees = sumCost(costs, isFee);
   const growthPct = growthOn(committed, base.of(buId).revenue) ?? 0;
 
   return {
     committedBrokerage: committed,
+    fees,
     ownCost,
-    operatingProfit: committed - ownCost,
+    operatingProfit: committed - fees - ownCost,
     growthPct,
     stance: stanceFromGrowth(growthPct),
     planLines: plan.length,

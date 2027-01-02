@@ -152,9 +152,11 @@ function Slider({ label, value, min, max, cost, onChange }: { label: string; val
 }
 
 function Waterfall({ t }: { t: Figures }) {
-  const bars = [
+  const net = t.revenue - t.fees;
+  const bars: { label: string; from: number; to: number; v: number; color: string; sub?: boolean }[] = [
     { label: "Committed brokerage", from: 0, to: t.revenue, v: t.revenue, color: "var(--navy)", sub: true },
-    { label: "Own cost", from: t.cm1, to: t.revenue, v: -t.ownCost, color: "var(--cost-b)" },
+    ...(t.fees > 0 ? [{ label: "Distribution fees", from: net, to: t.revenue, v: -t.fees, color: "var(--cost-b)" }, { label: "Net Revenue after Distribution Fees", from: 0, to: net, v: net, color: "var(--navy)", sub: true }] : []),
+    { label: "Own cost", from: t.cm1, to: net, v: -t.ownCost, color: "var(--cost-b)" },
     { label: "Contribution Margin 1", from: 0, to: t.cm1, v: t.cm1, color: "var(--navy)", sub: true },
     { label: "Mid office cost", from: t.cm2, to: t.cm1, v: -t.midOffice, color: "var(--cost-b)" },
     { label: "Contribution Margin 2", from: 0, to: t.cm2, v: t.cm2, color: "var(--navy)", sub: true },

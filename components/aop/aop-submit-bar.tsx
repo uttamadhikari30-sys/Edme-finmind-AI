@@ -25,14 +25,14 @@ const NEXT: Record<SubmissionStatus, { own: string; viewer?: string }> = {
 };
 
 /** Where a vertical's AOP stands, what is in it, and the button that sends it for review. */
-export default function AopSubmitBar({ fiscalYear, basisYear, businessUnitId, status, canSubmit, hasPlan, due, note, target, gapNote, brokerage, base, ownCost, overhead }: {
+export default function AopSubmitBar({ fiscalYear, basisYear, businessUnitId, status, canSubmit, hasPlan, due, note, target, gapNote, brokerage, base, fees, ownCost, overhead }: {
   fiscalYear: string; basisYear: string; businessUnitId: string; status: SubmissionStatus; canSubmit: boolean; hasPlan: boolean;
   /** Last day of the submission cycle. */ due: string | null; /** What the approver asked to change. */ note: string | null;
   /** The revenue this vertical was asked to plan for; null when none is issued. */ target: number | null; /** Why the submitted plan is below it. */ gapNote: string | null;
-  brokerage: number; /** This year's Latest Estimate revenue. */ base: number; ownCost: number; /** Mid office and support; null until Finance adds them. */ overhead: number | null;
+  brokerage: number; /** This year's Latest Estimate revenue. */ base: number; /** Distribution fees, which a Retail vertical pays out of its brokerage. */ fees: number; ownCost: number; /** Mid office and support; null until Finance adds them. */ overhead: number | null;
 }) {
   const router = useRouter(), unsaved = useAnyUnsaved(), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
-  const st = planStatus(status), locked = IN_REVIEW.includes(status), growth = growthOn(brokerage, base), profile = growth === null || !hasPlan ? null : GROWTH_PROFILE[stanceFromGrowth(growth)], cm1 = brokerage - ownCost;
+  const st = planStatus(status), locked = IN_REVIEW.includes(status), growth = growthOn(brokerage, base), profile = growth === null || !hasPlan ? null : GROWTH_PROFILE[stanceFromGrowth(growth)], cm1 = brokerage - fees - ownCost;
   const short = hasPlan ? shortOf(target, brokerage) : 0;
 
   async function submit() {
@@ -67,10 +67,11 @@ export default function AopSubmitBar({ fiscalYear, basisYear, businessUnitId, st
       {msg && <p role="alert" className="mt-3 text-[13px] font-semibold text-edred">{msg}</p>}
       {!hasPlan && target !== null && <p className="mt-3 border-t border-[var(--border-2)] pt-3 text-[13.5px] text-ink">The {fiscalYear} revenue target is <b><Money v={target} /></b>{growthOn(target, base) === null ? "" : `, ${signed(growthOn(target, base)!)} on the ${basisYear} Latest Estimate`}.</p>}
       {hasPlan && (
-        <dl className={cn("mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-[var(--border-2)] pt-3 sm:grid-cols-3", target === null ? "xl:grid-cols-6" : "xl:grid-cols-7")}>
+        <dl className={cn("mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-[var(--border-2)] pt-3 sm:grid-cols-3", ["xl:grid-cols-6", "xl:grid-cols-7", "xl:grid-cols-8"][Number(target !== null) + Number(fees > 0)])}>
           {target !== null && <Figure label="Revenue target" sub={short ? <span className="font-semibold text-edred"><Money v={short} /> below target</span> : <span className="font-semibold text-edgreen">{brokerage > target * 1.001 ? <><Money v={brokerage - target} /> above target</> : "On target"}</span>}><Money v={target} /></Figure>}
           <Figure label="Committed brokerage"><Money v={brokerage} /></Figure>
           <Figure label={`Growth on ${basisYear}`} sub={growth === null ? "No Latest Estimate to compare with" : undefined}>{growth === null ? "—" : signed(growth)}</Figure>
+          {fees > 0 && <Figure label="Distribution fees"><Money v={fees} /></Figure>}
           <Figure label="Own cost"><Money v={ownCost} /></Figure>
           <Figure label="Contribution Margin 1"><Money v={cm1} /></Figure>
           <Figure label="Mid office and support">{overhead === null ? "Pending" : <Money v={overhead} />}</Figure>

@@ -16,7 +16,7 @@ export default async function AopStatutoryPage({ searchParams }: { searchParams:
     <>
       <PageHeader title="Financials as per Companies Act" subtitle={`${d.planFy}. From the AOP and the opening balances, phased by month`} />
       <FinancialsClient
-        fiscalYear={d.planFy} monthNote={d.note} aop={d.aop} paper={d.paper} initialOpening={d.opening} weights={d.weights} joiners={d.joiners}
+        fiscalYear={d.planFy} monthNote={d.note} aop={d.aop} paper={d.paper} paperFees={d.paperFees} initialOpening={d.opening} weights={d.weights} joiners={d.joiners} feeMonths={d.feeMonths}
         uncosted={d.uncosted} canEdit={d.canEdit} version={d.version} first={asked === "bs" || asked === "cfs" ? asked : "pl"}
       />
     </>

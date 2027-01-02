@@ -10,7 +10,7 @@ import Popup from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 
 /** Cost categories in the words used on every AOP page. */
-const CATEGORY: Record<string, string> = { team: "Payroll", hiring: "Hiring", direct: "Direct cost", mid_office: "Mid office cost", back_office: "Support expenses" };
+const CATEGORY: Record<string, string> = { fees: "Distribution fees", team: "Payroll", hiring: "Hiring", direct: "Direct cost", mid_office: "Mid office cost", back_office: "Support expenses" };
 const BASIS: Record<string, string> = { renewal: "Renewal", new: "New" };
 
 /** One vertical's AOP: its P&L, where the brokerage goes, its clients and its cost lines.
@@ -24,7 +24,7 @@ export default function AopVerticalDetail({ title, subtitle, detail, onClose }: 
       <div className="space-y-5 p-5">
         <AopPl
           title="Profit & Loss" view={view ?? firstView(detail.paper)} onView={setView}
-          figures={{ before: detail.brokerage - detail.paper, impact: detail.paper, team: detail.team, hiring: detail.hiring, direct: detail.ownCost - detail.team - detail.hiring - detail.dept, dept: detail.dept, midOffice: detail.midOffice, support: detail.support }}
+          figures={{ before: detail.brokerage - detail.paper, impact: detail.paper, fees: detail.fees, team: detail.team, hiring: detail.hiring, direct: detail.ownCost - detail.team - detail.hiring - detail.dept, dept: detail.dept, midOffice: detail.midOffice, support: detail.support }}
           note={<>{detail.clientCount} client lines, planned premium <Money v={detail.premiumTotal} />.</>}
         />
 
@@ -75,14 +75,14 @@ export default function AopVerticalDetail({ title, subtitle, detail, onClose }: 
                 {detail.costs.length === 0 && <tr><td colSpan={4} className="py-6 text-center text-ink-subtle">No cost lines have been entered for this vertical.</td></tr>}
               </tbody>
               {detail.costs.length > 0 && (
-                <tfoot><tr className="border-t-2 border-[var(--border)] font-bold"><td colSpan={3}>Total cost</td><td className="r"><Money v={detail.ownCost + detail.overhead} /></td></tr></tfoot>
+                <tfoot><tr className="border-t-2 border-[var(--border)] font-bold"><td colSpan={3}>Total cost</td><td className="r"><Money v={detail.fees + detail.ownCost + detail.overhead} /></td></tr></tfoot>
               )}
             </table>
           </div>
         </Block>
 
         <p className="text-[12.5px] text-ink-subtle">
-          Committed brokerage counts renewals, and new business from {AOP_CONV_THRESHOLD}% conversion. Contribution Margin 1 is brokerage less own cost, Contribution Margin 2 is after mid office cost, and EBITDA is after support expenses.
+          Committed brokerage counts renewals, and new business from {AOP_CONV_THRESHOLD}% conversion. Contribution Margin 1 is brokerage less {detail.fees > 0 && "distribution fees and "}own cost, Contribution Margin 2 is after mid office cost, and EBITDA is after support expenses.
         </p>
       </div>
     </Popup>
@@ -98,12 +98,13 @@ function Block({ title, count, children }: { title: string; count: number; child
   );
 }
 
-/** Own cost, mid office, support and EBITDA as shares of brokerage. When cost is higher, it is the whole. */
+/** Distribution fees, own cost, mid office, support and EBITDA as shares of brokerage. When cost is higher, it is the whole. */
 function Composition({ d }: { d: AopDetail }) {
   const parts = [
+    ...(d.fees > 0 ? [{ label: "Distribution fees", v: d.fees, color: "var(--purple)" }] : []),
     { label: "Own cost", v: d.ownCost, color: "var(--cost-a)" }, { label: "Mid office cost", v: d.midOffice, color: "var(--cost-b)" },
     { label: "Support expenses", v: d.support, color: "rgb(var(--gold-rgb))" }, { label: "EBITDA", v: d.profit, color: "var(--profit)" },
-  ], whole = Math.max(d.brokerage, d.ownCost + d.overhead, 1);
+  ], whole = Math.max(d.brokerage, d.fees + d.ownCost + d.overhead, 1);
   return (
     <div>
       <div className="flex h-7 w-full overflow-hidden rounded-md bg-bg-alt/60">{parts.map((p) => <i key={p.label} className="h-full" style={{ width: `${(Math.max(0, p.v) / whole) * 100}%`, background: p.color }} />)}</div>

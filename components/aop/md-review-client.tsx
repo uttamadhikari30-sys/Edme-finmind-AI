@@ -22,16 +22,20 @@ export type Team = { id: string; name: string; canDecide: boolean; forThem: bool
 const cleared = (u: TeamUnit) => CLEARED.includes(u.status);
 const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "");
 
-const ROWS: { label: string; of: (p: PL) => number; strong?: boolean; less?: boolean; /** Only when there is an amount. */ ifAny?: boolean }[] = [
+/** What is left of the brokerage after distribution fees, and after the verticals' own cost. */
+const net = (p: PL) => p.brokerage - p.fees, cm1 = (p: PL) => net(p) - p.ownCost, cm2 = (p: PL) => cm1(p) - p.midOffice;
+const ROWS: { label: string; of: (p: PL) => number; strong?: boolean; less?: boolean; /** Only when there is an amount of this. */ when?: (p: PL) => number }[] = [
   { label: "Committed brokerage", of: (p) => p.brokerage, strong: true },
-  { label: "Payroll of the present team", of: (p) => p.team, less: true, ifAny: true },
+  { label: "Distribution fees", of: (p) => p.fees, less: true, when: (p) => p.fees },
+  { label: "Net Revenue after Distribution Fees", of: net, strong: true, when: (p) => p.fees },
+  { label: "Payroll of the present team", of: (p) => p.team, less: true, when: (p) => p.team },
   { label: "Hiring and direct cost", of: (p) => p.ownCost - p.team - p.dept, less: true },
   { label: "Direct cost from departments", of: (p) => p.dept, less: true },
-  { label: "Contribution Margin 1", of: (p) => p.brokerage - p.ownCost, strong: true },
+  { label: "Contribution Margin 1", of: cm1, strong: true },
   { label: "Mid office cost", of: (p) => p.midOffice, less: true },
-  { label: "Contribution Margin 2", of: (p) => p.brokerage - p.ownCost - p.midOffice, strong: true },
+  { label: "Contribution Margin 2", of: cm2, strong: true },
   { label: "Support expenses", of: (p) => p.support, less: true },
-  { label: "EBITDA", of: (p) => p.brokerage - p.ownCost - p.midOffice - p.support, strong: true },
+  { label: "EBITDA", of: (p) => cm2(p) - p.support, strong: true },
 ];
 const profit = ROWS[ROWS.length - 1].of;
 /** Shown above committed brokerage in the consultation paper view. */
@@ -39,7 +43,8 @@ const PAPER_ROWS: typeof ROWS = [
   { label: "Normal brokerage", of: (p) => p.brokerage - p.paper },
   { label: "Consultation paper impact", of: (p) => p.paper },
 ];
-const without = (p: PL): PL => ({ ...p, brokerage: p.brokerage - p.paper, paper: 0 });
+/** A plan before the consultation paper. Its distribution fees follow the brokerage. */
+const without = (p: PL): PL => ({ ...p, brokerage: p.brokerage - p.paper, paper: 0, fees: p.brokerage > 0 ? (p.fees * (p.brokerage - p.paper)) / p.brokerage : 0 });
 
 /** A Managing Director approves their directors' plans here. Only approved plans
  *  are added into the combined P&L; the rest stand beside it until then. */
@@ -76,7 +81,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
   }
 
   const impact = teams.reduce((t, x) => t + x.units.reduce((s, u) => s + (u.detail?.paper ?? 0), 0), 0), view = picked ?? firstView(impact);
-  const pl = (list: Parameters<typeof combine>[0]) => (view === "normal" ? without(combine(list)) : combine(list));
+  const pl = (list: Parameters<typeof combine>[0]) => combine(view === "normal" ? list.map((p) => p && without(p)) : list);
 
   // Columns: one team's directors, or every Managing Director's combined P&L.
   const cols = team
@@ -128,7 +133,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
                     </div>
                     <Figure label="Brokerage"><Money v={p.brokerage} /></Figure>
                     {u.target !== null && <Figure label="Target"><span className={shortOf(u.target, p.brokerage) ? "text-edred" : ""}><Money v={u.target} /></span></Figure>}
-                    <Figure label="Contribution Margin 1"><Money v={p.brokerage - p.ownCost} /></Figure>
+                    <Figure label="Contribution Margin 1"><Money v={cm1(p)} /></Figure>
                     <Figure label="Growth">{u.growth === null ? "—" : `${u.growth >= 0 ? "+" : ""}${u.growth.toFixed(1)}%`}</Figure>
                     {t.canDecide ? (
                       <div className="flex items-center gap-2">
@@ -176,7 +181,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
                   {team.units.map((u) => <td key={u.id} className="r"><span className={`pill ${planStatus(u.status).pill}`}>{planStatus(u.status).label}</span></td>)}
                 </tr>
               )}
-              {[...(view === "paper" ? PAPER_ROWS : []), ...ROWS].filter((r) => !r.ifAny || cols.some((c) => r.of(c.pl))).map((r) => (
+              {[...(view === "paper" ? PAPER_ROWS : []), ...ROWS].filter((r) => !r.when || cols.some((c) => r.when!(c.pl))).map((r) => (
                 <tr key={r.label} className={r.strong ? "font-semibold" : ""}>
                   <td className={cn("sticky left-0 z-[1] whitespace-nowrap bg-card text-[13px] text-ink", r.less && "!pl-7 text-ink-muted")}>{r.less ? `Less ${r.label.toLowerCase()}` : r.label}</td>
                   <td className="r"><Money v={r.of(all)} /></td>

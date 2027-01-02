@@ -78,7 +78,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
   }
 
   const left = cycle ? Math.round((Date.parse(cycle.dueOn) - Date.parse(istDate())) / 864e5) : 0, pending = rows.filter((r) => ["not_submitted", "draft", "changes_requested"].includes(r.status)).length;
-  const none = <span className="text-ink-subtle">—</span>, withTarget = rows.some((r) => r.target !== null);
+  const none = <span className="text-ink-subtle">—</span>, withTarget = rows.some((r) => r.target !== null), withFees = rows.some((r) => r.fees > 0);
 
   return (
     <div className="space-y-4">
@@ -129,7 +129,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
         )}
         <CardBody className="overflow-x-auto p-0">
           <table className="fm-table fm-sheet">
-            <thead><tr><th className="pin">Vertical</th><th>Status</th><th className="r hi">Committed brokerage</th>{withTarget && <th className="r">Target</th>}<th className="r hi">Growth</th><th className="r">Own cost</th><th className="r">Contribution Margin 1</th><th className="r">Mid office and support</th><th className="r hi">EBITDA</th><th>Action</th></tr></thead>
+            <thead><tr><th className="pin">Vertical</th><th>Status</th><th className="r hi">Committed brokerage</th>{withTarget && <th className="r">Target</th>}<th className="r hi">Growth</th>{withFees && <th className="r">Distribution fees</th>}<th className="r">Own cost</th><th className="r">Contribution Margin 1</th><th className="r">Mid office and support</th><th className="r hi">EBITDA</th><th>Action</th></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const st = planStatus(r.status), plan = r.clientCount > 0, mine = busy === r.id, inFinance = r.status === "submitted" || r.status === "finance_updated", withCost = r.status === "finance_updated" || r.status === "approved";
@@ -141,8 +141,9 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
                     <td className="r font-semibold">{plan ? <Money v={r.revenue} /> : none}</td>
                     {withTarget && <td className="r">{r.target === null ? none : <><Money v={r.target} />{plan && <span className={cn("block whitespace-nowrap font-sans text-[12px] font-semibold", shortOf(r.target, r.revenue) ? "text-edred" : "text-edgreen")}>{shortOf(r.target, r.revenue) ? <><Money v={shortOf(r.target, r.revenue)} /> below</> : r.revenue > r.target * 1.001 ? <><Money v={r.revenue - r.target} /> above</> : "On target"}</span>}</>}</td>}
                     <td className="r">{r.growth === null ? none : <>{signed(r.growth)}<span className="block font-sans text-[12px] text-ink-subtle">{GROWTH_PROFILE[stanceFromGrowth(r.growth)].label}</span></>}</td>
+                    {withFees && <td className="r">{r.fees ? <Money v={r.fees} /> : none}</td>}
                     <td className="r">{r.ownCost ? <Money v={r.ownCost} /> : none}</td>
-                    <td className="r">{plan ? <Money v={r.revenue - r.ownCost} /> : none}</td>
+                    <td className="r">{plan ? <Money v={r.revenue - r.fees - r.ownCost} /> : none}</td>
                     <td className="r">
                       {canCost && !frozen ? <AmountInput label={`Mid office and support cost, ${unitLabel(r)}`} value={costOf(r)} onChange={(v) => setTyped((t) => ({ ...t, [r.id]: v }))} />
                         : canCost || withCost ? <Money v={r.overhead} /> : none}
@@ -163,7 +164,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
                   </tr>
                 );
               })}
-              {rows.length === 0 && <tr><td colSpan={10} className="py-6 text-center text-ink-subtle">No verticals have been added yet.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={11} className="py-6 text-center text-ink-subtle">No verticals have been added yet.</td></tr>}
             </tbody>
           </table>
         </CardBody>

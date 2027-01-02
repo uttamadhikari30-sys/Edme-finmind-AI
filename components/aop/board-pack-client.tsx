@@ -30,7 +30,7 @@ const PER_SLIDE = 14;
 
 export default function BoardPackClient({ deck }: { deck: DeckData }) {
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false), currency = useCurrency();
-  const { plan, total, scenario, planFy } = deck, before = deck.uncosted ? `EBITDA is ${beforeCost(deck.uncosted).toLowerCase()}, which Finance has not added yet.` : "";
+  const { plan, total, scenario, planFy } = deck, paid = total.fees >= 1, before = deck.uncosted ? `EBITDA is ${beforeCost(deck.uncosted).toLowerCase()}, which Finance has not added yet.` : "";
   if (!deck.rows.some((r) => r.revenue > 0 || r.cost > 0)) return <Card><EmptyState title="No AOP to present yet" body={`The presentation is prepared from the saved ${planFy} plans.`} cta={{ label: "Open Board Review", href: "/aop-board" }} /></Card>;
 
   async function download() {
@@ -76,6 +76,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
       });
       if (scenario) s2.addText(`The AOP as saved: committed brokerage ${money(plan.revenue)}, EBITDA ${money(plan.ebitda)}, EBITDA margin ${plan.margin.toFixed(1)}%.`, { x: 0.8, y: 5.75, w: 11.7, h: 0.4, fontSize: 12, color: MUT });
       if (before) s2.addText(before, { x: 0.8, y: 6.15, w: 11.7, h: 0.4, fontSize: 12, bold: true, color: INK });
+      if (paid) s2.addText(`Total cost includes distribution fees of ${money(total.fees)}, which Retail pays out of its brokerage.`, { x: 0.8, y: 6.55, w: 11.7, h: 0.4, fontSize: 12, color: MUT });
 
       // AOP by vertical, over as many slides as it takes
       const heads = ["Vertical", "Brokerage", "Cost", "EBITDA", "EBITDA margin", "Growth"].map((h, i) => cell(h, { bold: true, color: "FFFFFF", fill: NAVY, align: i ? "right" : "left" }));
@@ -156,7 +157,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
 
       <Stats>
         <Stat label="Committed brokerage" value={<Money v={total.revenue} />} sub={scenario ? <>Plan <Money v={plan.revenue} /></> : undefined} />
-        <Stat label="Total cost" value={<Money v={total.cost} />} sub={scenario ? <>Plan <Money v={plan.cost} /></> : undefined} />
+        <Stat label="Total cost" value={<Money v={total.cost} />} sub={<>{scenario && <>Plan <Money v={plan.cost} /></>}{paid && <span className="block">With distribution fees of <Money v={total.fees} /></span>}</>} />
         <Stat label="EBITDA" value={<Money v={total.ebitda} />} sub={<>{total.margin.toFixed(1)}% margin{scenario && <>, plan <Money v={plan.ebitda} /></>}</>} />
         <Stat label={`Growth on the ${deck.basisFy} Latest Estimate`} value={pct(total.growth)} sub={scenario ? `Plan ${pct(plan.growth)}` : undefined} />
       </Stats>

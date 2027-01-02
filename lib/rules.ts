@@ -61,7 +61,7 @@ export function ruleBook(f: RuleFacts): RuleGroup[] {
     ]],
     ["Revenue and AOP", [
       { id: "fees", name: FEES, what: "What Retail pays its distributors. It comes off its revenue, and what is left is net revenue", books: ALL, by: "Finance, CFO and Owner",
-        now: [f.fees.rate ? `${f.fees.rate}% of the revenue of ${f.fees.units.join(", ") || "the Retail verticals"}` : "No rate set yet. Net revenue is the same as revenue", ...(f.fees.rate ? ["A fee posted to the ledger counts in its place"] : [])] },
+        now: [f.fees.rate ? `${f.fees.rate}% of the revenue of ${f.fees.units.join(", ") || "the Retail verticals"}` : "No rate set yet. Net revenue is the same as revenue", ...(f.fees.rate ? ["A fee posted to the ledger, or entered in a vertical's cost plan, counts in its place"] : [])] },
       { id: "phasing", name: "Monthly Phasing", what: "How the annual AOP falls over its months. Renewals follow their renewal dates", books: ["AOP", "Latest Estimate"], by: "Finance, CFO and Owner", href: "/aop-phasing",
         now: [f.split?.version ? `Percentages entered for ${f.year}${f.split.at ? ` on ${on(f.split.at)}` : ""}${own ? `, ${count(own, "vertical")} with ${own === 1 ? "its" : "their"} own` : ""}` : `No percentages entered yet for ${f.year}. New business keeps its present monthly pattern`] },
       { id: "estimate", name: "Latest Estimate", what: "How the full year is estimated before it has ended", now: [ESTIMATE_NOTE], books: ["Latest Estimate"], href: "/le-forecast" },

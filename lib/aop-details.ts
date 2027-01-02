@@ -4,7 +4,7 @@
  * ========================================================================== */
 
 import { isCommitted, lineBrokerage, paperImpact } from "@/lib/aop/economics";
-import { deptStatus, isOverhead, readPlanCosts } from "@/lib/aop/plan-costs";
+import { deptStatus, isFee, isOverhead, readPlanCosts } from "@/lib/aop/plan-costs";
 import { deptLabel } from "@/lib/dept-costs/model";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { fetchAll } from "@/lib/supabase/fetch-all";
@@ -29,7 +29,7 @@ export type AopCost = {
   headcount: number;
   amount: number;
   start?: number; // new hiring that joins after April: the month, April being 1
-  from?: string; // the department that charged it, and where its approval stands
+  from?: string; // the department that charged it, and where its approval stands, or the rule it comes from
   shared?: boolean; // its part of the Mid Office or Support cost of departments and payroll
   pay?: boolean; // payroll that Finance entered on Payroll Cost
 };
@@ -39,6 +39,7 @@ export type AopDetail = {
   costs: AopCost[];
   brokerage: number; // committed brokerage (counting lines only)
   paper: number; // part of it that comes from the consultation paper
+  fees: number; // distribution fees of a Retail vertical, which come off it
   ownCost: number; // the present team + hiring + direct, with what departments charged to the vertical
   team: number; // payroll of the present team, as Finance entered it
   hiring: number;
@@ -48,7 +49,7 @@ export type AopDetail = {
   overhead: number; // midOffice + support (kept for back-compat)
   payroll: number; // all payroll Finance entered: team, and the part of it in midOffice and support
   costed: boolean; // Finance has added its mid office and support cost, or confirmed that there is none
-  cm1: number; // Contribution Margin 1 = brokerage − BH/own cost
+  cm1: number; // Contribution Margin 1 = brokerage − distribution fees − BH/own cost
   cm2: number; // Contribution Margin 2 = CM1 − mid-office cost
   profit: number; // EBITDA = CM2 − support expenses
   margin: number;
@@ -56,7 +57,7 @@ export type AopDetail = {
   clientCount: number;
 };
 
-export const EMPTY_DETAIL: AopDetail = { customers: [], costs: [], brokerage: 0, paper: 0, ownCost: 0, team: 0, hiring: 0, dept: 0, midOffice: 0, support: 0, overhead: 0, payroll: 0, costed: false, cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
+export const EMPTY_DETAIL: AopDetail = { customers: [], costs: [], brokerage: 0, paper: 0, fees: 0, ownCost: 0, team: 0, hiring: 0, dept: 0, midOffice: 0, support: 0, overhead: 0, payroll: 0, costed: false, cm1: 0, cm2: 0, profit: 0, margin: 0, premiumTotal: 0, clientCount: 0 };
 
 const MID_OFFICE_CATS = new Set(["mid_office"]);
 const SUPPORT_CATS = new Set(["back_office"]);
@@ -104,14 +105,15 @@ export async function fetchAopDetails(
 
   costs.forEach((c) => {
     const d = ensure(c.business_unit_id);
-    const amount = c.amount;
-    d.costs.push({ category: c.category, label: c.label || c.category, headcount: c.headcount, amount, ...((c.start_month ?? 1) > 1 && { start: c.start_month }), ...(c.dept && { from: `${deptLabel(c.dept.id)} · ${deptStatus(c.dept.id, c.dept.status)}` }), ...(c.pay === "direct" && { from: "Entered by Finance" }), ...(c.shared && { shared: true }), ...(c.pay && { pay: true }) });
+    const amount = c.amount, fee = isFee(c);
+    d.costs.push({ category: fee ? "fees" : c.category, label: c.label || c.category, headcount: c.headcount, amount, ...((c.start_month ?? 1) > 1 && { start: c.start_month }), ...(c.dept && { from: `${deptLabel(c.dept.id)} · ${deptStatus(c.dept.id, c.dept.status)}` }), ...(c.pay === "direct" && { from: "Entered by Finance" }), ...(c.category === "fees" && { from: "By the rate in the Rule Engine" }), ...(c.shared && { shared: true }), ...(c.pay && { pay: true }) });
     if (isOverhead(c) && !c.shared) d.costed = true;
     if (c.category === "hiring") d.hiring += amount;
     if (c.dept) d.dept += amount;
     if (c.pay) d.payroll += amount;
     if (c.pay === "direct") d.team += amount;
-    if (MID_OFFICE_CATS.has(c.category)) d.midOffice += amount;
+    if (fee) d.fees += amount;
+    else if (MID_OFFICE_CATS.has(c.category)) d.midOffice += amount;
     else if (SUPPORT_CATS.has(c.category)) d.support += amount;
     else d.ownCost += amount;
   });
@@ -120,7 +122,7 @@ export async function fetchAopDetails(
   Object.entries(map).forEach(([bu, d]) => {
     if (fixed || past.has(bu)) d.costed = true;
     d.overhead = d.midOffice + d.support;
-    d.cm1 = d.brokerage - d.ownCost;
+    d.cm1 = d.brokerage - d.fees - d.ownCost;
     d.cm2 = d.cm1 - d.midOffice;
     d.profit = d.cm2 - d.support;
     d.margin = d.brokerage > 0 ? (d.profit / d.brokerage) * 100 : 0;

@@ -34,11 +34,11 @@ export default async function BoardPackPage({ searchParams }: { searchParams?: {
   const { total: plan, uncosted } = underScenario(plans), { rows, total } = underScenario(plans, drivers);
   const sum = (k: "hiring" | "team" | "payroll") => plans.reduce((t, r) => t + (details[r.id]?.[k] ?? 0), 0), own = 1 + drivers.cost / 100;
   const hiring = sum("hiring") * own, team = sum("team") * own, shared = (sum("payroll") - sum("team")) * (1 + drivers.overhead / 100);
-  const fin = computeFinancials({ revenue: total.revenue, hiring, payroll: team + shared, direct: total.ownCost - team - hiring, overhead: total.overhead - shared }, opening, planFy);
+  const fin = computeFinancials({ revenue: total.revenue, fees: total.fees, hiring, payroll: team + shared, direct: total.ownCost - team - hiring, overhead: total.overhead - shared }, opening, planFy);
 
   const deck: DeckData = {
     org: "Edme Insurance Brokers Limited", planFy, basisFy, status: version, scenario: text, plan, total, rows, uncosted,
-    lines: summaryLines(fin), patMargin: fin.pl.patMargin, ebitdaMargin: fin.pl.ebitdaMargin, schedules: fin.pl.commission + fin.pl.vpb,
+    lines: summaryLines(fin), patMargin: fin.pl.patMargin, ebitdaMargin: fin.pl.ebitdaMargin, schedules: fin.pl.schedules,
     hasSheet: SHEET.some((k) => opening[k] !== 0), difference: fin.bs.check,
   };
 

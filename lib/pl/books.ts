@@ -10,7 +10,7 @@ import { monthIndex } from "@/lib/month-list";
 import { monthNames, yearBeside } from "@/lib/aop/plan-year";
 import type { MonthSplit } from "@/lib/aop/month-split";
 import { add, renewalMonths } from "@/lib/aop/months";
-import { loadPlanned, nowOf, phasePlan, type Bucket, type PhasedCost } from "@/lib/aop/phasing";
+import { loadPlanned, nowOf, phasePlan, type Bucket } from "@/lib/aop/phasing";
 import { isOverhead, isOwn } from "@/lib/aop/plan-costs";
 import { KINDS, kindOf, type CostKind, type Kind, type Pay } from "./kinds";
 import type { PayCost, SheetCost } from "./month-cost";
@@ -99,7 +99,6 @@ export const NO_POLICIES = { newShare: 36 / 88, yield: 0.152 };
 const DAY = 86400000;
 const zeros = (): number[] => Array(12).fill(0);
 const blank = (): Amounts => Object.fromEntries(KINDS.map((k) => [k, zeros()])) as Amounts;
-const isFee = (c: PhasedCost) => kindOf(c.account.name, "expense") === "fees";
 const noCost = (): Record<CostKind, number[]> => ({ pay: zeros(), travel: zeros(), other: zeros() });
 export const sumOf = (a: number[]) => a.reduce((t, v) => t + v, 0);
 
@@ -185,10 +184,10 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
     for (const b of Object.keys(entered) as Bucket[]) {
       if (!entered[b]) continue;
       const by = noCost();
-      for (const c of p.cost) if (c.bucket === b && !isFee(c)) c.m.forEach((v, i) => { by[(kindOf(c.account.name, "expense") ?? "other") as CostKind][i] += v; });
+      for (const c of p.cost) if (c.bucket === b && !c.fee) c.m.forEach((v, i) => { by[(kindOf(c.account.name, "expense") ?? "other") as CostKind][i] += v; });
       cost[b] = by;
     }
-    const paid = p.cost.filter(isFee), { feeRate = 0 } = unit(p.id), fees = paid.length ? paid.reduce((t, c) => add(t, c.m), zeros()) : p.revenue.map((v) => v * feeRate);
+    const paid = p.cost.filter((c) => c.fee), { feeRate = 0 } = unit(p.id), fees = paid.length ? paid.reduce((t, c) => add(t, c.m), zeros()) : p.revenue.map((v) => v * feeRate);
     if (p.revenue.some((v) => v) || nextApproved) unit(p.id).next = { revenue: p.revenue, fresh: p.fresh, fees, joiners: p.joiners, undated: p.undated, yield: p.yield, fixed: p.fixed, cost };
   }
   const team = planned.team ?? [], sumPay = (group: string): Pay => team.reduce((t, r) => (r.group === group ? { fixed: t.fixed + r.fixed, variable: t.variable + r.variable } : t), { fixed: 0, variable: 0 });

@@ -16,11 +16,11 @@ export type AopFinancialsData = {
   version: AopSummary["version"];
   planFy: string;
   aop: AopInputs;
-  /** Part of revenue that comes from the consultation paper. */
-  paper: number;
+  /** Part of revenue that comes from the consultation paper, and the distribution fees on that part. */
+  paper: number; paperFees: number;
   opening: Opening;
-  /** Revenue and new hiring of the plans by month, April first, and the rules they follow in words. */
-  weights: number[]; joiners: number[]; note: string;
+  /** Revenue, new hiring and distribution fees of the plans by month, April first, and the rules they follow in words. */
+  weights: number[]; joiners: number[]; feeMonths: number[]; note: string;
   /** Plans still without mid office and support cost. */
   uncosted: number;
 };
@@ -60,11 +60,12 @@ export async function loadAopFinancials(): Promise<AopFinancialsData | null> {
 
   const plans = ((bus.data ?? []) as { id: string }[]).map((b) => details[b.id] ?? EMPTY_DETAIL);
   const sum = (f: (d: (typeof plans)[number]) => number) => plans.reduce((t, d) => t + f(d), 0);
-  const aop: AopInputs = { revenue: sum((d) => d.brokerage), hiring: sum((d) => d.hiring), payroll: sum((d) => d.payroll), direct: sum((d) => d.ownCost - d.team - d.hiring), overhead: sum((d) => d.overhead - (d.payroll - d.team)) };
+  const aop: AopInputs = { revenue: sum((d) => d.brokerage), fees: sum((d) => d.fees), hiring: sum((d) => d.hiring), payroll: sum((d) => d.payroll), direct: sum((d) => d.ownCost - d.team - d.hiring), overhead: sum((d) => d.overhead - (d.payroll - d.team)) };
 
-  const byMonth = (k: "revenue" | "joiners") => phased.units.reduce((t, u) => add(t, u[k]), Array(12).fill(0) as number[]);
+  const none = Array(12).fill(0) as number[], byMonth = (k: "revenue" | "joiners") => phased.units.reduce((t, u) => add(t, u[k]), none);
   return {
     role, isBH, version, canEdit: version === "draft" && ["owner", "cfo", "ceo", "finance"].includes(role), planFy,
-    aop, paper: sum((d) => d.paper), opening, weights: byMonth("revenue"), joiners: byMonth("joiners"), note: monthNote(basisFy, phased.split), uncosted: plans.filter(awaitsCost).length,
+    aop, paper: sum((d) => d.paper), paperFees: sum((d) => (d.brokerage > 0 ? (d.fees * d.paper) / d.brokerage : 0)), opening,
+    weights: byMonth("revenue"), joiners: byMonth("joiners"), feeMonths: phased.units.flatMap((u) => u.cost.filter((c) => c.fee)).reduce((t, c) => add(t, c.m), none), note: monthNote(basisFy, phased.split), uncosted: plans.filter(awaitsCost).length,
   };
 }

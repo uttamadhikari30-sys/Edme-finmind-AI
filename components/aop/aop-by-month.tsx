@@ -7,8 +7,11 @@ const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "
 /** The AOP of the company by month, as MIS takes it once it is approved. */
 export default function AopByMonth({ units, note }: { units: PhasedUnit[]; note: string }) {
   const at = (f: (u: PhasedUnit) => number[][]) => MONTHS.map((_, i) => units.reduce((t, u) => t + f(u).reduce((s, m) => s + m[i], 0), 0));
-  const revenue = at((u) => [u.revenue]), cost = at((u) => u.cost.map((c) => c.m)), total = (l: number[]) => l.reduce((t, v) => t + v, 0);
-  const rows = [{ label: "Revenue", v: revenue }, { label: "Cost", v: cost }, { label: "EBITDA", v: revenue.map((r, i) => r - cost[i]), strong: true }];
+  const revenue = at((u) => [u.revenue]), fees = at((u) => u.cost.filter((c) => c.fee).map((c) => c.m)), cost = at((u) => u.cost.filter((c) => !c.fee).map((c) => c.m)), net = revenue.map((r, i) => r - fees[i]), total = (l: number[]) => l.reduce((t, v) => t + v, 0);
+  const rows: { label: string; v: number[]; strong?: boolean }[] = [
+    { label: "Revenue", v: revenue }, ...(fees.some((v) => v) ? [{ label: "Less distribution fees", v: fees }, { label: "Net Revenue after Distribution Fees", v: net }] : []),
+    { label: "Cost", v: cost }, { label: "EBITDA", v: net.map((r, i) => r - cost[i]), strong: true },
+  ];
   return (
     <Card className="mt-4">
       <CardHeader title="AOP by month" />

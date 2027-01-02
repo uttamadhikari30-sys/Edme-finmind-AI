@@ -57,9 +57,11 @@ export default function FinancialsClient({
   monthNote,
   aop,
   paper = 0,
+  paperFees = 0,
   initialOpening,
   weights,
   joiners,
+  feeMonths,
   uncosted,
   canEdit,
   version,
@@ -69,11 +71,11 @@ export default function FinancialsClient({
   /** How revenue and cost fall over the months, in words. */
   monthNote: string;
   aop: AopInputs;
-  /** Part of revenue that comes from the consultation paper. */
-  paper?: number;
+  /** Part of revenue that comes from the consultation paper, and the distribution fees on that part. */
+  paper?: number; paperFees?: number;
   initialOpening: Opening;
-  /** Revenue and new hiring by month. */
-  weights: number[]; joiners: number[];
+  /** Revenue, new hiring and distribution fees by month. */
+  weights: number[]; joiners: number[]; feeMonths: number[];
   /** Plans still without mid office and support cost. */
   uncosted: number;
   canEdit: boolean;
@@ -89,10 +91,12 @@ export default function FinancialsClient({
   useUnsaved(dirty);
   const [achievement, setAchievement] = useState(100);
 
-  // Target-achievement scaling: revenue flexes with achievement %, cost stays at plan.
-  const after = useMemo(() => computeFinancials({ ...aop, revenue: aop.revenue * (achievement / 100) }, o, fiscalYear, weights, joiners), [aop, achievement, o, fiscalYear, weights, joiners]);
-  // The same plan without the consultation paper. Only the P&L offers it.
-  const before = useMemo(() => computeFinancials({ ...aop, revenue: (aop.revenue - paper) * (achievement / 100) }, o, fiscalYear, weights, joiners), [aop, paper, achievement, o, fiscalYear, weights, joiners]);
+  // Target-achievement scaling: revenue flexes with achievement %, and distribution fees with it. Cost stays at plan.
+  // `before` is the same plan without the consultation paper. Only the P&L offers it.
+  const fees = aop.fees ?? 0, { after, before } = useMemo(() => {
+    const by = achievement / 100, of = (revenue: number, paid: number) => computeFinancials({ ...aop, revenue: revenue * by, fees: paid * by }, o, fiscalYear, weights, joiners, feeMonths);
+    return { after: of(aop.revenue, fees), before: of(aop.revenue - paper, fees - paperFees) };
+  }, [aop, fees, paper, paperFees, achievement, o, fiscalYear, weights, joiners, feeMonths]);
   const [plView, setPlView] = useState(firstView(paper));
   const showPaper = view === "pl" && plView === "paper", fin = view === "pl" && plView === "normal" ? before : after;
 
@@ -140,7 +144,7 @@ export default function FinancialsClient({
             <span className="text-[12.5px] text-ink-muted">% custom</span>
           </div>
           <span className="ml-auto text-[12px] text-ink-muted">
-            Revenue varies with achievement and cost is held at AOP. All three statements update accordingly.
+            Revenue varies with achievement{fees > 0 && ", and distribution fees with it,"} and cost is held at AOP. All three statements update accordingly.
           </span>
         </CardBody>
       </Card>
@@ -218,7 +222,8 @@ export default function FinancialsClient({
       <p className="text-[12px] text-ink-muted">
         Prepared from {version === "approved" ? "the approved AOP" : version === "frozen" ? "the frozen AOP" : "the plans entered so far (the AOP is still open for entry)"} and the opening balance sheet above.
         Receivables and payables follow the days entered, and cash is the balancing figure. {monthNote}
-        {after.pl.commission + after.pl.vpb > 0 && <> EBITDA here is after fees and commission and variable pay of {L(after.pl.commission + after.pl.vpb)} from the schedules, which Board Review does not include.</>}
+        {fees > 0 && <> Fees and commission include the distribution fees of Retail, {L(fees * (achievement / 100))}.</>}
+        {after.pl.schedules > 0 && <> EBITDA here is after commission and variable pay of {L(after.pl.schedules)} from the schedules, which Board Review does not include.</>}
       </p>
     </div>
   );

@@ -36,6 +36,7 @@ export default async function AopPlaybookPage() {
             basis_fy: basisFy,
             committed_brokerage_lakh: lakh(total.revenue),
             latest_estimate_this_year_lakh: lakh(total.base),
+            ...(total.fees > 0 && { distribution_fees_lakh: lakh(total.fees) }),
             own_cost_lakh: lakh(total.ownCost),
             mid_office_and_support_lakh: lakh(total.overhead),
             ebitda_lakh: lakh(total.profit),

@@ -40,22 +40,22 @@ export function assumes(d: Drivers): string {
 }
 
 export type Figures = {
-  /** Committed brokerage. */ revenue: number; ownCost: number; midOffice: number; support: number; overhead: number; cost: number;
+  /** Committed brokerage. */ revenue: number; /** Distribution fees of Retail. They follow its brokerage. */ fees: number; ownCost: number; midOffice: number; support: number; overhead: number; cost: number;
   /** Contribution Margin 1. */ cm1: number; /** Contribution Margin 2. */ cm2: number; ebitda: number; /** EBITDA margin in percent. */ margin: number;
   /** This year's Latest Estimate of the verticals that have a plan. */ base: number; growth: number | null;
 };
 export type ScenarioRow = Figures & { id: string; code: string; name: string };
 
-function figures(revenue: number, ownCost: number, midOffice: number, support: number, base: number): Figures {
-  const overhead = midOffice + support, cm1 = revenue - ownCost, ebitda = cm1 - overhead;
-  return { revenue, ownCost, midOffice, support, overhead, cost: ownCost + overhead, cm1, cm2: cm1 - midOffice, ebitda, margin: revenue > 0 ? (ebitda / revenue) * 100 : 0, base, growth: revenue > 0 ? growthOn(revenue, base) : null };
+function figures(revenue: number, fees: number, ownCost: number, midOffice: number, support: number, base: number): Figures {
+  const overhead = midOffice + support, cm1 = revenue - fees - ownCost, ebitda = cm1 - overhead;
+  return { revenue, fees, ownCost, midOffice, support, overhead, cost: fees + ownCost + overhead, cm1, cm2: cm1 - midOffice, ebitda, margin: revenue > 0 ? (ebitda / revenue) * 100 : 0, base, growth: revenue > 0 ? growthOn(revenue, base) : null };
 }
 
 /** Every vertical and the company under a scenario. With NO_CHANGE it is the plan of Board Review.
  *  uncosted: plans still without mid office and support cost, which EBITDA is before. */
 export function underScenario(plan: PlanRow[], d: Drivers = NO_CHANGE): { rows: ScenarioRow[]; total: Figures; uncosted: number } {
   const rev = (1 + d.rev / 100) * (1 + d.irdai / 100), own = 1 + d.cost / 100, over = 1 + d.overhead / 100;
-  const rows = plan.map((r) => ({ id: r.id, code: r.code, name: r.name, ...figures(r.revenue * rev, r.ownCost * own, r.midOffice * over, r.support * over, r.revenue > 0 ? r.base : 0) }));
-  const sum = (k: "revenue" | "ownCost" | "midOffice" | "support" | "base") => rows.reduce((t, r) => t + r[k], 0);
-  return { rows, total: figures(sum("revenue"), sum("ownCost"), sum("midOffice"), sum("support"), sum("base")), uncosted: plan.filter((r) => awaitsCost({ brokerage: r.revenue, costed: r.costed })).length };
+  const rows = plan.map((r) => ({ id: r.id, code: r.code, name: r.name, ...figures(r.revenue * rev, r.fees * rev, r.ownCost * own, r.midOffice * over, r.support * over, r.revenue > 0 ? r.base : 0) }));
+  const sum = (k: "revenue" | "fees" | "ownCost" | "midOffice" | "support" | "base") => rows.reduce((t, r) => t + r[k], 0);
+  return { rows, total: figures(sum("revenue"), sum("fees"), sum("ownCost"), sum("midOffice"), sum("support"), sum("base")), uncosted: plan.filter((r) => awaitsCost({ brokerage: r.revenue, costed: r.costed })).length };
 }

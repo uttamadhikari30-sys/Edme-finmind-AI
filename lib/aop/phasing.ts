@@ -4,13 +4,14 @@
  * The rules are those of lib/aop/months.ts. A renewal falls in the month the client's own policies are
  * due; for a client that is not in the policy list, in the months typed for it, else as the vertical's
  * other renewals do. New business follows the percentages of Monthly Phasing, new hiring costs from
- * the joining month, and payroll of the present team is the same every month.
+ * the joining month, and payroll of the present team is the same every month. Distribution fees
+ * fall as the vertical's revenue does.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { committedBrokerage, isCommitted } from "@/lib/aop/economics";
+import { committedBrokerage, isCommitted } from "@/lib/aop/brokerage";
 import { loadMonthSplit, splitFor, type MonthSplit } from "@/lib/aop/month-split";
 import { add, dueMonth, EVEN, pattern, renewalMonths, since, spread, totalOf, type Due } from "@/lib/aop/months";
-import { readPlanCosts, type PlanCost } from "@/lib/aop/plan-costs";
+import { isFee, readPlanCosts, type PlanCost } from "@/lib/aop/plan-costs";
 import type { TeamPay } from "@/lib/pl/dept-cost";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { monthIndex } from "@/lib/month-list";
@@ -20,7 +21,7 @@ import { rowsOf, type Only } from "@/lib/supabase/rows";
 /** Where a cost stands in the P&L: the vertical's own (to CM1), Mid Office (to CM2), Support (to EBITDA). */
 export type Bucket = "direct" | "mid" | "support";
 export type Account = { code: string; name: string; type: string };
-export type PhasedCost = { bucket: Bucket; account: Account; m: number[] };
+export type PhasedCost = { bucket: Bucket; account: Account; m: number[]; /** Distribution fees, which every page takes off the revenue. */ fee?: boolean };
 /** A vertical that has a saved plan. Twelve amounts each, April first, in rupees. */
 export type PhasedUnit = {
   id: string; revenue: number[]; /** The part of revenue that is new business. */ fresh: number[]; cost: PhasedCost[];
@@ -56,7 +57,7 @@ const USUAL: Record<string, RegExp> = { admin: KINDS[5][1], it: KINDS[2][1], mar
 /** One entry for each vertical with a saved plan line or cost. */
 export function phasePlan({ lines, costs, accounts, split }: Planned, policies: Policy[], now: AopNow[]): PhasedUnit[] {
   // Distribution fees have an account of their own, which no other cost goes to.
-  const costly = accounts.filter((a) => a.type === "expense"), feeAccount = costly.find((a) => kindOf(a.name, a.type) === "fees"), expense = costly.filter((a) => a !== feeAccount), pay = expense.find((a) => PAYROLL.test(a.name));
+  const costly = accounts.filter((a) => a.type === "expense"), feeAccount = costly.find((a) => kindOf(a.name, a.type) === "fees"), expense = costly.filter((a) => kindOf(a.name, a.type) !== "fees"), pay = expense.find((a) => PAYROLL.test(a.name));
   // Department cost is neither payroll nor travel: it is Administrative Cost in the P&L.
   const office = expense.filter((a) => kindOf(a.name, a.type) === "other"), other = office.length ? office : expense;
 
@@ -81,7 +82,7 @@ export function phasePlan({ lines, costs, accounts, split }: Planned, policies: 
 
   /** The accounts a cost goes to, with the part of it for each. */
   const accountsOf = (c: PlanCost): [Account, number][] => {
-    if (feeAccount && !c.dept && !c.shared && kindOf(c.label, "expense") === "fees") return [[feeAccount, 1]];
+    if (feeAccount && isFee(c)) return [[feeAccount, 1]];
     if (pay && (c.category === "hiring" || c.ctc_annual > 0)) return [[pay, 1]];
     const text = (c.dept ? c.dept.head ?? "" : c.shared ? "" : c.label).replace(/\b(front|mid|middle|back) ?-?office\b/gi, " "), kind = KINDS.find(([says]) => says.test(text))?.[1] ?? (c.dept && USUAL[c.dept.id]);
     const one = kind && expense.find((a) => kind.test(a.name));
@@ -106,18 +107,17 @@ export function phasePlan({ lines, costs, accounts, split }: Planned, policies: 
       } else fresh = add(fresh, spread(amount, pattern(splitFor(split, id), falls(id))));
       premium += n(l.planned_premium);
     }
-    const cost = new Map<string, PhasedCost>(), own = { fixed: 0, all: 0 };
+    const revenue = add(renewed, fresh), total = totalOf(revenue), cost = new Map<string, PhasedCost>(), own = { fixed: 0, all: 0 };
     for (const c of costs) {
       if (c.business_unit_id !== id || !c.amount) continue;
-      const bucket: Bucket = c.category === "mid_office" ? "mid" : c.category === "back_office" ? "support" : "direct", by = c.category === "hiring" ? since(c.start_month ?? 1) : EVEN;
+      const bucket: Bucket = c.category === "mid_office" ? "mid" : c.category === "back_office" ? "support" : "direct", fee = isFee(c), by = c.category === "hiring" ? since(c.start_month ?? 1) : fee ? pattern(revenue) : EVEN;
       for (const [account, part] of accountsOf(c)) {
-        const key = `${bucket}|${account.code}`, was = cost.get(key);
-        cost.set(key, { bucket, account, m: add(was?.m ?? Array(12).fill(0), spread(c.amount * part, by)) });
+        const key = `${bucket}|${account.code}|${fee}`, was = cost.get(key);
+        cost.set(key, { bucket, account, m: add(was?.m ?? Array(12).fill(0), spread(c.amount * part, by)), ...(fee && { fee }) });
       }
       const ctc = c.ctc_fixed + c.ctc_variable;
       if (c.category === "hiring") { joiners = add(joiners, spread(c.amount, by)); own.all += c.amount; own.fixed += c.amount * (ctc > 0 ? c.ctc_fixed / ctc : 1); }
     }
-    const revenue = add(renewed, fresh), total = totalOf(revenue);
     return { id, revenue, fresh, joiners, undated, cost: [...cost.values()], yield: premium > 0 && total > 0 ? total / premium : 0, fixed: own.all > 0 ? own.fixed / own.all : null };
   });
 }

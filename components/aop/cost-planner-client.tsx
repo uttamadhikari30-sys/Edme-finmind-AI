@@ -12,7 +12,7 @@ import { monthNames } from "@/lib/aop/plan-year";
 import { deptStatus, sumCost, type PlanCost } from "@/lib/aop/plan-costs";
 import { DEPT_COST_TITLE, deptLabel } from "@/lib/dept-costs/model";
 import { downloadBlob } from "@/lib/export";
-import type { Pay } from "@/lib/pl/kinds";
+import { kindOf, type Pay } from "@/lib/pl/kinds";
 import UnitName from "@/components/ui/unit-name";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import { cn } from "@/lib/utils";
@@ -24,9 +24,10 @@ const NAME = "w-full rounded-md border border-[var(--border)] bg-card px-2 py-1.
 const many = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const read = async (res: Response) => res.json().catch(() => ({ error: "The server did not respond. Please try again." }));
 
-export default function CostPlannerClient({ fiscalYear, businessUnitId, verticalName, committedBrokerage, paperImpact, deptCosts, team, midOffice, support, overheadFrozen, initialLines, canEdit = true }: {
+export default function CostPlannerClient({ fiscalYear, businessUnitId, verticalName, committedBrokerage, paperImpact, feesByRate, deptCosts, team, midOffice, support, overheadFrozen, initialLines, canEdit = true }: {
   fiscalYear: string; businessUnitId?: string; verticalName: string; committedBrokerage: number;
   /** Part of committed brokerage that comes from the consultation paper. */ paperImpact: number;
+  /** Distribution fees, which a Retail vertical pays out of it, by the rate in the Rule Engine. */ feesByRate: number;
   /** Entered by departments and marked direct to this vertical. */ deptCosts: PlanCost[];
   /** Payroll of the people it has today, as Finance entered it on Payroll Cost. Missing until then. */ team?: Pay;
   midOffice: number; support: number; overheadFrozen: boolean; initialLines: CostLine[]; canEdit?: boolean;
@@ -40,6 +41,8 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
 
   const months = monthNames(fiscalYear), of = (category: CostLine["category"]) => lines.map((l, i) => ({ l, i })).filter((x) => x.l.category === category), hiring = of("hiring"), direct = of("direct");
   const sum = (list: { l: CostLine }[], f: (l: CostLine) => number = (l) => l.amount) => list.reduce((t, x) => t + f(x.l), 0), fromDepts = sumCost(deptCosts), payroll = team ? team.fixed + team.variable : 0;
+  // Fees that the vertical enters itself take the place of the rate (isFee in lib/aop/plan-costs.ts).
+  const typedFees = sum(direct.filter((x) => kindOf(x.l.label, "expense") === "fees"));
 
   async function download() {
     setBusy("file"); setMsg(null);
@@ -85,7 +88,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
       <AopPl
         title={`${verticalName} AOP P&L, ${fiscalYear}`}
         view={view ?? firstView(paperImpact)} onView={setView}
-        figures={{ before: committedBrokerage - paperImpact, impact: paperImpact, team: payroll, hiring: sum(hiring), direct: sum(direct), dept: fromDepts, midOffice: overheadFrozen ? midOffice : null, support: overheadFrozen ? support : null }}
+        figures={{ before: committedBrokerage - paperImpact, impact: paperImpact, fees: typedFees || feesByRate, team: payroll, hiring: sum(hiring), direct: sum(direct) - typedFees, dept: fromDepts, midOffice: overheadFrozen ? midOffice : null, support: overheadFrozen ? support : null }}
         note={overheadFrozen ? undefined : "Contribution Margin 2 and EBITDA follow once Finance freezes mid office cost and support expenses."}
       />
 
@@ -143,7 +146,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
             </table>
           </Section>
 
-          <Section title="Direct Costs" subtitle="Rent, travel, utilities and other costs of the vertical" total={sum(direct)} add={canEdit && { label: "Add direct cost", go: () => edit((ls) => [...ls, newCost("direct")]) }}>
+          <Section title="Direct Costs" subtitle={feesByRate > 0 ? "Rent, travel, utilities and other costs of the vertical. Distribution fees are added by the rate in the Rule Engine; enter them here only to use your own amount" : "Rent, travel, utilities and other costs of the vertical"} total={sum(direct)} add={canEdit && { label: "Add direct cost", go: () => edit((ls) => [...ls, newCost("direct")]) }}>
             <table className="fm-table" style={{ minWidth: 420 }}>
               <thead><tr><th>Cost Head</th><th className="r">Annual Amount</th>{canEdit && <th aria-label="Remove" style={{ width: 46 }} />}</tr></thead>
               <tbody>
