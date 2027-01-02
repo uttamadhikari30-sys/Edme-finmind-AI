@@ -3,7 +3,7 @@
  * now, where it is used and who changes it. The settings come from where the calculations read them, so that none is
  * written here a second time.
  */
-import { RULES_FROM } from "@/lib/allocation/model";
+import { inWords, RULES_FROM, type Purpose } from "@/lib/allocation/model";
 import { AOP_CONV_THRESHOLD } from "@/lib/aop/economics";
 import type { MonthSplit } from "@/lib/aop/month-split";
 import { PAPER_CAPS } from "@/lib/aop/paper-caps";
@@ -40,9 +40,10 @@ const on = (at: string) => dayLabel(istDate(at));
 
 export function ruleBook(f: RuleFacts): RuleGroup[] {
   const how = (office: "mid" | "support") => {
-    const aop = SHARED[sharing("aop_plan", "admin", office, f.cost)], name = office === "mid" ? "Mid Office" : "Support";
+    const way = (dataset: "aop_plan" | "mis_actual", book: Purpose) => { const by = f.cost.methods?.[book]?.[office], s = sharing(dataset, "admin", office, f.cost); return s === "drivers" && by ? `shared by ${inWords(by)}` : SHARED[s]; };
+    const aop = way("aop_plan", "aop"), name = office === "mid" ? "Mid Office" : "Support";
     // MIS of the years before these rules is not theirs to describe.
-    const mis = (f.cost.books?.fy ?? "") >= RULES_FROM ? SHARED[sharing("mis_actual", "admin", office, f.cost)] : aop;
+    const mis = (f.cost.books?.fy ?? "") >= RULES_FROM ? way("mis_actual", "mis") : aop;
     return mis === aop ? `${name} is ${aop}` : `${name} is ${aop} in the AOP and ${mis} in MIS`;
   };
   const tiers = (f.tiers.length ? f.tiers : STANDARD_TIERS).filter((t) => t.is_active), pays = tiers.filter((t) => t.vpb_pct > 0).map((t) => t.min_pct), caps = Object.values(PAPER_CAPS).flatMap((c) => [c.renewal, c.fresh]);

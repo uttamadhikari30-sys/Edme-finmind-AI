@@ -26,8 +26,9 @@
 [data-mode="dark"] .text-edorange { color:var(--orange); }
 [data-mode="dark"] .text-edpurple { color:var(--purple); }
 [data-mode="dark"] .text-edteal { color:var(--teal); }
-/* In the charts: what was earned or spent, what is still to come, and the line of the AOP. */
-:root, [data-theme] { --actual:var(--navy); --actual-2:color-mix(in srgb, var(--actual) 40%, transparent); --aop:var(--brand); }
+/* In the charts: what was earned or spent, what is still to come, and the line of the AOP. --support is Support cost beside
+   that of the Mid Office (--cost-a): another hue in every theme. */
+:root, [data-theme] { --support:var(--teal); --actual:var(--navy); --actual-2:color-mix(in srgb, var(--actual) 40%, transparent); --aop:var(--brand); }
 [data-mode="dark"] { --actual:color-mix(in oklab, var(--navy-3) 78%, var(--navy)); --aop:var(--target); }
 /* edme */
 :root, [data-theme="edme"] {
@@ -48,6 +49,7 @@
 }
 /* emerald */
 [data-theme="emerald"] {
+  --support:var(--purple);
   --bg-rgb:245 243 233; --bg-2-rgb:237 234 220; --surface-rgb:253 253 250; --surface-2-rgb:248 247 241; --text-rgb:17 40 31; --text-2-rgb:59 83 73; --text-3-rgb:85 106 97;
   --bg:#f5f3e9; --bg-2:#edeadc; --text:#11281f; --text-2:#3b5349; --text-3:#556a61;
   --navy:#034934; --navy-2:#00281b; --navy-3:#2d8667; --navy-4:#d7eee4; --navy-rgb:3 73 52; --navy-3-rgb:45 134 103; --navy-50-rgb:215 238 228;
@@ -99,6 +101,7 @@
 }
 /* pacific */
 [data-theme="pacific"] {
+  --support:var(--purple);
   --bg-rgb:235 245 247; --bg-2-rgb:223 236 239; --surface-rgb:251 253 254; --surface-2-rgb:242 248 250; --text-rgb:11 39 45; --text-2-rgb:54 82 89; --text-3-rgb:81 105 111;
   --bg:#ebf5f7; --bg-2:#dfecef; --text:#0b272d; --text-2:#365259; --text-3:#51696f;
   --navy:#04515e; --navy-2:#00252d; --navy-3:#048397; --navy-4:#d4edf3; --navy-rgb:4 81 94; --navy-3-rgb:4 131 151; --navy-50-rgb:212 237 243;

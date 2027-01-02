@@ -81,7 +81,7 @@ function payOf(dataset: Dataset, m: number, cost: CostOverride | undefined, id: 
   if (from !== "entered") return payIn(scopedValues(dataset, [m], cost, id === undefined ? undefined : [id]));
   // As freezing it will share it.
   const at = (k: string) => open[m]![k] ?? NONE, s = cost?.splits?.mis, revenue = cost?.books?.units.find((u) => u.id === id)?.share ?? 0;
-  const mid = id === undefined ? 1 : shareOf(id, revenue, s?.mid), support = id === undefined ? 1 : shareOf(id, revenue, cost?.rules?.mis, s?.support);
+  const mid = id === undefined ? 1 : shareOf(id, revenue, s?.mid?.pay), support = id === undefined ? 1 : shareOf(id, revenue, cost?.rules?.mis, s?.support?.pay);
   const own = id !== undefined ? at(id) : Object.entries(open[m]!).reduce((t, [k, p]) => (["mid", "common", "mgmt"].includes(k) ? t : { fixed: t.fixed + p.fixed, variable: t.variable + p.variable }), NONE);
   return { direct: own, mid: times(at("mid"), mid), support: times(at("common"), support), mgmt: times(at("mgmt"), support) };
 }
@@ -178,5 +178,5 @@ export function sharing(dataset: Dataset, cat: "admin" | "payroll", bucket: "mid
   const plan = dataset === "aop_plan", dept = cat === "admin" || (cat === "payroll" && hasPay(dataset, cost)), books = booksOf(dataset, cost), rule = cost?.rules?.[plan ? "aop" : "mis"];
   if (plan && books?.nextFixed) return cat !== "admin" || books.nextShared?.[bucket] ? "frozen" : "revenue";
   if (dept && bucket === "support" && rule) return "rule";
-  return cost?.splits?.[plan ? "aop" : "mis"]?.[bucket] ? "drivers" : dept ? "revenue" : "booked";
+  return cost?.splits?.[plan ? "aop" : "mis"]?.[bucket]?.[cat === "admin" ? "other" : "pay"] ? "drivers" : dept ? "revenue" : "booked";
 }

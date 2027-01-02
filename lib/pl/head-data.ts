@@ -19,11 +19,11 @@
  *               over the months by the same rules (lib/aop/months.ts)
  */
 
-import { LEAF_CODES, COST_LEAVES, costBucket, type Vals } from "./head-structure";
+import { LEAF_CODES, COST_LEAVES, costBucket, costPart, type Vals } from "./head-structure";
 import { KINDS, sumOf, type Amounts, type Books, type CostKind, type Kind, type UnitBook } from "./books";
 import type { Pay } from "./kinds";
 import { PAY_GROUPS, type PayCost, type PayGroup, type SheetCost, type Split } from "./month-cost";
-import { shareOf, type Purpose, type Splits } from "@/lib/allocation/model";
+import { shareOf, type Methods, type Purpose, type Splits } from "@/lib/allocation/model";
 import { atPace, feeShare, paceOf } from "@/lib/estimate";
 import { splitFor } from "@/lib/aop/month-split";
 import { add, pattern, spread } from "@/lib/aop/months";
@@ -41,7 +41,7 @@ export const PLAN_GROWTH = 1.15;
  * revenue; `plan` lists only the heads Finance has set for next year.
  */
 export type CostOverride = Partial<Record<CostProfile, Record<string, number>>> & {
-  dept?: DeptCosts; splits?: Splits; books?: Books;
+  dept?: DeptCosts; splits?: Splits; /** What the splits go by, in words. */ methods?: Methods; books?: Books;
   /** The fixed percentage rule of MIS and of the AOP, for the common cost of departments and payroll. */
   rules?: Partial<Record<Purpose, Record<string, number>>>;
   /** The books behind the AOP in hand, once its year has begun (lib/aop/plan-year.ts). Until then `books` has both. */
@@ -119,7 +119,7 @@ export function deptOf(dataset: Dataset, m: number, cost: CostOverride | undefin
   const plan = dataset === "aop_plan", split = cost?.splits?.[plan ? "aop" : "mis"], books = booksOf(dataset, cost), own = books?.units.find((u) => u.id === unit)?.share ?? 0, kept = plan ? books?.nextShared : undefined;
   // Next year's is shared in full, as in the plans (lib/pl/dept-cost.ts).
   const all = plan ? assigned(books) : 1, revenue = all > 0 ? own / all : 0;
-  return { direct: d.directByBu[unit] ?? 0, mid: d.mid * shareOf(unit, revenue, kept?.mid, split?.mid), support: d.common * shareOf(unit, revenue, kept?.support, d.commonSplit, split?.support) };
+  return { direct: d.directByBu[unit] ?? 0, mid: d.mid * shareOf(unit, revenue, kept?.mid, split?.mid?.other), support: d.common * shareOf(unit, revenue, kept?.support, d.commonSplit, split?.support?.other) };
 }
 /** Department costs that the P&L of a dataset holds over the given months, in rupees. */
 export function deptTotal(dataset: Dataset, months: number[], cost?: CostOverride): Pick<DeptCost, "direct" | "mid" | "common"> {
@@ -233,7 +233,7 @@ function teamOf(u: UnitBook, cost: CostOverride | undefined, books: Books): Part
   const t = books.team, none: Pay = { fixed: 0, variable: 0 };
   if (!t) return u.team ?? {};
   if (books.nextFixed) return { direct: none, mid: none, support: none, mgmt: none, ...u.team };
-  const split = cost?.splits?.aop, revenue = commonIn(books)(u), mid = shareOf(u.id ?? "", revenue, split?.mid), rest = shareOf(u.id ?? "", revenue, cost?.rules?.aop, split?.support), part = (p: Pay, by: number): Pay => ({ fixed: p.fixed * by, variable: p.variable * by });
+  const split = cost?.splits?.aop, revenue = commonIn(books)(u), mid = shareOf(u.id ?? "", revenue, split?.mid?.pay), rest = shareOf(u.id ?? "", revenue, cost?.rules?.aop, split?.support?.pay), part = (p: Pay, by: number): Pay => ({ fixed: p.fixed * by, variable: p.variable * by });
   return { direct: u.team?.direct ?? none, mid: part(t.mid, mid), support: part(t.support, rest), mgmt: part(t.mgmt, rest) };
 }
 /** Whether a dataset holds payroll that Finance entered on Payroll Cost. */
@@ -309,6 +309,15 @@ export function getHeadValues(dataset: Dataset, months: number[], cost?: CostOve
   return booked(dataset, months, cost, booksOf(dataset, cost)?.units ?? []).all;
 }
 
+/** What the whole company has booked, kept while the verticals of one page each take their part of it. */
+const POOLS = new WeakMap<object, Map<string, Booked>>();
+function poolOf(dataset: Dataset, months: number[], cost: CostOverride, units: UnitBook[]): Booked {
+  const key = `${dataset}|${months.join()}`, kept = POOLS.get(cost) ?? new Map<string, Booked>();
+  if (!kept.has(key)) kept.set(key, booked(dataset, months, cost, units));
+  POOLS.set(cost, kept);
+  return kept.get(key)!;
+}
+
 /**
  * P&L heads of the company, or of the verticals in `buIds`. A vertical shows what was
  * booked to it. Once the cost drivers are switched on, Mid Office and Support are pooled
@@ -330,9 +339,9 @@ export function scopedValues(dataset: Dataset, months: number[], cost: CostOverr
   if (!books.whole) for (const id of buIds) for (const [leaf, by] of Object.entries(cost?.allocated?.[dataset]?.[id] ?? {})) given[leaf] = months.reduce((t, m) => t + (by[m] ?? 0), given[leaf] ?? 0);
   Object.assign(out, given);
   if (splits?.mid || splits?.support) {
-    const pool = books.whole ? booked(dataset, months, cost, books.units) : null;
+    const pool = books.whole ? poolOf(dataset, months, cost!, books.units) : null;
     for (const leaf of COST_LEAVES) {
-      const bucket = costBucket(leaf), split = bucket === "mid" || bucket === "support" ? splits[bucket] : undefined;
+      const bucket = costBucket(leaf), split = bucket === "mid" || bucket === "support" ? splits[bucket]?.[costPart(leaf)] : undefined;
       if (!split || leaf in given) continue;
       out[leaf] = kept[leaf] + (pool ? pool.all[leaf] - pool.kept[leaf] : share > 0 ? (out[leaf] - kept[leaf]) / share : 0) * mine(split);
     }
@@ -342,9 +351,17 @@ export function scopedValues(dataset: Dataset, months: number[], cost: CostOverr
   const held = sumOf(units.map(commonIn(books)));
   if (!(DEPT_COMMON_LEAF in given)) for (const m of months) {
     const d = deptFor(dataset, m, cost);
-    if (d?.commonSplit && (!plan || splits?.support)) out[DEPT_COMMON_LEAF] += d.common * (mine(d.commonSplit) - (splits?.support ? mine(splits.support) : held));
+    if (d?.commonSplit && (!plan || splits?.support?.other)) out[DEPT_COMMON_LEAF] += d.common * (mine(d.commonSplit) - (splits?.support?.other ? mine(splits.support.other) : held));
   }
   return out;
+}
+
+/** Every vertical's revenue in the AOP, which shared cost can go by: for the AOP in hand as its P&L shows it, and for MIS
+ *  in the AOP of its own year. For a reader of the whole company. */
+export function aopRevenue({ books, ahead }: CostOverride): Partial<Record<Purpose, Record<string, number>>> {
+  const of = (dataset: Dataset) => Object.fromEntries((booksOf(dataset, { books, ahead })?.units ?? []).flatMap((u) => { if (!u.id) return []; const v = scopedValues(dataset, ALL_MONTHS, { books, ahead }, [u.id]); return [[u.id, Math.max(0, v.NEW + v.RENEWAL + v.CONSULT)]]; })) as Record<string, number>;
+  const aop = of("aop_plan"), mis = of("mis_aop");
+  return { aop, mis: sumOf(Object.values(mis)) > 0 ? mis : aop };
 }
 
 /** The dataset and months that a cost profile is edited on. */

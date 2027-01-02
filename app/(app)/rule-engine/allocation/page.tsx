@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import DriverAllocationClient from "@/components/allocation/driver-allocation-client";
-import { RULES_FROM, RULES_START } from "@/lib/allocation/model";
+import { byAopRevenue, RULES_FROM, RULES_START } from "@/lib/allocation/model";
 import { ALLOCATION_EDITORS, fyOf, loadAllocation, misBegun } from "@/lib/allocation/server";
 import { loadCostConfig } from "@/lib/pl/cost-config";
+import { aopRevenue } from "@/lib/pl/head-data";
 import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
@@ -55,9 +57,11 @@ export default async function AllocationRulesPage() {
       <PageHeader
         title="Allocation Rules"
         subtitle={`How Mid Office and Support cost reaches the verticals, from ${RULES_FROM}${begun ? "" : `: in the AOP now, in the Latest Estimate and MIS Actual from ${RULES_START}`}`}
+        right={membership.role !== "viewer" && <Link href="/aop-allocation" className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy">See the impact on each vertical</Link>}
       />
       <DriverAllocationClient
         {...allocation}
+        shares={byAopRevenue(allocation.shares, aopRevenue(cost))}
         cost={cost}
         years={years}
         begun={begun}

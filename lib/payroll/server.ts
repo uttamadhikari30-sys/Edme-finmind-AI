@@ -59,7 +59,7 @@ export async function loadPayroll(supabase: SupabaseClient, orgId: string, fy = 
   ];
   const revenue = (dataset: Dataset) => Object.fromEntries(["", ...all.map((u) => u.id)].map((id) => { const v = id ? scopedValues(dataset, ALL_MONTHS, cost, [id]) : getHeadValues(dataset, ALL_MONTHS, cost); return [id, v.NEW + v.RENEWAL + v.CONSULT]; }));
   const of = new Map(cost.books!.units.map((u) => [u.id, u])), split = (s: NonNullable<CostOverride["splits"]>["mis"], fixed?: Record<string, number>) =>
-    Object.fromEntries(all.map((u) => { const r = of.get(u.id)?.share ?? 0; return [u.id, { mid: shareOf(u.id, r, s?.mid), support: shareOf(u.id, r, fixed, s?.support) }]; }));
+    Object.fromEntries(all.map((u) => { const r = of.get(u.id)?.share ?? 0; return [u.id, { mid: shareOf(u.id, r, s?.mid?.pay), support: shareOf(u.id, r, fixed, s?.support?.pay) }]; }));
   return {
     fy, next, ended, last: months.reduce((t, k, i) => (has(k) ? i + 1 : t), 0), rows, entries, mis,
     approved: rowsOf<{ source: string | null }>(budget)[0]?.source === "aop",

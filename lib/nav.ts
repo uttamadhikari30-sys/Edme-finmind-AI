@@ -95,6 +95,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "aop-fin",
         label: "Financials (AOP)",
         pages: [
+          { href: "/aop-allocation", label: "Allocation wise P&L", kw: "shared by driver method mid office support common cost payroll non payroll allocation rule impact vertical compare push", hideFrom: ["viewer"] },
           { href: "/aop-management-pl", label: "AOP P&L (Yearly)", kw: "management cm1 cm2 net revenue distribution fees" },
           { href: "/aop-phasing", label: "Monthly Phasing", kw: "percentage new business by month break annual aop months seasonality joining month renewal date", hideFrom: ["ceo", "viewer"] },
           { href: "/management-pl-mom", label: "AOP P&L (Monthly)", kw: "management monthly" },

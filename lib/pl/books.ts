@@ -14,7 +14,7 @@ import { loadPlanned, nowOf, phasePlan, type Bucket, type PhasedCost } from "@/l
 import { isOverhead, isOwn } from "@/lib/aop/plan-costs";
 import { KINDS, kindOf, type CostKind, type Kind, type Pay } from "./kinds";
 import type { PayCost, SheetCost } from "./month-cost";
-import type { Splits } from "@/lib/allocation/model";
+import type { Category } from "@/lib/allocation/model";
 
 export { KINDS, kindOf };
 export type { CostKind, Kind };
@@ -84,7 +84,7 @@ export type Books = {
   /** Its Mid Office and Support cost is frozen. The plans then hold their part of the departments' shared cost. */
   nextFixed: boolean;
   /** How that shared cost was split when it was frozen, for a reader of the whole company. A rule changed later does not move it. */
-  nextShared?: Splits["aop"];
+  nextShared?: Partial<Record<Category, Record<string, number>>>;
   /** Next year's payroll of Mid Office, Support and Management as entered, for a reader of the whole company. Missing while
    *  no payroll is entered for that year: until then it is estimated. */
   team?: Omit<PayCost, "direct">;

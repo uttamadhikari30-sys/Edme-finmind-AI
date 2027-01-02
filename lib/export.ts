@@ -12,7 +12,7 @@ const markOf = (el: Element): Mark | undefined => { for (const c of Array.from(e
 /** A table on the page, downloaded as Excel, CSV or PDF. All three read it the same way, so a cell
  *  that covers several columns keeps the figures after it under their own headings. */
 function readTable(table: HTMLTableElement): { grid: Grid; heads: number } {
-  const rows = Array.from(table.rows), grid: Grid = rows.map(() => []), pads: number[][] = rows.map(() => []);
+  const rows = Array.from(table.rows).filter((tr) => tr.dataset.aside === undefined), grid: Grid = rows.map(() => []), pads: number[][] = rows.map(() => []);
   rows.forEach((tr, r) => {
     let c = 0;
     for (const el of Array.from(tr.cells)) {

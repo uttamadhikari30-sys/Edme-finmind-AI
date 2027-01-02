@@ -126,6 +126,9 @@ export function costBucket(code: string): "direct" | "mid" | "support" | null {
   return null;
 }
 
+/** Whether a cost leaf is payroll or non payroll. */
+export const costPart = (code: string): "pay" | "other" => (code.includes("_NP_") ? "other" : "pay");
+
 export type Vals = Record<string, number>;
 
 /** Roll leaf values up into every subtotal, margin and percentage. */

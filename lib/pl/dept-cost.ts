@@ -1,11 +1,13 @@
 /** The AOP of the departments that the CFO has approved, as every P&L, Cost Control and the AOP take it:
  *  direct cost to its vertical, Mid Office and Support to allocation. The actual cost is in month-cost.ts. */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { DeptCost, DeptCosts } from "./head-data";
+import { loadBooks } from "./books";
+import { aopRevenue, type DeptCost, type DeptCosts } from "./head-data";
 import { loadVerticalShares } from "./shares";
 import type { PayGroup } from "./month-cost";
-import { shareOf, shareOut, splitsFrom, type Purpose } from "@/lib/allocation/model";
+import { byAopRevenue, shareOf, shareOut, splitsFrom, type Purpose } from "@/lib/allocation/model";
 import { loadShareRows } from "@/lib/allocation/server";
+import { yearBeside } from "@/lib/aop/plan-year";
 import { baseDept, parseSheet, sheetKey } from "@/lib/dept-costs/model";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { rowsOf } from "@/lib/supabase/rows";
@@ -118,13 +120,14 @@ export async function loadSharedCost(supabase: SupabaseClient, orgId: string, fy
   const [approved, team] = await Promise.all([loadApproved(supabase), entered]), d = sum(of(approved, fy).filter((r) => r.allocation !== "vertical")), pay = team.filter((t) => t.group !== "direct");
   if (!d && !pay.length) return [];
   const [rule, revenue, rows, units] = await Promise.all([
-    fixedRule(supabase, orgId, "aop"), loadVerticalShares(supabase), loadShareRows(supabase),
+    fixedRule(supabase, orgId, "aop"), loadVerticalShares(supabase),
+    loadShareRows(supabase, orgId).then(async (r) => (r.some((x) => x.aop && x.is_active && x.purpose === "aop") ? byAopRevenue(r, aopRevenue({ books: await loadBooks(supabase, orgId, undefined, yearBeside(fy, -1)) })) : r)),
     supabase.from("business_units").select("id").eq("org_id", orgId).eq("is_active", true).order("code"),
   ]);
   const drivers = splitsFrom(rows).aop, ids = rowsOf<{ id: string }>(units as any).map((u) => u.id);
-  const weight = (...splits: (Record<string, number> | undefined)[]) => ids.map((id) => shareOf(id, revenue[id] ?? 0, ...splits)), by = { mid: weight(drivers?.mid), support: weight(rule, drivers?.support) };
+  const weight = (bucket: "mid" | "support", part: "pay" | "other") => ids.map((id) => shareOf(id, revenue[id] ?? 0, bucket === "support" ? rule : undefined, drivers?.[bucket]?.[part]));
   const parts = (bucket: "mid" | "support", fixed: number, variable: number, other: number, group?: PayGroup) => {
-    const [f, v, o] = [fixed, variable, other].map((x) => shareOut(x, by[bucket]));
+    const by = weight(bucket, group ? "pay" : "other"), [f, v, o] = [fixed, variable, other].map((x) => shareOut(x, by));
     return ids.map((unit, i): SharedPart => ({ unit, bucket, pay: group, fixed: f[i], variable: v[i], amount: f[i] + v[i] + o[i] }));
   };
   return [...(d ? [...parts("mid", 0, 0, d.mid), ...parts("support", 0, 0, d.common)] : []), ...pay.flatMap((t) => parts(t.group === "mid" ? "mid" : "support", t.fixed, t.variable, 0, t.group))].filter((p) => p.amount);
