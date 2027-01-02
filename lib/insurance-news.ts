@@ -1,6 +1,7 @@
 /** Headlines of the insurance market, India and world, from the public news search of Google (RSS, no key).
  *  The server reads them at most every half hour. Of several reports of one story the first is kept, and
- *  what is not market news (share tips, consumer stories) is left out. */
+ *  what is not market news (share tips, consumer stories) is left out. What a headline has to do with the
+ *  company's own book is worked out on the page (lib/news-book.ts). */
 
 export type NewsItem = {
   title: string;
@@ -10,14 +11,17 @@ export type NewsItem = {
   region: "India" | "Global";
 };
 
-/** The last seven days only. */
-const FEEDS: { region: NewsItem["region"]; query: string; edition: string }[] = [
-  { region: "India", query: "insurance (IRDAI OR insurer OR broker OR reinsurance) when:7d", edition: "hl=en-IN&gl=IN&ceid=IN:en" },
-  { region: "Global", query: "insurance (reinsurance OR insurer OR Lloyd's OR broker) when:7d", edition: "hl=en-GB&gl=GB&ceid=GB:en" },
-];
+const IN = "hl=en-IN&gl=IN&ceid=IN:en", GB = "hl=en-GB&gl=GB&ceid=GB:en";
+/** The last seven days: the regulator, the market in India, the market elsewhere; and today's and yesterday's weather warnings. */
+const FEEDS = {
+  regulator: { region: "India", query: "IRDAI when:7d", edition: IN },
+  india: { region: "India", query: "insurance (insurer OR broker OR reinsurance OR premium) -IRDAI when:7d", edition: IN },
+  global: { region: "Global", query: "insurance (reinsurance OR insurer OR Lloyd's OR broker) when:7d", edition: GB },
+  weather: { region: "India", query: '(cyclone OR flood OR earthquake OR landslide OR cloudburst OR hailstorm OR "heavy rain" OR "cold wave" OR heatwave) (IMD OR India) alert when:2d', edition: IN },
+} satisfies Record<string, { region: NewsItem["region"]; query: string; edition: string }>;
 /** Papers and trade journals, by a part of their name. */
 const PRESS = /economic ?times|business ?standard|business ?line|hindu|mint|cnbc|moneycontrol|express|reuters|bloomberg|financial times|ft\.com|asia insurance|cafemutual|\bpti\b|ndtv|times of india|outlook|fortune|forbes|reinsurance news|artemis|insurance (journal|business|insider|times|day|post|asia)|the insurer|intelligent insurer|commercial risk|business insurance|lloyd|am best|s&p|swiss re|\baon\b|marsh|\bwtw\b|guy carpenter|captive|coverager|strategic risk/i;
-const ASIDE = /price target|shares? .*(sold|bought|purchas|position|stake)|coverage on|\b(nyse|nasdaq|nse|bse|stocks?)\b|\bjobs?\b|vacanc|horoscope|webinar|podcast|sponsored|\bhow to\b|\btips\b|\bbest\b.*polic|\bbill (for|of)\b|refus\w+ (to )?pay|\b(widow|husband|wife|man|woman|family)\b/i;
+const ASIDE = /price target|shares? .*(sold|bought|purchas|position|stake)|coverage on|\b(nyse|nasdaq|nse|bse|stocks?)\b|\bjobs?\b|vacanc|horoscope|webinar|podcast|sponsored|\bhow to\b|\btips\b|\bbest\b.*polic|\bbill (for|of)\b|refus\w+ (to )?pay|\b(widow|husband|wife|man|woman|family)\b|in memoriam|who died/i;
 const COMMON = new Set("insurance insurer insurers reinsurance reinsurer reinsurers irdai india indian general market markets industry global with from that this into over after amid says will its for and the new near your how why what are has have been more than their they under out group sector news year".split(" "));
 
 const entity = (s: string) => s.replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(Math.min(0x10ffff, parseInt(n, x ? 16 : 10) || 32))).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
@@ -26,38 +30,46 @@ function pick(block: string, tag: string): string {
   // The feed escapes a title that is escaped already.
   return m ? entity(entity(m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1"))).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim() : "";
 }
-/** A long headline ends at its colon: what follows is often cut off in the feed. */
-const brief = (title: string) => { const head = title.split(/: | \| /)[0]; return title.length > 95 && head.length > 29 ? head : title; };
+/** A long headline ends at its colon, or after a whole word: what follows is often cut off in the feed. */
+const brief = (title: string) => { const head = title.split(/: | \| /)[0]; return title.length <= 95 ? title : head.length > 29 && head !== title ? head : title.length > 100 ? `${title.slice(0, 101).replace(/[\s,;.–-]*\s\S*$/, "")}…` : title; };
 /** Some papers stand in the feed by their address. */
 const named = (source: string) => (/economictimes/i.test(source) ? "The Economic Times" : source.replace(/^www\./i, "").replace(/\.(com|co\.in|in|bm|net)$/i, ""));
 
-export function readNews(xml: string, region: NewsItem["region"]): NewsItem[] {
+const wordsOf = (title: string) => new Set((title.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter((w) => !COMMON.has(w)));
+/** Two reports of one story share most of the words that say something. */
+const same = (a: Set<string>, b: Set<string>) => { const both = [...a].filter((w) => b.has(w)).length; return both >= 2 && both / Math.min(a.size, b.size) >= 0.4; };
+/** One list without what the other one tells already. */
+const without = (list: NewsItem[], told: NewsItem[]) => list.filter((n) => { const words = wordsOf(n.title); return !told.some((t) => same(words, wordsOf(t.title))); });
+
+/** `each`: keep every report. Two warnings share their words and still speak of different places. */
+export function readNews(xml: string, region: NewsItem["region"], each = false): NewsItem[] {
   const out: (NewsItem & { words: Set<string> })[] = [];
   for (const block of xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? []) {
     const from = pick(block, "source"), full = pick(block, "title"), link = pick(block, "link"), when = Date.parse(pick(block, "pubDate"));
     const title = from && full.endsWith(` - ${from}`) ? full.slice(0, -from.length - 3).trim() : full;
     if (!title || !/^https:\/\//.test(link) || !Number.isFinite(when) || !PRESS.test(from) || ASIDE.test(title)) continue;
-    const words = new Set((title.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter((w) => !COMMON.has(w)));
-    const told = out.some((o) => { const both = [...words].filter((w) => o.words.has(w)).length; return both >= 2 && both / Math.min(words.size, o.words.size) >= 0.4; });
-    if (!told) out.push({ title: brief(title), link, source: named(from), publishedAt: new Date(when).toISOString(), region, words });
+    const words = wordsOf(title);
+    if (each || !out.some((o) => same(words, o.words))) out.push({ title: brief(title), link, source: named(from), publishedAt: new Date(when).toISOString(), region, words });
   }
-  return out.slice(0, 16).map(({ words: _, ...n }) => n).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  return out.slice(0, each ? 40 : 16).map(({ words: _, ...n }) => n).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
-async function load({ region, query, edition }: (typeof FEEDS)[number]): Promise<NewsItem[]> {
+async function load(feed: keyof typeof FEEDS): Promise<NewsItem[]> {
+  const { region, query, edition } = FEEDS[feed];
   try {
     const res = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(query)}&${edition}`, { next: { revalidate: 1800 }, signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; NewsReader/1.0)" } });
-    return res.ok ? readNews(await res.text(), region) : [];
+    return res.ok ? readNews(await res.text(), region, feed === "weather") : [];
   } catch {
     return [];
   }
 }
 
-export type InsuranceNews = { india: NewsItem[]; global: NewsItem[]; fetchedAt: string; /** false when no headline could be read. */ live: boolean };
+export type InsuranceNews = { /** What the regulator does. */ regulator: NewsItem[]; india: NewsItem[]; global: NewsItem[]; /** Warnings for any part of India. */ weather: NewsItem[]; fetchedAt: string; /** false when no headline could be read. */ live: boolean };
 
 export async function getInsuranceNews(): Promise<InsuranceNews> {
-  const [india, global] = (await Promise.all(FEEDS.map(load))).map((l) => l.slice(0, 8));
-  return { india, global, fetchedAt: new Date().toISOString(), live: india.length + global.length > 0 };
+  const [regulator, market, world, weather] = await Promise.all([load("regulator"), load("india"), load("global"), load("weather")]);
+  const first = regulator.slice(0, 6), india = without(market, first).slice(0, 8), global = without(world, [...first, ...india]).slice(0, 8);
+  return { regulator: first, india, global, weather, fetchedAt: new Date().toISOString(), live: first.length + india.length + global.length > 0 };
 }
 
 /** "5 h ago", for a headline. */

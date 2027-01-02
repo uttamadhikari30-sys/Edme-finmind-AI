@@ -39,7 +39,7 @@ import type { Task } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
 /** The dashboard. First the greeting with the latest month in actual figures, then two bands: the year to date runs through
- *  one, the market news and ideas of our own through the other. Below them are the figures of the chosen period against the
+ *  one, the market news, what it means for the own book, and ideas through the other. Below them are the figures of the chosen period against the
  *  AOP, the chosen one by month, the decisions, the verticals and what the revenue and the cost consist of. The lists and the
  *  months of the chart pick the period and the part of the business, and every figure follows. Only the news is fetched. */
 export default function Cockpit({ year, book, bookLabel, verticals, companies, locked, person, org, tasks, renewals, reach, today, open = "" }: {
@@ -172,7 +172,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
 
       <div className="flex flex-col gap-2.5 empty:hidden print:hidden">
         {!empty && done > 0 && <Band name="YTD" title="Year to date" period={spanLabel(year.months, [0, last])} items={band} on={!span} choose={() => setSpan(null)} />}
-        <NewsBand ideas={ideas} money={money} act={act} />
+        <NewsBand ideas={ideas} products={added(policies, "product")} states={added(policies, "state")} renewals={renewals.filter((r) => inScope(r.unit))} today={today} full={full} money={money} act={act} go={(href) => router.push(href)} />
       </div>
 
       {/* The choices stay in view on the way down the page. */}

@@ -22,12 +22,12 @@ type Order = "revenue" | "growth" | "open";
 const SIDES: { id: Side; label: string }[] = [{ id: "lines", label: "Line of Business" }, { id: "branches", label: "Branches" }, { id: "industries", label: "Industries" }, { id: "verticals", label: "Sales Heads" }];
 const LINK = "font-semibold text-navy hover:underline";
 
-export default function SalesMapClient({ byState, byLine, drill, reach, openers, codes, total, totals, period, open = "" }: {
+export default function SalesMapClient({ byState, byLine, drill, reach, openers, codes, total, totals, period, open = "", openLine = "" }: {
   byState: Rollup[]; byLine: Rollup[]; drill: Drill; /** What the clients of a state could still take. */ reach: Record<string, StateLines>; /** Lines to begin with in a state without clients. */ openers: Opener[];
-  /** The code of each vertical. */ codes: Record<string, string>; total: number; totals: Rollup; /** The months covered, such as "Apr to Nov 2026". */ period: string; /** The state to start on. */ open?: string;
+  /** The code of each vertical. */ codes: Record<string, string>; total: number; totals: Rollup; /** The months covered, such as "Apr to Nov 2026". */ period: string; /** The state to start on. */ open?: string; /** The line to start on. */ openLine?: string;
 }) {
   const currency = useCurrency(), C = (v: number) => formatCurrencyLakhs(v, currency), top = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState<string>(STATES.includes(open) ? open : byState[0]?.key ?? ""), [line, setLine] = useState(""), [side, setSide] = useState<Side>("lines"), [all, setAll] = useState(false), [order, setOrder] = useState<Order>("revenue");
+  const [selected, setSelected] = useState<string>(STATES.includes(open) ? open : byState[0]?.key ?? ""), [line, setLine] = useState(openLine), [side, setSide] = useState<Side>("lines"), [all, setAll] = useState(false), [order, setOrder] = useState<Order>("revenue");
   const part = (v: number, whole = total) => `${whole > 0 ? ((v / whole) * 100).toFixed(1) : "0.0"}%`, lineName = byLine.find((l) => l.key === line)?.label ?? "";
 
   // The map shows all revenue, or that of one line. A state keeps its colour.

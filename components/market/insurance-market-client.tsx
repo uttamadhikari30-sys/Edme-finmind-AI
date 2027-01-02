@@ -170,7 +170,7 @@ export default function InsuranceMarketClient({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Choice label="Region" value={region} options={[{ id: "India", label: "India" }, { id: "Global", label: "Global" }]} onChange={(r) => setRegion(r)} />
-        <p className="text-[12.5px] text-ink-muted">{live ? `News updated hourly.${mounted ? ` Last update ${relTime(fetchedAt)}.` : ""}` : "News is unavailable at the moment."}</p>
+        <p className="text-[12.5px] text-ink-muted">{live ? `News updated every half hour.${mounted ? ` Last update ${relTime(fetchedAt)}.` : ""}` : "News is unavailable at the moment."}</p>
       </div>
 
       {/* Industry at a glance */}
@@ -181,7 +181,7 @@ export default function InsuranceMarketClient({
             {stats.map((s) => <Stat key={s.label} label={s.label} value={s.value} sub={<>{s.sub}{s.trend && <span className="block font-medium text-ink-muted">{TREND[s.trend]}</span>}</>} />)}
           </Stats>
           <p className="text-[12.5px] text-ink-subtle">
-            Indicative industry figures for orientation (IRDAI / Swiss Re sigma / Sigma-style estimates). Headlines are updated hourly.
+            Indicative industry figures for orientation (IRDAI / Swiss Re sigma / Sigma-style estimates). Headlines are updated every half hour.
           </p>
         </CardBody>
       </Card>
@@ -191,11 +191,11 @@ export default function InsuranceMarketClient({
         <CardHeader
           title={`${region} Insurance News`}
           tag={{ label: live ? "Auto-published" : "Unavailable", tone: live ? "navy" : "red" }}
-          right={<span className="text-[12.5px] text-ink-subtle"><span className="font-semibold">{live ? "Live" : "Offline"}</span> · Google News · hourly</span>}
+          right={<span className="text-[12.5px] text-ink-subtle"><span className="font-semibold">{live ? "Live" : "Offline"}</span> · Google News · every half hour</span>}
         />
         {news.length === 0 ? (
           <div className="px-5 py-10 text-center text-[12.5px] text-ink-muted">
-            Headlines are temporarily unavailable. The feed will resume at the next hourly update.
+            Headlines are temporarily unavailable. The feed will resume at the next update.
           </div>
         ) : (
           <div className="divide-y divide-[var(--border-2)]">

@@ -9,7 +9,7 @@ import { linesByState } from "@/lib/sales/state-lines";
 
 export const dynamic = "force-dynamic";
 
-export default async function SalesMapPage({ searchParams }: { searchParams: { /** A state to start on, from a link. */ state?: string } }) {
+export default async function SalesMapPage({ searchParams }: { searchParams: { /** A state to start on, from a link. */ state?: string; /** A line of business to show on the map. */ line?: string } }) {
   await requireUser();
   const supabase = createClient();
   const {
@@ -52,7 +52,7 @@ export default async function SalesMapPage({ searchParams }: { searchParams: { /
         title="Sales Map"
         subtitle={`Revenue by state and line of business, ${data.label}`}
       />
-      <SalesMapClient key={searchParams.state ?? ""} open={searchParams.state} byState={byState} byLine={byLine} drill={drill} reach={states} openers={openers} codes={Object.fromEntries(data.bus.map((b) => [b.id, b.code]))} total={tot.revenue} totals={tot} period={data.label} />
+      <SalesMapClient key={`${searchParams.state}|${searchParams.line}`} open={searchParams.state} openLine={data.productLines.find((l) => l.name === searchParams.line)?.id} byState={byState} byLine={byLine} drill={drill} reach={states} openers={openers} codes={Object.fromEntries(data.bus.map((b) => [b.id, b.code]))} total={tot.revenue} totals={tot} period={data.label} />
     </>
   );
 }

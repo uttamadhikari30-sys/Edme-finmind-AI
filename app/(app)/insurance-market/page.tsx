@@ -4,8 +4,8 @@ import InsuranceMarketClient from "@/components/market/insurance-market-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { getInsuranceNews } from "@/lib/insurance-news";
 
-// Revalidate the page hourly so auto-published news stays fresh.
-export const revalidate = 3600;
+// The headlines are read again at most every half hour.
+export const revalidate = 1800;
 
 export default async function InsuranceMarketPage() {
   const news = await getInsuranceNews();
@@ -27,7 +27,7 @@ export default async function InsuranceMarketPage() {
 
       {/* Live, region-aware intelligence: industry stats + auto news + regulators */}
       <InsuranceMarketClient
-        india={news.india}
+        india={[...news.regulator, ...news.india].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))}
         global={news.global}
         fetchedAt={news.fetchedAt}
         live={news.live}
