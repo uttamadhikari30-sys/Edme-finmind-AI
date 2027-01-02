@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import AIInsightsCard from "@/components/ai/ai-insights-card";
+import BehindTargetAdvisor from "@/components/ai/behind-target-advisor";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
@@ -9,6 +11,7 @@ import { useTeamName } from "@/components/shell/org-context";
 import Stat, { Stats } from "@/components/ui/stat";
 import UnitName from "@/components/ui/unit-name";
 import { attainment, ATTAINMENT_NOTE, ATTAINMENT_PILL } from "@/lib/attainment";
+import { PLATFORM } from "@/lib/scope";
 import type { Perf } from "@/lib/performance";
 import { UNASSIGNED } from "@/lib/unassigned";
 import { variablePay, type Tier } from "@/lib/vpb/tiers";
@@ -23,6 +26,7 @@ type Vertical = {
   expense: number;
   revAOP: number;
   expAOP: number;
+  /** Its AOP of the full year. */ fyRevAOP: number;
 };
 
 export default function VerticalMatrixClient({
@@ -31,6 +35,8 @@ export default function VerticalMatrixClient({
   companies = [],
   tiers,
   currentPeriodLabel,
+  monthsElapsed,
+  scoped,
 }: {
   verticals: Vertical[];
   /** Posted or planned without a vertical: part of the company, of no vertical. */
@@ -38,6 +44,8 @@ export default function VerticalMatrixClient({
   companies?: FilterCompany[];
   tiers: Tier[];
   currentPeriodLabel: string;
+  monthsElapsed: number;
+  /** A Business Head's own vertical. */ scoped: boolean;
 }) {
   const currency = useCurrency();
   const tableRef = useRef<HTMLDivElement>(null), team = useTeamName();
@@ -194,6 +202,35 @@ export default function VerticalMatrixClient({
           <p className="px-5 py-3 text-[12px] text-ink-subtle">The status compares revenue to date with the AOP of the same months: {ATTAINMENT_NOTE}.</p>
         </CardBody>
       </Card>
+
+      {/* The company chosen above goes for these as well. */}
+      <BehindTargetAdvisor
+        verticals={verticals.map((v) => ({ code: v.code, name: v.name, revenue: v.revenue, revAOP: v.revAOP, fyAOP: v.fyRevAOP }))}
+        period={currentPeriodLabel}
+        monthsElapsed={monthsElapsed}
+        scoped={scoped}
+      />
+      <AIInsightsCard
+        page="vertical"
+        density="wide"
+        context={{
+          org: companies.find((c) => c.id === company)?.name ?? PLATFORM,
+          period: `${currentPeriodLabel}, actual and AOP for the same months`,
+          vertical_count: verticals.length,
+          verticals_summary: [...verticals]
+            .sort((a, b) => b.revenue - a.revenue)
+            .slice(0, 5)
+            .map((v) => ({
+              code: v.code,
+              name: v.name,
+              rev_inr: v.revenue,
+              expense_inr: v.expense,
+              rev_aop_inr: v.revAOP,
+              achievement_pct: v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : null,
+            })),
+          note: "Actual and AOP cover the same months. Comment on the dependence on the largest verticals, and on those furthest from their AOP.",
+        }}
+      />
     </div>
   );
 }

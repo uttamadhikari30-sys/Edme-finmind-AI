@@ -51,6 +51,8 @@ export default function AIInsightsCard({
   }
 
   useEffect(() => {
+    // What was said about the figures shown before does not stand under the new ones.
+    setInsights(null); setSource(null);
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, JSON.stringify(context)]);

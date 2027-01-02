@@ -10,6 +10,7 @@ const MARK: Record<Mark, string> = { aop: "bg-[var(--aop-cell)]", act: "bg-[var(
 
 /** Columns that divide the number of figures, so that no row ends with an empty place. */
 const COLUMNS: Record<number, string> = {
+  1: "grid-cols-1",
   2: "grid-cols-2",
   3: "sm:grid-cols-3",
   5: "grid-cols-2 lg:grid-cols-5 max-lg:[&>:last-child]:col-span-2",

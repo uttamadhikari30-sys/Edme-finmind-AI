@@ -109,7 +109,7 @@ export default function RenewalRadarClient({ policies, isBH, sample }: { policie
         <Stat label={`Renewals due in ${horizon} days`} value={formatCurrencyLakhs(bookValue, currency)} sub={`${upForRenewal.length} policies`} />
         <Stat label="Revenue at risk" value={formatCurrencyLakhs(revenueAtRisk, currency)} sub={`${bookValue > 0 ? ((revenueAtRisk / bookValue) * 100).toFixed(0) : 0}% of renewals due`} tone={revenueAtRisk > 0 ? "red" : undefined} />
         <Stat label="High-risk policies" value={String(highRiskCount)} sub="renewal probability below 55%" />
-        <Stat label="Retention rate" value={`${retention.toFixed(0)}%`} sub={`${renewedCount}/${closed.length} decided renewals`} />
+        <Stat label="Retention rate" value={closed.length ? `${retention.toFixed(0)}%` : "—"} sub={`${renewedCount}/${closed.length} decided renewals`} />
       </Stats>
 
       {/* Horizon buckets */}

@@ -10,7 +10,8 @@ import PeriodSelector from "@/components/ui/period-selector";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { begun, monthChoices, yearOf } from "@/lib/month-list";
 import { loadMonths } from "@/lib/periods";
-import { costIn, FROZEN_KINDS, loadMonthCost, type MonthCost } from "@/lib/pl/month-cost";
+import { loadLines } from "@/lib/dashboard-year";
+import { accountName, groupedIn } from "@/lib/pl/month-cost";
 import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
@@ -60,8 +61,8 @@ export default async function VariancePage({
   }
 
   const open = year.some((p) => p.id === month.id) && !endedIds.has(month.id); // of this year, and not posted yet
-  const [posted, cost] = await Promise.all([supabase.rpc("fn_variance_analysis", { p_org_id: orgId, p_period_id: month.id, p_budget_id: budget.id }), loadMonthCost(supabase)]);
-  const rows = asFrozen(byAccount(rowsOf(posted)), month, cost);
+  const [book, accounts] = await Promise.all([loadLines(supabase, orgId, undefined, { fy }), supabase.from("chart_of_accounts").select("account_code, account_name, account_type").eq("org_id", orgId)]);
+  const rows = byAccount(book, month, rowsOf(accounts));
   const revenue = rows.filter((r) => r.account_type === "revenue");
   const expense = rows.filter((r) => r.account_type === "expense");
 
@@ -133,29 +134,23 @@ export default async function VariancePage({
   );
 }
 
-/** One row for each account. The database returns a row per vertical: its actual is that
-    vertical's, but its budget is the company's AOP every time, so the AOP is taken once. */
-function byAccount(rows: any[]) {
-  const out = new Map<string, any>();
-  for (const r of rows) {
-    const seen = out.get(r.account_id);
-    if (seen) seen.actual += Number(r.actual);
-    else out.set(r.account_id, { ...r, actual: Number(r.actual), budget: Number(r.budget) });
+/** One row for each account with an actual or an AOP in the month, from the books that every other page shows: Retail has
+ *  its distribution fees in them, and in a month that Finance has frozen the cost entered is one line. */
+function byAccount(book: Awaited<ReturnType<typeof loadLines>>, month: { id: string; start_date: string }, accounts: any[]) {
+  const grouped = groupedIn([month], book.cost), codes = new Map<string, string>(), out = new Map<string, any>(), key = (c: any) => `${c.account_type}|${accountName(c, grouped)}`;
+  for (const a of accounts.sort((x, y) => y.account_code.localeCompare(x.account_code))) codes.set(key(a), a.account_code);
+  const add = (c: any, v: number, side: "actual" | "budget") => {
+    if (c.account_type !== "revenue" && c.account_type !== "expense") return;
+    const k = key(c), row = out.get(k) ?? { account_id: k, account_code: codes.get(k) ?? "", account_name: accountName(c, grouped), account_type: c.account_type, actual: 0, budget: 0 };
+    row[side] += v; out.set(k, row);
+  };
+  for (const r of book.ledger) if (r.journal_entries.period_id === month.id) {
+    const net = (Number(r.credit_amount) || 0) - (Number(r.debit_amount) || 0);
+    add(r.chart_of_accounts, r.chart_of_accounts.account_type === "revenue" ? net : -net, "actual");
   }
-  return [...out.values()].map(withVariance);
-}
-const withVariance = (r: any) => ({ ...r, variance: r.actual - r.budget, variance_pct: r.budget ? ((r.actual - r.budget) / r.budget) * 100 : null });
-
-/** A month that Finance has frozen: the accounts of that kind are one line, with the cost of the department sheets or of Payroll Cost. */
-function asFrozen(rows: any[], month: { id: string; start_date: string }, cost: MonthCost[]) {
-  for (const { name, is, pay } of FROZEN_KINDS) {
-    const entered = costIn(month, cost, pay).filter((c) => c.frozen);
-    if (!entered.length) continue;
-    const old = rows.filter(is), at = rows.findIndex(is), rest = rows.filter((r) => !is(r));
-    const line = withVariance({ account_id: name, account_code: old[0]?.account_code ?? "", account_name: name, account_type: "expense", actual: entered.reduce((t, c) => t + c.direct + c.mid + c.support, 0), budget: sum(old, "budget") });
-    rows = at < 0 ? [...rest, line] : [...rest.slice(0, at), line, ...rest.slice(at)];
-  }
-  return rows;
+  for (const r of book.plan) if (r.period_id === month.id) add(r.chart_of_accounts, Number(r.amount) || 0, "budget");
+  return [...out.values()].filter((r) => r.actual || r.budget).sort((a, b) => a.account_code.localeCompare(b.account_code) || a.account_name.localeCompare(b.account_name))
+    .map((r) => ({ ...r, variance: r.actual - r.budget, variance_pct: r.budget ? ((r.actual - r.budget) / r.budget) * 100 : null }));
 }
 
 function sum(rows: any[], key: "actual" | "budget") {

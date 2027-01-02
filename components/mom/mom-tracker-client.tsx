@@ -11,6 +11,7 @@ import { useGroupings } from "@/components/shell/org-context";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
 import { spanLabel, type UnitYear, type YearMonth } from "@/lib/dashboard-year";
 import { doneMonths, payOver, type MomAccount } from "@/lib/mom";
+import { FEES } from "@/lib/pl/kinds";
 import { POOL_PCT, type Tier } from "@/lib/vpb/tiers";
 import { scopeIds } from "@/lib/scope";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,8 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
   };
 
   const short = (i: number) => months[i].label.split(" ")[0], done = doneMonths(months), begun = months.flatMap((m, i) => (m.state === "ahead" ? [] : [i]));
-  const sum = (type: MomAccount["type"], side: "actual" | "aop", i: number) => accounts.filter((a) => a.type === type).reduce((t, a) => t + a[side][i], 0);
+  // The distribution fees come off revenue, as in the table above the chart, and are no part of the expense.
+  const sum = (type: MomAccount["type"], side: "actual" | "aop", i: number) => accounts.filter((a) => a.type === type && a.name !== FEES).reduce((t, a) => t + a[side][i], 0);
   const points = (type: MomAccount["type"]) => months.map((m, i) => ({ month: short(i), actual: m.state === "ahead" ? null : sum(type, "actual", i), aop: sum(type, "aop", i) || null }));
 
   const rows = (picked === null ? begun : [picked]).map((i) => ({ name: short(i), note: MONTH_NOTE[months[i].state], pay: months[i].state === "done" ? payOver(units, [i], tiers) : null }));

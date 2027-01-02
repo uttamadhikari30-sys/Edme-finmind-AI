@@ -34,7 +34,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
   /** The address: a question (`ask`) or the choices themselves. */ query: string; canEdit: boolean;
 }) {
   const currency = useCurrency(), e = useMemo(() => plEngine(s, cost, impact, aop), [s, cost, impact, aop]);
-  const books = { fy: e.fy, nextFy: e.years.fy, prior: e.prior, latest: Math.max(0, e.closed.length - 1) }, first = useMemo((): { text: string; spec: Spec; answer: Answer | null } => {
+  const books = { fy: e.fy, nextFy: e.years.fy, prior: e.prior, latest: Math.max(0, e.closed.length - 1), running: Math.min(11, e.closed.length) }, first = useMemo((): { text: string; spec: Spec; answer: Answer | null } => {
     const q = new URLSearchParams(query), text = q.get("ask") ?? "", spec = fromQuery(q, s);
     if (!e.closed.length && !q.get("period")) spec.period = "fy"; // nothing is posted yet
     if (!text) return { text, spec, answer: null };

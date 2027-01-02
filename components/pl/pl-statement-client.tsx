@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
 import { useCurrency } from "@/lib/currency";
@@ -11,7 +12,7 @@ import { computeHead } from "@/lib/pl/head-structure";
 import { scopedValues, ALL_MONTHS, closedMonths, latestMonth, monthsLabel, standing, type Dataset, type CostOverride } from "@/lib/pl/head-data";
 import { hasPrior, priorColumns, type HeadCol } from "@/lib/pl/head-render";
 import { frozenNote } from "@/lib/pl/month-cost";
-import { scopeIds, scopeName } from "@/lib/scope";
+import { PLATFORM, scopeIds, scopeName } from "@/lib/scope";
 import { useGroupings, useTeamName } from "@/components/shell/org-context";
 
 type BU = { id: string; code: string; name: string; company_id?: string | null };
@@ -47,7 +48,7 @@ export default function PLStatementClient({
 
   const groupings = useGroupings(), team = useTeamName(), effectiveVertical = lockedBuId ?? vertical, who = scopeName(bus, companies, company, effectiveVertical, groupings, team);
 
-  const { columns, main, aop } = useMemo(() => {
+  const { columns, main, aop, insight } = useMemo(() => {
     const ids = scopeIds(bus, company, effectiveVertical, groupings), of = (ds: Dataset, idx: number[]) => computeHead(scopedValues(ds, idx, cost, ids));
     const idx = scope === "ftm" ? ftm : scope === "ytd" ? ytd : ALL_MONTHS;
     const aop = of("mis_aop", idx), py = of("mis_py", idx), le = of("mis_le", ALL_MONTHS), aopFY = of("mis_aop", ALL_MONTHS);
@@ -62,7 +63,8 @@ export default function PLStatementClient({
     const columns: HeadCol[] = scope === "fy"
       ? [{ type: "value", key: "actual", label: `Actual ${monthsLabel(cost, ytd)}`, vals: of("mis_actual", ytd), mark: "act" }, { type: "value", key: "le", label: "Latest Estimate", vals: le }, ...compare]
       : [{ type: "value", key: "actual", label: "Actual", vals: main, mark: "act" }, ...compare, { type: "value", key: "le", label: "Latest Estimate (FY)", vals: le }, { type: "varPct", key: "leaop", label: "Estimate vs AOP %", a: le, b: aopFY }];
-    return { columns, main, aop };
+    const inCr = (ds: Dataset) => { const h = of(ds, ytd), cr = (x: number) => +(x / 1e7).toFixed(2); return { revenue: cr(h.REV_TOTAL), distribution_fees: cr(h.FEES), net_revenue: cr(h.NET_FEES), front_office: cr(h.FO_TOTAL), mid_office: cr(h.MO_TOTAL), common: cr(h.CC_TOTAL), ebitda: cr(h.EBITDA) }; };
+    return { columns, main, aop, /** The year to date, for the insights below. */ insight: { actual_cr: inCr("mis_actual"), aop_cr: inCr("mis_aop") } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope, company, effectiveVertical, cost]);
 
@@ -112,6 +114,8 @@ export default function PLStatementClient({
         by the Expense Heads of the Rule Engine. {frozenNote(cost?.books)} A dash means nothing is recorded.
         {!lockedBuId && ` Select ${team ? "" : "a company or "}a vertical to view its P&L.`}
       </div>
+
+      <AIInsightsCard page="pl" density="wide" context={{ org: PLATFORM, scope: who, period: monthsLabel(cost, ytd), ...insight, note: "Suggest which cost lines and accounts to investigate, and where cost differs most from the AOP." }} />
     </div>
   );
 }

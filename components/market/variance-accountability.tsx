@@ -57,7 +57,7 @@ export default function VarianceAccountability({ board, renewals = [] }: { board
             : <span className="text-[12.5px] text-ink-subtle">Limit {limit}%, reply in {days} working {days === 1 ? "day" : "days"}</span>} />
         <CardBody className="pb-4">
           <p className="max-w-[130ch] text-[15px] text-ink">
-            {short.length === 0 ? <>As at {month.label}, {board.all ? "every vertical is" : units.length === 1 ? `${units[0].name} is` : "every vertical in your team is"} within {limit}% of its AOP.</>
+            {units.every((u) => !(u.revenue_aop > 0) && !(u.ebitda_aop > 0)) ? <>No AOP is available for {units.length === 1 ? units[0].name : "these verticals"}, so there is no shortfall to state as at {month.label}.</> : short.length === 0 ? <>As at {month.label}, {board.all ? "every vertical is" : units.length === 1 ? `${units[0].name} is` : "every vertical in your team is"} within {limit}% of its AOP.</>
               : <>As at {month.label}, <b className="font-semibold">{units.length === 1 ? `${units[0].name} is` : `${short.length} of ${verticals(units.length)} ${short.length === 1 ? "is" : "are"}`}</b> more than {limit}% below AOP, year to date.</>}
             {toExplain.length > 0 && <> {toExplain.length === 1 ? "One explanation is" : `${toExplain.length} explanations are`} pending, <span className={late ? "font-semibold text-edred" : ""}>{late ? "overdue since" : "due by"} {dayLabel(month.due)}</span>.</>}
             {units.some((u) => u.on_sample) && <span className="text-ink-subtle"> Sample data.</span>}

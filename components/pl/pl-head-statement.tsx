@@ -76,8 +76,9 @@ const TINT: Record<number, string> = { 30: "bg-navy-50/30 border-y border-navy/1
 /** What a cell says: "—" where there is nothing to show. */
 export function cellText(cell: HeadCell, currency: ReturnType<typeof useCurrency>): string {
   if (cell.num == null || cell.kind === "blank") return "—";
-  if (cell.kind === "pct") return `${cell.num >= 0 ? (cell.favorable === undefined ? "" : "+") : ""}${cell.num.toFixed(1)}%`;
-  if (cell.kind === "pp") return `${cell.num >= 0 ? "+" : ""}${cell.num.toFixed(1)} pp`;
+  const one = Number(cell.num.toFixed(1)) || 0; // never "-0.0"
+  if (cell.kind === "pct") return `${one >= 0 ? (cell.favorable === undefined ? "" : "+") : ""}${one.toFixed(1)}%`;
+  if (cell.kind === "pp") return `${one >= 0 ? "+" : ""}${one.toFixed(1)} pp`;
   return `${cell.favorable !== undefined && cell.num >= 0 ? "+" : ""}${formatCurrencyLakhs(cell.num, currency)}`;
 }
 /** `plain` is the colour of a figure that is not a variance. */

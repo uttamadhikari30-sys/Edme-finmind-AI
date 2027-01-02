@@ -70,7 +70,7 @@ type Asked = { /** In English and small letters. */ text: string; topic: Topic |
 function read(asked: string, f: Facts, done: number): Asked {
   const text = english(asked).replace(/[’']s\b/g, ""), t = text.toLowerCase(), own = new Set([...namesOf(f.structure).map((n) => n.name), ...f.structure.verticals.flatMap((v) => [v.code, ...v.branches])].flatMap((n) => clean(n).split(" "))), foreign: string[] = [];
   const bare = text.replace(/[\p{L}\p{M}]+/gu, (w) => { const p = plain(w); if (COMMON.has(p) && !own.has(p)) return " "; if (/[^\u0000-\u024f]/.test(w)) { foreign.push(w.normalize("NFC")); return " "; } return w; });
-  const a = ask(bare, f.structure, { fy: f.year.fy, nextFy: f.cost?.books?.nextFy ?? "", prior: hasPrior(f.cost), latest: Math.max(0, done - 1) }, { ...START, by: "", period: "" });
+  const a = ask(bare, f.structure, { fy: f.year.fy, nextFy: f.cost?.books?.nextFy ?? "", prior: hasPrior(f.cost), latest: Math.max(0, done - 1), running: Math.min(11, done) }, { ...START, by: "", period: "" });
   const typed = t.match(/\b([1-9]|10)\b(?! ?(cr|crore|lakh|%|month|day|-))/)?.[1] ?? NUMBERS.findIndex((w, i) => i > 0 && new RegExp(`\\b${w}\\b`).test(t));
   // "Growth" alone asks for no other year.
   const notes = a.notes.flatMap((n) => (!n.startsWith("Last year's books") ? [n] : /\b(last|previous|prior) year\b|\byoy\b|\byear on year\b/.test(t) ? ["Last year's books are not loaded, so the comparison is with the AOP."] : []));
@@ -176,16 +176,16 @@ function result(c: C): Draft {
   const t = c.over(c.units, at), e = ebitda(t), has = t.planRev > 0, one = at.length === 1 && at[0] > 0, was = one ? c.over(c.units, [at[0] - 1]) : null, by = c.units.filter((u) => u.id && u.planRev.some(Boolean)).map((u) => ({ name: c.name(u.id), gap: ((x) => x.rev - x.planRev)(c.over([u], at)) })).sort((a, b) => a.gap - b.gap);
   const moved = (now: number, then: number) => { const d = then > 0 ? ((now - then) / then) * 100 : 0; return !some1(d) ? "did not change" : `${d > 0 ? "rose" : "fell"} ${Math.abs(d).toFixed(1)}%`; }, low = by[0], top = by[by.length - 1], over = heads(c, at).filter(above(c)), lost = missed(c, c.ids, at);
   const whole = c.at("ytd"), y = c.over(c.units, whole), end = outlook(c.units, c.done);
+  const why = bullets([
+    was && was.rev > 0 && `Against ${c.months[at[0] - 1].label}, revenue ${moved(t.rev, was.rev)} and cost ${moved(t.exp, was.exp)}.`,
+    has && by.length > 1 && low.gap <= -1 && `The largest shortfall of revenue is in ${low.name}, ${c.C(-low.gap)} below its AOP${top.gap >= 1 ? `; ${top.name} is ${c.C(top.gap)} above` : ""}.`,
+    has && (over.length ? `Above their AOP: ${lineup(over.slice(0, 3).map((h) => `${h.name} by ${c.C(h.more)}`))}.` : "Every cost head is within its AOP."),
+    lost && `${cap(lost)}.`,
+  ]);
   return {
     text: put(
       `**${cap(c.who)}, ${p.when}:** revenue of ${c.C(t.rev)} and EBITDA of ${c.C(e)}, a margin of ${pct(share(e, t.rev))}.${has ? ` Revenue is ${c.against(t.rev, t.planRev)}, EBITDA ${c.against(e, planEbitda(t))}.` : ""}`,
-      four(c, t), "**What stands behind it**",
-      bullets([
-        was && was.rev > 0 && `Against ${c.months[at[0] - 1].label}, revenue ${moved(t.rev, was.rev)} and cost ${moved(t.exp, was.exp)}.`,
-        has && by.length > 1 && low.gap <= -1 && `The largest shortfall of revenue is in ${low.name}, ${c.C(-low.gap)} below its AOP${top.gap >= 1 ? `; ${top.name} is ${c.C(top.gap)} above` : ""}.`,
-        has && (over.length ? `Above their AOP: ${lineup(over.slice(0, 3).map((h) => `${h.name} by ${c.C(h.more)}`))}.` : "Every cost head is within its AOP."),
-        lost && `${cap(lost)}.`,
-      ]),
+      four(c, t), why && "**What stands behind it**", why,
       whole.length > at.length && `**Year to date**, ${c.called(whole)}: revenue of ${c.C(y.rev)}${y.planRev > 0 ? `, ${pct(share(y.rev, y.planRev))} of its AOP` : ""}; EBITDA of ${c.C(ebitda(y))}, a margin of ${pct(share(ebitda(y), y.rev))}.`,
       end && `**Year end** by the Latest Estimate: revenue of ${c.C(end.rev)} against an AOP of ${c.C(end.planRev)}, EBITDA of ${c.C(ebitda(end))} against ${c.C(planEbitda(end))}.`,
       p.open, c.sample(at)),

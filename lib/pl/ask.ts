@@ -37,7 +37,7 @@ const MONTHS = ["april", "may", "june", "july", "august", "september", "october"
 const ALSO: Record<string, string> = { bengaluru: "bangalore", mumbai: "bombay", chennai: "madras", kolkata: "calcutta" };
 const PASS = new Set(list("show|me|the|a|an|and|p|l|pl|pnl|profit|loss|statement|of|for|in|on|please|give|want|need|i|we|us|my|our|see|like|this|that|these|those|with|vs|versus|v|against|to|by|wise|each|every|per|all|total|totals|make|create|build|prepare|get|give|will|now|then|only|just|also|as|is|are|from|at|it|its|report|figures|figure|numbers|number|table|view|include|including|included|combined|together|group|groups|side|between|compare|compared|comparison|both|same|plus|line|tag|tags|tagged|unit|units|team|teams|branch|office|which|what|how|do|does|can|you|know|let|main|kindly|share|send|tell|check|display|find|about|regarding|mr|mrs|ms|shri|smt|dr|head|cr|crore|crores|lakh|lakhs|rs|inr"));
 
-type Act = { names?: Named[]; /** What the names are told apart by, where not by their own. */ choices?: string[]; note?: string; branch?: string; by?: string; period?: string; month?: number; /** 0 the quarter in hand, 1 the one before. */ quarter?: number; show?: string; view?: View; /** Lines of the summary. */ line?: boolean; open?: boolean; except?: boolean; /** "start": from April on. */ link?: true | "start"; reset?: boolean; pass?: boolean; /** One word, which a longer phrase that begins with it goes before. */ part?: boolean };
+type Act = { names?: Named[]; /** What the names are told apart by, where not by their own. */ choices?: string[]; note?: string; branch?: string; by?: string; period?: string; month?: number; /** 0 the quarter in hand, 1 the one before, -1 the latest one with a month that has ended. */ quarter?: number; show?: string; view?: View; /** Lines of the summary. */ line?: boolean; open?: boolean; except?: boolean; /** "start": from April on. */ link?: true | "start"; reset?: boolean; pass?: boolean; /** One word, which a longer phrase that begins with it goes before. */ part?: boolean };
 
 /** The months of the quarter of a month, or of the one before it. */
 const quarterOf = (month: number, before: number) => { const q = Math.max(0, Math.floor(month / 3) - before); return [0, 1, 2].map((m) => 3 * q + m); };
@@ -81,7 +81,7 @@ function lexicon(s: Structure) {
   put("ytd|year to date|till date|to date|so far|cumulative|till now", { period: "ytd" });
   put("full year|whole year|entire year|yearly|annual|annually|for the year", { period: "fy" });
   ["0,1,2", "3,4,5", "6,7,8", "9,10,11"].forEach((m, i) => put([`q${i + 1}`, `quarter ${i + 1}`, `${["first", "second", "third", "fourth"][i]} quarter`, ["amj", "jas", "ond", "jfm"][i]].join("|"), { period: m }));
-  put("this quarter|current quarter|latest quarter", { quarter: 0 }); put("last quarter|previous quarter", { quarter: 1 });
+  put("this quarter|current quarter", { quarter: 0 }); put("latest quarter", { quarter: -1 }); put("last quarter|previous quarter", { quarter: 1 });
   put("h1|first half|half year", { period: "0,1,2,3,4,5" }); put("h2|second half", { period: "6,7,8,9,10,11" });
   MONTHS.forEach((m, i) => put(`${m}|${m.slice(0, 3)}${m === "september" ? "|sept" : ""}`, { month: i }));
   put("month by month|month on month|month over month|month wise|monthwise|monthly|mom|by month|every month|each month|trend|months", { view: "months" });
@@ -126,7 +126,7 @@ function find(words: Map<string, Act>, t: string[], i: number): Found | null {
 }
 
 export type Answer = { spec: Spec; /** Words that say nothing to it. */ unknown: string[]; /** What the reader should know about the answer. */ notes: string[]; understood: boolean };
-export type Books = { fy: string; nextFy: string; prior: boolean; /** The latest month that has ended, 0 for April. */ latest?: number };
+export type Books = { fy: string; nextFy: string; prior: boolean; /** The latest month that has ended, 0 for April. */ latest?: number; /** The month in progress. */ running?: number };
 
 /** Reads a question. What it does not mention stays as it is in `now`. */
 export function ask(text: string, s: Structure, books: Books, now: Spec = START): Answer {
@@ -167,7 +167,7 @@ export function ask(text: string, s: Structure, books: Books, now: Spec = START)
     if (a.pass) { if (except && ["for", "in", "show", "with", "from"].includes(f.meant)) except = false; continue; }
     if (a.link) { link = a.link === "start" ? "start" : months.length > 0; continue; }
     hits++;
-    const list = a.month !== undefined ? [a.month] : a.quarter !== undefined ? quarterOf(books.latest ?? 0, a.quarter) : /^\d/.test(a.period ?? "") ? a.period!.split(",").map(Number) : null;
+    const list = a.month !== undefined ? [a.month] : a.quarter !== undefined ? (a.quarter < 0 ? quarterOf(books.latest ?? 0, 0) : quarterOf(books.running ?? books.latest ?? 0, a.quarter)) : /^\d/.test(a.period ?? "") ? a.period!.split(",").map(Number) : null;
     if (!list) link = false;
     afterMonth = a.month !== undefined; afterBy = !!a.by;
     if (a.note) { notes.push(a.note); continue; }

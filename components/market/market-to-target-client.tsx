@@ -70,8 +70,8 @@ export default function MarketToTargetClient({
       {/* KPI strip — revenue attainment + P&L */}
       <Stats>
         <Stat mark="act" label="Revenue (YTD)" value={L(totals.actual)} />
-        <Stat mark="aop" label="AOP, full year" value={L(totals.target)} sub={totals.gap > 0 ? <>{L(totals.gap)} still to earn</> : <>exceeded by {L(-totals.gap)}</>} />
-        <Stat label="Achievement" value={`${totals.attain.toFixed(0)}%`} tone={totals.attain >= pace * 100 ? "green" : "red"} sub={`${monthsElapsed} of 12 months, ${(pace * 100).toFixed(0)}% of the year`} />
+        <Stat mark="aop" label="AOP, full year" value={totals.target > 0 ? L(totals.target) : "—"} sub={totals.target <= 0 ? "no AOP entered" : totals.gap > 0 ? <>{L(totals.gap)} still to earn</> : <>exceeded by {L(-totals.gap)}</>} />
+        <Stat label="Achievement" value={totals.target > 0 ? `${totals.attain.toFixed(0)}%` : "—"} tone={totals.target <= 0 ? undefined : totals.attain >= pace * 100 ? "green" : "red"} sub={`${monthsElapsed} of 12 months, ${(pace * 100).toFixed(0)}% of the year`} />
         <Stat label="Verticals on track" value={`${totals.onTrack} of ${totals.count}`} sub={totals.target > 0 ? `Latest Estimate ${totals.expected.toFixed(0)}% of AOP` : "no AOP entered"} />
         <Stat label="Cost to Serve (YTD)" value={L(totals.expense)} />
         <Stat label="EBITDA (YTD)" value={L(totals.profit)} sub={`${totals.margin.toFixed(0)}% margin`} />

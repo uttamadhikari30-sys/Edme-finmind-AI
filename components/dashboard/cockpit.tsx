@@ -95,7 +95,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const blank = stage === "running" && !now.rev && !now.exp, mode = blank ? "plan" : stage, ahead = mode === "plan", running = mode === "running";
   const scope = group ? group.name : unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "" : team ?? org.split(" ")[0];
   const chosen = group ? group.name : unit ? names.get(unit) ?? "" : company ? companies.find((c) => c.id === company)?.name ?? "" : "";
-  const empty = (!!company || !!group) && !units.some((u) => addUp(byMonth([u], months.length)).planRev || u.rev.some(Boolean) || u.exp.some(Boolean));
+  const empty = (!!company || !!unit) && !units.some((u) => addUp(byMonth([u], months.length)).planRev || u.rev.some(Boolean) || u.exp.some(Boolean));
   const end = outlook(units, done);
   // Before the months commence there is no revenue to split, so the mix is that of the last year.
   const mix = ahead ? book.filter((b) => inScope(b.unit)) : mixOf(book, units, at), mixTime = ahead ? bookLabel : period, map = !locked && mix.some((b) => b.state && b.revenue > 0);
@@ -173,10 +173,10 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   ];
   // A period that is not compared with the AOP has no variance of its own, so it shows that of the year to date.
   const todate = compared || !done ? { at, label: period } : inPeriod(year.months, null);
-  const variance = (of: Look, most?: number) => <Variance look={of} now={addUp(todate.at.map((i) => months[i]))} compared={compared || done > 0} period={todate.label} other={todate.label !== period} accounts={headsOf(todate.at)} lost={(by) => causes(renewals, ids, todate.at, year.fy, today, by)} most={most} open={(line) => setDetail({ line, todate: true })} />;
+  const shown = addUp(todate.at.map((i) => months[i])), variance = (of: Look, most?: number) => <Variance look={of} now={shown} compared={shown.planRev > 0 && (compared || done > 0)} period={todate.label} other={todate.label !== period} accounts={headsOf(todate.at)} lost={(by) => causes(renewals, ids, todate.at, year.fy, today, by)} most={most} open={(line) => setDetail({ line, todate: true })} />;
   const badge = mode !== "actual" || sample ? undefined : at.every((i) => year.months[i].final) ? "Final" : "Provisional", choose = (l: Look) => { setLook(l); if (!["overview", "verticals"].includes(view) && !(view === "mine" && board.cards.some((c) => c.key === "months" || c.key === "verticals"))) open_("overview"); };
   // Said under the greeting, where the period needs it.
-  const notes = empty ? [`No revenue, cost or AOP has been entered for ${group ? "these verticals" : "this company"} in ${year.fy}.`] : [
+  const notes = empty ? [`No revenue, cost or AOP has been entered for ${group ? "these verticals" : unit ? "this vertical" : "this company"} in ${year.fy}.`] : [
     blank ? "Nothing has been posted yet; the figures shown are the AOP." : ahead ? `${at.length > 1 ? "These months have" : "This month has"} not commenced; the figures shown are the AOP.`
       : running ? (at.some((i) => year.months[i].state === "due") ? `The books of ${period} are not complete, so it is not compared with the AOP.` : `${period} is in progress, so it is not compared with the full-month AOP.`) : compared ? "" : "No AOP is available for this period.",
     waiting && `${waiting} ${/ to /.test(waiting) ? "have" : "has"} not closed and ${/ to /.test(waiting) ? "are" : "is"} excluded.`, !span && due && `${due} will be included once revenue and cost are posted.`,

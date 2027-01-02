@@ -2,8 +2,6 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import VerticalMatrixClient from "@/components/vertical/vertical-matrix-client";
-import AIInsightsCard from "@/components/ai/ai-insights-card";
-import BehindTargetAdvisor from "@/components/ai/behind-target-advisor";
 import { myVerticals } from "@/lib/own-vertical";
 import NoMonthYet from "@/components/ui/no-month-yet";
 import NoVertical from "@/components/ui/no-vertical";
@@ -86,41 +84,9 @@ export default async function VerticalPage() {
         companies={mine && !mine.one ? [] : rowsOf(companiesQ)}
         tiers={tiers}
         currentPeriodLabel={perf.label}
+        monthsElapsed={perf.months}
+        scoped={!!mine?.one}
       />
-
-      {/* Behind-target strategy advisor — flags shortfalls vs AOP and shows how to recover */}
-      <div className="mt-4">
-        <BehindTargetAdvisor
-          verticals={shownVerticals.map((v) => ({ code: v.code, name: v.name, revenue: v.revenue, revAOP: v.revAOP, fyAOP: v.fyRevAOP }))}
-          period={perf.label}
-          monthsElapsed={perf.months}
-          scoped={!!mine?.one}
-        />
-      </div>
-
-      <div className="mt-4">
-        <AIInsightsCard
-          page="vertical"
-          density="wide"
-          context={{
-            org: "Edme Insurance Brokers Limited",
-            period: `${perf.label}, actual and AOP for the same months`,
-            vertical_count: shownVerticals.length,
-            verticals_summary: [...shownVerticals]
-              .sort((a, b) => b.revenue - a.revenue)
-              .slice(0, 5)
-              .map((v) => ({
-                code: v.code,
-                name: v.name,
-                rev_inr: v.revenue,
-                expense_inr: v.expense,
-                rev_aop_inr: v.revAOP,
-                achievement_pct: v.revAOP > 0 ? (v.revenue / v.revAOP) * 100 : null,
-              })),
-            note: "Actual and AOP cover the same months. Comment on the dependence on the largest verticals, and on those furthest from their AOP.",
-          }}
-        />
-      </div>
     </>
   );
 }

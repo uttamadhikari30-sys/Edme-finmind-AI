@@ -55,7 +55,8 @@ function CreateLogins({ taken, ...choices }: { taken: string[] } & Choices) {
     e.preventDefault();
     setAsked(true); setErr(null);
     if (!people.length) return setErr("Enter at least one person.");
-    if (people.some(problem)) return setErr("Please correct the marked lines first.");
+    // A line that was refused before may be sent again as it is.
+    if (people.some((r) => personProblem(r, people, known))) return setErr("Please correct the marked lines first.");
     if (short) return setErr(`The starting password must have at least ${MIN_PASSWORD} characters.`);
     const left: Row[] = [];
     // One after the other: each is complete or not made at all, and the list shows how far it is.
