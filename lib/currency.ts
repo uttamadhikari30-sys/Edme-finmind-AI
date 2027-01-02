@@ -2,47 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-export type Currency = {
-  code: string;
-  symbol: string;
-  rate: number;
-  /** The unit chosen in the header. Comes with the currency from useCurrency(). */
-  unit?: Unit;
-};
+import { amountIn, CURRENCIES, FINE_DECIMALS, numberIn, UNIT_DIVISOR, UNIT_SUFFIX, unitName, type Currency, type Unit } from "@/lib/amounts";
 
-export type Unit = "actual" | "lakhs" | "crores" | "millions";
-
-export const CURRENCIES: Record<string, Currency> = {
-  INR: { code: "INR", symbol: "₹",  rate: 1.0 },
-  USD: { code: "USD", symbol: "$",  rate: 0.012 },
-  AED: { code: "AED", symbol: "د.إ", rate: 0.044 },
-  GBP: { code: "GBP", symbol: "£",  rate: 0.0095 },
-  SGD: { code: "SGD", symbol: "S$", rate: 0.016 },
-};
-
-const UNIT_DIVISOR: Record<Unit, number> = {
-  actual: 1,
-  lakhs: 1e5,
-  crores: 1e7,
-  millions: 1e6,
-};
-
-const UNIT_SUFFIX: Record<Unit, string> = {
-  actual: "",
-  lakhs: "L",
-  crores: "Cr",
-  millions: "M",
-};
-
-const UNIT_DECIMALS: Record<Unit, number> = {
-  actual: 0,
-  lakhs: 2,
-  crores: 2,
-  millions: 1,
-};
-
-/** For the amount of a single expense: to the thousand rupees in every unit, so that a small bill does not read as nothing. */
-const FINE_DECIMALS: Record<Unit, number> = { actual: 0, lakhs: 2, crores: 4, millions: 3 };
+export { CURRENCIES, type Currency, type Unit } from "@/lib/amounts";
 
 /* One choice of currency and unit for the whole app. Every screen starts from
  * the server's default and picks up the saved choice once it is running, so the
@@ -97,14 +59,7 @@ export function useUnit(): Unit {
 }
 
 /** An amount in rupees, shown in the chosen currency and unit. `fine`: see FINE_DECIMALS. */
-export function formatCurrencyLakhs(inrValue: number, currency: Currency = view, fine = false): string {
-  if (inrValue == null || !Number.isFinite(inrValue)) return "—";
-  const unit = currency.unit ?? view.unit;
-  const n = compactLakhs(Math.abs(inrValue), currency, fine);
-  // No minus sign on something that rounds to zero.
-  const sign = inrValue < 0 && /[1-9]/.test(n) ? "-" : "";
-  return `${sign}${currency.symbol}${n}${UNIT_SUFFIX[unit] ? " " + UNIT_SUFFIX[unit] : ""}`;
-}
+export const formatCurrencyLakhs = (inrValue: number, currency: Currency = view, fine = false): string => amountIn(inrValue, currency, currency.unit ?? view.unit, fine);
 
 export function formatCurrency(inrValue: number, currency: Currency = CURRENCIES.INR!): string {
   if (inrValue == null || isNaN(inrValue)) return "—";
@@ -116,7 +71,7 @@ export function formatCurrency(inrValue: number, currency: Currency = CURRENCIES
 }
 
 /** The unit of a table that shows numbers alone: "₹ Cr". */
-export const unitOf = (c: Currency): string => `${c.symbol}${{ actual: "", lakhs: " Lakhs", crores: " Cr", millions: " M" }[c.unit ?? view.unit]}`;
+export const unitOf = (c: Currency): string => unitName(c, c.unit ?? view.unit);
 
 /** How a sheet of expenses writes its amounts. `C`: the figures above it. `fine`: in a sentence. `num`: in a cell, without the unit. */
 export const expenseAmounts = (c: Currency) => {
@@ -134,9 +89,4 @@ export function fieldAmount(inrValue: number, currency: Currency = view): string
 export const LAKHS: Currency = { ...CURRENCIES.INR!, unit: "lakhs" };
 
 /** The same number without symbol or suffix, for table cells. */
-export function compactLakhs(inrValue: number, currency: Currency = view, fine = false): string {
-  if (inrValue == null || !Number.isFinite(inrValue)) return "—";
-  const unit = currency.unit ?? view.unit;
-  const decimals = (fine ? FINE_DECIMALS : UNIT_DECIMALS)[unit];
-  return ((inrValue * currency.rate) / UNIT_DIVISOR[unit]).toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-}
+export const compactLakhs = (inrValue: number, currency: Currency = view, fine = false): string => numberIn(inrValue, currency, currency.unit ?? view.unit, fine);

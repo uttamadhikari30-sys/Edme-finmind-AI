@@ -1,7 +1,9 @@
 import { ASSISTANT } from "@/lib/ui/assistant";
 import { NextRequest, NextResponse } from "next/server";
-import { askClaude, type AiMessage } from "@/lib/ai/claude";
+import { aiKey, askClaude, type AiMessage } from "@/lib/ai/claude";
+import { answerOf } from "@/lib/ai/answers";
 import { buildCopilotContext } from "@/lib/ai/context";
+import { loadFacts } from "@/lib/ai/facts";
 import { refuseNonMember } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -22,15 +24,34 @@ export async function POST(req: NextRequest) {
   const refused = await refuseNonMember();
   if (refused) return refused;
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "The AI service is not configured. Please contact your administrator." }, { status: 503 });
-
-  const messages = conversation((await req.json().catch(() => null))?.messages);
+  const body = await req.json().catch(() => null), messages = conversation(body?.messages);
   if (messages[messages.length - 1]?.role !== "user") return NextResponse.json({ error: "Enter a question." }, { status: 400 });
 
-  const { text: context, scope } = await buildCopilotContext();
+  const apiKey = aiKey();
+  if (apiKey) {
+    try {
+      const { text, stop } = await askClaude({ apiKey, system: await instructions(), messages, maxTokens: 6000 });
+      if (stop === "declined") return NextResponse.json({ error: `${ASSISTANT} cannot answer this question. Please ask about revenue, cost, the AOP or the MIS.` }, { status: 422 });
+      if (text) return NextResponse.json({ text: stop === "finished" ? text : `${text}\n\nThe answer reached its length limit. Ask for the rest to continue.` });
+      console.error("assistant: an answer without text", stop);
+    } catch (e) {
+      console.error("assistant", e);
+    }
+  }
+  // Without the AI service, or without an answer from it, the answer is worked out by rule from the same figures.
+  try {
+    const facts = await loadFacts(body ?? {});
+    return NextResponse.json(typeof facts === "string" ? { text: facts } : answerOf(messages.filter((m) => m.role === "user").map((m) => m.content), facts));
+  } catch (e) {
+    console.error("assistant by rule", e);
+  }
+  return NextResponse.json({ error: "The answer could not be prepared. Please try again in a moment." }, { status: 502 });
+}
 
-  const system = `You are ${ASSISTANT} — the AI finance analyst inside FINMIND AI, the MIS & AOP intelligence platform of ${scope.orgName} (an Indian general insurance broker).
+/** What the AI service is told: who it is, how to answer, and the figures this login may see. */
+async function instructions(): Promise<string> {
+  const { text: context, scope } = await buildCopilotContext();
+  return `You are ${ASSISTANT} — the AI finance analyst inside FINMIND AI, the MIS & AOP intelligence platform of ${scope.orgName} (an Indian general insurance broker).
 
 You help the CFO, CEO, Finance team and Business Heads understand performance and decide what to do. You are precise, numerate and commercially sharp — like a senior FP&A lead who knows insurance broking.
 
@@ -46,14 +67,4 @@ ${scope.access ? `- ACCESS: ${scope.access}` : ""}
 
 LIVE DATA
 ${context || "(Live data unavailable right now — answer from finance/MIS first principles and say the figures couldn't be loaded.)"}`;
-
-  try {
-    const { text, stop } = await askClaude({ apiKey, system, messages, maxTokens: 6000 });
-    if (stop === "declined") return NextResponse.json({ error: `${ASSISTANT} cannot answer this question. Please ask about revenue, cost, the AOP or the MIS.` }, { status: 422 });
-    if (text) return NextResponse.json({ text: stop === "finished" ? text : `${text}\n\nThe answer reached its length limit. Ask for the rest to continue.` });
-    console.error("assistant: an answer without text", stop);
-  } catch (e) {
-    console.error("assistant", e);
-  }
-  return NextResponse.json({ error: "The answer could not be prepared. Please try again in a moment." }, { status: 502 });
 }

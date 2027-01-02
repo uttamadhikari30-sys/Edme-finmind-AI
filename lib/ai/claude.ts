@@ -3,6 +3,12 @@
  *  block of its own, so the limit leaves room for it and only the text blocks are read. */
 const MODEL = "claude-haiku-5-5";
 
+/** A key that the service refuses stays refused until it is replaced, and that starts the app anew. So it is asked again
+ *  only after ten minutes, and until then nobody waits for it. */
+let refusedUntil = 0;
+/** The key, or undefined while there is no service to ask. */
+export const aiKey = (): string | undefined => (Date.now() < refusedUntil ? undefined : process.env.ANTHROPIC_API_KEY || undefined);
+
 export type AiMessage = { role: "user" | "assistant"; content: string };
 export type AiAnswer = { text: string; stop: "finished" | "declined" | "cut short" };
 
@@ -19,6 +25,7 @@ export async function askClaude(o: { apiKey: string; system: string; messages: A
     }),
     signal: AbortSignal.timeout(50_000), // the routes themselves end after 60 seconds
   });
+  if (res.status === 401 || res.status === 403) refusedUntil = Date.now() + 600_000;
   if (!res.ok) throw new Error(`AI service ${res.status}: ${(await res.text()).slice(0, 300)}`);
 
   const data = await res.json();

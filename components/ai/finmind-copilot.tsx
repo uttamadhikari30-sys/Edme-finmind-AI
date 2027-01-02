@@ -5,9 +5,11 @@ import Link from "next/link";
 import { RefreshCw, SendHorizontal, Sparkles, X } from "lucide-react";
 import { ASSISTANT } from "@/lib/ui/assistant";
 import { useOrg } from "@/components/shell/org-context";
+import { useCurrency } from "@/lib/currency";
 import { plAskedFor } from "@/lib/pl/ask";
+import { cn } from "@/lib/utils";
 
-type Msg = { role: "user" | "assistant"; content: string };
+type Msg = { role: "user" | "assistant"; content: string; /** The page with the detail. */ see?: { href: string; label: string } };
 
 const SUGGESTIONS = [
   "Summarise this month's P&L for the board",
@@ -24,10 +26,12 @@ export default function FinmindCopilot() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const { structure } = useOrg(), [pl, setPl] = useState<string | null>(null); // the P&L the last question asked for
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null), cur = useCurrency();
 
   useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    // The question goes to the top, so that a long answer is read from its beginning.
+    const box = scrollRef.current, asked = box?.querySelectorAll<HTMLElement>("[data-asked]"), at = asked?.[asked.length - 1];
+    if (box) box.scrollTop = at ? at.offsetTop - box.offsetTop - 16 : 0;
   }, [messages, busy]);
 
   // The search box also hands a question over; Esc closes the panel.
@@ -60,10 +64,10 @@ export default function FinmindCopilot() {
       const res = await fetch("/api/copilot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({ messages: next.map(({ role, content }) => ({ role, content })), currency: cur.code, unit: cur.unit }),
       });
       const data = await res.json();
-      if (res.ok && data.text) setMessages((m) => [...m, { role: "assistant", content: data.text }]);
+      if (res.ok && data.text) setMessages((m) => [...m, { role: "assistant", content: data.text, see: data.see }]);
       else unanswered(data.error || "The request could not be completed. Please try again.");
     } catch {
       unanswered("The service could not be reached. Please try again.");
@@ -130,7 +134,7 @@ export default function FinmindCopilot() {
               )}
 
               {messages.map((m, i) => (
-                <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
+                <div key={i} data-asked={m.role === "user" ? "" : undefined} className={m.role === "user" ? "flex justify-end" : ""}>
                   {m.role === "user" ? (
                     <div className="max-w-[85%] rounded-[10px] bg-navy px-4 py-2.5 text-[13px] leading-relaxed text-white">
                       {m.content}
@@ -138,6 +142,7 @@ export default function FinmindCopilot() {
                   ) : (
                     <div className="max-w-full rounded-[10px] border border-[var(--border)] px-4 py-3 text-[13px] text-ink">
                       <Markdown text={m.content} />
+                      {m.see && <Link href={m.see.href} onClick={() => setOpen(false)} className="mt-2.5 inline-block rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy">{m.see.label}</Link>}
                     </div>
                   )}
                 </div>
@@ -147,7 +152,7 @@ export default function FinmindCopilot() {
                 <div className="flex items-center gap-2 text-[12.5px] text-ink-muted"><RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden /> Analysing the figures…</div>
               )}
 
-              {pl && !busy && <Link href={pl} onClick={() => setOpen(false)} className="inline-block rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy">Open this P&amp;L in P&amp;L Builder</Link>}
+              {pl && !busy && !messages[messages.length - 1]?.see && <Link href={pl} onClick={() => setOpen(false)} className="inline-block rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy">Open this P&amp;L in P&amp;L Builder</Link>}
 
               {err && (
                 <div className="rounded-lg border border-edred/40 px-3 py-2 text-[12.5px] text-edred">{err}</div>
@@ -198,6 +203,9 @@ function inline(text: string, keyBase: string): React.ReactNode[] {
   });
 }
 
+/** The colours of these figures, as in every other table. */
+const COLUMN: Record<string, string> = { Actual: "act", AOP: "aop", "New AOP": "hi" };
+
 function Markdown({ text }: { text: string }) {
   const lines = text.replace(/\r/g, "").split("\n");
   const blocks: React.ReactNode[] = [];
@@ -218,12 +226,12 @@ function Markdown({ text }: { text: string }) {
         i++;
       }
       blocks.push(
-        <div key={`t-${i}`} className="my-2 overflow-x-auto rounded-lg border border-[var(--border)]">
+        <div key={`t-${i}`} className="my-2 overflow-x-auto rounded-lg border border-[var(--border)] max-sm:[&_td]:!px-2 max-sm:[&_th]:!whitespace-normal max-sm:[&_th]:!px-2">
           <table className="fm-table">
             <thead>
               <tr>
                 {header.map((h, hi) => (
-                  <th key={hi} className={hi === 0 ? "" : "r"}>{inline(h, `th-${hi}`)}</th>
+                  <th key={hi} className={cn(hi > 0 && "r", COLUMN[h])}>{inline(h, `th-${hi}`)}</th>
                 ))}
               </tr>
             </thead>
@@ -242,10 +250,10 @@ function Markdown({ text }: { text: string }) {
       continue;
     }
 
-    // Heading
-    const hMatch = line.match(/^(#{1,4})\s+(.*)$/);
+    // Heading, also as a line in bold alone
+    const hMatch = line.match(/^(#{1,4})\s+(.*)$/) ?? line.match(/^(\*\*)([^*]+)\*\*$/);
     if (hMatch) {
-      blocks.push(<div key={`h-${i}`} className="mb-1 mt-2 text-[13.5px] font-semibold text-ink">{inline(hMatch[2], `h-${i}`)}</div>);
+      blocks.push(<div key={`h-${i}`} className="mb-1 mt-3.5 text-[13.5px] font-semibold text-ink first:mt-0">{inline(hMatch[2], `h-${i}`)}</div>);
       i++;
       continue;
     }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { askClaude } from "@/lib/ai/claude";
+import { aiKey, askClaude } from "@/lib/ai/claude";
 import { guidanceFor, TONES } from "@/lib/ai/guidance";
 import { refuseNonMember } from "@/lib/auth";
 
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   if (typeof page !== "string" || facts.length > 40_000) return NextResponse.json({ error: "The request could not be read. Please reload the page." }, { status: 400 });
 
   // Without the AI service, or without a finished answer from it, the card shows general guidance.
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = aiKey();
   if (apiKey) {
     try {
       const answer = await askClaude({

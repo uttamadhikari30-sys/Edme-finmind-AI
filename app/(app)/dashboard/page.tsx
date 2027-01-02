@@ -1,14 +1,14 @@
 import { redirect } from "next/navigation";
-import { isOf, rowsOf, type Only } from "@/lib/supabase/rows";
+import { isOf, rowsOf } from "@/lib/supabase/rows";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import Cockpit from "@/components/dashboard/cockpit";
 import BhTargetPopup from "@/components/dashboard/bh-target-popup";
 import NoVertical from "@/components/ui/no-vertical";
-import { addUp, byMonth, ebitda, loadYear, planEbitda, share, type Book } from "@/lib/dashboard-year";
+import { addUp, byMonth, ebitda, loadYear, planEbitda, share } from "@/lib/dashboard-year";
 import { teamOf } from "@/lib/aop/managing-directors";
 import { myVerticals } from "@/lib/own-vertical";
-import { loadSalesData } from "@/lib/sales/policy-rollups";
+import { loadBook } from "@/lib/policy-book";
 import { loadTasks } from "@/lib/tasks";
 import { reachOf } from "@/lib/ideas";
 import { loadRenewals } from "@/lib/path-to-aop";
@@ -58,23 +58,4 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
       <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} start={searchParams.view} login={user.id} mine={user.user_metadata?.dashboard} year={year} book={book.rows} bookLabel={book.label} verticals={list} companies={rowsOf(companiesQ)} locked={!!mine?.one} person={person} org={(mine?.units.map(unitLabel).join(", ") ?? member.organizations?.name ?? "The company") as string} tasks={tasks} renewals={due.renewals.filter((r) => r.status !== "renewed")} reach={reachOf(due.renewals)} today={istDate()} />
     </>
   );
-}
-
-/** The policy book, added up by vertical, month, line of business and state. */
-async function loadBook(supabase: ReturnType<typeof createClient>, orgId: string, only?: Only): Promise<{ rows: Book; label: string }> {
-  try {
-    const { rows, productLines, label } = await loadSalesData(supabase, orgId);
-    const name = new Map(productLines.map((p) => [p.id, p.name])), by = new Map<string, Book[number]>(), april = Number(fyFor(0).slice(3, 7));
-    for (const r of rows) {
-      if (r.window !== "current" || !r.business_unit_id || !isOf(only, r.business_unit_id)) continue;
-      const [y, m] = (r.month ?? "").split("-").map(Number), i = m ? (y - april) * 12 + m - 4 : -1;
-      const b = { unit: r.business_unit_id, month: i >= 0 && i < 12 ? i : null, product: name.get(r.product_line_id ?? "") ?? null, state: r.state, revenue: 0 }, k = `${b.unit}|${b.month}|${b.product}|${b.state}`;
-      if (!by.has(k)) by.set(k, b);
-      by.get(k)!.revenue += r.brokerage;
-    }
-    return { rows: [...by.values()].map((b) => ({ ...b, revenue: Math.round(b.revenue) })), label };
-  } catch (e) {
-    console.error("dashboard policies", e);
-    return { rows: [], label: "the last 12 months" }; // the policy book is optional
-  }
 }

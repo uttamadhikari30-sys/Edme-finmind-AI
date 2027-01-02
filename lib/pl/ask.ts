@@ -59,7 +59,7 @@ function lexicon(s: Structure) {
   const names = namesOf(s);
   for (const n of names) put(n.name, { names: [n] });
   for (const v of s.verticals) { const n = names.filter((x) => x.key === v.code); put(`${v.code}|${v.code.replace(/^[A-Z]+(?=CC\d)/i, "")}`, { names: n, part: !/\d/.test(v.code) }); } // a code such as NEW is also a word
-  for (const [id, name] of LAYERS) { const n = names.filter((x) => x.key === `business/${id}`); if (n.length) put(`${name} business`, { names: n }); }
+  for (const [id, name] of LAYERS) { const n = names.filter((x) => x.key === `business/${id}`); put(n.length ? `${name} business` : `${name}|${name} business`, n.length ? { names: n } : { note: s.only ? `Your login shows your own verticals, not all of ${name}.` : `No vertical belongs to ${name} yet.` }); }
   // A person by one name, as long as only one person has it.
   const one = new Map<string, Named[]>();
   for (const n of names) if (n.kind === "Vertical" || n.key.startsWith("md/")) for (const w of clean(n.name).split(" ")) if (w.length > 2 && !words.has(w)) one.set(w, [...(one.get(w) ?? []), n]);
