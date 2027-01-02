@@ -2,9 +2,10 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
-import SalesMapClient from "@/components/geo/sales-map-client";
+import SalesMapClient, { type Drill } from "@/components/geo/sales-map-client";
 import { NOT_TAGGED } from "@/lib/sales/data-cuts";
-import { loadSalesData, rollup, totals, type Rollup } from "@/lib/sales/policy-rollups";
+import { loadSalesData, rollup, totals } from "@/lib/sales/policy-rollups";
+import { linesByState } from "@/lib/sales/state-lines";
 
 export const dynamic = "force-dynamic";
 
@@ -28,14 +29,17 @@ export default async function SalesMapPage({ searchParams }: { searchParams: { /
   const data = await loadSalesData(supabase, orgId);
   const branchName = Object.fromEntries(data.branches.map((b) => [b.id, b.name]));
   const buName = Object.fromEntries(data.bus.map((b) => [b.id, b.name]));
+  const lineName = Object.fromEntries(data.productLines.map((l) => [l.id, l.name]));
 
   const byState = rollup(data.rows, (r) => r.state, (s) => s);
-  const tot = totals(data.rows);
+  const byLine = rollup(data.rows, (r) => r.product_line_id, (id) => lineName[id] ?? "—");
+  const tot = totals(data.rows), { states, openers } = linesByState(data.rows, lineName);
 
-  const drill: Record<string, { branches: Rollup[]; industries: Rollup[]; verticals: Rollup[] }> = {};
+  const drill: Drill = {};
   for (const s of byState) {
     const rs = data.rows.filter((r) => (r.state || NOT_TAGGED) === s.key);
     drill[s.key] = {
+      lines: rollup(rs, (r) => r.product_line_id, (id) => lineName[id] ?? "—"),
       branches: rollup(rs, (r) => r.branch_id, (id) => branchName[id] ?? "—"),
       industries: rollup(rs, (r) => r.industry, (x) => x),
       verticals: rollup(rs, (r) => r.business_unit_id, (id) => buName[id] ?? "—"),
@@ -46,9 +50,9 @@ export default async function SalesMapPage({ searchParams }: { searchParams: { /
     <>
       <PageHeader
         title="Sales Map"
-        subtitle={`Revenue (brokerage) by state, ${data.label} · Select a state to view its branches, industries and sales heads`}
+        subtitle={`Revenue by state and line of business, ${data.label}`}
       />
-      <SalesMapClient key={searchParams.state ?? ""} open={searchParams.state} byState={byState} drill={drill} total={tot.revenue} totals={tot} period={data.label} />
+      <SalesMapClient key={searchParams.state ?? ""} open={searchParams.state} byState={byState} byLine={byLine} drill={drill} reach={states} openers={openers} codes={Object.fromEntries(data.bus.map((b) => [b.id, b.code]))} total={tot.revenue} totals={tot} period={data.label} />
     </>
   );
 }

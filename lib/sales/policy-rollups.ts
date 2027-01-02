@@ -31,6 +31,7 @@ export type PolicyRow = {
   business_unit_id: string | null;
   product_line_id: string | null;
   client_id: string | null;
+  client: string | null;
   industry: string | null;
   state: string | null;
   branch_id: string | null;
@@ -122,7 +123,7 @@ export async function loadSalesData(supabase: SupabaseClient, orgId: string, spa
       supabase
         .from("policy_register")
         .select(
-          `premium, brokerage_amt, inception_date, renewal_status, business_type, business_type_demo, business_unit_id, product_line_id, client_id, clients(industry, state, branch_id)`
+          `premium, brokerage_amt, inception_date, renewal_status, business_type, business_type_demo, business_unit_id, product_line_id, client_id, clients(name, industry, state, branch_id)`
         )
         .eq("org_id", orgId)
         .order("id", { ascending: true })
@@ -146,6 +147,7 @@ export async function loadSalesData(supabase: SupabaseClient, orgId: string, spa
     business_unit_id: r.business_unit_id ?? null,
     product_line_id: r.product_line_id ?? null,
     client_id: r.client_id ?? null,
+    client: r.clients?.name ?? null,
     industry: r.clients?.industry ?? null,
     state: r.clients?.state ?? null,
     branch_id: r.clients?.branch_id ?? null,
@@ -162,7 +164,7 @@ export async function loadSalesData(supabase: SupabaseClient, orgId: string, spa
     }
     for (const [id, v] of Object.entries(revenue))
       if (v > 0 && !(book[id] > 0))
-        rows.push({ premium: 0, brokerage: v, booked: 0, count: 0, window: "current", month: null, business_type: null, renewal_status: null, business_unit_id: id || null, product_line_id: null, client_id: null, industry: null, state: null, branch_id: null });
+        rows.push({ premium: 0, brokerage: v, booked: 0, count: 0, window: "current", month: null, business_type: null, renewal_status: null, business_unit_id: id || null, product_line_id: null, client_id: null, client: null, industry: null, state: null, branch_id: null });
   }
   const { "": _, ...ledgerByBu } = revenue;
 
