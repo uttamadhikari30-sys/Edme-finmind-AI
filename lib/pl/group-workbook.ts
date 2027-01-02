@@ -7,7 +7,7 @@ import type { Spec } from "./ask";
 import { firstOf, forLine, LINES, monthly, showLabel, sideBySide, titleOf, whenOf, type PlEngine } from "./group-pl";
 import { headCell, type HeadCol } from "./head-render";
 import { HEAD_ROWS } from "./head-structure";
-import { buildHeadWorkbook, fmtFor, toneFor, type BlockKinds, type WbScope } from "./head-workbook";
+import { buildHeadWorkbook, fmtFor, headFill, markFill, toneFor, type BlockKinds, type WbScope } from "./head-workbook";
 
 const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63", HAIR = "FFEDF0F7", PALE = "FFEFF3FC", CR = 1e7;
 const fill = (argb: string) => ({ type: "pattern" as const, pattern: "solid" as const, fgColor: { argb } });
@@ -31,13 +31,13 @@ export function buildGroupWorkbook(e: PlEngine, s: Structure, spec: Spec, logo?:
       used.add(tab(name));
       return { kind: i ? "vertical" : "platform", name, company: top, data: { main: data } };
     });
-    return buildHeadWorkbook({ title: "P&L Builder", subtitle: title, blocks: [{ key: "main", label: `${showLabel(spec.show, e, months)} by month · ${whenOf(spec, e)}`, columns: cols(whole.b).map((c) => ({ key: c.key, label: c.label })) }], kinds, scopes, logo });
+    return buildHeadWorkbook({ title: "P&L Builder", subtitle: title, blocks: [{ key: "main", label: `${showLabel(spec.show, e, months)} by month · ${whenOf(spec, e)}`, columns: cols(whole.b).map((c) => ({ key: c.key, label: c.label, mark: c.mark })) }], kinds, scopes, logo });
   }
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "FINMIND AI"; wb.created = new Date();
   const logoId = logo ? wb.addImage({ buffer: logo as any, extension: "png" }) : undefined;
-  const sheet = (name: string, first: string, width: number, bands: { name: string; note?: string; span: number }[], labels: string[]) => {
+  const sheet = (name: string, first: string, width: number, bands: { name: string; note?: string; span: number }[], labels: HeadCol[]) => {
     const ws = wb.addWorksheet(name, { views: [{ showGridLines: false, state: "frozen", xSplit: 1, ySplit: BODY - 1 }], pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
     if (logoId !== undefined) ws.addImage(logoId, { tl: { col: 0.15, row: 0.2 } as any, ext: { width: 150, height: 36 }, editAs: "oneCell" });
     ws.getRow(1).height = 26;
@@ -52,9 +52,9 @@ export function buildGroupWorkbook(e: PlEngine, s: Structure, spec: Spec, logo?:
       ws.getCell(TOP, at).value = b.note ? { richText: [{ text: b.name, font: { bold: true, size: 11, color: { argb: WHITE } } }, { text: `   ${b.note}`, font: { size: 9, color: { argb: "FFC9D4EE" } } }] } : b.name;
       at += b.span;
     }
-    labels.forEach((l, i) => { ws.getCell(HEAD, i + 2).value = l; ws.getColumn(i + 2).width = 13; });
+    labels.forEach((l, i) => { ws.getCell(HEAD, i + 2).value = l.label; ws.getColumn(i + 2).width = 13; });
     ws.getRow(TOP).height = 21; ws.getRow(HEAD).height = 30;
-    for (const r of [TOP, HEAD]) for (let c = 1; c <= labels.length + 1; c++) Object.assign(ws.getCell(r, c), { fill: fill(NAVY), font: { bold: true, size: r === TOP ? 11 : 10, color: { argb: WHITE } }, alignment: { horizontal: c === 1 ? "left" : r === TOP ? "center" : "right", vertical: "middle", wrapText: true } });
+    for (const r of [TOP, HEAD]) for (let c = 1; c <= labels.length + 1; c++) Object.assign(ws.getCell(r, c), { fill: fill(headFill(r === HEAD ? labels[c - 2]?.mark : undefined)), font: { bold: true, size: r === TOP ? 11 : 10, color: { argb: WHITE } }, alignment: { horizontal: c === 1 ? "left" : r === TOP ? "center" : "right", vertical: "middle", wrapText: true } });
     return ws;
   };
   const hair = { bottom: { style: "hair" as const, color: { argb: HAIR } } }, line = { left: { style: "thin" as const, color: { argb: "FFD5DDEE" } } };
@@ -64,19 +64,19 @@ export function buildGroupWorkbook(e: PlEngine, s: Structure, spec: Spec, logo?:
   };
 
   const statement = () => {
-    const cols = side.columns, ws = sheet("P&L", "P&L HEAD", 36, sets.map(({ b, cols: c }) => ({ name: b.name, note: b.note, span: c.length })), cols.map((c) => c.label)), cells = cols.map(cellsOf);
+    const cols = side.columns, ws = sheet("P&L", "P&L HEAD", 36, sets.map(({ b, cols: c }) => ({ name: b.name, note: b.note, span: c.length })), cols), cells = cols.map(cellsOf);
     HEAD_ROWS.forEach((h, i) => {
       const r = BODY + i, tone = toneFor(h.code, h.kind), lab = ws.getCell(r, 1);
-      if (h.kind === "section") { for (let c = 1; c <= cols.length + 1; c++) ws.getCell(r, c).fill = fill("FFE9ECF6"); Object.assign(lab, { value: h.label, font: { bold: true, color: { argb: NAVY }, size: 9 } }); return; }
+      if (h.kind === "section") { for (let c = 1; c <= cols.length + 1; c++) ws.getCell(r, c).fill = fill(markFill(cols[c - 2]?.mark) ?? "FFE9ECF6"); Object.assign(lab, { value: h.label, font: { bold: true, color: { argb: NAVY }, size: 9 } }); return; }
       Object.assign(lab, { value: `${" ".repeat(3 * h.level)}${h.label}`, font: { bold: !!tone.bold, italic: !!tone.italic, color: { argb: tone.font } }, border: hair });
       if (tone.fill) lab.fill = fill(tone.fill);
-      cols.forEach((c, k) => put(ws.getCell(r, k + 2), cells[k][i].v, cells[k][i].kind, { bold: !!tone.bold, italic: !!tone.italic, color: { argb: tone.font } }, tone.fill ?? (c.sum ? "FFF7F9FD" : undefined), !!c.edge));
+      cols.forEach((c, k) => put(ws.getCell(r, k + 2), cells[k][i].v, cells[k][i].kind, { bold: !!tone.bold, italic: !!tone.italic, color: { argb: tone.font } }, markFill(c.mark, tone.fill) ?? (c.sum ? "FFF7F9FD" : undefined), !!c.edge));
     });
     // The verticals of a group fold away under its total, as on screen.
     let at = 2; for (const { b, cols: c } of sets) { if (b.level) c.forEach((_, i) => (ws.getColumn(at + i).outlineLevel = 1)); at += c.length; }
   };
   const summary = () => {
-    const cols = sets[0]?.cols ?? [], ws = sheet("Summary", "Business", 34, LINES.map((l) => ({ name: l.name, span: cols.length })), LINES.flatMap(() => cols.map((c) => c.label)));
+    const cols = sets[0]?.cols ?? [], ws = sheet("Summary", "Business", 34, LINES.map((l) => ({ name: l.name, span: cols.length })), LINES.flatMap(() => cols));
     sets.forEach(({ b, cols: mine }, i) => {
       const r = BODY + i, strong = b.kind === "total" || !!b.open, bg = strong ? PALE : undefined, lab = ws.getCell(r, 1);
       Object.assign(lab, { value: `${b.level ? "      " : ""}${b.name}`, font: { bold: strong || !b.level, color: { argb: strong ? NAVY : INK } }, border: hair });

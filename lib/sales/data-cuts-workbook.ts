@@ -1,6 +1,7 @@
 /** Branded MIS & AOP data-cuts workbook. One interactive sheet: pick a level in
  *  the dropdown and every KPI and table follows, driven by a hidden _data sheet. */
 import ExcelJS from "exceljs";
+import { MARK_FILL, type Mark } from "@/lib/marks";
 import { buildScopes, cut, DIM_LABEL, growth, layerRows, measure, type CutDim, type DataCuts, type Filters, type Measured, type Measures } from "@/lib/sales/data-cuts";
 
 const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63", GOLD = "FFB07A1E", BAND = "FFEFF3FC", FIELD = "FFE8ECF8";
@@ -72,23 +73,24 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
   ws.getColumn(26).hidden = true;
   pick.dataValidation = { type: "list", allowBlank: false, formulae: [`=$Z$1:$Z$${scopes.length}`], showErrorMessage: true, errorTitle: "Reporting level", error: "Select a level from the list." };
 
-  const band = (row: number, cells: [number, string][]) => {
-    for (const [c, v] of cells) {
+  const band = (row: number, cells: [number, string, Mark?][]) => {
+    for (const [c, v, mark] of cells) {
       const cell = ws.getCell(row, c);
       cell.value = v;
-      cell.fill = fill(NAVY);
+      cell.fill = fill(mark ? MARK_FILL[mark].head : NAVY);
       cell.font = { bold: true, size: 10, color: { argb: WHITE } };
       cell.alignment = { horizontal: c === 1 ? "left" : "right", vertical: "middle" };
     }
   };
-  const num = (row: number, col: number, formula: string, result: number | string, fmt: string, o: { bold?: boolean; color?: string; total?: boolean } = {}) => {
+  const num = (row: number, col: number, formula: string, result: number | string, fmt: string, o: { bold?: boolean; color?: string; total?: boolean; mark?: Mark } = {}) => {
     const c = ws.getCell(row, col);
     c.value = { formula, result };
     c.numFmt = fmt;
     c.alignment = { horizontal: "right" };
     c.font = { bold: !!o.bold, color: { argb: o.color ?? INK } };
     c.border = hair;
-    if (o.total) c.fill = fill(BAND);
+    if (o.mark) c.fill = fill(MARK_FILL[o.mark][o.total ? "sum" : "cell"]);
+    else if (o.total) c.fill = fill(BAND);
   };
   const label = (row: number, text: string, total = false) => {
     const c = ws.getCell(row, 1);
@@ -106,15 +108,15 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
   // ---- KPIs
   let r = 6;
   section(r++, "Key performance indicators");
-  band(r++, [[1, "KPI"], [2, "MIS ACTUAL"], [3, "LATEST EST."], [4, "AOP"], [5, "AOP ON LE"]]);
+  band(r++, [[1, "KPI"], [2, "MIS ACTUAL", "act"], [3, "LATEST EST."], [4, "AOP", "hi"], [5, "AOP ON LE", "hi"]]);
   for (const k of KPIS) {
     const m = got("KPI", k.name, 0, "—"), le = got("KPI", k.name, 1, "—"), a = got("KPI", k.name, 2, "—");
     const strong = k.name === "Premium" ? NAVY : k.name === "Yield" ? GOLD : undefined;
     label(r, k.name);
-    num(r, 2, look("KPI", r, "B", '"—"'), m, k.fmt, { bold: !!strong, color: strong });
+    num(r, 2, look("KPI", r, "B", '"—"'), m, k.fmt, { bold: !!strong, color: strong, mark: "act" });
     num(r, 3, look("KPI", r, "C", '"—"'), le, k.fmt, { bold: !!strong, color: strong });
-    num(r, 4, look("KPI", r, "D", '"—"'), a, k.fmt, { bold: !!strong, color: strong });
-    num(r, 5, `IFERROR((D${r}-C${r})/C${r}*100,"—")`, typeof le === "number" && typeof a === "number" && le ? ((a - le) / le) * 100 : "—", F_GROWTH);
+    num(r, 4, look("KPI", r, "D", '"—"'), a, k.fmt, { bold: !!strong, color: strong, mark: "hi" });
+    num(r, 5, `IFERROR((D${r}-C${r})/C${r}*100,"—")`, typeof le === "number" && typeof a === "number" && le ? ((a - le) / le) * 100 : "—", F_GROWTH, { mark: "hi" });
     r++;
   }
 
@@ -125,7 +127,7 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
     section(r, `Revenue by ${DIM_LABEL[d]}`);
     [[2, "MIS ACTUAL"], [8, "AOP"]].forEach(([c, t]) => { const x = ws.getCell(r, c as number); x.value = t as string; x.font = { bold: true, size: 10, color: { argb: GREY } }; x.alignment = { horizontal: "right" }; });
     r++;
-    band(r++, [[1, DIM_LABEL[d].toUpperCase()], ...heads6.map((h, i) => [2 + i, h] as [number, string]), ...heads6.map((h, i) => [8 + i, h] as [number, string]), [14, "LATEST EST."], [15, "AOP ON LE"]]);
+    band(r++, [[1, DIM_LABEL[d].toUpperCase()], ...heads6.map((h, i): [number, string, Mark?] => [2 + i, h, i ? undefined : "act"]), ...heads6.map((h, i): [number, string, Mark?] => [8 + i, h, i ? undefined : "hi"]), [14, "LATEST EST."], [15, "AOP ON LE", "hi"]]);
     const first = r, tot = first + labels[d].length;
     /** The amounts among the stored columns: MIS and AOP, then the Latest Estimate. */
     const AMOUNTS = [0, 1, 2, 3, 4, 5, 6, 7, 10], col = (i: number) => String.fromCharCode(66 + i);
@@ -137,12 +139,12 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
         const base = side ? 8 : 2, off = side * 4;
         const L = (c: number) => ws.getColumn(base + c).letter;
         for (let i = 0; i < 4; i++)
-          num(row, base + i, total ? `SUM(${L(i)}${first}:${L(i)}${tot - 1})` : look(d, row, col(off + i), "0"), vals[off + i], F_CR, o);
+          num(row, base + i, total ? `SUM(${L(i)}${first}:${L(i)}${tot - 1})` : look(d, row, col(off + i), "0"), vals[off + i], F_CR, i ? o : { ...o, mark: side ? "hi" : "act" });
         num(row, base + 4, total ? look("KPI", row, side ? "D" : "B", '"—"', '"Yield"') : look(d, row, col(8 + side), '"—"'), vals[8 + side], F_PCT, { ...o, color: GOLD });
         num(row, base + 5, `IFERROR(${L(0)}${row}/${L(0)}$${tot}*100,0)`, sums[off] ? (Number(vals[off]) / Number(sums[off])) * 100 : 0, F_PCT, o);
       });
       num(row, 14, total ? `SUM(N${first}:N${tot - 1})` : look(d, row, col(10), "0"), vals[10], F_CR, o);
-      num(row, 15, `IFERROR((H${row}-N${row})/N${row}*100,"—")`, growth(Number(vals[4]), Number(vals[10])) ?? "—", F_GROWTH, o);
+      num(row, 15, `IFERROR((H${row}-N${row})/N${row}*100,"—")`, growth(Number(vals[4]), Number(vals[10])) ?? "—", F_GROWTH, { ...o, mark: "hi" });
     };
     labels[d].forEach((n) => { line(r, n, Array.from({ length: 11 }, (_, i) => (AMOUNTS.includes(i) ? Number(got(d, n, i, 0)) : got(d, n, i, "—"))), false); r++; });
     line(r++, "Total", sums, true);
@@ -160,23 +162,24 @@ export function buildDataCutsWorkbook(dc: DataCuts, opts: { scopeId: string; fil
   ls.getCell("B2").value = ws.getCell("B2").value;
   ls.getCell("B2").font = { size: 10, color: { argb: GREY } };
   ls.getRow(1).height = 28;
-  const cols: [string, string, (x: Record<Measured, Measures>) => number | null][] = [
-    ["MIS REVENUE", F_CR, (x) => x.mis.revenue / CR], ["LATEST EST.", F_CR, (x) => x.le.revenue / CR], ["AOP REVENUE", F_CR, (x) => x.aop.revenue / CR], ["AOP ON LE", F_GROWTH, (x) => growth(x.aop.revenue, x.le.revenue)],
-    ["MIS PREMIUM", F_CR, (x) => x.mis.premium / CR], ["AOP PREMIUM", F_CR, (x) => x.aop.premium / CR], ["MIS YIELD", F_PCT, (x) => x.mis.yieldPct],
+  const cols: [string, string, (x: Record<Measured, Measures>) => number | null, Mark?][] = [
+    ["MIS REVENUE", F_CR, (x) => x.mis.revenue / CR, "act"], ["LATEST EST.", F_CR, (x) => x.le.revenue / CR], ["AOP REVENUE", F_CR, (x) => x.aop.revenue / CR, "hi"], ["AOP ON LE", F_GROWTH, (x) => growth(x.aop.revenue, x.le.revenue), "hi"],
+    ["MIS PREMIUM", F_CR, (x) => x.mis.premium / CR, "act"], ["AOP PREMIUM", F_CR, (x) => x.aop.premium / CR, "hi"], ["MIS YIELD", F_PCT, (x) => x.mis.yieldPct],
     ["RMS", F_INT, (x) => x.mis.rms], ["AVG CTC", F_L, (x) => (x.mis.avgCtc === null ? null : x.mis.avgCtc / 1e5)], ["REVENUE / RM (YEAR)", F_CR, (x) => (x.mis.revPerRm === null ? null : x.mis.revPerRm / CR)], ["REVENUE / CTC (YEAR)", F_X, (x) => x.mis.revPerCtc],
   ];
   ["LAYER / TEAM / SALES HEAD", ...cols.map((c) => c[0])].forEach((h, i) => {
     const c = ls.getCell(5, i + 1);
-    c.value = h; c.fill = fill(NAVY); c.font = { bold: true, size: 10, color: { argb: WHITE } }; c.alignment = { horizontal: i ? "right" : "left" };
+    const mark = cols[i - 1]?.[3];
+    c.value = h; c.fill = fill(mark ? MARK_FILL[mark].head : NAVY); c.font = { bold: true, size: 10, color: { argb: WHITE } }; c.alignment = { horizontal: i ? "right" : "left" };
   });
   const all = scopes[0].heads;
   const [tm, tl, ta] = (["mis", "le", "aop"] as const).map((b) => measure(dc, b, all, opts.filters));
   [{ label: "Edme Platform", level: 0 as const, mis: tm, le: tl, aop: ta }, ...layerRows(dc, all, opts.filters)].forEach((x, i) => {
     const row = 6 + i;
-    const style = (c: ExcelJS.Cell) => { c.font = { bold: x.level < 2, color: { argb: x.level === 0 ? NAVY : INK } }; c.border = hair; if (x.level === 0) c.fill = fill(BAND); };
+    const style = (c: ExcelJS.Cell, mark?: Mark) => { c.font = { bold: x.level < 2, color: { argb: x.level === 0 ? NAVY : INK } }; c.border = hair; if (mark) c.fill = fill(MARK_FILL[mark][x.level === 0 ? "sum" : "cell"]); else if (x.level === 0) c.fill = fill(BAND); };
     const n = ls.getCell(row, 1);
     n.value = x.label; n.alignment = { indent: x.level * 2 }; style(n);
-    cols.forEach(([, fmt, get], j) => { const c = ls.getCell(row, j + 2); c.value = get(x) ?? "—"; c.numFmt = fmt; c.alignment = { horizontal: "right" }; style(c); });
+    cols.forEach(([, fmt, get, mark], j) => { const c = ls.getCell(row, j + 2); c.value = get(x) ?? "—"; c.numFmt = fmt; c.alignment = { horizontal: "right" }; style(c, mark); });
   });
   ls.getColumn(1).width = 36;
   for (let c = 2; c <= 12; c++) ls.getColumn(c).width = c > 10 ? 22 : 15;

@@ -62,15 +62,15 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
       <div className="flex flex-wrap items-center gap-2">
         {!locked && <CompanyVerticalFilter companies={companies} verticals={verticals} value={unit} company={company} onChange={setUnit} onCompanyChange={setCompany} />}
         <div className="flex-1" />
-        <Key className="bg-card">Actual</Key>
-        <Key className={OPEN}>Latest Estimate</Key>
+        <Key className="bg-[var(--act-cell)]">Actual</Key>
+        <Key className="bg-card">Latest Estimate</Key>
         <Key className={TYPED}>Entered by the Business Head</Key>
       </div>
 
       <Stats>
         <Stat big label={`Latest Estimate revenue, ${year.fy}`} value={money(full.rev)} sub={against(full.rev, full.planRev)} />
         <Stat big label={`Latest Estimate EBITDA, ${year.fy}`} value={money(ebitda(full))} sub={against(ebitda(full), planEbitda(full))} />
-        <Stat big label={done ? `Actual revenue, ${actualSpan}` : "Actual revenue"} value={money(actual.rev)} sub={done ? against(actual.rev, actual.planRev) : "No month has been posted yet"} />
+        <Stat big mark="act" label={done ? `Actual revenue, ${actualSpan}` : "Actual revenue"} value={money(actual.rev)} sub={done ? against(actual.rev, actual.planRev) : "No month has been posted yet"} />
         <Stat big label={openSpan ? `Estimated revenue, ${openSpan}` : "Estimated revenue"} value={money(open.rev)}
           sub={done === n ? "Every month is actual" : entered ? `${entered} of ${of} vertical months entered by Business Heads; the rest at the achievement so far` : done ? "At the AOP achievement so far" : "At the AOP until a month is posted"} />
       </Stats>
@@ -85,8 +85,8 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
               <thead>
                 <tr>
                   <th className="pin">{many ? "Vertical" : "Line"}</th>
-                  {year.months.map((m, i) => <th key={m.label} className="r"><span className="whitespace-nowrap">{m.label}</span>{i >= done && <span className="block whitespace-nowrap text-[12px] font-normal text-ink-muted">{m.state === "running" ? "in progress" : m.state === "due" ? "not posted yet" : "estimate"}</span>}</th>)}
-                  <th className="r">Full year</th><th className="r">AOP</th><th className="r">Difference</th><th className="r">%</th>
+                  {year.months.map((m, i) => <th key={m.label} className={cn("r", i < done && "act")}><span className="whitespace-nowrap">{m.label}</span>{i >= done && <span className="block whitespace-nowrap text-[12px] font-normal text-ink-muted">{m.state === "running" ? "in progress" : m.state === "due" ? "not posted yet" : "estimate"}</span>}</th>)}
+                  <th className="r">Full year</th><th className="r aop">AOP</th><th className="r">Difference</th><th className="r">%</th>
                   {many && measured && <th className="r" title="How far the estimates entered by the Business Head were from the actual of those months">Past estimates</th>}
                 </tr>
               </thead>
@@ -113,21 +113,21 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
           <CardBody className="p-0">
             <div ref={plTable} className="overflow-x-auto">
               <table className="fm-table fm-sheet whitespace-nowrap">
-                <thead><tr><th className="pin">Line</th><th className="r">Actual{done > 0 && <Span>{actualSpan}</Span>}</th><th className="r">Estimate{openSpan && <Span>{openSpan}</Span>}</th><th className="r">Latest Estimate</th><th className="r">AOP</th><th className="r">Difference</th><th className="r">%</th></tr></thead>
+                <thead><tr><th className="pin">Line</th><th className="r act">Actual{done > 0 && <Span>{actualSpan}</Span>}</th><th className="r">Estimate{openSpan && <Span>{openSpan}</Span>}</th><th className="r">Latest Estimate</th><th className="r aop">AOP</th><th className="r">Difference</th><th className="r">%</th></tr></thead>
                 <tbody>
                   {lines.map((l) => {
                     const year = l.actual + l.open, gap = year - l.aop, good = l.cost ? gap <= 0 : gap >= 0;
                     return (
                       <tr key={l.name} className={l.strong ? "font-semibold" : ""}>
                         <td className={cn("pin", l.strong ? "text-ink" : "text-ink-muted")}>{l.name}</td>
-                        <td className="r">{money(l.actual)}</td><td className={cn("r", OPEN)}>{money(l.open)}</td><td className="r">{money(year)}</td><td className="r text-ink-muted">{l.aop ? money(l.aop) : "—"}</td>
+                        <td className="r">{money(l.actual)}</td><td className="r">{money(l.open)}</td><td className="r">{money(year)}</td><td className="r">{l.aop ? money(l.aop) : "—"}</td>
                         <Gap gap={gap} aop={l.aop} good={good} money={money} />
                       </tr>
                     );
                   })}
                   <tr>
                     <td className="pin text-ink-muted">EBITDA margin</td>
-                    <td className="r">{pct(ebitda(actual), actual.rev)}</td><td className={cn("r", OPEN)}>{pct(ebitda(open), open.rev)}</td><td className="r">{pct(ebitda(full), full.rev)}</td><td className="r text-ink-muted">{pct(planEbitda(full), full.planRev)}</td><td /><td />
+                    <td className="r">{pct(ebitda(actual), actual.rev)}</td><td className="r">{pct(ebitda(open), open.rev)}</td><td className="r">{pct(ebitda(full), full.rev)}</td><td className="r">{pct(planEbitda(full), full.planRev)}</td><td /><td />
                   </tr>
                 </tbody>
               </table>
@@ -146,7 +146,7 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
   );
 }
 
-const OPEN = "bg-edgreen/10", TYPED = "bg-gold/20";
+const TYPED = "bg-gold/20";
 const Span = ({ children }: { children: ReactNode }) => <span className="block text-[12px] font-normal text-ink-muted">{children}</span>;
 const pct = (part: number, whole: number) => (whole > 0 ? `${share(part, whole).toFixed(1)}%` : "—");
 const Key = ({ className, children }: { className: string; children: ReactNode }) => <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted"><i className={cn("h-3 w-4 rounded-sm ring-1 ring-inset ring-ink-subtle/60", className)} />{children}</span>;
@@ -158,15 +158,15 @@ function Gap({ gap, aop, good, money }: { gap: number; aop: number; good: boolea
 }
 
 function MonthRow({ name, v, typed, aop, done, money, strong, cost, plain, extra, exact }: {
-  name: string; v: number[]; typed?: (number | null)[]; aop?: number; done: number; money: (v: number) => string; strong?: boolean; cost?: boolean; /** Not an estimate: no shading. */ plain?: boolean; extra?: boolean; exact?: { months: number; off: number } | null;
+  name: string; v: number[]; typed?: (number | null)[]; aop?: number; done: number; money: (v: number) => string; strong?: boolean; cost?: boolean; /** The AOP by month. */ plain?: boolean; extra?: boolean; exact?: { months: number; off: number } | null;
 }) {
   const full = v.reduce((t, x) => t + x, 0), gap = full - (aop ?? 0);
   return (
-    <tr className={strong ? "font-semibold" : ""}>
-      <td className={cn("pin", plain ? "text-ink-muted" : "text-ink")}><UnitName name={name} /></td>
-      {v.map((x, i) => <td key={i} className={cn("r", plain ? "text-ink-muted" : i >= done && (typed?.[i] != null ? TYPED : OPEN))} title={i >= done && typed?.[i] != null ? "Entered by the Business Head" : undefined}>{money(x)}</td>)}
-      <td className={cn("r font-semibold", plain && "text-ink-muted")}>{money(full)}</td>
-      {plain ? <><td /><td /><td /></> : <><td className="r text-ink-muted">{aop ? money(aop) : "—"}</td><Gap gap={gap} aop={aop ?? 0} good={cost ? gap <= 0 : gap >= 0} money={money} /></>}
+    <tr className={plain ? "is-aop" : strong ? "font-semibold" : ""}>
+      <td className="pin text-ink"><UnitName name={name} /></td>
+      {v.map((x, i) => <td key={i} className={cn("r", !plain && i >= done && typed?.[i] != null && TYPED)} title={i >= done && typed?.[i] != null ? "Entered by the Business Head" : undefined}>{money(x)}</td>)}
+      <td className="r font-semibold">{money(full)}</td>
+      {plain ? <><td /><td /><td /></> : <><td className="r">{aop ? money(aop) : "—"}</td><Gap gap={gap} aop={aop ?? 0} good={cost ? gap <= 0 : gap >= 0} money={money} /></>}
       {extra && <td className="r text-ink-muted">{exact ? `${exact.off.toFixed(1)}% off, ${exact.months} ${exact.months > 1 ? "months" : "month"}` : "—"}</td>}
     </tr>
   );

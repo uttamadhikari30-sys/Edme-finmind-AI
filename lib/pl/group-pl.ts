@@ -1,12 +1,13 @@
 /** A P&L for any set of verticals side by side: groups, their verticals and their totals. The figures are those of
  *  P&L Statement, added up vertical by vertical, so a vertical can be put in another group and the P&L follows. */
 import { restOf, totalName, type Structure } from "@/lib/groups";
+import type { Mark } from "@/lib/marks";
 import { unitLabel } from "@/lib/scope";
 import { monthNames } from "@/lib/aop/plan-year";
 import { namesOf, type Spec } from "./ask";
 import { computeHead, LEAF_CODES, type Vals } from "./head-structure";
 import { ALL_MONTHS, booksOf, closedMonths, getHeadValues, latestMonth, monthsLabel, planYears, scopedValues, type CostOverride, type Dataset } from "./head-data";
-import { hasPrior, type HeadCol } from "./head-render";
+import { hasPrior, markOf, type HeadCol } from "./head-render";
 import { beforeAndAfter, type PaperImpact } from "./paper";
 
 /** One set of columns. `whole`: the company as posted, also what has no vertical. `loose`: only that. */
@@ -90,23 +91,23 @@ export const mainOf = (e: PlEngine, months: number[]): { ds: Dataset; label: str
 
 /** The figures of one set, side by side. */
 export function columnsOf(e: PlEngine, b: Block, spec: Spec, months: number[]): HeadCol[] {
-  const col = (key: string, label: string, vals: Vals): HeadCol => ({ type: "value", key: `${b.id}|${key}`, label, vals });
-  const diff = (key: string, label: string, a: Vals, x: Vals, neutral = false): HeadCol => ({ type: "varPct", key: `${b.id}|${key}`, label, a, b: x, neutral });
-  if (spec.show === "paper") { const p = e.paper(b); return [col("main", "Normal P&L", p.before), { type: "varAmt", key: `${b.id}|impact`, label: "Consultation Paper Impact", a: p.after, b: p.before, neutral: true }, col("after", "P&L after Impact", p.after)]; }
-  if (spec.show === "plan") { const a = e.head(b, "aop_plan", months, true), x = e.head(b, "mis_le", months, true); return [col("main", `${e.years.fy} AOP`, a), col("base", `${e.years.basis} Latest Estimate`, x), diff("var", "Growth %", a, x, true)]; }
-  if (spec.show === "aop") return [col("main", "AOP", e.head(b, "mis_aop", months))];
-  const m = mainOf(e, months), a = e.head(b, m.ds, months);
-  if (spec.show === "actual") return [col("main", m.label, a)];
-  if (spec.show === "actual-py") { const x = e.head(b, "mis_py", months); return [col("main", m.label, a), col("base", "Prior Year", x), diff("var", "YoY %", a, x)]; }
+  const col = (key: string, label: string, vals: Vals, mark?: Mark): HeadCol => ({ type: "value", key: `${b.id}|${key}`, label, vals, mark });
+  const diff = (key: string, label: string, a: Vals, x: Vals, neutral = false): HeadCol => ({ type: "varPct", key: `${b.id}|${key}`, label, a, b: x, neutral, ...(neutral && { mark: "hi" }) });
+  if (spec.show === "paper") { const p = e.paper(b); return [col("main", "Normal P&L", p.before, "hi"), { type: "varAmt", key: `${b.id}|impact`, label: "Consultation Paper Impact", a: p.after, b: p.before, neutral: true }, col("after", "P&L after Impact", p.after, "hi")]; }
+  if (spec.show === "plan") { const a = e.head(b, "aop_plan", months, true), x = e.head(b, "mis_le", months, true); return [col("main", `${e.years.fy} AOP`, a, "hi"), col("base", `${e.years.basis} Latest Estimate`, x), diff("var", "Growth %", a, x, true)]; }
+  if (spec.show === "aop") return [col("main", "AOP", e.head(b, "mis_aop", months), "aop")];
+  const m = mainOf(e, months), a = e.head(b, m.ds, months), mark = markOf(m.ds);
+  if (spec.show === "actual") return [col("main", m.label, a, mark)];
+  if (spec.show === "actual-py") { const x = e.head(b, "mis_py", months); return [col("main", m.label, a, mark), col("base", "Prior Year", x), diff("var", "YoY %", a, x)]; }
   const x = e.head(b, "mis_aop", months);
-  return [col("main", m.label, a), col("base", "AOP", x), diff("var", "Variance %", a, x)];
+  return [col("main", m.label, a, mark), col("base", "AOP", x, "aop"), diff("var", "Variance %", a, x)];
 }
 
 /** One set month by month, with the total of the months. */
 export function monthly(e: PlEngine, b: Block, spec: Spec, months: number[]): HeadCol[] {
   const ahead = isNext(spec), ds: Dataset = ahead ? "aop_plan" : spec.show === "aop" ? "mis_aop" : mainOf(e, months).ds, names = ahead ? monthNames(e.years.fy) : e.cost?.books?.months ?? [];
   const name = (m: number) => `${names[m] ?? ""}${ds === "mis_le" && !e.closed.includes(m) ? " (estimate)" : ""}`;
-  return [...months.map((m): HeadCol => ({ type: "value", key: `m${m}`, label: name(m), vals: e.head(b, ds, [m], ahead) })), { type: "value", key: "sum", label: "Total", vals: e.head(b, ds, months, ahead) }];
+  return [...months.map((m): HeadCol => ({ type: "value", key: `m${m}`, label: name(m), vals: e.head(b, ds, [m], ahead) })), { type: "value", key: "sum", label: "Total", vals: e.head(b, ds, months, ahead), mark: markOf(ds) }];
 }
 
 /** Whether anything was posted or planned without a vertical in these columns. */

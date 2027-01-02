@@ -40,7 +40,8 @@ export const paise = (n: number) => Math.round(n * 100) / 100;
  *  them. Null when the app does not know it. */
 export function chargeOf(centre: string, verticals: Vertical[]): Pick<Line, "allocation" | "business_unit_id"> | null {
   const key = centre.trim().toLowerCase(), named = (n: string) => verticals.find((v) => [v.name, v.code, v.code && v.name.replace(` (${v.code})`, "")].some((x) => !!x && x.trim().toLowerCase() === n));
-  const v = named(key) ?? named(key.replace(/^reinsurance- ?/, ""));
+  // A file can name the code of a vertical where this login sees the name only.
+  const v = named(key) ?? named(key.replace(/ \([a-z][a-z-]*\d+\)$/, "")) ?? named(key.replace(/^reinsurance- ?/, ""));
   if (v) return { allocation: "vertical", business_unit_id: v.id };
   if (key === ALLOCATED_LABEL.mid.toLowerCase() || /^mid-?office\b/.test(key)) return { allocation: "mid", business_unit_id: null };
   if (key === ALLOCATED_LABEL.common.toLowerCase() || SHARED.test(key)) return { allocation: "common", business_unit_id: null };

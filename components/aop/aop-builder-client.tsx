@@ -129,8 +129,8 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
     <div className="space-y-4">
       <Stats>
         <Stat label={`Premium ${now}`} value={<Money v={total.year} />} sub={total.lost > 0 ? <><Money v={total.lost} /> will not renew</> : "Booked and due for renewal"} />
-        <Stat label={`AOP premium ${next}`} value={<Money v={total.premium} />} sub={total.year > 0 ? `${signed(((total.premium - total.year) / total.year) * 100)} on ${now}` : undefined} />
-        <Stat label="Committed brokerage" value={<Money v={total.committed} />} sub={onBase === null ? `No ${now} estimate to compare with` : `${signed(onBase)} on the ${now} Latest Estimate`} />
+        <Stat mark="hi" label={`AOP premium ${next}`} value={<Money v={total.premium} />} sub={total.year > 0 ? `${signed(((total.premium - total.year) / total.year) * 100)} on ${now}` : undefined} />
+        <Stat mark="hi" label="Committed brokerage" value={<Money v={total.committed} />} sub={onBase === null ? `No ${now} estimate to compare with` : `${signed(onBase)} on the ${now} Latest Estimate`} />
         <Stat label="Consultation paper impact" value={<Money v={total.paper} plus />} sub={<>On normal brokerage of <Money v={total.normal} /></>} />
         <Stat label="Pipeline, not counted" value={<Money v={total.pipeline} />} sub={`New business below ${AOP_CONV_THRESHOLD}% conversion`} />
       </Stats>
@@ -237,8 +237,8 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
             <thead>
               <tr>
                 <th className="pin" style={{ minWidth: 200 }}>Client</th><th>Product</th><th>Type</th>
-                {months && <><th className="r">{last}</th><th className="r">{now} Apr to Nov</th>{MONTHS_LEFT.map(([k, m]) => <th key={k} className="r">{m}</th>)}</>}
-                <th className="r">Premium {now}</th><th className="r">AOP premium {next}</th><th className="r">Growth</th><th className="r">Brokerage %</th><th className="r">Normal Brokerage</th><th className="r">Consultation Paper %</th><th className="r">Consultation Paper Impact</th><th className="r">Conversion %</th><th className="r">Committed brokerage</th>
+                {months && <><th className="r">{last}</th><th className="r act">{now} Apr to Nov</th>{MONTHS_LEFT.map(([k, m]) => <th key={k} className="r">{m}</th>)}</>}
+                <th className="r">Premium {now}</th><th className="r hi">AOP premium {next}</th><th className="r hi">Growth</th><th className="r">Brokerage %</th><th className="r">Normal Brokerage</th><th className="r">Consultation Paper %</th><th className="r">Consultation Paper Impact</th><th className="r">Conversion %</th><th className="r hi">Committed brokerage</th>
                 {canEdit && <th aria-label="Remove" />}
               </tr>
             </thead>

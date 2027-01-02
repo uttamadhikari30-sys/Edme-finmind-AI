@@ -88,7 +88,17 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // A column heading marked aop, act or hi (lib/marks.ts) gives its colour to the whole column. A cell that covers
+    // several columns stays plain, and so do the cells after it, which no longer stand under their own heading.
+    ({ addBase }) => addBase(Object.fromEntries([["aop", "aop"], ["act", "act"], ["hi", "plan"]].flatMap(([mark, name]) => Array.from({ length: 15 }, (_, i) => {
+      const table = `.fm-table:has(> thead > tr:only-child > th:nth-child(${i + 2}).${mark})`, cell = `td:nth-child(${i + 2}):not([colspan], [colspan] ~ *)`;
+      return [
+        [`:where(${table} > tbody > tr) > ${cell}`, { background: `var(--${name}-cell)` }],
+        [`:where(${table} > tfoot > tr) > ${cell}, :where(${table} > tbody) > tr:is(.total, .sum, :hover) > ${cell}`, { background: `var(--${name}-sum)` }],
+      ];
+    }).flat()))),
+  ],
 };
 
 export default config;

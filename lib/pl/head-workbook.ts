@@ -8,11 +8,12 @@
  */
 
 import ExcelJS from "exceljs";
+import { MARK_FILL, type Mark } from "@/lib/marks";
 import { labelParts } from "@/lib/scope";
 import { HEAD_ROWS } from "./head-structure";
 import { addScopePicker, ALL_VERTICALS, numToCol, placeOf, scopeTitle, type PickScope } from "./scope-picker";
 
-export type WbColumn = { key: string; label: string; /** Highlighted in gold, as on screen. */ hi?: boolean };
+export type WbColumn = { key: string; label: string; /** Its colour, as on screen. */ mark?: Mark };
 export type WbBlock = { key: string; label: string; columns: WbColumn[] };
 export type BlockKinds = Record<string, Record<string, ("currency" | "pct" | "pp" | "blank")[]>>;
 /** Figures of the whole platform, of one company, or of one vertical and the company it belongs to. */
@@ -31,7 +32,9 @@ export function fmtFor(kind: string): string {
 }
 const GOLD = "FFB07A1E";
 const HAIR = "FFEDF0F7"; // hairline row separator
-const HI = { head: "FF9A6B00", cell: "FFFFF6DD", total: "FFFCEBB6" };
+/** The colour under a heading, and under a figure on a line that has `line` for its own. */
+export const headFill = (mark?: Mark) => (mark ? MARK_FILL[mark].head : NAVY);
+export const markFill = (mark: Mark | undefined, line?: string) => (mark ? MARK_FILL[mark][line ? "sum" : "cell"] : line);
 type Tone = { fill?: string; font: string; bold?: boolean; italic?: boolean };
 export function toneFor(code: string, kind: string): Tone {
   if (code === "PREMIUM") return { fill: "FFEFF3FC", font: NAVY, bold: true }; // top-line volume — prominent
@@ -177,7 +180,7 @@ export function buildHeadWorkbook(opts: {
       b.columns.forEach((c, k) => (ws.getCell(HDR_ROW, start + 1 + k).value = c.label.toUpperCase()));
       for (let k = 0; k <= b.columns.length; k++) {
         const cell = ws.getCell(HDR_ROW, start + k);
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: b.columns[k - 1]?.hi ? HI.head : NAVY } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: headFill(b.columns[k - 1]?.mark) } };
         cell.font = { bold: true, color: { argb: WHITE }, size: 10 };
         cell.alignment = { horizontal: k === 0 ? "left" : "right", vertical: "middle" };
       }
@@ -222,7 +225,7 @@ export function buildHeadWorkbook(opts: {
             cell.alignment = { horizontal: "right" };
             cell.font = { bold: !!tone.bold, italic: !!tone.italic, color: { argb: tone.font } };
           }
-          const fill = !c.hi ? tone.fill : tone.fill ? HI.total : HI.cell;
+          const fill = markFill(c.mark, tone.fill);
           if (fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill } };
           cell.border = { bottom: { style: "hair", color: { argb: HAIR } } };
         });

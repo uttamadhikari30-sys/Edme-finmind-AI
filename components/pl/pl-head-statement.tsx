@@ -36,9 +36,9 @@ export default function PLHeadStatement({
             {columns.map((c) => {
               const [name, note] = c.label.split(" ("); // "Dec 2026 (not complete)" takes two lines, and a narrow column
               return (
-                <th key={c.key} className={`r ${bands ? "min-w-[96px] max-w-[150px]" : ""} ${c.edge ? "border-l border-[var(--border)]" : ""} ${c.hi ? "hi" : ""}`} style={bands ? { top: BAND_H, whiteSpace: "normal" } : undefined}>
+                <th key={c.key} className={`r ${bands ? "min-w-[96px] max-w-[150px]" : ""} ${c.edge ? "border-l border-[var(--border)]" : ""} ${c.mark ?? ""}`} style={bands ? { top: BAND_H, whiteSpace: "normal" } : undefined}>
                   {name}
-                  {note && <span className="block text-[12px] font-normal text-ink-subtle">{note.replace(/\)$/, "")}</span>}
+                  {note && <span className={`block text-[12px] font-normal ${c.mark ? "text-ink-muted" : "text-ink-subtle"}`}>{note.replace(/\)$/, "")}</span>}
                 </th>
               );
             })}
@@ -97,13 +97,13 @@ function HeadLine({
   currency: ReturnType<typeof useCurrency>;
 }) {
   if (row.kind === "section") {
-    const first = columns.findIndex((c) => c.hi), plain = first < 0 ? columns.length : first; // a highlighted column has its colour here too
+    const first = columns.findIndex((c) => c.mark), plain = first < 0 ? columns.length : first; // a marked column has its colour here too
     return (
       <tr>
         <td colSpan={plain + 1} className={SECTION}>
           <span className="sticky left-3 inline-block">{row.label}</span>
         </td>
-        {columns.slice(plain).map((c) => <td key={c.key} className={c.hi ? "hi" : ""} />)}
+        {columns.slice(plain).map((c) => <td key={c.key} className={c.mark ?? ""} />)}
       </tr>
     );
   }
@@ -123,9 +123,9 @@ function HeadLine({
       <td className={`sticky left-0 z-[2] border-r border-[var(--border-2)] bg-card ${indent} ${labelCls}`} style={solid(tint)}>{row.label}</td>
       {columns.map((c) => {
         const cell = headCell(c, row);
-        const isVar = cell.favorable !== undefined && !(c.hi && cell.neutral);
+        const isVar = cell.favorable !== undefined && !(c.mark && cell.neutral);
         return (
-          <td key={c.key} className={`r font-mono ${isVar ? cellColor(cell, valCls) : valCls} ${c.hi ? "hi" : ""} ${c.edge ? "border-l border-[var(--border)]" : ""} ${c.sum ? "bg-navy-50/40" : ""}`}>
+          <td key={c.key} className={`r font-mono ${isVar ? cellColor(cell, valCls) : isPct && c.mark ? "text-ink-muted italic" : valCls} ${c.mark ?? ""} ${c.edge ? "border-l border-[var(--border)]" : ""} ${c.sum && !c.mark ? "bg-navy-50/40" : ""}`}>
             {cellText(cell, currency)}
           </td>
         );

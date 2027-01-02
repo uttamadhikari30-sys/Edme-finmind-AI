@@ -93,7 +93,7 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
       {lists && view === "verticals" ? (
         <div className="overflow-x-auto">
           <table className="fm-table">
-            <thead><tr><th>Vertical</th><th className="r">Required by {end}</th><th className="r">Renewed</th><th className="r">Likely renewals</th><th className="r">New business required</th><th className="r">Outlook against AOP</th></tr></thead>
+            <thead><tr><th>Vertical</th><th className="r">Required by {end}</th><th className="r act">Renewed</th><th className="r">Likely renewals</th><th className="r">New business required</th><th className="r">Outlook against AOP</th></tr></thead>
             <tbody>
               {byUnit.map((u) => (
                 <tr key={u.id}>

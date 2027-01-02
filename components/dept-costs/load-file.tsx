@@ -86,10 +86,10 @@ function Table({ title, head, upTo, aop, rows, total }: { title: string; head: s
       <h4 className="mb-1.5 text-[13px] font-semibold text-ink">{title}</h4>
       <div className="max-h-[340px] overflow-auto rounded-lg border border-[var(--border)]">
         <table className="fm-table">
-          <thead><tr><th>{head}</th>{aop && <th className="r">AOP ({unit})</th>}<th className="r">{upTo} ({unit})</th></tr></thead>
+          <thead><tr><th>{head}</th>{aop && <th className="r aop">AOP ({unit})</th>}<th className="r act">{upTo} ({unit})</th></tr></thead>
           <tbody>
             {rows.map((r) => <tr key={r.name}><td className="text-[13px] text-ink">{r.name}<div className="text-[12px] text-ink-subtle">{r.sub}</div></td>{aop && <td className="r">{r.keeps ? "—" : n(r.aop)}</td>}<td className="r">{n(r.actual)}</td></tr>)}
-            {total && <tr className="font-bold"><td className="text-[13px] text-ink">Total</td>{aop && <td className="r">{n(rows.reduce((t, r) => t + r.aop, 0))}</td>}<td className="r">{n(rows.reduce((t, r) => t + r.actual, 0))}</td></tr>}
+            {total && <tr className="total font-bold"><td className="text-[13px] text-ink">Total</td>{aop && <td className="r">{n(rows.reduce((t, r) => t + r.aop, 0))}</td>}<td className="r">{n(rows.reduce((t, r) => t + r.actual, 0))}</td></tr>}
           </tbody>
         </table>
       </div>

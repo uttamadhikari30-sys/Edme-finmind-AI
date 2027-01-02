@@ -159,7 +159,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
             <thead>
               <tr>
                 <th className="left-0" style={{ minWidth: 190 }}>{fiscalYear} AOP</th>
-                <th className="r" style={{ minWidth: 130 }}>Combined</th>
+                <th className="r hi" style={{ minWidth: 130 }}>Combined</th>
                 {cols.map((c) => (
                   <th key={c.id} className="r" style={{ minWidth: 140 }}>
                     <button onClick={() => (c.unit ? setOpen(c.unit) : setPick(c.id))} className="hover:underline"><UnitName name={c.name} below /></button>
@@ -179,20 +179,20 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
               {[...(view === "paper" ? PAPER_ROWS : []), ...ROWS].filter((r) => !r.ifAny || cols.some((c) => r.of(c.pl))).map((r) => (
                 <tr key={r.label} className={r.strong ? "font-semibold" : ""}>
                   <td className={cn("sticky left-0 z-[1] whitespace-nowrap bg-card text-[13px] text-ink", r.less && "!pl-7 text-ink-muted")}>{r.less ? `Less ${r.label.toLowerCase()}` : r.label}</td>
-                  <td className="r bg-navy/[0.07]"><Money v={r.of(all)} /></td>
+                  <td className="r"><Money v={r.of(all)} /></td>
                   {cols.map((c) => <td key={c.id} className={cn("r", !c.counted && "opacity-55")}><Money v={r.of(c.pl)} /></td>)}
                 </tr>
               ))}
               <tr>
                 <td className="sticky left-0 z-[1] bg-card text-[13px] text-ink">EBITDA margin</td>
-                {[{ id: "all", pl: all, counted: true }, ...cols].map((c, i) => <td key={c.id} className={cn("r", i === 0 && "bg-navy/[0.07]", !c.counted && "opacity-55")}>{c.pl.brokerage > 0 ? `${((profit(c.pl) / c.pl.brokerage) * 100).toFixed(1)}%` : "—"}</td>)}
+                {[{ id: "all", pl: all, counted: true }, ...cols].map((c) => <td key={c.id} className={cn("r", !c.counted && "opacity-55")}>{c.pl.brokerage > 0 ? `${((profit(c.pl) / c.pl.brokerage) * 100).toFixed(1)}%` : "—"}</td>)}
               </tr>
               {withTarget && (["Revenue target", "Plan against target"] as const).map((label, k) => (
                 <tr key={label}>
                   <td className="sticky left-0 z-[1] whitespace-nowrap bg-card text-[13px] text-ink">{label}</td>
-                  {[{ id: "all", pl: all, target: asked || null, counted: true }, ...cols].map((c, i) => {
+                  {[{ id: "all", pl: all, target: asked || null, counted: true }, ...cols].map((c) => {
                     const gap = c.target === null || !c.pl.brokerage ? null : c.pl.brokerage - c.target;
-                    return <td key={c.id} className={cn("r", i === 0 && "bg-navy/[0.07]", !c.counted && "opacity-55")}>{k === 0 ? (c.target === null ? "—" : <Money v={c.target} />) : gap === null ? "—" : <span className={shortOf(c.target, c.pl.brokerage) ? "text-edred" : "text-edgreen"}><Money v={gap} plus /></span>}</td>;
+                    return <td key={c.id} className={cn("r", !c.counted && "opacity-55")}>{k === 0 ? (c.target === null ? "—" : <Money v={c.target} />) : gap === null ? "—" : <span className={shortOf(c.target, c.pl.brokerage) ? "text-edred" : "text-edgreen"}><Money v={gap} plus /></span>}</td>;
                   })}
                 </tr>
               ))}

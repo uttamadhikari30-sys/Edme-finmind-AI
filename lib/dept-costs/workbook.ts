@@ -3,12 +3,13 @@
 import ExcelJS from "exceljs";
 import { ALLOCATED_LABEL, DEPT_COST_TITLE, monthLabel, monthsLabel, type Vertical } from "@/lib/dept-costs/model";
 import { headings, vendorBefore, type SheetRow, type YearRow } from "@/lib/dept-costs/one-sheet";
+import { MARK_FILL } from "@/lib/marks";
 import { labelParts } from "@/lib/scope";
 
 export const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63", RULE = "FFD5DCEB";
 /** Three columns have a colour of their own, as on screen: this year's AOP in blue, this year's total in
  *  green, and next year's AOP, which a department fills, in gold. Heading first, then the cells. */
-export const AOP = ["FF2F5FC4", "FFE3ECFB"], FULL = ["FF1F7A4D", "FFE4F4EA"], PLAN = ["FF9A6B00", "FFFFF6DD"];
+export const [AOP, FULL, PLAN] = (["aop", "act", "hi"] as const).map((k) => [MARK_FILL[k].head, MARK_FILL[k].cell]);
 const tone = (c: number, firstMoney: number, plan: number) => (c === firstMoney ? AOP : c === plan - 1 ? FULL : c === plan ? PLAN : null);
 const ROOM = 40; // empty lines for new vendors in a file that will be filled in
 type Heads = ReturnType<typeof headings>;

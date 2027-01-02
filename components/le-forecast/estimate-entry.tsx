@@ -77,12 +77,12 @@ export default function EstimateEntry({ fiscalYear, vertical, months, saved }: {
         {note && <p role="status" className={`mx-5 mt-2 rounded-lg px-3 py-2 text-[13px] font-semibold ${note.ok ? "bg-edgreen/10 text-edgreen" : "bg-edred/10 text-edred"}`}>{note.text}</p>}
         <div className="mt-3 overflow-x-auto">
           <table className="fm-table fm-sheet whitespace-nowrap">
-            <thead><tr><th className="pin">Month</th><th className="r">AOP</th>{due && <th className="r" title="Brokerage of the policies that expire in the month, from the policy list">Renewals due</th>}<th className="r">At the achievement so far</th>{FIELDS.map((f) => <th key={f.key} className="r" title={f.hint}>{f.label}</th>)}<th className="r">Estimate in use</th></tr></thead>
+            <thead><tr><th className="pin">Month</th><th className="r aop">AOP</th>{due && <th className="r" title="Brokerage of the policies that expire in the month, from the policy list">Renewals due</th>}<th className="r">At the achievement so far</th>{FIELDS.map((f) => <th key={f.key} className="r" title={f.hint}>{f.label}</th>)}<th className="r">Estimate in use</th></tr></thead>
             <tbody>
               {months.map((m) => (
                 <tr key={m.label}>
                   <td className="pin font-semibold text-ink">{m.label}{(m.state === "running" || m.state === "due") && <span className="ml-1.5 text-[12px] font-normal text-ink-muted">{m.state === "due" ? "not posted yet" : "in progress"}</span>}</td>
-                  <td className="r text-ink-muted">{money(m.aop)}</td>
+                  <td className="r">{money(m.aop)}</td>
                   {due && <td className="r text-ink-muted">{money(m.due!)}</td>}
                   <td className="r text-ink-muted">{money(m.atPace)}</td>
                   {FIELDS.map((f) => (
@@ -91,7 +91,7 @@ export default function EstimateEntry({ fiscalYear, vertical, months, saved }: {
                         className={`rounded-md border border-[var(--border)] bg-card px-2 py-1 text-right font-mono text-[12.5px] outline-none focus:border-navy ${f.most === 100 ? "w-16" : "w-32"}`} />
                     </td>
                   ))}
-                  <td className={`r font-semibold ${filled(m.label) && !wrong(m.label) ? "bg-gold/20" : "bg-edgreen/10"}`}>{money(used(m))}</td>
+                  <td className={`r font-semibold ${filled(m.label) && !wrong(m.label) ? "bg-gold/20" : ""}`}>{money(used(m))}</td>
                 </tr>
               ))}
             </tbody>

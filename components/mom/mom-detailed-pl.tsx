@@ -27,13 +27,13 @@ export default function MoMDetailedPL({ months, accounts, note }: { months: Year
   const row = (l: Line, toDate = sum(l.actual), aop = sum(l.aop)) => {
     const variance = toDate - aop, planned = Math.abs(aop) >= 1, good = l.cost ? variance <= 0 : variance >= 0; // green and red are for the variance
     return (
-      <tr key={l.label} className={l.head ? "bg-bg-alt font-bold border-t border-[var(--border-2)]" : undefined}>
+      <tr key={l.label} className={l.head ? "total bg-bg-alt font-bold border-t border-[var(--border-2)]" : undefined}>
         <td className={cn("sticky left-0 z-10", l.head ? "bg-bg-alt text-ink" : "bg-card text-ink-muted")}>{l.label}</td>
         {months.map((m, i) => (
           <td key={m.label} className={cn("r font-mono", l.head && "font-bold", m.state === "done" ? "text-ink" : "text-ink-subtle")}>{m.state === "ahead" || (m.state !== "done" && !l.actual[i]) ? "—" : compactLakhs(l.actual[i], currency)}</td>
         ))}
         <td className={cn("r font-mono text-ink", l.head && "font-bold")}>{formatCurrencyLakhs(toDate, currency)}</td>
-        <td className="r font-mono text-ink-subtle">{planned ? formatCurrencyLakhs(aop, currency) : "—"}</td>
+        <td className="r font-mono">{planned ? formatCurrencyLakhs(aop, currency) : "—"}</td>
         <td className={cn("r font-mono", l.head && "font-bold", !planned ? "text-ink-subtle" : good ? "text-edgreen" : "text-edred")}>{planned ? `${variance > 0 ? "+" : ""}${formatCurrencyLakhs(variance, currency)}` : "—"}</td>
       </tr>
     );
@@ -67,8 +67,8 @@ export default function MoMDetailedPL({ months, accounts, note }: { months: Year
                   {(m.state === "running" || m.state === "due") && <span className="block text-[12px] font-normal normal-case">{m.state === "due" ? "not posted yet" : "not complete"}</span>}
                 </th>
               ))}
-              <th className="r">Year to date<span className="block text-[12px] font-normal normal-case">{label}</span></th>
-              <th className="r">AOP, same months</th>
+              <th className="r act">Year to date<span className="block text-[12px] font-normal normal-case">{label}</span></th>
+              <th className="r aop">AOP, same months</th>
               <th className="r">Variance</th>
             </tr>
           </thead>
@@ -84,7 +84,7 @@ export default function MoMDetailedPL({ months, accounts, note }: { months: Year
               <td className="sticky left-0 z-10 bg-card font-semibold text-ink">EBITDA margin</td>
               {months.map((m, i) => <td key={m.label} className={cn("r font-mono font-semibold", m.state === "done" ? "text-ink" : "text-ink-subtle")}>{m.state === "ahead" ? "—" : margin(rev[i], ebitda[i])}</td>)}
               <td className="r font-mono font-semibold text-ink">{margin(sum(rev), sum(ebitda))}</td>
-              <td className="r font-mono text-ink-subtle">{margin(sum(revAOP), sum(ebitdaAOP))}</td>
+              <td className="r font-mono">{margin(sum(revAOP), sum(ebitdaAOP))}</td>
               <td className="r font-mono text-ink-subtle">—</td>
             </tr>
             {row({ label: "PAT (Est.)", actual: ebitda.map(afterTax), aop: ebitdaAOP.map(afterTax), head: true }, afterTax(sum(ebitda)), afterTax(sum(ebitdaAOP)))}

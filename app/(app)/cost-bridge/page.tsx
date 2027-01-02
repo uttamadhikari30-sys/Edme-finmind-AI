@@ -38,8 +38,8 @@ export default async function CostBridgePage() {
       <PageHeader title="Cost Bridge" subtitle={`From AOP to actual by cost line, ${perf.label}`} />
 
       <Stats className="mb-4">
-        <Stat label="AOP Cost" value={L(opening)} />
-        <Stat label="Actual Cost" value={L(closing)} />
+        <Stat mark="aop" label="AOP Cost" value={L(opening)} />
+        <Stat mark="act" label="Actual Cost" value={L(closing)} />
         <Stat label="Net Variance" value={<Money v={net} plus />} tone={net <= 0 ? "green" : "red"} sub={net <= 0 ? "at or below AOP" : "above AOP"} />
         <Stat label="Cost Ratio" value={`${opening > 0 ? `${((closing / opening) * 100).toFixed(0)}%` : "—"}`} tone={net <= 0 ? "green" : "red"} sub="actual ÷ AOP" />
       </Stats>

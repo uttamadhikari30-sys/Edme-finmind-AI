@@ -9,6 +9,7 @@ import UnitName from "@/components/ui/unit-name";
 import DataCutsIntelligence from "@/components/sales/data-cuts-intelligence";
 import DataCutsSetup from "@/components/sales/data-cuts-setup";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
+import type { Mark } from "@/lib/marks";
 import { axisTick, axisTickStrong, gridStroke, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/ui/chart-theme";
 import {
   buildScopes, cut, DIM_LABEL, growth, layerRows, measure,
@@ -172,15 +173,15 @@ function CutTable({ rows, total, view, C, first, showRm = false }: { rows: Row[]
       ...(showRm ? ([[m.rms ? m.rms.toLocaleString("en-IN") : "—"], [m.revPerRm === null ? "—" : C(m.revPerRm)], [m.revPerCtc === null ? "—" : `${m.revPerCtc.toFixed(1)}x`]] as Cell[]) : []),
     ];
   };
-  const heads =
+  const heads: [string, Mark?][] =
     view === "compare"
-      ? ["Actual to date", "Latest Estimate", "AOP", "Growth", "LE premium", "AOP premium", "Growth", "MIS yield", "AOP yield", ...(showRm ? ["LE rev / RM", "AOP rev / RM"] : [])]
-      : ["Revenue", "Mix", view === "aop" ? "vs Latest Estimate" : "vs prior year", "New", "Renewal", "Premium", "Brokerage", "Reward", "Yield", ...(showRm ? ["RMs", "Rev / RM", "Rev / CTC"] : [])];
+      ? [["Actual to date", "act"], ["Latest Estimate"], ["AOP", "hi"], ["Growth", "hi"], ["LE premium"], ["AOP premium", "hi"], ["Growth", "hi"], ["LE yield"], ["AOP yield", "hi"], ...(showRm ? ([["LE rev / RM"], ["AOP rev / RM", "hi"]] as [string, Mark?][]) : [])]
+      : ["Revenue", "Mix", view === "aop" ? "vs Latest Estimate" : "vs prior year", "New", "Renewal", "Premium", "Brokerage", "Reward", "Yield", ...(showRm ? ["RMs", "Rev / RM", "Rev / CTC"] : [])].map((h, i): [string, Mark?] => [h, i ? undefined : view === "aop" ? "hi" : "act"]);
   const tint = (pct: number) => ({ background: `color-mix(in srgb, rgb(var(--navy-rgb)) ${pct}%, rgb(var(--surface-rgb)))` }); // the name stays over the figures, so its tint is solid
   return (
     <div className="overflow-x-auto">
       <table className="fm-table fm-sheet">
-        <thead><tr><th className="pin">{first}</th>{heads.map((h, i) => <th key={i} className="r">{h}</th>)}</tr></thead>
+        <thead><tr><th className="pin">{first}</th>{heads.map(([h, mark], i) => <th key={i} className={cn("r", mark)}>{h}</th>)}</tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} className={r.level === 0 ? "bg-navy/[0.06]" : undefined}>
@@ -190,7 +191,7 @@ function CutTable({ rows, total, view, C, first, showRm = false }: { rows: Row[]
               {cells(r).map(([v, cls], i) => <td key={i} className={cn("r whitespace-nowrap", cls ?? "text-ink-muted")}>{v}</td>)}
             </tr>
           ))}
-          <tr className="bg-navy/[0.08] font-bold">
+          <tr className="total bg-navy/[0.08] font-bold">
             <td className="pin text-ink" style={tint(8)}>Total</td>
             {cells(total).map(([v, cls], i) => <td key={i} className={cn("r whitespace-nowrap", cls ?? "text-ink")}>{v}</td>)}
           </tr>

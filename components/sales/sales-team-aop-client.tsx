@@ -79,10 +79,10 @@ export default function SalesTeamAopClient({
                   <tr>
                     <th>Sales team</th>
                     <th className="r">Sales heads</th>
-                    <th className="r">AOP revenue {PLAN_FY}</th>
-                    <th className="r">AOP EBITDA</th>
+                    <th className="r hi">AOP revenue {PLAN_FY}</th>
+                    <th className="r hi">AOP EBITDA</th>
                     <th className="r">Margin %</th>
-                    <th className="r">Growth vs {BASIS_FY}</th>
+                    <th className="r hi">Growth vs {BASIS_FY}</th>
                   </tr>
                 </thead>
                 <tbody>

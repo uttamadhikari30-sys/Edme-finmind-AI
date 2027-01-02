@@ -6,13 +6,14 @@
  */
 
 import ExcelJS from "exceljs";
+import { MARK_FILL } from "@/lib/marks";
 import { labelParts, PLATFORM } from "@/lib/scope";
 import { BUCKETS, BUCKET_LABEL, total, type MonthRow } from "./cost-control";
 import { addScopePicker, ALL_VERTICALS, numToCol, placeOf, scopeTitle, type PickScope } from "./scope-picker";
 
 const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63", HAIR = "FFEDF0F7", SOFT = "FFEFF3FC", BAND = "FFF4F6FC";
 /** The total has the colour of the same figure on the department sheets. Heading, then the cells. */
-const TONE = { aop: ["FF2F5FC4", "FFE3ECFB"], full: ["FF1F7A4D", "FFE4F4EA"], plan: ["FF9A6B00", "FFFFF6DD"] };
+const TONE = { aop: MARK_FILL.aop, full: MARK_FILL.act, plan: MARK_FILL.hi };
 const NONE = "—", LAST = 14, PICK = LAST + 3; // a name, twelve months and the total; then the hidden columns of the lists
 
 export type Side = {
@@ -68,14 +69,14 @@ export function buildCostControlWorkbook(o: { sides: Side[]; units: { id: string
     const style = strong ? { bold: true, color: NAVY, fill: SOFT } : {};
     put(ws, row, 1, { v: name }, { ...style, indent: strong ? 0 : 2 });
     months.forEach((c, m) => put(ws, row, 2 + m, c, style));
-    put(ws, row, LAST, { v: sum(months.map((c) => (typeof c.v === "number" ? c.v : null))), f: SUM(at(2, row), at(13, row)) }, { bold: true, color: strong ? NAVY : INK, fill: TONE[tone][1] });
+    put(ws, row, LAST, { v: sum(months.map((c) => (typeof c.v === "number" ? c.v : null))), f: SUM(at(2, row), at(13, row)) }, { bold: true, color: strong ? NAVY : INK, fill: TONE[tone].cell });
   };
   const header = (ws: ExcelJS.Worksheet, row: number, first: string, side: Side) => {
     [first, ...side.months, side.totalLabel].forEach((h, i) => {
       const c = ws.getCell(row, i + 1);
       c.value = h;
       c.font = { bold: true, size: 10, color: { argb: WHITE } };
-      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: i + 1 === LAST ? TONE[side.tone][0] : NAVY } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: i + 1 === LAST ? TONE[side.tone].head : NAVY } };
       c.alignment = { horizontal: i ? "right" : "left", vertical: "middle", wrapText: i + 1 === LAST };
     });
     ws.getRow(row).height = 28;

@@ -69,8 +69,8 @@ export default function MarketToTargetClient({
     <div className="space-y-4">
       {/* KPI strip — revenue attainment + P&L */}
       <Stats>
-        <Stat label="Revenue (YTD)" value={L(totals.actual)} />
-        <Stat label="AOP, full year" value={L(totals.target)} sub={totals.gap > 0 ? <>{L(totals.gap)} still to earn</> : <>exceeded by {L(-totals.gap)}</>} />
+        <Stat mark="act" label="Revenue (YTD)" value={L(totals.actual)} />
+        <Stat mark="aop" label="AOP, full year" value={L(totals.target)} sub={totals.gap > 0 ? <>{L(totals.gap)} still to earn</> : <>exceeded by {L(-totals.gap)}</>} />
         <Stat label="Achievement" value={`${totals.attain.toFixed(0)}%`} tone={totals.attain >= pace * 100 ? "green" : "red"} sub={`${monthsElapsed} of 12 months, ${(pace * 100).toFixed(0)}% of the year`} />
         <Stat label="Verticals on track" value={`${totals.onTrack} of ${totals.count}`} sub={totals.target > 0 ? `Latest Estimate ${totals.expected.toFixed(0)}% of AOP` : "no AOP entered"} />
         <Stat label="Cost to Serve (YTD)" value={L(totals.expense)} />
@@ -130,11 +130,11 @@ export default function MarketToTargetClient({
               <thead>
                 <tr>
                   <th>Vertical</th>
-                  <th className="r">Revenue</th>
-                  <th className="r">Cost</th>
-                  <th className="r">EBITDA</th>
+                  <th className="r act">Revenue</th>
+                  <th className="r act">Cost</th>
+                  <th className="r act">EBITDA</th>
                   <th className="r">Margin</th>
-                  <th className="r">AOP, full year</th>
+                  <th className="r aop">AOP, full year</th>
                   <th className="r">Achievement</th>
                   <th className="r">Gap to AOP</th>
                   <th className="r">Latest Estimate</th>
@@ -147,10 +147,10 @@ export default function MarketToTargetClient({
                   <tr key={r.id}>
                     <td className="font-semibold"><UnitName name={r.name} /></td>
                     <td className="r">{L(r.actual)}</td>
-                    <td className="r text-ink-subtle">{L(r.expense)}</td>
+                    <td className="r">{L(r.expense)}</td>
                     <td className={`r font-semibold ${r.profit < 0 ? "text-edred" : ""}`}>{L(r.profit)}</td>
                     <td className={`r ${r.margin < 0 ? "text-edred" : ""}`}>{r.actual > 0 ? `${r.margin.toFixed(0)}%` : "—"}</td>
-                    <td className="r text-ink-subtle">{r.target > 0 ? L(r.target) : "—"}</td>
+                    <td className="r">{r.target > 0 ? L(r.target) : "—"}</td>
                     <td className={`r font-semibold ${r.attain >= pace * 100 ? "text-edgreen" : "text-edred"}`}>{r.target > 0 ? `${r.attain.toFixed(0)}%` : "—"}</td>
                     <td className="r">{L(r.gap)}</td>
                     <td className="r">{L(r.estimate)}</td>

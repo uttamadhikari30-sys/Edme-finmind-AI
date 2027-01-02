@@ -108,11 +108,11 @@ export default function VPBClient({
                 <thead>
                   <tr>
                     <th className="pin">Business Head</th>
-                    <th className="r">Revenue Actual</th>
-                    <th className="r">Revenue AOP</th>
+                    <th className="r act">Revenue Actual</th>
+                    <th className="r aop">Revenue AOP</th>
                     <th className="r">Revenue %</th>
-                    <th className="r">EBITDA</th>
-                    <th className="r">EBITDA AOP</th>
+                    <th className="r act">EBITDA</th>
+                    <th className="r aop">EBITDA AOP</th>
                     <th className="r">EBITDA %</th>
                     <th className="r">Avg %</th>
                     <th>Tier</th>
@@ -145,7 +145,7 @@ export default function VPBClient({
                           </div>
                         </td>
                         <td className="r font-mono font-semibold text-ink">{formatCurrencyLakhs(c.revenue, currency)}</td>
-                        <td className="r font-mono text-ink-subtle">
+                        <td className="r font-mono">
                           {c.revAOP > 0 ? formatCurrencyLakhs(c.revAOP, currency) : "—"}
                         </td>
                         <td className={`r font-mono font-bold ${c.revPct >= 100 ? "text-edgreen" : "text-edred"}`}>
@@ -154,7 +154,7 @@ export default function VPBClient({
                         <td className="r font-mono text-ink">
                           {formatCurrencyLakhs(c.ebitda, currency)}
                         </td>
-                        <td className="r font-mono text-ink-subtle">
+                        <td className="r font-mono">
                           {c.ebitdaAOP > 0 ? formatCurrencyLakhs(c.ebitdaAOP, currency) : "—"}
                         </td>
                         <td className={`r font-mono font-bold ${c.ebitdaPct >= 100 ? "text-edgreen" : "text-edred"}`}>
@@ -178,8 +178,8 @@ export default function VPBClient({
                       </tr>
                     );
                   })}
-                  <tr className="bg-navy-50/60 border-t-2 border-navy/30 font-bold">
-                    <td colSpan={10} className="text-right">Total to date</td>
+                  <tr className="total bg-navy-50/60 border-t-2 border-navy/30 font-bold">
+                    <td className="whitespace-nowrap">Total to date</td>{Array.from({ length: 9 }, (_, i) => <td key={i} />)}
                     <td className="r font-mono">{formatCurrencyLakhs(totalPool, currency)}</td>
                     <td className="r font-mono">{formatCurrencyLakhs(totalEarned, currency)}</td>
                     <td className="r font-mono">{formatCurrencyLakhs(totalRemaining, currency)}</td>
@@ -199,17 +199,17 @@ export default function VPBClient({
             <div className="overflow-x-auto">
               <table className="fm-table fm-sheet">
                 <thead>
-                  <tr><th className="pin">Business Head</th><th className="r">Revenue, Latest Estimate</th><th className="r">Revenue AOP</th><th className="r">Revenue %</th><th className="r">EBITDA, Latest Estimate</th><th className="r">EBITDA AOP</th><th className="r">EBITDA %</th><th className="r">Avg %</th><th>Tier</th><th className="r">Pool</th><th className="r">Variable pay</th></tr>
+                  <tr><th className="pin">Business Head</th><th className="r">Revenue, Latest Estimate</th><th className="r aop">Revenue AOP</th><th className="r">Revenue %</th><th className="r">EBITDA, Latest Estimate</th><th className="r aop">EBITDA AOP</th><th className="r">EBITDA %</th><th className="r">Avg %</th><th>Tier</th><th className="r">Pool</th><th className="r">Variable pay</th></tr>
                 </thead>
                 <tbody>
                   {year.map((c) => (
                     <tr key={c.id}>
                       <td className="pin whitespace-nowrap font-semibold">{c.headName}<span className="block text-[12px] font-normal text-ink-subtle"><UnitName name={c.name} code={c.code} /></span></td>
                       <td className="r font-mono">{formatCurrencyLakhs(c.estimate.revenue, currency)}</td>
-                      <td className="r font-mono text-ink-subtle">{c.fyRevAOP > 0 ? formatCurrencyLakhs(c.fyRevAOP, currency) : "—"}</td>
+                      <td className="r font-mono">{c.fyRevAOP > 0 ? formatCurrencyLakhs(c.fyRevAOP, currency) : "—"}</td>
                       <td className="r font-mono">{c.fyRevAOP > 0 ? `${c.revPct.toFixed(1)}%` : "—"}</td>
                       <td className="r font-mono">{formatCurrencyLakhs(c.ebitda, currency)}</td>
-                      <td className="r font-mono text-ink-subtle">{c.ebitdaAOP > 0 ? formatCurrencyLakhs(c.ebitdaAOP, currency) : "—"}</td>
+                      <td className="r font-mono">{c.ebitdaAOP > 0 ? formatCurrencyLakhs(c.ebitdaAOP, currency) : "—"}</td>
                       <td className="r font-mono">{c.ebitdaAOP > 0 ? `${c.ebitdaPct.toFixed(1)}%` : "—"}</td>
                       <td className="r font-mono font-semibold text-ink">{c.fyRevAOP > 0 ? `${c.avgPct.toFixed(1)}%` : "—"}</td>
                       <td><span className={`pill pill-${c.tier.tone}`}>{c.tier.label}</span></td>
@@ -217,8 +217,8 @@ export default function VPBClient({
                       <td className="r font-mono font-semibold">{formatCurrencyLakhs(c.earned, currency)}</td>
                     </tr>
                   ))}
-                  <tr className="bg-navy-50/60 border-t-2 border-navy/30 font-bold">
-                    <td colSpan={9} className="text-right">Total, full year</td>
+                  <tr className="total bg-navy-50/60 border-t-2 border-navy/30 font-bold">
+                    <td className="whitespace-nowrap">Total, full year</td>{Array.from({ length: 8 }, (_, i) => <td key={i} />)}
                     <td className="r font-mono">{formatCurrencyLakhs(yearTotal.pool, currency)}</td>
                     <td className="r font-mono">{formatCurrencyLakhs(yearTotal.earned, currency)}</td>
                   </tr>

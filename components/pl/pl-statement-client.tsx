@@ -54,14 +54,14 @@ export default function PLStatementClient({
     // A part-year actual is never set against a full year: the full year compares the Latest Estimate.
     const main = scope === "fy" ? le : of("mis_actual", idx);
     const compare: HeadCol[] = [
-      { type: "value", key: "aop", label: "AOP", vals: aop },
+      { type: "value", key: "aop", label: "AOP", vals: aop, mark: "aop" },
       { type: "varAmt", key: "var", label: "Variance", a: main, b: aop },
       { type: "varPct", key: "varpct", label: "Variance %", a: main, b: aop },
       ...(hasPrior(cost) ? priorColumns(main, py) : []),
     ];
     const columns: HeadCol[] = scope === "fy"
-      ? [{ type: "value", key: "actual", label: `Actual ${monthsLabel(cost, ytd)}`, vals: of("mis_actual", ytd) }, { type: "value", key: "le", label: "Latest Estimate", vals: le }, ...compare]
-      : [{ type: "value", key: "actual", label: "Actual", vals: main }, ...compare, { type: "value", key: "le", label: "Latest Estimate (FY)", vals: le }, { type: "varPct", key: "leaop", label: "Estimate vs AOP %", a: le, b: aopFY }];
+      ? [{ type: "value", key: "actual", label: `Actual ${monthsLabel(cost, ytd)}`, vals: of("mis_actual", ytd), mark: "act" }, { type: "value", key: "le", label: "Latest Estimate", vals: le }, ...compare]
+      : [{ type: "value", key: "actual", label: "Actual", vals: main, mark: "act" }, ...compare, { type: "value", key: "le", label: "Latest Estimate (FY)", vals: le }, { type: "varPct", key: "leaop", label: "Estimate vs AOP %", a: le, b: aopFY }];
     return { columns, main, aop };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope, company, effectiveVertical, cost]);

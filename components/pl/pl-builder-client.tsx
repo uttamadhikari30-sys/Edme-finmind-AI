@@ -205,15 +205,15 @@ function Summary({ side, bands, currency }: { side: ReturnType<typeof sideBySide
             <th rowSpan={2} className="left-0 min-w-[190px] align-bottom" style={{ zIndex: 6 }}>Business</th>
             {rows.map((l) => <BandHead key={l.code} band={{ key: l.code, name: l.name, span: cols.length }} />)}
           </tr>
-          <tr>{rows.flatMap((l) => cols.map((c, i) => <th key={l.code + c.key} className={`r min-w-[92px] ${i ? "" : "border-l border-[var(--border)]"}`} style={{ top: BAND_H, whiteSpace: "normal" }}>{c.label}</th>))}</tr>
+          <tr>{rows.flatMap((l) => cols.map((c, i) => <th key={l.code + c.key} className={`r min-w-[92px] ${i ? "" : "border-l border-[var(--border)]"} ${c.mark ?? ""}`} style={{ top: BAND_H, whiteSpace: "normal" }}>{c.label}</th>))}</tr>
         </thead>
         <tbody>
           {side.sets.map(({ b, cols: mine }, at) => {
             const strong = b.kind === "total" || b.open, name = <><span className={cn("text-[13px]", strong ? "font-semibold text-ink" : b.level ? "text-ink-muted" : "font-semibold text-ink")}>{b.name}</span>{b.note && <span className="block text-[12px] text-ink-subtle">{b.note}</span>}</>, t = bands[at]?.toggle;
             return (
-              <tr key={b.id} className={strong ? "bg-navy-50/50" : ""}>
+              <tr key={b.id} className={strong ? "total bg-navy-50/50" : ""}>
                 <td data-text={fileName(b)} className="sticky left-0 z-[2] border-r border-[var(--border-2)] bg-card" style={{ ...(b.level > 0 && { paddingLeft: 34 }), ...(strong && { background: "color-mix(in srgb, rgb(var(--navy-50-rgb)) 50%, rgb(var(--surface-rgb)))" }) }}>{t ? <button type="button" onClick={t} aria-expanded={!!b.open} className="flex items-start gap-2 text-left hover:underline"><span aria-hidden className="mt-0.5 font-mono text-[13px] font-bold leading-none text-navy">{b.open ? "−" : "+"}</span><span>{name}</span></button> : name}</td>
-                {rows.flatMap((l) => mine.map((c, i) => { const cell = headCell(forLine(c, l.code), l.row); return <td key={l.code + c.key} className={cn("r font-mono", cellColor(cell, strong ? "font-semibold text-ink" : "text-ink"), !i && "border-l border-[var(--border)]")}>{cellText(cell, currency)}</td>; }))}
+                {rows.flatMap((l) => mine.map((c, i) => { const cell = headCell(forLine(c, l.code), l.row); return <td key={l.code + c.key} className={cn("r font-mono", cellColor(cell, strong ? "font-semibold text-ink" : "text-ink"), !i && "border-l border-[var(--border)]", c.mark)}>{cellText(cell, currency)}</td>; }))}
               </tr>
             );
           })}

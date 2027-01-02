@@ -36,8 +36,8 @@ export default function SalesTeamMisClient({
     const py = scaled("mis_py");
     const le = scaled("mis_le", ALL_MONTHS);
     const columns: HeadCol[] = [
-      { type: "value", key: "actual", label: `Actual ${monthsLabel(cost, ytd)}`, vals: act },
-      { type: "value", key: "aop", label: `AOP ${monthsLabel(cost, ytd)}`, vals: aop },
+      { type: "value", key: "actual", label: `Actual ${monthsLabel(cost, ytd)}`, vals: act, mark: "act" },
+      { type: "value", key: "aop", label: `AOP ${monthsLabel(cost, ytd)}`, vals: aop, mark: "aop" },
       { type: "varPct", key: "var", label: "Var %", a: act, b: aop },
       ...(hasPrior(cost) ? priorColumns(act, py) : []),
       { type: "value", key: "le", label: "Latest Estimate (FY)", vals: le },
@@ -91,8 +91,8 @@ export default function SalesTeamMisClient({
                   <tr>
                     <th>Sales team</th>
                     <th className="r">Sales heads</th>
-                    <th className="r">Revenue</th>
-                    <th className="r">EBITDA</th>
+                    <th className="r act">Revenue</th>
+                    <th className="r act">EBITDA</th>
                     <th className="r">Margin %</th>
                     <th className="r">AOP achieved</th>
                     <th className="r">Growth YoY</th>

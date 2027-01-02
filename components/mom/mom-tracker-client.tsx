@@ -72,11 +72,11 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
               <thead>
                 <tr>
                   <th>Month</th>
-                  <th className="r">Revenue</th>
-                  <th className="r">Revenue AOP</th>
+                  <th className="r act">Revenue</th>
+                  <th className="r aop">Revenue AOP</th>
                   <th className="r">Revenue %</th>
-                  <th className="r">EBITDA</th>
-                  <th className="r">EBITDA AOP</th>
+                  <th className="r act">EBITDA</th>
+                  <th className="r aop">EBITDA AOP</th>
                   <th className="r">EBITDA %</th>
                   <th className="r">Avg %</th>
                   <th>Tier</th>
@@ -92,13 +92,13 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
                   if (!p) return <tr key={r.name}><td className="font-semibold text-ink-muted">{r.name}</td><td colSpan={11} className="text-[12.5px] text-ink-subtle">{r.note}</td></tr>;
                   const revPct = rate(p.revenue, p.revAOP), ebitdaAOP = p.revAOP - p.expAOP, ebitdaPct = rate(p.revenue - p.expense, ebitdaAOP);
                   return (
-                    <tr key={r.name} className={total ? "bg-navy-50/60 border-t-2 border-navy/30 font-bold" : undefined}>
+                    <tr key={r.name} className={total ? "total bg-navy-50/60 border-t-2 border-navy/30 font-bold" : undefined}>
                       <td className={cn("font-semibold", total && "text-navy")}>{r.name}</td>
                       <td className="r font-mono font-semibold text-ink">{money(p.revenue)}</td>
-                      <td className="r font-mono text-ink-subtle">{p.revAOP > 0 ? money(p.revAOP) : "—"}</td>
+                      <td className="r font-mono">{p.revAOP > 0 ? money(p.revAOP) : "—"}</td>
                       <td className={cn("r font-mono font-bold", revPct === null ? "text-ink-subtle" : revPct >= 100 ? "text-edgreen" : "text-edred")}>{pct(revPct)}</td>
                       <td className="r font-mono font-bold text-ink">{money(p.revenue - p.expense)}</td>
-                      <td className="r font-mono text-ink-subtle">{ebitdaAOP > 0 ? money(ebitdaAOP) : "—"}</td>
+                      <td className="r font-mono">{ebitdaAOP > 0 ? money(ebitdaAOP) : "—"}</td>
                       <td className={cn("r font-mono font-bold", ebitdaPct === null ? "text-ink-subtle" : ebitdaPct >= 100 ? "text-edgreen" : "text-edred")}>{pct(ebitdaPct)}</td>
                       <td className="r font-mono">{p.one && p.revAOP > 0 ? pct(p.one.avgPct) : "—"}</td>
                       <td>{p.one ? <span className={`pill pill-${p.one.tier.tone}`}>{p.one.tier.label}</span> : <span className="whitespace-nowrap text-[12.5px] text-ink-muted">{p.earning} of {p.of} verticals earn</span>}</td>

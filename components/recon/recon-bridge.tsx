@@ -47,8 +47,8 @@ export default function ReconBridge({
             <thead>
               <tr>
                 <th>Line</th>
-                <th className="r">AOP</th>
-                <th className="r">Actual</th>
+                <th className="r aop">AOP</th>
+                <th className="r act">Actual</th>
                 <th className="r">Variance</th>
                 <th className="r">Running</th>
                 <th style={{ width: 160 }}>Movement</th>
@@ -72,7 +72,7 @@ export default function ReconBridge({
                       {r.label}
                       {r.sub && <span className="block text-[12px] text-ink-muted font-normal">{r.sub}</span>}
                     </td>
-                    <td className="r text-ink-subtle">{L(r.aop)}</td>
+                    <td className="r">{L(r.aop)}</td>
                     <td className="r">{L(r.actual)}</td>
                     <td className={`r font-semibold ${r.variance === 0 ? "text-ink-muted" : good ? "text-edgreen" : "text-edred"}`}>
                       <Money v={r.variance} plus />
@@ -101,7 +101,7 @@ export default function ReconBridge({
             <tfoot>
               <tr className="font-bold border-t-2 border-[var(--border)]">
                 <td>Closing — {closingLabel}</td>
-                <td className="r text-ink-subtle">{L(opening)}</td>
+                <td className="r">{L(opening)}</td>
                 <td className="r">{L(closing)}</td>
                 <td className={`r ${favorable ? "text-edgreen" : "text-edred"}`}><Money v={net} plus /></td>
                 <td className="r">{L(closing)}</td>

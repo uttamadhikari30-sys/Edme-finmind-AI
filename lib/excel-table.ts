@@ -1,6 +1,7 @@
 /** Any table as an Excel sheet in the house style: Edme logo, title, navy heading, hair borders, no
  *  gridlines. An amount stays a number and carries its unit in the number format, so it can be added up. */
 import { CURRENCIES } from "@/lib/currency";
+import { MARK_FILL, type Mark } from "@/lib/marks";
 
 export type Cell = {
   /** As it reads on the page. */
@@ -14,6 +15,8 @@ export type Cell = {
   right?: boolean;
   strong?: boolean;
   indent?: number;
+  /** Its colour on the page. */
+  mark?: Mark;
 };
 /** null: covered by a wider or taller cell. */
 export type Grid = (Cell | null)[][];
@@ -80,7 +83,9 @@ export async function tablesToExcel(sheets: Sheet[], logo?: ArrayBuffer | null):
       for (let j = 0; j < width; j++) {
         const c = row[j], cell = ws.getCell(TOP + i, j + 1);
         cell.border = { top: hair, left: hair, bottom: hair, right: hair };
-        if (head || band) cell.fill = fill(head ? NAVY : TINT);
+        const mark = c?.mark && MARK_FILL[c.mark];
+        if (mark) cell.fill = fill(mark[head ? "head" : band ? "sum" : "cell"]);
+        else if (head || band) cell.fill = fill(head ? NAVY : TINT);
         if (!c) continue;
         cell.value = c.n ?? c.text;
         if (c.fmt) cell.numFmt = c.fmt;

@@ -50,8 +50,8 @@ export default async function RevenueReconBridgePage() {
       <PageHeader title="Revenue Bridge" subtitle={`From AOP to actual by revenue stream, ${perf.label}`} />
 
       <Stats className="mb-4">
-        <Stat label="AOP Revenue" value={L(opening)} />
-        <Stat label="Actual Revenue" value={L(closing)} />
+        <Stat mark="aop" label="AOP Revenue" value={L(opening)} />
+        <Stat mark="act" label="Actual Revenue" value={L(closing)} />
         <Stat label="Net Variance" value={<Money v={net} plus />} tone={net >= 0 ? "green" : "red"} sub={net >= 0 ? "favourable" : "adverse"} />
         <Stat label="Achievement" value={`${opening > 0 ? `${((closing / opening) * 100).toFixed(0)}%` : "—"}`} tone={closing >= opening ? "green" : "red"} sub="actual ÷ AOP" />
       </Stats>
@@ -70,13 +70,13 @@ export default async function RevenueReconBridgePage() {
         <CardBody className="p-0">
           <table className="fm-table">
             <thead>
-              <tr><th>Vertical</th><th className="r">AOP</th><th className="r">Actual</th><th className="r">Variance</th></tr>
+              <tr><th>Vertical</th><th className="r aop">AOP</th><th className="r act">Actual</th><th className="r">Variance</th></tr>
             </thead>
             <tbody>
               {vertMovers.map((v) => (
                 <tr key={v.name}>
                   <td className="font-semibold"><UnitName name={v.name} /></td>
-                  <td className="r text-ink-subtle">{L(v.aop)}</td>
+                  <td className="r">{L(v.aop)}</td>
                   <td className="r">{L(v.actual)}</td>
                   <td className={`r font-semibold ${v.variance >= 0 ? "text-edgreen" : "text-edred"}`}><Money v={v.variance} plus /></td>
                 </tr>

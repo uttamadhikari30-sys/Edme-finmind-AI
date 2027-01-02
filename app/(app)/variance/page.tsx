@@ -171,8 +171,8 @@ function VarianceTable({ rows, positiveIsGood }: { rows: any[]; positiveIsGood: 
           <tr>
             <th>Account</th>
             <th>Name</th>
-            <th className="r">Actual</th>
-            <th className="r">AOP</th>
+            <th className="r act">Actual</th>
+            <th className="r aop">AOP</th>
             <th className="r">Variance</th>
             <th className="r">%</th>
           </tr>

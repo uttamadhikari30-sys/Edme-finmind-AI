@@ -104,7 +104,7 @@ export default function AopTargetsClient({ fiscalYear, basisYear, rows, estimate
         ) : undefined} />
         <div className="overflow-x-auto">
           <table className="fm-table fm-sheet">
-            <thead><tr><th className="pin">Vertical</th><th className="r">{basisYear} Latest Estimate</th><th className="r">Renewals expected</th><th className="r">Consultation paper</th><th className="r">New business required</th><th className="r">Target</th><th className="r">Growth</th><th className="r">Plan</th><th className="r">Plan against target</th></tr></thead>
+            <thead><tr><th className="pin">Vertical</th><th className="r">{basisYear} Latest Estimate</th><th className="r">Renewals expected</th><th className="r">Consultation paper</th><th className="r">New business required</th><th className="r hi">Target</th><th className="r hi">Growth</th><th className="r hi">Plan</th><th className="r">Plan against target</th></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const b = bridge.get(r.id), t = given[r.id], short = shortOf(t, r.plan);

@@ -129,7 +129,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
         )}
         <CardBody className="overflow-x-auto p-0">
           <table className="fm-table fm-sheet">
-            <thead><tr><th className="pin">Vertical</th><th>Status</th><th className="r">Committed brokerage</th>{withTarget && <th className="r">Target</th>}<th className="r">Growth</th><th className="r">Own cost</th><th className="r">Contribution Margin 1</th><th className="r">Mid office and support</th><th className="r">EBITDA</th><th>Action</th></tr></thead>
+            <thead><tr><th className="pin">Vertical</th><th>Status</th><th className="r hi">Committed brokerage</th>{withTarget && <th className="r">Target</th>}<th className="r hi">Growth</th><th className="r">Own cost</th><th className="r">Contribution Margin 1</th><th className="r">Mid office and support</th><th className="r hi">EBITDA</th><th>Action</th></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const st = planStatus(r.status), plan = r.clientCount > 0, mine = busy === r.id, inFinance = r.status === "submitted" || r.status === "finance_updated", withCost = r.status === "finance_updated" || r.status === "approved";

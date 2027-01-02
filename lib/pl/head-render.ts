@@ -5,13 +5,14 @@
 
 import { computeHead, type HeadRow, type Vals } from "./head-structure";
 import { monthNames } from "@/lib/aop/plan-year";
+import type { Mark } from "@/lib/marks";
 import { ALL_MONTHS, closedMonths, monthsLabel, planYears, scopedValues, type CostOverride, type Dataset } from "./head-data";
 
 export type HeadCol = (
   | { type: "value"; key: string; label: string; vals: Vals }
   | { type: "varAmt"; key: string; label: string; a: Vals; b: Vals; neutral?: boolean }
   | { type: "varPct"; key: string; label: string; a: Vals; b: Vals; neutral?: boolean }
-) & { /** The first column of a set, which has a line before it. */ edge?: boolean; /** A column of a total. */ sum?: boolean; /** Highlighted: the year being planned, and its growth. */ hi?: boolean };
+) & { /** The first column of a set, which has a line before it. */ edge?: boolean; /** A column of a total. */ sum?: boolean; /** Its colour. */ mark?: Mark };
 /** A set of columns under one name, such as a business. */
 export type HeadBand = { key: string; name: string; note?: string; span: number; sum?: boolean; /** Shows or hides its verticals. */ toggle?: () => void; open?: boolean };
 
@@ -29,6 +30,8 @@ export const MONTHLY = (cost?: CostOverride): { id: Dataset; label: string }[] =
   const fy = cost?.books?.fy ?? "", plan = planYears(cost).fy;
   return [{ id: "aop_plan", label: `${plan} AOP` }, { id: "mis_actual", label: `${fy} Actual` }, ...(plan === fy ? [] : [{ id: "mis_aop" as const, label: `${fy} AOP` }]), { id: "mis_le", label: `${fy} Latest Estimate` }];
 };
+/** The colour of a set of figures. An estimate has none. */
+export const markOf = (ds: Dataset): Mark | undefined => ({ mis_actual: "act", mis_aop: "aop", aop_plan: "hi" } as Partial<Record<Dataset, Mark>>)[ds];
 /** One column per month and their total. An actual ends in the year to date, which holds the months that
  *  have ended and are posted; the other figures in the full year. */
 export function monthColumns(of: (idx: number[]) => Vals, cost?: CostOverride, dataset: Dataset = "mis_actual"): HeadCol[] {
@@ -36,7 +39,7 @@ export function monthColumns(of: (idx: number[]) => Vals, cost?: CostOverride, d
   const note = (m: number) => (dataset === "mis_actual" && partial.includes(m) ? " (not complete)" : dataset === "mis_le" && m >= done ? " (estimate)" : "");
   return [
     ...ALL_MONTHS.map((m): HeadCol => ({ type: "value", key: `m${m}`, label: `${names[m] ?? ""}${note(m)}`, vals: of([m]) })),
-    dataset === "mis_actual" ? { type: "value", key: "fy", label: `YTD ${monthsLabel(cost, ytd)}`, vals: of(ytd) } : { type: "value", key: "fy", label: "Full Year", vals: of(ALL_MONTHS), hi: dataset === "aop_plan" },
+    { type: "value", key: "fy", mark: markOf(dataset), ...(dataset === "mis_actual" ? { label: `YTD ${monthsLabel(cost, ytd)}`, vals: of(ytd) } : { label: "Full Year", vals: of(ALL_MONTHS) }) },
   ];
 }
 
@@ -45,16 +48,16 @@ export function monthColumns(of: (idx: number[]) => Vals, cost?: CostOverride, d
 export function aopColumns(v: { before: Vals; after: Vals; basis: Vals; basisAop: Vals }, paper: boolean, planFy: string, basisFy: string): HeadCol[] {
   const plan = paper ? v.after : v.before;
   return [
-    { type: "value", key: "plan", label: paper ? `${planFy} Normal P&L` : `${planFy} AOP`, vals: v.before, hi: true },
+    { type: "value", key: "plan", label: paper ? `${planFy} Normal P&L` : `${planFy} AOP`, vals: v.before, mark: "hi" },
     ...(paper
       ? ([
           { type: "varAmt", key: "impact", label: "Consultation Paper Impact", a: v.after, b: v.before, neutral: true },
-          { type: "value", key: "after", label: `${planFy} P&L after Impact`, vals: v.after, hi: true },
+          { type: "value", key: "after", label: `${planFy} P&L after Impact`, vals: v.after, mark: "hi" },
         ] as HeadCol[])
       : []),
     { type: "value", key: "pyact", label: `${basisFy} Latest Estimate`, vals: v.basis },
-    { type: "value", key: "pyaop", label: `${basisFy} AOP`, vals: v.basisAop },
-    { type: "varPct", key: "growth", label: "Growth %", a: plan, b: v.basis, neutral: true, hi: true },
+    { type: "value", key: "pyaop", label: `${basisFy} AOP`, vals: v.basisAop, mark: "aop" },
+    { type: "varPct", key: "growth", label: "Growth %", a: plan, b: v.basis, neutral: true, mark: "hi" },
   ];
 }
 

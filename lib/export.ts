@@ -3,6 +3,11 @@
 import { tell } from "@/lib/ui/ask";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { cellOf, tablesToExcel, type Grid, type Sheet } from "@/lib/excel-table";
+import { MARK_FILL, type Mark } from "@/lib/marks";
+
+/** The colour of a heading, a cell or a row, from its class. */
+const MARKS: Record<string, Mark> = { aop: "aop", "is-aop": "aop", act: "act", full: "act", "is-actual": "act", hi: "hi", plan: "hi" };
+const markOf = (el: Element): Mark | undefined => { for (const c of Array.from(el.classList)) if (MARKS[c]) return MARKS[c]; };
 
 /** A table on the page, downloaded as Excel, CSV or PDF. All three read it the same way, so a cell
  *  that covers several columns keeps the figures after it under their own headings. */
@@ -18,7 +23,7 @@ function readTable(table: HTMLTableElement): { grid: Grid; heads: number } {
       const across = el.colSpan || 1, down = Math.min(el.rowSpan || 1, rows.length - r), style = getComputedStyle(el), money = el.querySelectorAll<HTMLElement>("[data-inr]");
       for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) grid[r + y][c + x] = null;
       grid[r][c] = cellOf((el.dataset.text ?? el.innerText).trim().replace(/\s+/g, " "), { // a cell with a button or a note says how it reads in a file
-        across, down, right: /right|end/.test(style.textAlign), strong: Number(getComputedStyle(inner).fontWeight) >= 600,
+        across, down, mark: markOf(el), right: /right|end/.test(style.textAlign), strong: Number(getComputedStyle(inner).fontWeight) >= 600,
         rupees: money.length === 1 ? Number(money[0].dataset.inr) : undefined,
       });
       pads[r][c] = parseFloat(style.paddingLeft) || 0;
@@ -27,6 +32,8 @@ function readTable(table: HTMLTableElement): { grid: Grid; heads: number } {
   });
   // A line that starts further in than its column belongs to the line above.
   const heads = table.tHead?.rows.length ?? 0, edge: number[] = [];
+  // A cell has the colour of its row, or else of the heading it stands under.
+  grid.forEach((row, i) => row.forEach((c, j) => { if (c && !c.mark && (c.across ?? 1) === 1) c.mark = markOf(rows[i]) ?? (i >= heads ? grid[heads - 1]?.[j]?.mark : undefined); }));
   pads.slice(heads).forEach((row) => row.forEach((p, j) => { edge[j] = Math.min(edge[j] ?? p, p); }));
   grid.forEach((row, i) => row.forEach((c, j) => { if (c && i >= heads) c.indent = Math.min(6, Math.round((pads[i][j] - edge[j]) / 12)); }));
   return { grid, heads };
@@ -86,7 +93,7 @@ export function exportTableToPDF(reportName: string, table: HTMLTableElement | n
   const t = read(table);
   if (!t) return;
   const rows = (from: number, to: number, tag: "th" | "td") => t.grid.slice(from, to).map((row) => `<tr>${row.map((c) => (c
-    ? `<${tag}${c.across! > 1 ? ` colspan="${c.across}"` : ""}${c.down! > 1 ? ` rowspan="${c.down}"` : ""} class="${c.right ? "r" : ""}${c.strong ? " b" : ""}"${c.indent ? ` style="padding-left:${8 + 12 * c.indent}px"` : ""}>${escapeHtml(c.text)}</${tag}>`
+    ? `<${tag}${c.across! > 1 ? ` colspan="${c.across}"` : ""}${c.down! > 1 ? ` rowspan="${c.down}"` : ""} class="${[c.right && "r", c.strong && "b", c.mark].filter(Boolean).join(" ")}"${c.indent ? ` style="padding-left:${8 + 12 * c.indent}px"` : ""}>${escapeHtml(c.text)}</${tag}>`
     : "")).join("")}</tr>`).join("");
   const name = escapeHtml(reportName);
 
@@ -112,6 +119,7 @@ export function exportTableToPDF(reportName: string, table: HTMLTableElement | n
   td { padding: 5px 8px; border-bottom: 1px solid #e6ebf5; }
   .r { text-align: right; white-space: nowrap; }
   .b { font-weight: 700; }
+${Object.entries(MARK_FILL).map(([k, m]) => `  th.${k} { background: #${m.head.slice(2)}; } td.${k} { background: #${m.cell.slice(2)}; }`).join("\n")}
   .footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #e8ecf8; font-size: 9px; color: #7888aa; }
 </style>
 </head>

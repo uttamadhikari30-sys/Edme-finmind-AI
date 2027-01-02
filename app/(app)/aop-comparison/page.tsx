@@ -86,10 +86,10 @@ export default async function AOPComparisonPage() {
       />
 
       <Stats className="mb-4">
-        <Stat label="AOP to date" value={L(tot.aop)} sub={perf.label} />
-        <Stat label="Actual to date" value={L(tot.act)} sub="same months" />
+        <Stat mark="aop" label="AOP to date" value={L(tot.aop)} sub={perf.label} />
+        <Stat mark="act" label="Actual to date" value={L(tot.act)} sub="same months" />
         <Stat label="Achievement" value={tot.aop > 0 ? `${totDelivery.toFixed(0)}%` : "—"} tone={tot.aop === 0 ? undefined : totDelivery >= ON_TRACK ? "green" : "red"} sub="actual as a share of AOP" />
-        <Stat label={`${NY_FY} AOP`} value={L(tot.ny)} sub={totGrowth === null ? "committed brokerage" : `${signed(totGrowth)} on Latest Estimate`} />
+        <Stat mark="hi" label={`${NY_FY} AOP`} value={L(tot.ny)} sub={totGrowth === null ? "committed brokerage" : `${signed(totGrowth)} on Latest Estimate`} />
         <Stat label="Plan progress" value={`${plannedCount} of ${toPlan}`} sub="verticals with a plan" />
       </Stats>
 
@@ -101,25 +101,25 @@ export default async function AOPComparisonPage() {
               <thead>
                 <tr>
                   <th>Vertical</th>
-                  <th className="r">AOP to date</th>
-                  <th className="r">Actual to date</th>
+                  <th className="r aop">AOP to date</th>
+                  <th className="r act">Actual to date</th>
                   <th className="r">Achievement</th>
                   <th>Status</th>
-                  <th className="r">{CY_FY} AOP, full year</th>
+                  <th className="r aop">{CY_FY} AOP, full year</th>
                   <th className="r">{CY_FY} Latest Estimate</th>
-                  <th className="r">{NY_FY} AOP</th>
-                  <th className="r">Growth on Latest Estimate</th>
+                  <th className="r hi">{NY_FY} AOP</th>
+                  <th className="r hi">Growth on Latest Estimate</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td className="font-semibold"><UnitName name={r.name} code={r.code} /></td>
-                    <td className="r text-ink-subtle">{L(r.aop)}</td>
+                    <td className="r">{L(r.aop)}</td>
                     <td className="r">{L(r.act)}</td>
                     <td className={`r font-semibold ${r.aop === 0 ? "text-ink-muted" : r.delivery >= ON_TRACK ? "text-edgreen" : "text-edred"}`}>{r.aop > 0 ? `${r.delivery.toFixed(0)}%` : "—"}</td>
                     <td>{r.status ? <span className={`pill ${ATTAINMENT_PILL[r.status]}`}>{r.status}</span> : "—"}</td>
-                    <td className="r text-ink-subtle">{L(r.fy)}</td>
+                    <td className="r">{L(r.fy)}</td>
                     <td className="r">{r.le > 0 ? L(r.le) : "—"}</td>
                     <td className="r">{r.planned ? L(r.ny) : r.active ? <span className="text-[12px] text-ink-muted">To be planned</span> : "—"}</td>
                     <td className={`r font-semibold ${r.growth == null ? "" : r.growth >= 0 ? "text-edgreen" : "text-edred"}`}>{r.growth == null ? "—" : signed(r.growth)}</td>
@@ -155,8 +155,8 @@ export default async function AOPComparisonPage() {
               <thead>
                 <tr>
                   <th>Line</th>
-                  <th className="r">AOP to date</th>
-                  <th className="r">Actual to date</th>
+                  <th className="r aop">AOP to date</th>
+                  <th className="r act">Actual to date</th>
                   <th className="r">Variance</th>
                   <th className="r">Variance %</th>
                 </tr>
@@ -167,7 +167,7 @@ export default async function AOPComparisonPage() {
                 <PLRow label="EBITDA" aop={aopEbitda} act={actEbitda} good="up" bold />
                 <tr>
                   <td className="font-semibold">EBITDA Margin</td>
-                  <td className="r text-ink-subtle">{pct(aopEbitda, aopRevAll).toFixed(1)}%</td>
+                  <td className="r">{pct(aopEbitda, aopRevAll).toFixed(1)}%</td>
                   <td className="r">{pct(actEbitda, actRevAll).toFixed(1)}%</td>
                   <td className="r" colSpan={2}>{(pct(actEbitda, actRevAll) - pct(aopEbitda, aopRevAll)).toFixed(1)} points</td>
                 </tr>

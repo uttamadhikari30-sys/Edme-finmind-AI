@@ -34,14 +34,14 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
               <tr>
                 <th className="pin">Vertical</th>
                 <th>Status</th>
-                <th className="r">Committed Brokerage</th>
+                <th className="r hi">Committed Brokerage</th>
                 {withTarget && <th className="r">Target</th>}
                 <th className="r">Own Cost</th>
                 <th className="r">Mid Office and Support</th>
-                <th className="r">EBITDA</th>
+                <th className="r hi">EBITDA</th>
                 <th className="r">EBITDA Margin</th>
                 <th className="r">{basisYear} Latest Estimate</th>
-                <th className="r">Growth</th>
+                <th className="r hi">Growth</th>
               </tr>
             </thead>
             <tbody>

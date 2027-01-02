@@ -6,11 +6,12 @@ import Money from "@/components/ui/money";
 import UnitName from "@/components/ui/unit-name";
 import { compactLakhs, unitOf, useCurrency } from "@/lib/currency";
 import { addUp, ebitda, planEbitda, share, type Totals } from "@/lib/dashboard-year";
+import type { Mark } from "@/lib/marks";
 import { inside, LOOKS, MEASURE, percent, REACHED, reached, toneOf, withSign, type Look, type Mode } from "@/components/dashboard/measure";
 import { cn } from "@/lib/utils";
 
 export type Row = { /** "" for amounts without a vertical. */ id: string; name: string } & Totals;
-type Column = { head: string; title?: string; of: (r: Row) => React.ReactNode; className?: string };
+type Column = { head: string; title?: string; of: (r: Row) => React.ReactNode; className?: string; mark?: Mark };
 const SHORT: Record<Look, string> = { rev: "Revenue", exp: "Cost", ebitda: "EBITDA", margin: "Margin", year: "Full year" };
 
 /** Every vertical by the chosen figure, the largest shortfall first, with a bar that runs to the line of its AOP.
@@ -28,11 +29,11 @@ export default function Verticals({ look, choose, year: outlook, rows, mode, per
   const pace = (r: Row) => (r.planRev > 0 && m.plan(r) > 0 ? m.now(r) / m.plan(r) : null), size = (r: Row) => (compared ? pace(r) ?? 0 : Math.max(0, ahead ? m.plan(r) : m.now(r)));
   const most = compared ? Math.min(1.5, Math.max(1.06, ...rows.map(size))) : Math.max(...rows.map(size), 1e-9);
 
-  const now: Column = { head: year ? "Estimate" : compared ? "Actual" : "To date", of: (r) => amount(m.now(r)) }, plan: Column = { head: "AOP", of: (r) => (r.planRev > 0 || r.planExp > 0 ? amount(m.plan(r)) : "—"), className: "text-ink-muted" };
+  const now: Column = { head: year ? "Estimate" : compared ? "Actual" : "To date", of: (r) => amount(m.now(r)), mark: year ? undefined : "act" }, plan: Column = { head: "AOP", of: (r) => (r.planRev > 0 || r.planExp > 0 ? amount(m.plan(r)) : "—"), mark: "aop" };
   const margin: Column = { head: "EBITDA margin", of: (r) => (ahead ? r.planRev > 0 : r.rev > 0) ? percent(ahead ? share(planEbitda(r), r.planRev) : share(ebitda(r), r.rev)) : "—", className: "text-ink-muted max-md:hidden" };
   const first: Column[] = !compared || m.plan(sum) <= 0 || m.points ? [] : [{ head: "% of AOP", of: (r) => { const p = pace(r); return p === null ? "—" : <b className={cn("font-semibold", reached(p, m.lower).text)}>{(p * 100).toFixed(1)}%</b>; } }];
   const rest: Column[] = !compared ? [...(ahead ? [plan] : [now, plan]), ...(m.points ? [] : [{ head: "Share", of: (r: Row) => `${share(ahead ? m.plan(r) : m.now(r), ahead ? m.plan(sum) : m.now(sum)).toFixed(1)}%`, className: "text-ink-muted max-md:hidden" }, margin])]
-    : [now, { ...plan, className: "text-ink-muted max-md:hidden" }, { head: m.points ? "Points" : "Variance", of: (r) => (r.planRev > 0 ? <b className={cn("font-semibold", toneOf(m, gap(r), shown(gap(r))))}>{m.points ? withSign(gap(r), shown(gap(r))) : <Money v={gap(r)} plus bare />}</b> : "—") },
+    : [now, { ...plan, className: "max-md:hidden" }, { head: m.points ? "Points" : "Variance", of: (r) => (r.planRev > 0 ? <b className={cn("font-semibold", toneOf(m, gap(r), shown(gap(r))))}>{m.points ? withSign(gap(r), shown(gap(r))) : <Money v={gap(r)} plus bare />}</b> : "—") },
       ...(m.points ? [{ head: "EBITDA", of: (r: Row) => <Money v={ebitda(r)} bare />, className: "text-ink-muted max-md:hidden" }, { head: "Revenue", of: (r: Row) => <Money v={r.rev} bare />, className: "text-ink-muted max-md:hidden" }] : []),
       ...(look === "rev" ? [{ head: "Days", title: "How many days the revenue earned is ahead of the AOP, or behind it", of: (r: Row) => { const d = days(r.id); return d === undefined || (!r.id && r !== sum) ? "—" : withSign(d, String(Math.round(Math.abs(d)))); }, className: "text-ink-muted max-md:hidden" }] : []),
       ...(look === "exp" ? [{ head: "% of revenue", of: (r: Row) => (r.rev > 0 ? `${share(r.exp, r.rev).toFixed(1)}%` : "—"), className: "text-ink-muted max-md:hidden" }] : m.points ? [] : [margin])];
@@ -55,7 +56,7 @@ export default function Verticals({ look, choose, year: outlook, rows, mode, per
             <tr>
               <th className="w-[17%] !pl-5 max-sm:w-[40%]">Vertical</th>
               <th className="w-[34%] !px-2 max-sm:hidden">{compared ? <span className="relative block"><span className="sr-only">Share of the AOP</span><span aria-hidden className="absolute top-0 -translate-x-1/2" style={{ left: `${100 / most}%` }}>AOP</span>&nbsp;</span> : <span className="sr-only">Compared</span>}</th>
-              {[...first, ...rest].map((c) => <th key={c.head} title={c.title} className={cn("r !px-2 last:!pr-5", c.className?.includes("max-md:hidden") && "max-md:hidden")}>{c.head}</th>)}
+              {[...first, ...rest].map((c) => <th key={c.head} title={c.title} className={cn("r !px-2 last:!pr-5", c.mark, c.className?.includes("max-md:hidden") && "max-md:hidden")}>{c.head}</th>)}
             </tr>
           </thead>
           <tbody>

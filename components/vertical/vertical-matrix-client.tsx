@@ -108,11 +108,11 @@ export default function VerticalMatrixClient({
               <thead>
                 <tr>
                   <th>Business Head</th>
-                  <th className="r">Revenue Actual</th>
-                  <th className="r">Revenue AOP</th>
+                  <th className="r act">Revenue Actual</th>
+                  <th className="r aop">Revenue AOP</th>
                   <th className="r">Revenue %</th>
-                  <th className="r">EBITDA</th>
-                  <th className="r">EBITDA AOP</th>
+                  <th className="r act">EBITDA</th>
+                  <th className="r aop">EBITDA AOP</th>
                   <th className="r">EBITDA %</th>
                   <th className="r">Margin</th>
                   <th>Variable pay tier</th>
@@ -151,7 +151,7 @@ export default function VerticalMatrixClient({
                           </div>
                         </td>
                         <td className="r font-mono font-semibold text-ink">{formatCurrencyLakhs(v.revenue, currency)}</td>
-                        <td className="r font-mono text-ink-subtle">
+                        <td className="r font-mono">
                           {v.revAOP > 0 ? formatCurrencyLakhs(v.revAOP, currency) : "—"}
                         </td>
                         <td>
@@ -172,7 +172,7 @@ export default function VerticalMatrixClient({
                         <td className="r font-mono font-bold text-ink">
                           {formatCurrencyLakhs(ebitda, currency)}
                         </td>
-                        <td className="r font-mono text-ink-subtle">
+                        <td className="r font-mono">
                           {ebitdaAOP > 0 ? formatCurrencyLakhs(ebitdaAOP, currency) : "—"}
                         </td>
                         <td className={`r font-mono font-bold ${ebitdaPct >= 0 ? "text-edgreen" : "text-edred"}`}>

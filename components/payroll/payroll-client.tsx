@@ -127,10 +127,10 @@ export default function PayrollClient({ data: d, years, unfreezes }: { data: Pay
       />
 
       <Stats>
-        <Stat label={h.aop} value={C(ctc(sums.aop))} sub={mix(sums.aop)} />
+        <Stat mark="aop" label={h.aop} value={C(ctc(sums.aop))} sub={mix(sums.aop)} />
         <Stat label={h.ytd} value={C(ctc(sums.ytd))} sub={mix(sums.ytd)} />
-        <Stat label={h.total} value={C(ctc(sums.total))} sub={d.last < 12 ? `${h.rest} ${C(ctc(f.sum("rest")))}, ${f.entered(restKey(d.fy)) ? "as entered" : "estimated"}` : "Actual"} />
-        <Stat label={h.next} value={f.planned ? C(ctc(sums.next)) : "—"} sub={!f.planned ? "Not entered yet" : joiners > 0 ? `Plus ${C(joiners)} for new joiners` : mix(sums.next)} />
+        <Stat mark="act" label={h.total} value={C(ctc(sums.total))} sub={d.last < 12 ? `${h.rest} ${C(ctc(f.sum("rest")))}, ${f.entered(restKey(d.fy)) ? "as entered" : "estimated"}` : "Actual"} />
+        <Stat mark="hi" label={h.next} value={f.planned ? C(ctc(sums.next)) : "—"} sub={!f.planned ? "Not entered yet" : joiners > 0 ? `Plus ${C(joiners)} for new joiners` : mix(sums.next)} />
         <Stat label="Payroll to Revenue" value={percent(ratio)} tone={room !== null && room < 0 ? "red" : undefined} sub={room === null ? `AOP ${percent(planned)}` : `AOP ${percent(planned)}. ${room < 0 ? `${C(-room)} ahead of revenue` : `Headroom ${C(room)}`}`} />
       </Stats>
 
