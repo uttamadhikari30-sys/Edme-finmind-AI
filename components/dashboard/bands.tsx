@@ -16,13 +16,20 @@ export const figures = (name: string, t: Totals, money: (v: number) => string): 
  *  has no end; only the first can be reached by the keyboard and is read out. It waits while the mouse moves over it or the
  *  keyboard is on a line, and always goes on after a click: what was chosen opens elsewhere, and the list is still running
  *  when the reader comes back. */
-export function Run({ name, tip, period, label, deep, on, choose, seconds, children }: {
-  name: string; /** What the name does when it is chosen. */ tip: string; period: string; label: string; /** On the ground of the greeting. */ deep?: boolean; /** The page shows these months. */ on?: boolean; choose: () => void;
+export function Run({ name, tip, period, parts, label, deep, on, choose, seconds, children }: {
+  name: string; /** What the name does when it is chosen. */ tip: string; period: string; /** The parts of the list. One is chosen by its name, and the list runs on from its first line, which has it as `data-part`. */ parts?: string[]; label: string; /** On the ground of the greeting. */ deep?: boolean; /** The page shows these months. */ on?: boolean; choose: () => void;
   /** How long it takes to run through once. */ seconds: number; /** The list; `again` for the copy. */ children: (again: boolean) => React.ReactNode;
 }) {
-  const [held, setHeld] = useState(false), rest = useRef<ReturnType<typeof setTimeout>>();
+  const [held, setHeld] = useState(false), rest = useRef<ReturnType<typeof setTimeout>>(), list = useRef<HTMLDivElement>(null);
   const run = useCallback(() => { clearTimeout(rest.current); setHeld(false); }, []);
   const hold = () => { clearTimeout(rest.current); rest.current = setTimeout(run, REST); setHeld(true); };
+  const jump = (part: string) => {
+    const all = list.current, line = all?.querySelector(`[data-part="${part}"]`);
+    if (!all || !line) return;
+    const left = line.getBoundingClientRect().left - all.getBoundingClientRect().left - 34, motion = all.getAnimations()[0], whole = motion?.effect?.getComputedTiming().duration;
+    if (typeof whole === "number") motion.currentTime = ((left / (all.offsetWidth / 2) + 1) % 1) * whole;
+    else all.parentElement!.scrollTo({ left }); // without motion the list is moved by hand
+  };
   useEffect(() => {
     document.addEventListener("visibilitychange", run);
     return () => { document.removeEventListener("visibilitychange", run); clearTimeout(rest.current); };
@@ -31,7 +38,8 @@ export function Run({ name, tip, period, label, deep, on, choose, seconds, child
     <section aria-label={label} className={deep ? "fm-band deep" : "fm-band"} data-held={held || undefined} onPointerMove={(e) => { if (e.pointerType === "mouse") hold(); }} onPointerLeave={run}
       onClick={(e) => { if (e.detail) { (document.activeElement as HTMLElement | null)?.blur(); run(); } }}>
       <button type="button" onClick={choose} aria-pressed={on} title={tip} className="fm-band-name"><i aria-hidden /><b>{name}</b><span className="max-sm:sr-only">{period}</span></button>
-      <div className="fm-band-view"><div className="fm-band-run" style={{ "--run": `${Math.round(seconds)}s` } as React.CSSProperties}>{[false, true].map((again) => <ul key={String(again)} aria-hidden={again || undefined}>{children(again)}</ul>)}</div></div>
+      {!!parts?.length && <div className="fm-band-parts">{parts.map((p) => <button key={p} type="button" onClick={() => jump(p)} title={`Go to ${p}`}>{p}</button>)}</div>}
+      <div className="fm-band-view"><div ref={list} className="fm-band-run" style={{ "--run": `${Math.round(seconds)}s` } as React.CSSProperties}>{[false, true].map((again) => <ul key={String(again)} aria-hidden={again || undefined}>{children(again)}</ul>)}</div></div>
     </section>
   );
 }

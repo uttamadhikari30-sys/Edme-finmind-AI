@@ -16,7 +16,7 @@ const TOPICS: { about: RegExp; line: RegExp; todo: string; /** One that a broker
   { about: /parametric/i, line: /parametric|weather/i, fresh: true, todo: "Show it to clients whose sales depend on rain or heat." },
   { about: /\bhealth\b|mediclaim|hospitals?\b|cashless|medical/i, line: /health|mediclaim|medical/i, todo: "Tell HR heads what changes for their members before they read it elsewhere." },
   { about: /personal accident/i, line: /personal accident/i, todo: "Add it to the group health renewal." },
-  { about: /\bterm (life|plan|insurance)|group life|life insur/i, line: /\blife\b|\bterm\b/i, fresh: true, todo: "Offer it with the group health renewal." },
+  { about: /\bterm (life|plan|insurance)|group life|(?<!\b(hdfc|sbi|max|tata aia|bajaj|kotak|japan) )life insur/i, line: /\blife\b|\bterm\b/i, fresh: true, todo: "Offer it with the group health renewal." },
   { about: /\bmotor\b|vehicle|\bfleet|third[- ]party|\bcars?\b|traffic|driving/i, line: /motor|fleet/i, todo: "Call clients with a fleet before their renewal." },
   { about: /\bmarine\b|cargo|shipping|freight|\bvessels?\b|\bports?\b|red sea|hormuz/i, line: /marine|cargo/i, todo: "Ask clients with shipments on that route whether their cover still holds." },
   { about: /workmen|workers'? comp|labou?r codes?/i, line: /workmen|workers/i, todo: "Compare the workers on site with the number that is covered today." },
@@ -24,19 +24,30 @@ const TOPICS: { about: RegExp; line: RegExp; todo: string; /** One that a broker
   { about: /liabilit|\bd&o\b|directors|indemnity|class action/i, line: /liabil/i, todo: "Send it to clients with outside directors or foreign contracts." },
   { about: /\bfire\b|\bpropert(y|ies)\b|catastrophe|nat[- ]?cat/i, line: /fire|propert/i, todo: "Compare the sum insured with today's cost of rebuilding at the next renewal." },
 ];
+/** What the economy does to clients, by the line of ours that covers it. */
+const ECONOMY: typeof TOPICS = [
+  { about: /\bwar\b|red sea|hormuz|sanction/i, line: /marine|cargo/i, todo: "Ask clients with shipments through the region whether their war risk cover still holds." },
+  { about: /\b(ex|im)port|tariff|trade deal|customs/i, line: /marine|cargo/i, todo: "Ask exporters and importers for this year's turnover; their marine cover follows it." },
+  { about: /(auto|car|vehicle) sales/i, line: /motor|fleet/i, todo: "Ask clients which vehicles they have added since the last renewal." },
+  { about: /rupee|dollar|forex/i, line: /engineer|fire|propert/i, todo: "Compare the sum insured of imported machinery with today's exchange rate." },
+  { about: /inflation|\bprices\b/i, line: /fire|propert/i, todo: "Compare the sum insured with today's cost of rebuilding at the next renewal." },
+  { about: /\bgdp\b|growth|infrastructure|capex|investment/i, line: /engineer/i, todo: "Ask for the projects that begin in the next six months." },
+];
 /** Headlines that change how a broker earns or works. The first that fits is used. */
 const RULES: { about: RegExp; text: string; todo: string; href?: string }[] = [
   { about: /commission|brokerage|distribution|intermediar|remuneration|pay-?outs?\b|expenses? of management|\beom\b/i, text: "Could change your brokerage", todo: "See what the consultation paper does to next year's AOP.", href: "/aop-management-pl" },
   { about: /^(?!.*(cancel|revok|suspend|broker|agent))(?=.*(registration|licen[cs]es?\b|new (general |life |health )?insurers?\b|to (start|commence|enter)|\d(th|st|nd|rd) (general|life|health) insurer)).*insur/i, text: "One more insurer to place business with", todo: "Ask for its products and terms before others do." },
   { about: /(penalt|\bfines?\b|show[- ]cause).*(insur|brok|agent)|(impos|slap|lev(y|ies)).*(penalt|\bfine)/i, text: "A rule to check at home", todo: "Ask Legal and Compliance whether the same point is in order here." },
   { about: /claims?\b|grievance|mis-?selling|disclosure|policy wording|bima bharosa|bima sugam/i, text: "Changes what clients may expect", todo: "Check your proposal forms, letters and claims follow-up against it." },
-  { about: /\bgst\b|\btax\b/i, text: "Changes what a client pays", todo: "Tell clients with a renewal this quarter." },
+  { about: /^.{0,12}\b(marsh|aon|wtw|howden|gallagher|lockton|policybazaar|insurance ?dekho|turtlemint)\b.*(acqui|\bbuys|opens|launch|hires|appoint|raises|merge)/i, text: "A competitor on the move", todo: "Ask the Business Heads which of their clients it could call." },
+  { about: /^(?!.*\b(demand|notice|appeal)\b).*\b(gst|tax)\b/i, text: "Changes what a client pays", todo: "Tell clients with a renewal this quarter." },
   { about: /rates? (soften|harden|fall|rise|drop|declin)|(soft|hard)(er|ening)? market|premiums? (fall|rise|drop|declin|soften)|renewals? (rates|pricing)/i, text: "Moves the price of your renewals", todo: "Use it in the next renewal talks with insurers." },
 ];
 
-/** What the headline means for us: first the line of business it touches, with what we earn from it, then the rules above. */
-export function meaningOf(title: string, products: Ranked, full: boolean): Meaning | undefined {
-  const rule = RULES.find((r) => r.about.test(title)), topic = TOPICS.find((t) => t.about.test(title));
+/** What the headline means for us: first the line of business it touches, with what we earn from it, then the rules above.
+ *  `economy`: it is not about insurance. */
+export function meaningOf(title: string, products: Ranked, full: boolean, economy = false): Meaning | undefined {
+  const rule = economy ? undefined : RULES.find((r) => r.about.test(title)), topic = (economy ? ECONOMY : TOPICS).find((t) => t.about.test(title));
   if (rule?.href) return { text: rule.text, todo: rule.todo, href: full ? rule.href : undefined };
   if (topic) {
     const own = products.find(([name]) => topic.line.test(name));
