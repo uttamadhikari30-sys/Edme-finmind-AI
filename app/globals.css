@@ -161,11 +161,6 @@ html, body {
 .fm-band-name i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); animation: fm-blink 2s infinite; }
 .fm-band-name:hover b { text-decoration: underline; text-underline-offset: 4px; }
 .fm-band-name:focus-visible { outline-offset: -4px; }
-/* The parts of a list, each by its name. Where there is no room for them, the band has its usual words. */
-.fm-band-parts { display: none; flex: none; align-items: center; gap: 2px; padding-right: 12px; border-right: 1px solid color-mix(in srgb, var(--name) 16%, transparent); }
-.fm-band-parts button { padding: 5px 9px; border-radius: 8px; color: var(--quiet); font-size: 13px; font-weight: 600; }
-.fm-band-parts button:hover { background: color-mix(in srgb, var(--name) 8%, transparent); color: var(--name); }
-@media (min-width: 1280px) { .fm-band-parts { display: flex; } .fm-band-name:has(+ .fm-band-parts) { padding-right: 10px; border-right: 0; } .fm-band-name:has(+ .fm-band-parts) span { display: none; } }
 .fm-band-view { flex: 1; min-width: 0; overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 .fm-band-run { display: flex; width: max-content; min-width: 200%; height: 100%; animation: fm-run var(--run, 64s) linear infinite; }
 .fm-band-run ul { display: flex; flex: none; min-width: 50%; align-items: center; justify-content: space-around; }
@@ -175,13 +170,12 @@ html, body {
 /* What a headline means for the company itself. */
 .fm-band-run [data-own] { padding-left: 9px; border-left: 2px solid var(--green); color: var(--green); font-size: 13px; font-weight: 600; }
 .fm-band-run :is(a, button):hover { text-decoration: underline; text-underline-offset: 4px; }
-/* Where a line of the news band comes from: the regulator, the insurance market, the economy, the weather or the company's own figures. */
-.fm-band-run em { --tag: var(--teal); align-self: center; padding: 2px 9px; border-radius: 99px; background: color-mix(in srgb, var(--tag) 13%, transparent); color: var(--tag); font-size: 12px; font-style: normal; font-weight: 700; }
-.fm-band-run em:is([data-tag="India"], [data-tag="Company"]) { --tag: var(--ink-text); }
-.fm-band-run em[data-tag="IRDAI"] { --tag: var(--purple); }
-.fm-band-run em[data-tag="Market"] { --tag: var(--orange); }
-.fm-band-run em:is([data-tag="Weather"], [data-tag="Renewals"]) { --tag: var(--gold); }
-.fm-band-run em[data-tag="Idea"] { --tag: var(--green); }
+/* The news has parts. Each begins with its number and name in its own colour (--part), and its lines are told apart by it. */
+.fm-band-run li[data-head] { align-items: center; gap: 8px; padding-right: 0; border-right: 0; color: var(--part); font-size: 16px; }
+.fm-band-run li[data-head] strong { font-weight: 700; }
+.fm-band-run li[data-head] i, .fm-news-part i { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 50%; background: var(--part); color: rgb(var(--surface-rgb)); font-size: 13px; font-style: normal; font-weight: 700; }
+.fm-news-part { display: flex; align-items: center; gap: 8px; color: var(--part); }
+.fm-band-run em { align-self: center; padding: 2px 9px; border-radius: 99px; background: color-mix(in srgb, var(--part) 13%, transparent); color: var(--part); font-size: 12px; font-style: normal; font-weight: 700; }
 .fm-band[data-held] .fm-band-run { animation-play-state: paused; }
 .fm-band-run:has(:focus-visible) { animation-play-state: paused; }
 @keyframes fm-run { to { transform: translateX(-50%); } }

@@ -12,14 +12,21 @@ import type { Renewal } from "@/lib/path-to-aop";
 type Tag = "IRDAI" | "India" | "Global" | "Market" | "Company" | "Weather" | "Renewals" | "Idea";
 type Item = { key: string; tag: Tag; title: string; note: string; /** The article. */ href?: string; /** Opens the place where to act. */ go?: () => void; /** The reason, or what to do. */ why?: string; /** What it means for us. */ own?: Meaning; /** The note is an amount to win. */ gain?: boolean };
 const REFRESH = 30 * 60e3;
-/** The parts in their order, with the most lines of each kind that run through. The kinds of a part take turns; the list
- *  behind the name has every line. */
-const PARTS: [string, [Tag, number][]][] = [["Insurance", [["IRDAI", 5], ["India", 5], ["Global", 5]]], ["Market", [["Market", 5]]], ["Companies", [["Company", 6]]], ["Your business", [["Renewals", 1], ["Weather", 2], ["Idea", 9]]]];
+/** The parts in their order, each with its colour. The band runs through all of them in every round, and each round has new
+ *  lines: this many of a part, its kinds in turn, and at most so many of a kind. The list behind the name has every line. */
+const PARTS: { name: string; color: string; lines: number; kinds: [Tag, number][] }[] = [
+  { name: "Insurance", color: "var(--ink-text)", lines: 3, kinds: [["IRDAI", 9], ["India", 9], ["Global", 9]] },
+  { name: "Market", color: "var(--orange)", lines: 2, kinds: [["Market", 9]] },
+  { name: "Companies", color: "var(--purple)", lines: 2, kinds: [["Company", 9]] },
+  { name: "Edme Business", color: "var(--green)", lines: 3, kinds: [["Renewals", 1], ["Weather", 2], ["Idea", 9]] },
+], ROUNDS = 3;
+/** What the kinds of a part are called in the list. */
+const KIND: Partial<Record<Tag, string>> = { IRDAI: "IRDAI", India: "India", Global: "World", Renewals: "Renewals of this week", Weather: "Weather where your clients are", Idea: "Ideas for revenue and EBITDA" };
 
 /** The headlines: first the insurance market with its regulator, then the economy, then insurers and brokers, each with what
  *  it means for the company's own book. Its own business comes last: the renewals of this week, the weather warnings for the
- *  states it earns in, and what it can do next. A headline opens the article, all else the place where to act, and the name
- *  of the band the whole list. */
+ *  states it earns in, and what it can do next. Each part begins with its name. A headline opens the article, all else the
+ *  place where to act, and the name of the band the whole list. */
 export default function NewsBand({ ideas, products, states, renewals, today, full, money, act, go }: {
   ideas: Idea[]; /** Revenue to date by line of business and by state, the largest first. */ products: [string, number][]; states: [string, number][]; /** Those that are still to be renewed. */ renewals: Renewal[]; today: string; /** This login opens every page. */ full: boolean;
   money: (v: number) => string; /** Opens an idea. */ act: (i: Idea) => void; go: (href: string) => void;
@@ -41,26 +48,26 @@ export default function NewsBand({ ideas, products, states, renewals, today, ful
     Renewals: due ? [{ key: "due", tag: "Renewals", title: `${due.count.toLocaleString("en-IN")} ${due.count === 1 ? "renewal falls" : "renewals fall"} due by ${due.until}`, note: `${money(due.amount)} of brokerage`, why: due.largest ? `The largest is ${due.largest.client}, ${money(due.largest.amount)}.` : undefined, go: () => go("/renewal-radar") }] : [],
     Idea: ideas.map((i) => ({ key: i.id, tag: "Idea", title: i.title, note: i.amount ? `${money(i.amount)} ${i.what}` : i.kind, why: i.why, go: () => act(i), gain: !!i.amount })),
   };
-  const parts = PARTS.map(([name, kinds]) => { const rows = kinds.map(([tag, most]) => lists[tag].slice(0, most)); return { name, items: Array.from({ length: Math.max(...rows.map((r) => r.length)) }, (_, k) => rows.flatMap((r) => r[k] ?? [])).flat() }; }).filter((p) => p.items.length);
-  const items = parts.flatMap((p) => p.items), first = new Map(parts.map((p) => [p.items[0], p.name]));
-  const meaning = (m: Meaning) => `${m.text}${m.amount ? `: ${money(m.amount)}` : ""}`;
-  const line = (i: Item, again = false) => {
+  const parts = PARTS.map((p) => { const rows = p.kinds.map(([tag, most]) => lists[tag].slice(0, most)); return { ...p, items: Array.from({ length: Math.max(...rows.map((r) => r.length)) }, (_, k) => rows.flatMap((r) => r[k] ?? [])).flat() }; }).filter((p) => p.items.length);
+  const run = Array.from({ length: ROUNDS }, (_, r) => parts.map((p, k) => ({ key: `${r} ${p.name}`, name: p.name, nr: k + 1, color: p.color, tags: p.kinds.length > 1, items: p.items.slice(r * p.lines, (r + 1) * p.lines) })).filter((p) => p.items.length)).flat(), items = run.flatMap((p) => p.items);
+  const tint = (color: string) => ({ "--part": color }) as React.CSSProperties, meaning = (m: Meaning) => `${m.text}${m.amount ? `: ${money(m.amount)}` : ""}`;
+  const line = (i: Item, p: (typeof run)[number], again = false) => {
     const rest = { title: i.why ?? i.title, tabIndex: again ? -1 : undefined };
     return (
-      <li key={i.key} data-part={first.get(i)}>
-        <em data-tag={i.tag}>{i.tag}</em>{i.href ? <a href={i.href} target="_blank" rel="noopener noreferrer" {...rest}>{i.title}</a> : <button type="button" onClick={i.go} {...rest}>{i.title}</button>}<span>{i.note}</span>
+      <li key={i.key} style={tint(p.color)}>
+        {p.tags && <em>{i.tag}</em>}{i.href ? <a href={i.href} target="_blank" rel="noopener noreferrer" {...rest}>{i.title}</a> : <button type="button" onClick={i.go} {...rest}>{i.title}</button>}<span>{i.note}</span>
         {i.own && (i.own.href ? <button type="button" data-own onClick={() => go(i.own!.href!)} title={i.own.todo} tabIndex={again ? -1 : undefined}>{meaning(i.own)}</button> : <span data-own title={i.own.todo}>{meaning(i.own)}</span>)}
       </li>
     );
   };
   const LINK = "text-left text-[14px] font-semibold leading-snug text-ink hover:text-navy hover:underline";
-  const column = (...parts: [keyof typeof lists, string][]) => (
+  const column = (...names: string[]) => (
     <div className="min-w-0 space-y-6">
-      {parts.map(([k, title]) => lists[k].length > 0 && (
-        <section key={k}>
-          <h4 className="border-b border-[var(--border)] pb-2 font-serif text-[16px] font-semibold text-ink">{title}</h4>
-          <ul className="divide-y divide-[var(--border-2)]">
-            {lists[k].map((i) => (
+      {parts.map((p, k) => names.includes(p.name) && (
+        <section key={p.name} aria-label={p.name} style={tint(p.color)}>
+          <h4 className="fm-news-part border-b border-[var(--border)] pb-2 font-serif text-[17px] font-semibold"><i>{k + 1}</i>{p.name}</h4>
+          {p.kinds.map(([kind]) => lists[kind].length > 0 && <div key={kind}>{KIND[kind] && <h5 className="mt-3 text-[13px] font-semibold text-ink-muted">{KIND[kind]}</h5>}<ul className="divide-y divide-[var(--border-2)]">
+            {lists[kind].map((i) => (
               <li key={i.key} className="py-2.5">
                 {i.href ? <a href={i.href} target="_blank" rel="noopener noreferrer" className={LINK}>{i.title}</a> : <button type="button" onClick={() => { close(); i.go!(); }} className={LINK}>{i.title}</button>}
                 {i.why && <p className="mt-0.5 text-[13px] leading-snug text-ink-muted">{i.why}</p>}
@@ -68,7 +75,7 @@ export default function NewsBand({ ideas, products, states, renewals, today, ful
                 {i.own && <p className="mt-1.5 border-l-2 border-navy pl-2.5 text-[13px] leading-snug text-ink-muted">{i.own.href ? <button type="button" onClick={() => { close(); go(i.own!.href!); }} className="font-semibold text-navy hover:underline">{meaning(i.own)}</button> : <b className="font-semibold text-ink">{meaning(i.own)}</b>}<br />{i.own.todo}</p>}
               </li>
             ))}
-          </ul>
+          </ul></div>)}
         </section>
       ))}
     </div>
@@ -76,15 +83,13 @@ export default function NewsBand({ ideas, products, states, renewals, today, ful
   if (asked && !items.length) return null;
   return (
     <>
-      <Run name="News" tip="Show all headlines and ideas" period="Market and ideas" label="Market news and ideas" parts={parts.map((p) => p.name)} choose={() => setOpen(true)} seconds={items.reduce((t, i) => t + (i.title.length + i.note.length + (i.own ? meaning(i.own).length : 0)) * 0.13 + 2, 0)}>
-        {(again) => (asked ? items.map((i) => line(i, again)) : !again && <li><span>Reading the market news…</span></li>)}
+      <Run name="News" tip="Show all headlines and ideas" period="Last 7 days" label="News" choose={() => setOpen(true)} seconds={run.length * 2 + items.reduce((t, i) => t + (i.title.length + i.note.length + (i.own ? meaning(i.own).length : 0)) * 0.13 + 2, 0)}>
+        {(again) => (asked ? run.flatMap((p) => [<li key={p.key} data-head style={tint(p.color)}><i>{p.nr}</i><strong>{p.name}</strong></li>, ...p.items.map((i) => line(i, p, again))]) : !again && <li><span>Reading the market news…</span></li>)}
       </Run>
       {open && (
-        <Popup title="Market news and ideas" sub={`${news ? "Headlines of the last seven days, renewed every half hour." : "The headlines are not available at the moment."} What they mean for you, and the ideas, are worked out here from your own figures.`} width="max-w-[1320px]" onClose={close}>
+        <Popup title="News" sub={`${news ? "Headlines of the last seven days, renewed every half hour." : "The headlines are not available at the moment."} What they mean for you, and the ideas, are worked out here from your own figures.`} width="max-w-[1320px]" onClose={close}>
           <div className="fm-news grid gap-x-8 gap-y-6 p-5 lg:grid-cols-3">
-            {column(["IRDAI", "IRDAI"], ["India", "Insurance market, India"], ["Global", "Insurance market, world"])}
-            {column(["Market", "Other market news"], ["Company", "Companies, performance and news"])}
-            {column(["Renewals", "Renewals of this week"], ["Weather", "Weather where your clients are"], ["Idea", "Ideas for revenue and EBITDA"])}
+            {column("Insurance")}{column("Market", "Companies")}{column("Edme Business")}
           </div>
         </Popup>
       )}
