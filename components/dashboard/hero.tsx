@@ -5,7 +5,7 @@ import Amount, { Arrow } from "@/components/dashboard/amount";
 import type { Look } from "@/components/dashboard/measure";
 
 /** What a hundred rupees earned become: the largest costs, the rest of the cost and the EBITDA. */
-export type Hundred = { title: string; parts: { name: string; /** Of a hundred; below zero for a loss. */ v: number; kept?: boolean }[] };
+export type Hundred = { title: string; parts: { name: string; /** Of a hundred; below zero for a loss. */ v: number; kept?: boolean; /** Shows what is behind it. */ open?: () => void }[] };
 /** The latest month by itself, each figure with its change on the month before. */
 export type Latest = { name: string; before?: string; figures: { look: Look; name: string; value: string; change?: { text: string; up: boolean; /** undefined: neither good nor bad. */ good?: boolean } }[]; choose: (l: Look) => void };
 
@@ -32,7 +32,7 @@ export default function Hero({ person, chosen, badge, hundred, symbol, latest, c
             <p className="text-[13.5px] text-white/80">{hundred.title}</p>
             <div aria-hidden className="mt-2 flex h-3 gap-[2px] overflow-hidden rounded-full">{hundred.parts.map((p, i) => p.v > 0 && <i key={p.name} className="block h-full" title={`${p.name} ${symbol}${p.v.toFixed(1)}`} style={{ flex: `${p.v} 1 0`, background: fill(i, p.kept) }} />)}</div>
             <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-white/80">
-              {hundred.parts.map((p, i) => <li key={p.name} className="flex items-center gap-1.5 whitespace-nowrap">{p.v > 0 && <i aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: fill(i, p.kept) }} />}{p.name}<b className={p.kept ? "font-semibold text-[color:var(--lit)]" : "font-semibold text-white"}>{p.v < 0 && "−"}{symbol}{Math.abs(p.v).toFixed(1)}</b></li>)}
+              {hundred.parts.map((p, i) => <li key={p.name}><button type="button" onClick={p.open} title={`Show the detail of ${p.name}`} className="flex items-center gap-1.5 whitespace-nowrap hover:text-white hover:underline">{p.v > 0 && <i aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: fill(i, p.kept) }} />}{p.name}<b className={p.kept ? "font-semibold text-[color:var(--lit)]" : "font-semibold text-white"}>{p.v < 0 && "−"}{symbol}{Math.abs(p.v).toFixed(1)}</b></button></li>)}
             </ul>
           </div>
         ) : <i aria-hidden className="mt-2.5 block h-[3px] w-20 rounded-full" style={{ background: "linear-gradient(90deg, var(--target), var(--lit))" }} />}

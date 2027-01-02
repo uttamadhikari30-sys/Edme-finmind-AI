@@ -75,7 +75,7 @@ export function decide({ tasks, places, renewals, today, narrowed, mine, team, g
   return narrowed ? [...work, ...asked] : [...asked.slice(0, first), ...work, ...asked.slice(first)];
 }
 
-export type Cause = { name: string; lost: number; /** Expired without a result. */ late: number };
+export type Cause = { name: string; lost: number; /** Expired without a result. */ late: number; list: Renewal[] };
 /** Renewals of the chosen months that did not come through, by client or product. The AOP
  *  is not set by client or product, so these explain part of a shortfall, not all of it. */
 export function causes(renewals: Renewal[], unitIds: Set<string>, at: number[], fy: string, today: string, by: "client" | "product"): Cause[] {
@@ -83,8 +83,8 @@ export function causes(renewals: Renewal[], unitIds: Set<string>, at: number[], 
   for (const r of renewals) {
     const i = (Number(r.expiry.slice(0, 4)) - april) * 12 + Number(r.expiry.slice(5, 7)) - 4;
     if (!unitIds.has(r.unit) || !at.includes(i) || r.status === "renewed" || (r.status === "open" && r.expiry >= today)) continue;
-    const k = by === "client" ? (r.client === NO_CLIENT ? "" : r.clientId) : r.product ?? "", c = out.get(k) ?? { name: by === "client" ? r.client : r.product ?? "Product not named", lost: 0, late: 0 };
-    c[r.status === "lost" ? "lost" : "late"] += r.amount;
+    const k = by === "client" ? (r.client === NO_CLIENT ? "" : r.clientId) : r.product ?? "", c = out.get(k) ?? { name: by === "client" ? r.client : r.product ?? "Product not named", lost: 0, late: 0, list: [] };
+    c[r.status === "lost" ? "lost" : "late"] += r.amount; c.list.push(r);
     out.set(k, c);
   }
   return [...out.values()];

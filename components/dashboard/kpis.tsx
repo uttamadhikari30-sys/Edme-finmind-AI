@@ -47,7 +47,7 @@ function Columns({ of, on }: { of: number[]; on: (i: number) => boolean }) {
   return <span aria-hidden className="mb-0.5 hidden h-[34px] items-end gap-[3px] min-[1850px]:flex">{of.map((v, i) => <i key={i} className={cn("w-[6px] rounded-t-[1.5px]", v < 0 ? "bg-[var(--red)]" : "bg-[var(--f)]")} style={{ height: `${v ? Math.max(6, (Math.abs(v) / most) * 100) : 0}%`, opacity: on(i) ? 0.75 : 0.22 }} />)}</span>;
 }
 
-export type Fact = { name: string; value: string; note: string; tone?: string };
+export type Fact = { name: string; value: string; note: string; tone?: string; /** Shows what is behind it. */ open: () => void };
 const WIDE = ["", "", "xl:grid-cols-2", "xl:grid-cols-3", "xl:grid-cols-4"];
 /** Up to four smaller facts under the figures. */
 export function Facts({ list }: { list: Fact[] }) {
@@ -55,8 +55,8 @@ export function Facts({ list }: { list: Fact[] }) {
   return (
     <dl className={cn("fm-swipe grid grid-cols-2 gap-3 md:gap-4", WIDE[list.length])}>
       {list.map((f) => (
-        <div key={f.name} className="fm-glass flex min-w-0 flex-col px-4 py-3 sm:px-5">
-          <dt className="text-[13px] text-ink-muted">{f.name}</dt>
+        <div key={f.name} className="fm-glass relative flex min-w-0 flex-col px-4 py-3 hover:border-navy sm:px-5">
+          <dt className="text-[13px] text-ink-muted"><button type="button" onClick={f.open} className="text-left after:absolute after:inset-0 after:rounded-[10px]">{f.name}</button></dt>
           <dd className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5"><span className={cn("whitespace-nowrap font-mono text-[19px] font-semibold sm:text-[21px]", f.tone ?? "text-ink")}><Amount text={f.value} /></span><span className="text-[12.5px] text-ink-subtle">{f.note}</span></dd>
         </div>
       ))}

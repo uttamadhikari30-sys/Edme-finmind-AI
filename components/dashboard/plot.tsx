@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Money from "@/components/ui/money";
 import UnitName from "@/components/ui/unit-name";
+import LineName, { opensRow } from "@/components/dashboard/line-name";
 import { Lines } from "@/components/dashboard/margin";
 import { inside, MEASURE, percent, reached, toneOf, withSign, type Mode } from "@/components/dashboard/measure";
-import { TONES } from "@/components/dashboard/mixes";
+import { brief, TONES } from "@/components/dashboard/mixes";
 import { Bars } from "@/components/dashboard/months";
 import { byPolicy, largest, OTHERS, type By, type Figure, type Form, type Part } from "@/lib/board";
 import { compactLakhs, formatCurrencyLakhs, unitOf, useCurrency } from "@/lib/currency";
@@ -33,9 +34,7 @@ function reading({ list, figure, by, aop, mode }: Drawn) {
 const isOn = (d: Drawn, p: Part) => !!d.chosen && d.chosen === p.key && "bg-navy/[0.09] font-semibold";
 const opens = (d: Drawn, p: Part) => d.open && p.key && !p.key.startsWith("|") ? () => d.open!(p) : undefined;
 
-function Name({ p, open }: { p: Part; open?: () => void }) {
-  return open ? <button type="button" onClick={(e) => { e.stopPropagation(); open(); }} className="block w-full text-left hover:text-navy max-sm:leading-tight sm:truncate" title={`Show the detail of ${p.name}`}><UnitName name={p.name} /></button> : <span className="block max-sm:leading-tight sm:truncate" title={p.name}><UnitName name={p.name} /></span>;
-}
+const Name = ({ p, open, d }: { p: Part; open?: () => void; d: Drawn }) => <LineName name={p.name} open={open}><UnitName name={d.by === "product" ? brief(p.name, d.list.map((x) => x.name)) : p.name} /></LineName>;
 /** The share of the AOP that is reached, or the points to it. */
 function Against({ figure, t }: { figure: Figure; t: Totals }) {
   const m = MEASURE[figure], now = m.now(t), plan = m.plan(t);
@@ -53,8 +52,8 @@ function Ranking(d: Drawn) {
         {rows.map((p) => {
           const v = main(p.t), w = (Math.abs(v) / all) * 100, open = opens(d, p);
           return (
-            <tr key={p.key} onClick={open} className={cn("border-b border-[var(--border-2)]", open && "cursor-pointer hover:bg-navy/[0.04]", isOn(d, p))}>
-              <td className="w-[38%] max-w-0 py-1.5 pl-5 pr-3"><Name p={p} open={open} /></td>
+            <tr key={p.key} onClick={open} className={cn("border-b border-[var(--border-2)]", open && opensRow, isOn(d, p))}>
+              <td className={`${d.by === "unit" ? "w-[47%]" : "w-[38%]"} max-w-0 py-1.5 pl-5 pr-3`}><Name p={p} open={open} d={d} /></td>
               <td className="w-[36%] py-1.5" aria-hidden><span className="relative block h-3">
                 {p.key !== OTHERS && <i className="absolute inset-y-0 rounded-full" style={{ left: `${v < 0 ? zero - w : zero}%`, width: `max(2px, ${w}%)`, background: v < 0 ? "var(--red)" : fill }} />}
                 {compared && p.key !== OTHERS && m.plan(p.t) !== 0 && <i className="absolute -inset-y-1 w-0.5" style={{ left: `calc(${zero + (m.plan(p.t) / all) * 100}% - 1px)`, background: "var(--aop)", boxShadow: "0 0 0 1px rgb(var(--surface-rgb))" }} />}
@@ -86,9 +85,9 @@ function Shares(d: Drawn) {
         {rows.map((p, i) => {
           const open = opens(d, p);
           return (
-            <tr key={p.key} onClick={open} className={cn("border-b border-[var(--border-2)] last:border-0", open && "cursor-pointer hover:bg-navy/[0.04]", isOn(d, p))}>
+            <tr key={p.key} onClick={open} className={cn("border-b border-[var(--border-2)] last:border-0", open && opensRow, isOn(d, p))}>
               <td className="w-4 py-2 pr-2"><i aria-hidden className="block h-2.5 w-2.5 rounded-[3px]" style={{ background: tone(p, i) }} /></td>
-              <td className="w-full max-w-0 py-2 pr-3"><Name p={p} open={open} /></td>
+              <td className="w-full max-w-0 py-2 pr-3"><Name p={p} open={open} d={d} /></td>
               <td className="whitespace-nowrap py-2 text-right font-mono font-medium"><Money v={main(p.t)} bare /></td>
               <td className="whitespace-nowrap py-2 pl-3 text-right font-mono text-ink-subtle">{share(main(p.t), total).toFixed(1)}%</td>
             </tr>
@@ -116,7 +115,7 @@ function Columns(d: Drawn) {
     <div className="flex-1 overflow-x-auto">
       <table className="fm-table">
         <thead><tr><th className="!pl-5">{d.head}</th>{!ahead && <th className="r act">Actual</th>}{(plans || ahead) && <th className="r aop">AOP</th>}{compared && <><th className="r">{m.points ? "Points" : "Variance"}</th>{!m.points && <th className="r max-sm:hidden">% of AOP</th>}</>}</tr></thead>
-        <tbody>{rows.map((p, i) => { const open = opens(d, p); return <tr key={p.key} onClick={open} className={cn(open && "cursor-pointer", isOn(d, p))}><td className="max-w-[280px] !pl-5 text-ink"><Name p={p} open={open} /></td>{cells(p.t, i)}</tr>; })}</tbody>
+        <tbody>{rows.map((p, i) => { const open = opens(d, p); return <tr key={p.key} onClick={open} className={cn(open && "cursor-pointer", isOn(d, p))}><td className="max-w-[280px] !pl-5 text-ink"><Name p={p} open={open} d={d} /></td>{cells(p.t, i)}</tr>; })}</tbody>
         <tfoot><tr className="font-semibold"><td className="!pl-5">{d.by === "month" ? "Months ended" : m.points ? "All together" : "Total"}</td>{cells(ended)}</tr></tfoot>
       </table>
     </div>
@@ -131,7 +130,7 @@ function ByMonth(d: Drawn) {
   const tell = (i: number) => `${d.months[i].label}: ${[now[i] !== null && `${inside(m)} ${text(now[i]!)}`, plan[i] !== null && `AOP ${text(plan[i]!)}`, gap(i) !== null && `variance ${apart(gap(i)!)}`].filter(Boolean).join(", ") || "nothing yet"}`;
   const ended = addUp(t.slice(0, d.done)), line = d.done ? `${d.done > 1 ? `${d.months[0].label.split(" ")[0]} to ${d.months[d.done - 1].label}` : d.months[0].label}: ${text(m.now(ended))}${compared && m.plan(ended) ? `, AOP ${text(m.plan(ended))}` : ""}.` : "No month has ended yet.";
   return (
-    <div className="flex flex-1 flex-col" style={{ "--actual": tone } as React.CSSProperties}>
+    <div className="flex flex-1 flex-col" style={d.figure === "rev" ? undefined : ({ "--actual": tone } as React.CSSProperties)}>
       <p className="min-h-[30px] px-5 pt-2.5 text-[13.5px] leading-snug text-ink-muted">{peek === null ? line : tell(peek)}</p>
       {d.form === "line"
         ? <Lines label={m.name} months={d.months} now={now} aop={plan} done={d.done} on={d.on} tone={tone} text={text} brief={(v) => `${v < 0 ? "−" : ""}${brief(v)}`} zero={!m.points} pick={d.pick} peek={setPeek} />

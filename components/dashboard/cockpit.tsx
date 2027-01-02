@@ -13,9 +13,11 @@ import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Advice from "@/components/dashboard/advice";
 import Band, { figures, type Running } from "@/components/dashboard/bands";
 import Decisions from "@/components/dashboard/decisions";
+import Detail, { type Line } from "@/components/dashboard/detail";
 import Fives from "@/components/dashboard/fives";
 import Hero, { type Hundred, type Latest } from "@/components/dashboard/hero";
 import Kpis, { Facts, type Fact } from "@/components/dashboard/kpis";
+import LineName from "@/components/dashboard/line-name";
 import MarginTrend from "@/components/dashboard/margin";
 import { LOOKS, MEASURE, percent, quiet, type Look } from "@/components/dashboard/measure";
 import { added, ProductMix } from "@/components/dashboard/mixes";
@@ -70,6 +72,8 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const [trial, setTrial] = useState<Record<number, number>>({});
   const [moves, setMoves] = useState(true);
   useEffect(() => setTrial({}), [unit, company]);
+  // The line whose detail is open. `todate`: it is one of the variance, which can be that of the year to date.
+  const [detail, setDetail] = useState<{ line: Line; todate?: boolean } | null>(null), open_line = (line: Line) => setDetail({ line });
 
   // What each login puts together. The companies divide a chart as the other groupings do, where there are several.
   const ways = useMemo((): Grouping[] => (locked ? [] : [...groupings, ...(companies.length > 1 ? [{ id: "company", name: "Company", rest: "Not assigned", groups: companies.map((c) => ({ id: c.id, name: c.name, units: verticals.filter((v) => v.company_id === c.id).map((v) => v.id) })) }] : [])]), [locked, groupings, companies, verticals]);
@@ -152,24 +156,24 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
     figures: LOOKS.filter((l) => l !== "year").map((l) => ({ look: l, name: MEASURE[l].name, value: MEASURE[l].points ? percent(MEASURE[l].now(month)) : money(MEASURE[l].now(month)), change: changed(l) })),
   } : undefined;
   // Of a hundred earned. What is left over after rounding goes to the other costs, so that it adds up.
-  const spent = accounts.filter((a) => a.now > 0).sort((a, b) => b.now - a.now), of100 = (v: number) => Math.round((v / now.rev) * 1000) / 10, top = spent.slice(0, 3).map((a) => ({ name: a.name, v: of100(a.now) })), kept = of100(ebitda(now));
+  const spent = accounts.filter((a) => a.now > 0).sort((a, b) => b.now - a.now), of100 = (v: number) => Math.round((v / now.rev) * 1000) / 10, top = spent.slice(0, 3).map((a) => ({ name: a.name, v: of100(a.now), open: () => open_line({ name: a.name, figure: "exp", heads: [a.name] }) })), kept = of100(ebitda(now));
   const hundred: Hundred | undefined = !ahead && now.rev > 0 && spent.length ? {
     title: `Of every ${cur.symbol}100 earned, ${period}`,
-    parts: [...top, ...(spent.length > 3 ? [{ name: spent.length > 4 ? "Other costs" : spent[3].name, v: Math.round((100 - kept - top.reduce((t, p) => t + p.v, 0)) * 10) / 10 }] : []), { name: "EBITDA", v: kept, kept: true }],
+    parts: [...top, ...(spent.length > 3 ? [{ name: spent.length > 4 ? "Other costs" : spent[3].name, v: Math.round((100 - kept - top.reduce((t, p) => t + p.v, 0)) * 10) / 10, open: () => open_line({ name: spent.length > 4 ? "Other costs" : spent[3].name, figure: "exp", heads: spent.slice(3).map((a) => a.name) }) }] : []), { name: "EBITDA", v: kept, kept: true, open: () => open_line({ name: "EBITDA", figure: "ebitda" }) }],
   } : undefined;
   const ideas = ideasFor({ months: year.months, done, units, names, costs: year.costs.filter((c) => inScope(c.unit)), open: end && done < n ? addUp(base.slice(done)) : null, reach, ids: picked, states: added(policies, "state"), today, full });
   const act = (i: Idea) => (i.unit ? showUnit(i.unit) : i.href && router.push(i.href));
   // Where the year stands, whichever period is shown.
   const all = addUp(months), left = n - done, rest = left ? spanLabel(year.months, [done, n - 1]) : "", days = done && ytd.planRev > 0 ? aopDays(year.months, ended, ytd.rev, months.map((t) => t.planRev)) : null, apart = days && Math.round(Math.abs(days.days));
-  const facts: Fact[] = [
-    ...(done ? [{ name: "Average revenue a month", value: money(ytd.rev / done), note: spanLabel(year.months, [0, last]) }] : []),
-    ...(left && all.planRev > 0 ? [{ name: "Required a month for the AOP", value: all.planRev > ytd.rev ? money((all.planRev - ytd.rev) / left) : "AOP achieved", note: rest }] : []),
-    ...(now.rev > 0 ? [{ name: "Cost to revenue", value: `${share(now.exp, now.rev).toFixed(1)}%`, note: compared && now.planExp > 0 ? `AOP ${share(now.planExp, now.planRev).toFixed(1)}%` : period }] : []),
-    ...(days && apart !== null ? [{ name: "Revenue against the AOP in days", value: apart ? `${apart} day${apart > 1 ? "s" : ""} ${days.days < 0 ? "behind" : "ahead"}` : "On the day", note: `The AOP ${days.days < 0 ? "reached" : "reaches"} it on ${days.date}`, tone: apart ? (days.days < 0 ? "text-edred" : "text-edgreen") : undefined }] : []),
+  const revenue = () => open_line({ name: "Revenue", figure: "rev" }), facts: Fact[] = [
+    ...(done ? [{ name: "Average revenue a month", value: money(ytd.rev / done), note: spanLabel(year.months, [0, last]), open: revenue }] : []),
+    ...(left && all.planRev > 0 ? [{ name: "Required a month for the AOP", value: all.planRev > ytd.rev ? money((all.planRev - ytd.rev) / left) : "AOP achieved", note: rest, open: end ? () => { setLook("year"); open_("overview"); } : revenue }] : []),
+    ...(now.rev > 0 ? [{ name: "Cost to revenue", value: `${share(now.exp, now.rev).toFixed(1)}%`, note: compared && now.planExp > 0 ? `AOP ${share(now.planExp, now.planRev).toFixed(1)}%` : period, open: () => open_line({ name: "Cost", figure: "exp" }) }] : []),
+    ...(days && apart !== null ? [{ name: "Revenue against the AOP in days", value: apart ? `${apart} day${apart > 1 ? "s" : ""} ${days.days < 0 ? "behind" : "ahead"}` : "On the day", note: `The AOP ${days.days < 0 ? "reached" : "reaches"} it on ${days.date}`, tone: apart ? (days.days < 0 ? "text-edred" : "text-edgreen") : undefined, open: revenue }] : []),
   ];
   // A period that is not compared with the AOP has no variance of its own, so it shows that of the year to date.
   const todate = compared || !done ? { at, label: period } : inPeriod(year.months, null);
-  const variance = (of: Look, most?: number) => <Variance look={of} now={addUp(todate.at.map((i) => months[i]))} compared={compared || done > 0} period={todate.label} other={todate.label !== period} accounts={headsOf(todate.at)} lost={(by) => causes(renewals, ids, todate.at, year.fy, today, by)} most={most} />;
+  const variance = (of: Look, most?: number) => <Variance look={of} now={addUp(todate.at.map((i) => months[i]))} compared={compared || done > 0} period={todate.label} other={todate.label !== period} accounts={headsOf(todate.at)} lost={(by) => causes(renewals, ids, todate.at, year.fy, today, by)} most={most} open={(line) => setDetail({ line, todate: true })} />;
   const badge = mode !== "actual" || sample ? undefined : at.every((i) => year.months[i].final) ? "Final" : "Provisional", choose = (l: Look) => { setLook(l); if (!["overview", "verticals"].includes(view) && !(view === "mine" && board.cards.some((c) => c.key === "months" || c.key === "verticals"))) open_("overview"); };
   // Said under the greeting, where the period needs it.
   const notes = empty ? [`No revenue, cost or AOP has been entered for ${group ? "these verticals" : "this company"} in ${year.fy}.`] : [
@@ -180,13 +184,13 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
 
   // Every card once. A view shows some of them, and My view those that were chosen for it.
   const whole = group?.name ?? (company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "Total" : team ? "All my verticals" : "All verticals");
-  const table12 = <MonthTable months={months} year={year} span={span} pick={pick} />;
+  const table12 = <MonthTable months={months} year={year} span={span} pick={pick} open={open_line} />;
   const every: Known[] = [
     { id: "months", title: "Key figure by month", about: "Revenue, cost, EBITDA or margin by month against the AOP.", size: 2, show: () => <Months look={look} months={year.months} totals={months} base={base} tried={tried} now={now} at={at} mode={mode} span={span} pick={pick} reset={span && done ? () => setSpan(null) : undefined} end={end} entered={entered} trial={trialOf} estimate={end && left ? () => { setLook("year"); open_("overview"); } : undefined} /> },
-    { id: "waterfall", title: "From revenue to EBITDA", about: "What each cost takes from the revenue.", size: 2, show: () => (trying ? <WhatIf months={year.months} done={done} earned={ytd.rev} base={base} tried={tried} trial={trialOf} close={() => setLook("rev")} /> : <Waterfall costs={accounts.map((a) => [a.name, ahead ? a.plan : a.now])} revenue={ahead ? now.planRev : now.rev} plan={ahead} period={period} />) },
+    { id: "waterfall", title: "From revenue to EBITDA", about: "What each cost takes from the revenue.", size: 2, show: () => (trying ? <WhatIf months={year.months} done={done} earned={ytd.rev} base={base} tried={tried} trial={trialOf} close={() => setLook("rev")} /> : <Waterfall costs={accounts.map((a) => [a.name, ahead ? a.plan : a.now])} revenue={ahead ? now.planRev : now.rev} plan={ahead} period={period} open={open_line} />) },
     { id: "decisions", title: "Decisions today", about: "What needs your decision, with its amount.", size: 3, show: () => <Decisions list={decisions} show={showUnit} /> },
     { id: "fives", title: "Top and bottom verticals", about: "The best and the weakest by their share of the AOP.", size: 2, none: "The verticals are ranked once several of them have an AOP and a month has ended.", show: () => fives && <Fives ranked={ranked} still={still} period={period} pick={showUnit} open={done < n} fy={year.fy} /> },
-    { id: "mix", title: "Product mix", about: "Revenue by product line.", size: 2, show: () => <ProductMix book={mix} note={ahead ? `Policies of ${mixTime}` : undefined} /> },
+    { id: "mix", title: "Product mix", about: "Revenue by product line.", size: 2, show: () => <ProductMix book={mix} note={ahead ? `Policies of ${mixTime}` : undefined} open={open_line} /> },
     { id: "map", title: "Revenue by state", about: "The map of India with the leading states.", size: 2, none: "No revenue of this selection has a state.", show: () => map && <States book={mix} order={stateOrder} names={names} time={mixTime} money={money} full={full} /> },
     { id: "verticals", title: "Verticals against AOP", about: "Every vertical with its variance, days and margin.", size: 3, show: () => <Verticals look={look} choose={choose} year={!!end} rows={table} mode={mode} period={look === "year" ? year.fy : period} unit={one} pick={showUnit} whole={whole}
       days={(id) => aopDays(year.months, at, addUp(at.map((i) => byMonth(beside.filter((u) => !id || u.id === id), n)[i])).rev, byMonth(beside.filter((u) => !id || u.id === id), n).map((t) => t.planRev))?.days} /> },
@@ -213,7 +217,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
         <CardHeader title={titleOf(s, locked, ways)} right={<><span className="text-[12.5px] text-ink-subtle">{s.figure === "margin" ? "Per cent" : unitOf(cur)}{s.aop && s.form !== "table" && s.form !== "share" && (s.by === "month" || compared) && " · line: AOP"} · {time}</span>{edit && <button type="button" onClick={edit} className={quiet}>Edit</button>}</>} />
         {list.length ? <Plot {...s} list={list} mode={mode} months={year.months} done={done} on={(i) => at.includes(i)} head={waysOf(s.figure, locked, ways).find((w) => w.id === s.by)?.label ?? ""} pick={pick}
           chosen={!wide ? undefined : s.by === "unit" ? one : ways.find((g) => `g:${g.id}` === s.by)?.groups.find((g) => g.units.includes(one))?.id}
-          open={s.by === "unit" ? (p) => showUnit(p.key) : s.by.startsWith("g:") && s.by !== "g:company" ? (p) => showUnit(groupValue(s.by.slice(2), p.key)) : undefined} /> : <p className="px-5 py-4 text-[13.5px] text-ink-muted">There is nothing to show for this selection.</p>}
+          open={s.by === "unit" ? (p) => showUnit(p.key) : s.by.startsWith("g:") && s.by !== "g:company" ? (p) => showUnit(groupValue(s.by.slice(2), p.key)) : s.by === "head" ? (p) => open_line({ name: p.name, figure: "exp", heads: [p.key] }) : s.by === "product" ? (p) => open_line({ name: p.name, figure: "rev", products: [p.key] }) : s.by === "state" ? (p) => open_line({ name: p.name, figure: "rev", state: p.key }) : undefined} /> : <p className="px-5 py-4 text-[13.5px] text-ink-muted">There is nothing to show for this selection.</p>}
       </Card>
     );
   };
@@ -254,6 +258,9 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
       {view === "advice" && card("advice")}
       {view === "mine" && <MyView board={board} known={known} draw={draw} one={single} groupings={ways} />}
       </>}
+
+      {detail && <Detail line={detail.line} world={detail.todate ? { ...world, at: todate.at, mix: mixOf(book, units, todate.at) } : world} scope={scope} period={detail.todate ? todate.label : period} note={ahead && !detail.todate ? `Policies of ${mixTime}` : undefined}
+        mode={detail.todate ? "actual" : mode} compared={compared || !!detail.todate} months={year.months} done={done} on={(i) => (detail.todate ? todate.at : at).includes(i)} pick={pick} full={full} show={(id) => id !== unit && showUnit(id)} close={() => setDetail(null)} />}
     </div>
   );
 }
@@ -274,14 +281,14 @@ function States(of: { book: Book; order: string[]; names: Map<string, string>; t
   );
 }
 
-function MonthTable({ months, year, span, pick }: { months: Totals[]; year: Year; span: Span | null; pick: (i: number, extend?: boolean) => void }) {
-  const cur = useCurrency(), all = addUp(months), rows: { label: string; of: (t: Totals, i?: number) => React.ReactNode; strong?: boolean; /** Its colour: what is actual, or the AOP. */ is?: "actual" | "aop" }[] = [
-    { label: "Actual revenue", of: (t) => <Money v={t.rev} bare />, strong: true, is: "actual" },
-    { label: "AOP revenue", of: (t) => <Money v={t.planRev} bare />, is: "aop" },
-    { label: "Actual cost", of: (t) => <Money v={t.exp} bare />, strong: true, is: "actual" },
-    { label: "AOP cost", of: (t) => <Money v={t.planExp} bare />, is: "aop" },
-    { label: "EBITDA", of: (t) => <Money v={ebitda(t)} bare />, strong: true },
-    { label: "EBITDA margin", of: (t) => (t.rev > 0 ? percent(share(ebitda(t), t.rev)) : "—") },
+function MonthTable({ months, year, span, pick, open }: { months: Totals[]; year: Year; span: Span | null; pick: (i: number, extend?: boolean) => void; /** Shows what is behind a row. */ open: (line: Line) => void }) {
+  const cur = useCurrency(), all = addUp(months), rows: { label: string; figure: Line["figure"]; of: (t: Totals, i?: number) => React.ReactNode; strong?: boolean; /** Its colour: what is actual, or the AOP. */ is?: "actual" | "aop" }[] = [
+    { label: "Actual revenue", figure: "rev", of: (t) => <Money v={t.rev} bare />, strong: true, is: "actual" },
+    { label: "AOP revenue", figure: "rev", of: (t) => <Money v={t.planRev} bare />, is: "aop" },
+    { label: "Actual cost", figure: "exp", of: (t) => <Money v={t.exp} bare />, strong: true, is: "actual" },
+    { label: "AOP cost", figure: "exp", of: (t) => <Money v={t.planExp} bare />, is: "aop" },
+    { label: "EBITDA", figure: "ebitda", of: (t) => <Money v={ebitda(t)} bare />, strong: true },
+    { label: "EBITDA margin", figure: "margin", of: (t) => (t.rev > 0 ? percent(share(ebitda(t), t.rev)) : "—") },
   ];
   const partial = year.months.filter((m) => m.state === "running" || m.state === "due"), posted = (i: number) => months[i].rev !== 0 || months[i].exp !== 0;
   const nothing = (i: number) => year.months[i].state !== "done" && !posted(i), some = year.months.some((m, i) => partial.includes(m) && posted(i)), many = partial.length > 1;
@@ -295,7 +302,7 @@ function MonthTable({ months, year, span, pick }: { months: Totals[]; year: Year
           <tbody>
             {rows.map((r) => (
               <tr key={r.label} className={cn(r.is && `is-${r.is}`, r.strong && "font-semibold")}>
-                <td className="sticky left-0 z-[1] bg-card !pl-5 text-[13.5px] text-ink">{r.label}</td>
+                <td className="sticky left-0 z-[1] bg-card !pl-5 text-[13.5px] text-ink"><LineName name={r.label} open={() => open({ name: MEASURE[r.figure].name, figure: r.figure })} /></td>
                 {months.map((m, i) => <td key={i} className={cn("r !px-2", on(i) && "on bg-navy/[0.09]", !r.strong && "text-ink-muted")}>{nothing(i) && !r.label.startsWith("AOP") ? "—" : r.of(m)}</td>)}
                 <td className="r sticky right-0 z-[1] border-l border-[var(--border)] bg-card font-semibold">{r.of(all)}</td>
               </tr>

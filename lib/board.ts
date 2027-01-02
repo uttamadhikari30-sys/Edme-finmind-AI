@@ -69,11 +69,11 @@ export const nextKey = (list: Item[]) => `own${1 + Math.max(0, ...list.map((x) =
 
 /** The chosen months and part of the business, as the dashboard holds them. */
 export type World = { months: YearMonth[]; at: number[]; units: UnitYear[]; costs: CostYear[]; /** The policies behind the revenue of those months. */ mix: Book; names: Map<string, string>; groupings: Grouping[] };
-/** One line of the dashboard: a cost head, a product line, a state or a vertical. */
-export type Only = { unit?: string; head?: string; product?: string; state?: string };
+/** One line of the dashboard: cost heads, product lines, a state or a vertical. */
+export type Only = { unit?: string; heads?: string[]; products?: string[]; state?: string };
 export type Part = { key: string; name: string; t: Totals };
 const NONE: Totals = { rev: 0, exp: 0, planRev: 0, planExp: 0 };
-export const OTHERS = "|others";
+export const OTHERS = "|others", /** Revenue whose policies name no product line, or no state. */ NO_NAME = "Not recorded";
 
 /** The figures divided one way. By month they are those of the whole year, otherwise those of the chosen months. */
 export function partsOf(w: World, by: By, only: Only = {}): Part[] {
@@ -87,14 +87,14 @@ export function partsOf(w: World, by: By, only: Only = {}): Part[] {
   const mine = (id: string | null) => only.unit === undefined || id === only.unit;
   if (by === "month") w.months.forEach((m, i) => add(String(i), m.label, NONE));
 
-  if (byPolicy(by) || only.product !== undefined || only.state !== undefined) {
+  if (byPolicy(by) || only.products || only.state !== undefined) {
     for (const b of w.mix) {
-      if (!mine(b.unit) || (only.product !== undefined && b.product !== only.product) || (only.state !== undefined && b.state !== only.state)) continue;
-      const at: [string, string] | null = by === "product" ? (b.product ? [b.product, b.product] : null) : by === "state" ? (b.state ? [b.state, b.state] : null) : place(b.unit);
-      if (at) add(at[0], at[1], { rev: b.revenue });
+      if (!mine(b.unit) || (only.products && !only.products.includes(b.product ?? "")) || (only.state !== undefined && b.state !== only.state)) continue;
+      const at: [string, string] = by === "product" || by === "state" ? [b[by] || "", b[by] || NO_NAME] : place(b.unit);
+      add(at[0], at[1], { rev: b.revenue });
     }
-  } else if (by === "head" || only.head !== undefined) {
-    for (const c of w.costs) if (mine(c.unit) && (only.head === undefined || c.name === only.head)) spread((i) => ({ exp: c.v[i], planExp: c.plan[i] }), by === "head" ? [c.name, c.name] : place(c.unit));
+  } else if (by === "head" || only.heads) {
+    for (const c of w.costs) if (mine(c.unit) && (!only.heads || only.heads.includes(c.name))) spread((i) => ({ exp: c.v[i], planExp: c.plan[i] }), by === "head" ? [c.name, c.name] : place(c.unit));
   } else for (const u of w.units) if (mine(u.id)) spread((i) => ({ rev: u.rev[i], exp: u.exp[i], planRev: u.planRev[i], planExp: u.planExp[i] }), place(u.id));
   return [...out.values()].filter((p) => by === "month" || Object.values(p.t).some((v) => Math.abs(v) >= 1));
 }
