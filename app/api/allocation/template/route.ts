@@ -3,7 +3,7 @@ import { join } from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { requireMember } from "@/lib/sales/data-cuts-access";
 import { ALLOCATION_EDITORS, fyOf, loadAllocation } from "@/lib/allocation/server";
-import { ALL_COLUMNS, columnsFor, isDriver, slice, wayFrom } from "@/lib/allocation/model";
+import { ALL_COLUMNS, columnsFor, isDriver, lastVolumes, slice, wayFrom } from "@/lib/allocation/model";
 import { buildVolumesWorkbook } from "@/lib/allocation/workbook";
 
 export const runtime = "nodejs";
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   try { logo = readFileSync(join(process.cwd(), "public", "edme-logo.png")); } catch { /* template without the logo */ }
   const fy = fyOf(purpose), asked = (req.nextUrl.searchParams.get("drivers") ?? "").split(",").filter(isDriver);
   const needed = req.nextUrl.searchParams.has("all") ? [] : columnsFor([asked.length ? asked.map((x) => slice(x)) : wayFrom(pools.filter((p) => p.purpose === purpose))]);
-  const wb = buildVolumesWorkbook({ fy, units, columns: needed.length ? needed : ALL_COLUMNS, volumes, logo });
+  const wb = buildVolumesWorkbook({ fy, units, columns: needed.length ? needed : ALL_COLUMNS, volumes, last: purpose === "aop" ? lastVolumes(volumes, fy) : undefined, logo });
   return new NextResponse((await wb.xlsx.writeBuffer()) as any, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

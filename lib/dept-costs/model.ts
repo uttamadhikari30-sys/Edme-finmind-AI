@@ -148,11 +148,11 @@ export function baseYear(today: string, book: Book, fy: string): string {
   const on = actualYears(today).map((y) => y.fy);
   return (book === "aop" && on.find((y) => after(y) === fy)) || (on.includes(fy) ? fy : on[0]);
 }
-/** The financial years on offer. AOP: the one being prepared, and this year's. Actual: the years whose months can be entered, and from
+/** The financial years on offer. AOP: the one being prepared (`inHand`, next year's when left out), and this year's. Actual: the years whose months can be entered, and from
  *  January the coming one as well, so that its file can be prepared. Last year stays until its books close. */
-export function bookYears(today: string): Record<Book, string[]> {
-  const on = actualYears(today), years = on.map((y) => y.fy), next = after(years[0]);
-  return { aop: [next, ...years], actual: [...(on[0].open > 9 ? [next] : []), ...years] };
+export function bookYears(today: string, inHand?: string): Record<Book, string[]> {
+  const on = actualYears(today), years = on.map((y) => y.fy), next = after(years[0]), first = inHand ?? next;
+  return { aop: [first, ...years.filter((y) => y !== first)], actual: [...(on[0].open > 9 ? [next] : []), ...years] };
 }
 /** The day from which a month can be uploaded, the first after its end: "1 May 2027" for April. */
 export const uploadFrom = (fy: string, m: number) => `1 ${m < 12 ? monthLabel(fy, m + 1) : monthLabel(after(fy), 1)}`;

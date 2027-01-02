@@ -4,6 +4,7 @@ import { join } from "path";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { buildActualTemplate, readActual, startLines, type ActualYear } from "@/lib/dept-costs/actual-file";
+import { yearBeside } from "@/lib/aop/plan-year";
 import { bookYears, DEPARTMENTS, deptLabel, isDept, monthLabel, seesMonths, sheetKey, uploadFrom } from "@/lib/dept-costs/model";
 import { statesOf } from "@/lib/dept-costs/month-edit";
 import { getActor, loadDeptCosts, plainError } from "@/lib/dept-costs/server";
@@ -19,7 +20,7 @@ async function open(year: string | null) {
   const actor = await getActor(supabase);
   if (!actor || !seesMonths(actor)) return { fail: ["The actual is entered by Finance, the CFO and the Owner.", 403] as const };
   const data = await loadDeptCosts(supabase, actor.orgId, actor), book = openSheets(data), { years, freezes, ledger, verticals } = data;
-  const fy = bookYears(data.dates.today).actual.find((y) => y.slice(3, 7) === year) ?? years.current, over = years.actual.find((y) => y.fy === fy)?.over ?? 0;
+  const fy = bookYears(data.dates.today).actual.find((y) => y.slice(3, 7) === year) ?? years.running, over = years.actual.find((y) => y.fy === fy)?.over ?? 0;
   const is: ActualYear = { fy, over, verticals, state: statesOf(fy, over, freezes, ledger?.closed), rows: new Map(DEPARTMENTS.map((d) => [d.id, book.rows(d.id, fy)])) };
   return { supabase, data, book, is };
 }
@@ -28,8 +29,7 @@ async function open(year: string | null) {
 export async function GET(req: NextRequest) {
   const ask = req.nextUrl.searchParams, x = await open(ask.get("year"));
   if (x.fail) return new NextResponse(x.fail[0], { status: x.fail[1] });
-  const { book, is, data } = x, one = ask.get("dept"), dept = isDept(one) ? one : null, years = [data.years.next, data.years.current, ...data.years.actual.map((y) => y.fy)];
-  const before = years[years.indexOf(is.fy) + 1] === is.fy ? years[years.indexOf(is.fy) + 2] : years[years.indexOf(is.fy) + 1]; // this year stands twice
+  const { book, is, data } = x, one = ask.get("dept"), dept = isDept(one) ? one : null, last = yearBeside(is.fy, -1), before = [data.years.current, ...data.years.actual.map((y) => y.fy)].find((y) => y === last);
   let logo: Buffer | undefined;
   try { logo = readFileSync(join(process.cwd(), "public", "edme-logo.png")); } catch { /* no logo */ }
   const wb = buildActualTemplate({ ...is, lines: startLines(book, dept ? [dept] : DEPARTMENTS.map((d) => d.id), is.fy, before), title: dept ? `${deptLabel(dept)} · Non Payroll Cost` : undefined, logo });

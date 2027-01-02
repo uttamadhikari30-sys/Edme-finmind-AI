@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   if (file.size > 4_000_000) return NextResponse.json({ error: "The file is larger than 4 MB." }, { status: 400 });
   const read = await readDeptSheet(await file.arrayBuffer(), {
     department, verticals: await loadVerticals(supabase),
-    fy: deptYears().next, months: [0],
+    fy: (await deptYears(supabase, actor.orgId, actor)).next, months: [0],
   });
   if ("error" in read) return NextResponse.json({ error: read.error }, { status: 400 });
   return NextResponse.json({ ok: true, ...read });

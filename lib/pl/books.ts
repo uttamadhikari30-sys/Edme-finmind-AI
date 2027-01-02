@@ -2,7 +2,7 @@
  *  statements need. Read by the same loader as the dashboard, so both show one figure. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { ofUnits, type Only } from "@/lib/supabase/rows";
+import { isOf, ofUnits, type Only } from "@/lib/supabase/rows";
 import { loadLines } from "@/lib/dashboard-year";
 import { loadVerticalShares } from "@/lib/pl/shares";
 import { fyFor, parseSheet } from "@/lib/dept-costs/model";
@@ -211,6 +211,8 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
   }
 
   const kept = (category: string) => { const rows = costs.filter((c) => c.shared && c.category === category), all = sumOf(rows.map((c) => c.amount)); return all > 0 ? Object.fromEntries(rows.map((c) => [c.business_unit_id, c.amount / all])) : undefined; };
+  // A vertical without any revenue, cost or plan yet has a book too: its part of shared cost can go by drivers that it has figures for.
+  for (const id of planned.units ?? []) if (isOf(only, id)) unit(id);
   const list = [...units.values()];
   const partial = l.year.filter((p) => !l.endedIds.has(p.id)).map((p) => at.get(p.id)!).filter((m) => list.some((u) => KINDS.some((k) => u.actual[k][m])));
   return {

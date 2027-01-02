@@ -22,25 +22,25 @@ export const field = "w-full rounded-md border border-[var(--border)] bg-card px
 /** One sheet, of a department or of a vertical's Sales Team: this year, in which a vendor can be renamed and an expense added,
  *  beside next year's AOP, which the department, the Business Head, Finance, the CFO or the Owner enters here, then the approval
  *  of the department's head and of the CFO. */
-export default function CostSheet({ actor, department, current, fy, sheet, thisSheet, lines, submitted, year, stored, frozen, verticals, heads, onDirty, due }: {
-  actor: Actor; department: SheetId; current: string; fy: string; sheet?: Sheet; /** This year's. */ thisSheet?: Sheet; lines: StoredLine[]; /** Next year's AOP as it was submitted last. */ submitted?: Was[]; year: { rows: YearRow[]; last: number };
+export default function CostSheet({ actor, department, current, closed, fy, sheet, thisSheet, lines, submitted, year, stored, frozen, verticals, heads, onDirty, due }: {
+  actor: Actor; department: SheetId; current: string; /** The year beside the AOP has ended: its vendors and expenses stay as they are. */ closed?: boolean; fy: string; sheet?: Sheet; /** This year's. */ thisSheet?: Sheet; lines: StoredLine[]; /** Next year's AOP as it was submitted last. */ submitted?: Was[]; year: { rows: YearRow[]; last: number };
   /** What was changed this year so far. */ stored: Stored; /** The months of this year that Finance has frozen. */ frozen: number[];
   verticals: Vertical[]; /** The department heads with a login, for Finance, the CFO and the Owner. */ heads: string[]; onDirty: (d: boolean) => void; due?: React.ReactNode;
 }) {
   const router = useRouter();
   const cur = useCurrency(), { C, fine, num } = expenseAmounts(cur);
   const status = sheet?.status ?? "draft", last = year.last;
-  const changes = canEnter(actor, department), enters = changes && (status === "draft" || status === "returned");
+  const mayEnter = canEnter(actor, department), changes = mayEnter && !closed, enters = mayEnter && (status === "draft" || status === "returned");
   const revises = canRevise(actor, status);
   const [revising, setRevising] = useState(false);
   // The two parts of the sheet: next year's AOP has its approval steps, this year stays open to whoever enters it.
   const nextEdit = enters || (revises && revising), yearEdit = changes && (enters || revising), canEdit = nextEdit || yearEdit, /** Only this year is edited, so next year takes less room. */ slim = yearEdit && !nextEdit;
   const head = headOf(department), name = sheetLabel(department, verticals), /** A vertical's sheet is all charged to that vertical. */ fixed = fixedCharge(department), shared = department === "sales";
   const hidden = !!sheet && isHidden(actor, status);
-  const next = submitsTo(actor, department, heads), /** The CFO and the Owner do not submit to themselves. */ self = actor.kind === "cfo" && next === "CFO", submitLabel = self ? "Submit for approval" : `Submit to ${next}`;
+  const next = submitsTo(actor, department, heads), /** The CFO and the Owner do not submit to themselves. */ self = actor.kind === "cfo" && next === "CFO", /** Nobody can give the head's approval yet. */ absent = !!head && revises && next === "CFO", submitLabel = self ? "Submit for approval" : `Submit to ${next}`;
   // Whose decision it is now.
   const decides = ((status === "submitted" && actor.kind === "hod") || (status === "hod_approved" && actor.kind === "cfo"));
-  const returns = decides || (status === "hod_approved" && actor.kind === "finance");
+  const returns = decides || (status === "hod_approved" && actor.kind === "finance"), reopens = actor.kind === "cfo" && status === "approved";
   // The version these rows came from. Saving moves it on; if anyone else saves
   // first, the database refuses ours instead of overwriting theirs.
   const at = { next: sheet?.version ?? 0, year: thisSheet?.version ?? 0 };
@@ -176,19 +176,19 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
           {!fixed && !shared && <Stat label={`Direct to verticals, ${fy}`} value={C(t.vertical)} note={t.vertical > 0 ? "Shown in each vertical's AOP once saved" : undefined} />}
           </>}
         </div>
-        {status === "submitted" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {actor.kind === "hod" ? "On approval it is forwarded to Finance and the CFO." : revises ? `It is with the ${head} for approval and comes to you next. You may edit it now.` : `It is locked during review by the ${head}, after which it is forwarded to Finance and the CFO.`}</p>}
+        {status === "submitted" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {actor.kind === "hod" ? "On approval it is forwarded to Finance and the CFO." : absent ? `It waits for the ${head}, who has no login yet: the Owner creates one on Users & Roles. You may edit it now.` : revises ? `It is with the ${head} for approval and comes to you next. You may edit it now.` : `It is locked during review by the ${head}, after which it is forwarded to Finance and the CFO.`}</p>}
         {status === "hod_approved" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {head && sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{actor.kind === "cfo" ? "You may edit it, send it back or approve it. On approval it is included in the P&L and frozen." : actor.kind === "finance" ? "You may edit it or send it back." : "It is locked while Finance and the CFO review it."}</p>}
         {hidden && <p className="mt-3 text-[13px] text-ink-muted">{h.next} is displayed once {opensWhen(department)} it.</p>}
         {status === "approved" && <p className="mt-3 text-[13px] text-ink-muted">{head && sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{sheet!.loaded ? `Imported from Excel by ${sheet!.submitted_by_name}, ${when(sheet!.submitted_at)}. To correct it, import the file again from All departments.` : `Final approval by ${sheet!.reviewed_by_name}, ${when(sheet!.reviewed_at)}.`} {fixed ? "It is included in the vertical's P&L." : shared ? "It is distributed through the Allocation Rules." : "Direct cost is included in the respective vertical's P&L; common cost is distributed through the Allocation Rules."}</p>}
         {!hidden && (sheet?.edited_at || review) && <p className="mt-2 text-[13px] text-ink">{sheet?.edited_at ? <><b>Changed during review</b> by {sheet.edited_by_name}, {when(sheet.edited_at)}. </> : !!n?.all && <><b>Not saved yet</b>. </>}{n ? n.all ? `Submitted ${fine(sumOf(before!))}, now ${fine(t.total)}: ${countText(n)}.` : "Every line is as it was submitted." : sheet!.submitted_inr != null && `The earlier amount was ${fine(Number(sheet!.submitted_inr))}.`}</p>}
         {status === "returned" && <div className="mt-3 rounded-lg border border-edred/30 bg-edred/[0.06] px-4 py-2.5 text-[13px] text-ink"><b>{sheet!.reviewed_by_name} returned this for revision:</b> {sheet!.note}</div>}
 
-        {!canEdit && (returns || changes) && (
+        {!canEdit && (returns || changes || revises || reopens) && (
           <div className="mt-4 flex gap-2 flex-wrap">
             {decides && <Btn main onClick={() => { setAsk(actor.kind === "hod" ? "hod_approve" : "approve"); setErr(null); }}>{actor.kind === "hod" ? "Approve" : "Approve and freeze"}</Btn>}
             {returns && <Btn onClick={() => { setAsk("return"); setNote(""); setErr(null); }}>Send back to {enteredBy(department)}</Btn>}
-            {changes && <Btn onClick={() => { setRevising(true); setAsk(null); setErr(null); setDone(null); }}>{revises ? "Edit costs" : `Edit ${current}`}</Btn>}
-            {actor.kind === "cfo" && status === "approved" && <Btn onClick={() => { setAsk("reopen"); setNote(""); setErr(null); }}>Unfreeze {h.next}</Btn>}
+            {(changes || revises) && <Btn onClick={() => { setRevising(true); setAsk(null); setErr(null); setDone(null); }}>{revises ? "Edit costs" : `Edit ${current}`}</Btn>}
+            {reopens && <Btn onClick={() => { setAsk("reopen"); setNote(""); setErr(null); }}>Unfreeze {h.next}</Btn>}
             {returns && actor.kind === "finance" && <span className="self-center text-[12.5px] text-ink-subtle">The CFO gives the final approval.</span>}
           </div>
         )}

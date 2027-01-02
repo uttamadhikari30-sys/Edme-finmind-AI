@@ -25,7 +25,7 @@ import Timeline, { DueLine, type Dates } from "@/components/dept-costs/timeline"
 import SharedBy from "@/components/allocation/shared-by";
 import type { PageRules } from "@/lib/allocation/model";
 
-export type Years = { current: string; next: string; actual: { fy: string; open: number; over: number }[] };
+export type Years = { current: string; next: string; /** The year we are in: `next` once an AOP that is not approved yet has begun. */ running: string; actual: { fy: string; open: number; over: number }[] };
 export const statusOf = (s: Status, d: SheetId, loaded?: boolean): { label: string; pill: string } => ({
   draft: { label: "Not submitted", pill: "pill-navy" },
   submitted: { label: `With ${headOf(d)} for approval`, pill: "pill-gold" },
@@ -64,9 +64,9 @@ export default function DeptCostsClient({ title, subtitle, start, actor, years, 
   const go = (to: SheetId | null) => { setDept(to); setPart(null); };
 
   // Finance, the CFO and the Owner choose between AOP and actual, and the year of each. Everyone else has next year's AOP.
-  const canSeeMonths = seesMonths(actor), offered = useMemo(() => bookYears(dates.today), [dates.today]), asked: Book = canSeeMonths && start?.view === "actual" ? "actual" : "aop";
+  const canSeeMonths = seesMonths(actor), offered = useMemo(() => bookYears(dates.today, next), [dates.today, next]), asked: Book = canSeeMonths && start?.view === "actual" ? "actual" : "aop";
   const [shows, setShows] = useState<Book>(asked);
-  const [yearOf, setYearOf] = useState<Record<Book, string>>(() => ({ aop: next, actual: current, ...(canSeeMonths && Object.fromEntries(offered[asked].filter((y) => y.slice(3, 7) === start?.year).map((y) => [asked, y]))) }));
+  const [yearOf, setYearOf] = useState<Record<Book, string>>(() => ({ aop: next, actual: years.running, ...(canSeeMonths && Object.fromEntries(offered[asked].filter((y) => y.slice(3, 7) === start?.year).map((y) => [asked, y]))) }));
   const ofYear = yearOf[shows], monthly = shows === "actual", planning = !monthly && ofYear === next;
   const months = useMemo(() => {
     const n = years.actual.find((y) => y.fy === ofYear)?.over ?? 0, list = Array.from({ length: n }, (_, i) => i + 1);
@@ -127,7 +127,7 @@ export default function DeptCostsClient({ title, subtitle, start, actor, years, 
 
       {rules && <SharedBy part="other" book={shows} fy={ofYear} today={dates.today} rules={rules} label={{ mid: ALLOCATED_LABEL.mid, support: ALLOCATED_LABEL.common }} />}
 
-      {canLoad && loading && <LoadFile fy={current} own={enteredHere(sheets, lines, current)} onClose={() => setLoading(false)} />}
+      {canLoad && loading && <LoadFile fy={years.running} own={enteredHere(sheets, lines, years.running)} onClose={() => setLoading(false)} />}
 
       {sent && monthly && !ahead && <ActualUpload fy={ofYear} file={sent} another={() => file.current?.click()} onClose={() => setSent(null)} />}
 
@@ -142,7 +142,7 @@ export default function DeptCostsClient({ title, subtitle, start, actor, years, 
       ) : (
         <>
           {team && <button type="button" onClick={() => leave(() => setPart(null))} className="text-[12.5px] font-semibold text-navy hover:underline">Back to all verticals</button>}
-          <CostSheet key={`${open}-${sheetOf(open)?.status ?? "draft"}`} actor={actor} department={open} current={current} fy={next} sheet={sheetOf(open)} thisSheet={sheets.find((s) => s.department === open && s.fiscal_year === current)} lines={book.sheet(open).plan} submitted={submitted[open]} year={book.sheet(open).year}
+          <CostSheet key={`${open}-${sheetOf(open)?.status ?? "draft"}`} actor={actor} department={open} current={current} closed={next === years.running} fy={next} sheet={sheetOf(open)} thisSheet={sheets.find((s) => s.department === open && s.fiscal_year === current)} lines={book.sheet(open).plan} submitted={submitted[open]} year={book.sheet(open).year}
             stored={book.sheet(open).stored} frozen={freezes.map((f) => parseSheet(f.fiscal_year)).filter((f) => f.fy === current).map((f) => f.month)} verticals={verticals} heads={heads} onDirty={setDirty} due={due([open], "mt-1.5")} />
         </>
       )}

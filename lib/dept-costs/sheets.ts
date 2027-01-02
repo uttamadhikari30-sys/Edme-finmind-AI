@@ -7,7 +7,7 @@ import { thisYear, type Added, type Estimate, type Renamed, type YearRow } from 
 
 export type Loaded = {
   lines: StoredLine[]; estimates: Estimate[]; names: Renamed[]; added: Added[]; sheets: Pick<Sheet, "department">[]; /** The active ones. */ verticals: Vertical[];
-  years: { current: string; next: string; actual: { fy: string; over: number }[] };
+  years: { current: string; next: string; running: string; actual: { fy: string; over: number }[] };
   /** The last month of this year with an actual of the Sales Team. A Business Head is told, who sees only the own lines. */
   salesLast?: number;
 };
@@ -30,7 +30,7 @@ export function openSheets({ lines, estimates, names, added, sheets, verticals, 
   const monthOf = (l: StoredLine, fy: string) => { const s = parseSheet(l.fiscal_year); return s.fy === fy ? s.month : 0; };
 
   function yearOf(id: string, fy: string): Omit<Entry, "plan"> {
-    const over = years.actual.find((y) => y.fy === fy)?.over ?? 0, now = fy === years.current, mine = own.get(id) ?? [], of = (x: { fiscal_year: string }) => x.fiscal_year === fy;
+    const over = years.actual.find((y) => y.fy === fy)?.over ?? (fy < years.running ? 12 : 0), now = fy === years.current, mine = own.get(id) ?? [], of = (x: { fiscal_year: string }) => x.fiscal_year === fy;
     const stored = { names: (named.get(id) ?? []).filter(of), added: (more.get(id) ?? []).filter(of) };
     // The estimate of a vertical's line runs from the last month of the whole Sales Team, as it did on one sheet.
     const upTo = baseDept(id) === "sales" ? lines.reduce((t, l) => { const m = l.department === "sales" ? monthOf(l, fy) : 0; return m > t && m <= over ? m : t; }, now ? salesLast : 0) : 0;

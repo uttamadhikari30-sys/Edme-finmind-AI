@@ -2,6 +2,8 @@
  *  department, a head the ones they approve, and a Business Head the Sales Team cost of their vertical. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { planYear } from "@/lib/aop/plan-year";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { dbMessage } from "@/lib/supabase/message";
 import { rowsOf } from "@/lib/supabase/rows";
 import { actualYears, enteredHere, fyFor, parseSheet, seesMonths, sheetKey, unitOf, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
@@ -120,12 +122,19 @@ export async function loadEstimates(supabase: SupabaseClient, orgId: string, fy:
 const loadSubmitted = async (supabase: SupabaseClient, orgId: string, fy: string): Promise<Record<string, Was[]>> =>
   Object.fromEntries(rowsOf(await supabase.from("dept_cost_submitted").select("department, lines").eq("org_id", orgId).eq("fiscal_year", fy)).map((r) => [r.department, r.lines.map((l: any) => ({ ...l, amount_inr: Number(l.amount_inr) }))]));
 
-/** The three sheets' years. `actual` has last year too until its books close. */
-export const deptYears = () => ({ current: fyFor(0), next: fyFor(1), actual: actualYears(istDate()) });
-/** Every sheet on screen: both AOPs and each started month, with the AOP it is compared to. */
-const sheetKeys = () => {
-  const y = deptYears();
-  return [...new Set([y.current, y.next, ...y.actual.flatMap((a) => [a.fy, ...Array.from({ length: a.open }, (_, i) => sheetKey(a.fy, i + 1))])])];
+/** The years of the sheets. `next` is the AOP in hand and `current` the year beside it: an AOP that is not approved by 31 March stays
+ *  here until the cycle of the one after it is opened, as on every AOP page. `running` is the year we are in; `actual` has last year
+ *  too until its books close. A department and its head do not read the cycles, so the server looks for them. */
+export async function deptYears(supabase: SupabaseClient, orgId: string, actor: Pick<Actor, "departments">) {
+  let reader = supabase;
+  if (actor.departments.length && !actor.departments.some(unitOf)) try { reader = createAdminClient(); } catch { /* without the server's key they see next year's */ }
+  const plan = await planYear(reader, orgId);
+  return { current: plan.basis, next: plan.fy, running: fyFor(0), actual: actualYears(istDate()) };
+}
+/** These AOPs, and each started month of the years whose actual is open and of the year beside the AOP. */
+const sheetKeys = (aops: string[], beside: string) => {
+  const open = actualYears(istDate()), years = open.some((a) => a.fy === beside) ? open : [...open, { fy: beside, open: 12 }];
+  return [...new Set([...aops, ...years.flatMap((a) => [a.fy, ...Array.from({ length: a.open }, (_, i) => sheetKey(a.fy, i + 1))])])];
 };
 
 /** Verticals without a Business Head login: nobody can enter their Sales Team cost yet. */
@@ -136,7 +145,7 @@ const loadHeadless = async (supabase: SupabaseClient, orgId: string): Promise<st
 const loadHeads = async (supabase: SupabaseClient): Promise<string[]> => rowsOf<any>((await supabase.rpc("fn_dept_heads")) as any);
 
 export async function loadDeptCosts(supabase: SupabaseClient, orgId: string, actor: Pick<Actor, "kind" | "departments">) {
-  const years = deptYears(), keys = sheetKeys(), monthly = seesMonths(actor), yearly = keys.filter((k) => !parseSheet(k).month), head = actor.departments.some(unitOf);
+  const years = await deptYears(supabase, orgId, actor), keys = sheetKeys([years.current, years.next], years.current), monthly = seesMonths(actor), yearly = keys.filter((k) => !parseSheet(k).month), head = actor.departments.some(unitOf);
   const [lines, toDate, verticals, sheets, deadlines, estimates, changes, freezes, ledger, last, headless, submitted, heads] = await Promise.all([
     loadLines(supabase, orgId, monthly ? keys : yearly),
     monthly ? [] : loadToDate(supabase, years.current),
@@ -168,7 +177,7 @@ async function loadDeadlines(supabase: SupabaseClient, orgId: string): Promise<{
 export async function countLate(supabase: SupabaseClient, orgId: string): Promise<number> {
   const { deadlines, monthDays } = await loadDeadlines(supabase, orgId);
   if (!deadlines.length && !monthDays) return 0;
-  const { data, error } = await supabase.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", sheetKeys());
+  const { data, error } = await supabase.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", sheetKeys([fyFor(0), fyFor(1)], fyFor(0)));
   if (error) return 0;
   const sheets = (data as Sheet[]) ?? [], today = istDate(), ids = toSubmit(sheets, sheets.some((s) => unitOf(s.department)) ? await loadVerticals(supabase) : []);
   return [...deadlines.flatMap((d) => aopDue(sheets, d, today, ids)), ...(monthDays ? actualDue(sheets, monthDays, today) : [])].filter((x) => x.daysLeft < 0).length;

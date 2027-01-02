@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { teamOf } from "@/lib/aop/managing-directors";
 import { loadTargets } from "@/lib/aop/targets";
-import { fyFor } from "@/lib/dept-costs/model";
+import { APPROVERS, headOf } from "@/lib/dept-costs/model";
 import { countLate } from "@/lib/dept-costs/server";
 import { aopLocked, planYear } from "@/lib/aop/plan-year";
 import { dayLabel, istDate, leftLabel } from "@/lib/dept-costs/timeline";
@@ -15,6 +15,14 @@ export type Task = { id: string; menu: string; title: string; detail?: string; h
 
 const gaps = (list: VarianceUnit[]) => ({ amount: list.reduce((t, u) => t + Math.max(0, gapOf(u)), 0), what: "below AOP" });
 const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+
+/** The department heads who cannot sign in yet while a submitted cost waits for their approval. */
+async function waitsForHead(supabase: SupabaseClient, orgId: string): Promise<{ id: string; label: string; sheets: number }[]> {
+  const { data } = await supabase.from("dept_cost_sheets").select("department").eq("org_id", orgId).eq("status", "submitted");
+  if (!data?.length) return [];
+  const { data: heads, error } = await supabase.rpc("fn_dept_heads");
+  return error ? [] : APPROVERS.filter((a) => !((heads as any[]) ?? []).includes(a.id)).map((a) => ({ id: a.id, label: a.label, sheets: data.filter((s) => headOf(s.department) === a.label).length })).filter((a) => a.sheets);
+}
 
 export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; role: string; userId: string }): Promise<Task[]> {
   const { orgId, role, userId } = who;
@@ -62,9 +70,9 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
     if (error) return out;
     const due = dueText((cycle as any)?.due_on), costDue = dueText((dates.data as any)?.submit_by);
     for (const b of bus as any[]) {
-      // The Sales Team cost of the vertical: asked for when it had one this year. It is entered for the next year only.
+      // The Sales Team cost of the vertical: asked for when it had one this year.
       const own = ((sales.data as any[]) ?? []).filter((x) => x.department === `sales:${b.id}`), cost = own.find((x) => x.fiscal_year === planFy), menu = "department-costs", href = "/department-costs", id = `sales-${b.id}`, of = bus.length > 1 ? ` of ${unitLabel(b)}` : "";
-      if (planFy === fyFor(1) && own.length) {
+      if (own.length) {
         if (cost?.status === "returned") out.push({ id, menu, title: `Your ${planFy} Sales Team cost${of} was returned for revision`, detail: cost.note || costDue.text, href, count: 1, urgent: true });
         else if (!cost || cost.status === "draft") out.push({ id, menu, title: `Submit your ${planFy} Sales Team cost${of}`, detail: costDue.text, href, count: 1, urgent: costDue.late });
       }
@@ -78,8 +86,9 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
 
   if (!["owner", "cfo", "ceo", "finance"].includes(role)) return out;
   const approver = role === "owner" || role === "cfo", board = role !== "finance";
-  const [costs, late, subs, targets, locked, close] = await Promise.all([
+  const [costs, headless, late, subs, targets, locked, close] = await Promise.all([
     supabase.from("dept_cost_sheets").select("submitted_inr", { count: "exact" }).eq("org_id", orgId).eq("status", "hod_approved"),
+    role === "owner" ? waitsForHead(supabase, orgId) : [],
     countLate(supabase, orgId),
     supabase.from("aop_submissions").select("status, committed_brokerage").eq("org_id", orgId).eq("fiscal_year", planFy).in("status", ["md_review", "submitted", "finance_updated"]),
     board ? loadTargets(supabase, orgId, planFy) : null,
@@ -99,6 +108,7 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
   if (costs.count && role !== "ceo") {
     out.push({ id: "dept-review", menu: "department-costs", title: approver ? `${n(costs.count, "department cost needs", "department costs need")} your approval` : `${n(costs.count, "department cost is", "department costs are")} with the CFO`, detail: approver ? undefined : "You may still edit it or send it back", href: "/department-costs", count: costs.count, urgent: false, amount: ((costs.data as any[]) ?? []).reduce((t, s) => t + (Number(s.submitted_inr) || 0), 0) || undefined, what: "submitted cost", owner: approver ? undefined : "CFO" });
   }
+  for (const h of headless) out.push({ id: `head-${h.id}`, menu: "users", title: `Create a login for the ${h.label}`, detail: `${n(h.sheets, "department cost waits", "department costs wait")} for their approval`, href: "/users", count: 1, urgent: false });
   if (late) out.push({ id: "dept-late", menu: "department-costs", title: `${n(late, "department cost is", "department costs are")} past the due date`, href: "/department-costs", count: late, urgent: true, owner: "Department heads" });
   const planned = (s: string) => ({ amount: ((subs.data as any[]) ?? []).reduce((t, x) => (x.status === s ? t + (Number(x.committed_brokerage) || 0) : t), 0) || undefined, what: "planned revenue" });
   const st = open ? ((subs.data as any[]) ?? []).map((s) => s.status) : [], forFinance = st.filter((s) => s === "submitted").length, forBoard = st.filter((s) => s === "finance_updated").length, forMd = st.filter((s) => s === "md_review").length;

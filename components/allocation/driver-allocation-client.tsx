@@ -10,7 +10,8 @@ import { Card, CardHeader } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
 import UnitName from "@/components/ui/unit-name";
 import type { Sharing } from "@/lib/allocation/effect";
-import { ALL_COLUMNS, columnsFor, type Purpose, type VolumeRow, type Way } from "@/lib/allocation/model";
+import { ALL_COLUMNS, columnsFor, DRIVERS, lastVolumes, volumeColumns, type Purpose, type VolumeRow, type Way } from "@/lib/allocation/model";
+import { yearBeside } from "@/lib/aop/plan-year";
 import { unitLabel } from "@/lib/scope";
 import { sendTo } from "@/lib/ui/send";
 import { useUnsaved } from "@/lib/ui/unsaved";
@@ -62,6 +63,12 @@ function Volumes({ d, volumes, ways }: { d: Sharing; volumes: VolumeRow[]; ways:
   const [edits, setEdits] = useState<Record<string, number>>({}), [busy, setBusy] = useState(false), [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const val = (u: string, k: string) => edits[`${u}|${k}`] ?? saved.get(`${u}|${k}`), count = Object.keys(edits).length;
   useUnsaved(count > 0);
+  // Last year's figures stand in for a driver until this year has its own. The first one typed takes those of the other verticals along.
+  const last = useMemo(() => (purpose === "aop" ? lastVolumes(volumes, fy) : new Map<string, number>()), [volumes, purpose, fy]), stands = (k: string) => units.some((u) => last.has(`${u.id}|${k}`)) && !units.some((u) => edits[`${u.id}|${k}`] !== undefined);
+  const type = (u: string, k: string, v: number) => {
+    const keys = DRIVERS.map((x) => volumeColumns(x.id).map((c) => c.key)).find((l) => l.includes(k)) ?? [k], along = keys.every(stands) ? units.flatMap((x) => keys.flatMap((c) => { const was = last.get(`${x.id}|${c}`); return was === undefined ? [] : [[`${x.id}|${c}`, was]]; })) : [];
+    setEdits({ ...edits, ...Object.fromEntries(along), [`${u}|${k}`]: v }); setNote(null);
+  };
 
   async function post(url: string, body: object | FormData, done: string) {
     setBusy(true); setNote(null);
@@ -75,7 +82,7 @@ function Volumes({ d, volumes, ways }: { d: Sharing; volumes: VolumeRow[]; ways:
   return (
     <>
       <div className="flex flex-wrap items-center gap-2.5 px-5 py-3">
-        <p className="min-w-[240px] flex-1 text-[12.5px] text-ink-subtle">Revenue, premium, policies and clients come from the platform; the rest is entered here.{demo && " Demo volumes stand in until Finance enters or uploads the real ones."}</p>
+        <p className="min-w-[240px] flex-1 text-[12.5px] text-ink-subtle">Revenue, premium, policies and clients come from the platform; the rest is entered here.{demo && " Demo volumes stand in until Finance enters or uploads the real ones."}{cols.some((c) => stands(c.key)) && ` The figures in grey are those of ${yearBeside(fy, -1)}, which are used until ${fy} has its own.`}</p>
         {needed.length > 0 && <Choice label="Drivers shown" value={all ? "all" : "used"} options={[{ id: "used", label: "Chosen above" }, { id: "all", label: "All drivers" }]} onChange={(v) => setAll(v === "all")} />}
         {canEdit && <>
           <a href={`/api/allocation/template?purpose=${purpose}${cols === needed ? `&drivers=${[...new Set(ways.flatMap((w) => w.map((s) => s.driver)))].join(",")}` : "&all=1"}`} download className={button}>Download Excel</a>
@@ -90,10 +97,10 @@ function Volumes({ d, volumes, ways }: { d: Sharing; volumes: VolumeRow[]; ways:
         <tbody>
           {units.map((u) => (
             <tr key={u.id}><td className="sticky left-0 z-[1] bg-card text-[13px] font-semibold text-ink"><UnitName name={u.name} code={u.code} /></td>{cols.map((c) => (
-              <td key={c.key}><Num label={`${unitLabel(u)}, ${c.label}`} disabled={!canEdit} value={val(u.id, c.key)} max={1e15} onChange={(v) => { setEdits({ ...edits, [`${u.id}|${c.key}`]: v }); setNote(null); }} /></td>
+              <td key={c.key}><Num label={`${unitLabel(u)}, ${c.label}`} disabled={!canEdit} value={val(u.id, c.key)} instead={last.get(`${u.id}|${c.key}`)} max={1e15} onChange={(v) => type(u.id, c.key, v)} /></td>
             ))}</tr>
           ))}
-          <tr className="font-bold"><td className="sticky left-0 z-[1] bg-card text-navy">Total</td>{cols.map((c) => <td key={c.key} className="r">{units.reduce((t, u) => t + (val(u.id, c.key) ?? 0), 0).toLocaleString("en-IN")}</td>)}</tr>
+          <tr className="font-bold"><td className="sticky left-0 z-[1] bg-card text-navy">Total</td>{cols.map((c) => <td key={c.key} className={cn("r", stands(c.key) && "text-ink-subtle")}>{units.reduce((t, u) => t + (val(u.id, c.key) ?? last.get(`${u.id}|${c.key}`) ?? 0), 0).toLocaleString("en-IN")}</td>)}</tr>
         </tbody>
       </table></div>
     </>
@@ -101,11 +108,11 @@ function Volumes({ d, volumes, ways }: { d: Sharing; volumes: VolumeRow[]; ways:
 }
 
 /** Number box that groups digits the Indian way when you are not typing in it. */
-function Num({ label, value, max, disabled, onChange }: { label: string; value: number | undefined; max: number; disabled?: boolean; onChange: (v: number) => void }) {
+function Num({ label, value, instead, max, disabled, onChange }: { label: string; value: number | undefined; /** What is used while nothing is entered. */ instead?: number; max: number; disabled?: boolean; onChange: (v: number) => void }) {
   const [typing, setTyping] = useState<string | null>(null);
   return (
     <input
-      aria-label={label} inputMode="decimal" disabled={disabled} placeholder="0"
+      aria-label={label} inputMode="decimal" disabled={disabled} placeholder={(instead ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 4 })}
       value={typing ?? (value === undefined ? "" : value.toLocaleString("en-IN", { maximumFractionDigits: 4 }))}
       onFocus={() => setTyping(value === undefined ? "" : String(value))}
       onBlur={() => setTyping(null)}

@@ -7,7 +7,7 @@ const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63"
 const HEAD_ROW = 4;
 type Unit = { id: string; code: string; name: string };
 
-export function buildVolumesWorkbook(o: { fy: string; units: Unit[]; columns: VolumeColumn[]; volumes: VolumeRow[]; logo?: Buffer }): ExcelJS.Workbook {
+export function buildVolumesWorkbook(o: { fy: string; units: Unit[]; columns: VolumeColumn[]; volumes: VolumeRow[]; /** Figures of the year before, where this one has none: see lastVolumes(). */ last?: Map<string, number>; logo?: Buffer }): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = "FINMIND AI";
   const ws = wb.addWorksheet("Driver Volumes", { views: [{ showGridLines: false, state: "frozen", ySplit: HEAD_ROW, xSplit: 2 }] });
@@ -19,7 +19,7 @@ export function buildVolumesWorkbook(o: { fy: string; units: Unit[]; columns: Vo
   ws.getCell("B1").value = `Allocation driver volumes   ·   ${o.fy}`;
   ws.getCell("B1").font = { bold: true, size: 14, color: { argb: NAVY } };
   ws.getCell("B1").alignment = { vertical: "middle" };
-  ws.getCell("B2").value = "Enter each vertical's full-year figure. Leave a cell blank to keep what is already saved.";
+  ws.getCell("B2").value = "Enter each vertical's full-year figure. Leave a cell blank to keep what is already saved." + (o.last?.size ? ` Where ${o.fy} has no figures yet, those of the year before are filled in.` : "");
   ws.getCell("B2").font = { size: 10, color: { argb: GREY } };
   const head = ws.getRow(HEAD_ROW);
   head.height = 48;
@@ -30,7 +30,7 @@ export function buildVolumesWorkbook(o: { fy: string; units: Unit[]; columns: Vo
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
     c.alignment = { vertical: "middle", wrapText: true, horizontal: i > 1 ? "right" : "left" };
   });
-  const saved = new Map(o.volumes.filter((v) => v.fiscal_year === o.fy).map((v) => [`${v.business_unit_id}|${v.driver}`, Number(v.value)]));
+  const saved = new Map([...(o.last ?? []), ...o.volumes.filter((v) => v.fiscal_year === o.fy).map((v) => [`${v.business_unit_id}|${v.driver}`, Number(v.value)] as [string, number])]);
   o.units.forEach((u, r) => {
     const row = ws.getRow(HEAD_ROW + 1 + r);
     [u.code, u.name, ...o.columns.map((c) => saved.get(`${u.id}|${c.key}`) ?? null)].forEach((v, i) => {

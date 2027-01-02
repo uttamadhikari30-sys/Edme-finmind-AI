@@ -1,4 +1,5 @@
 /** Cost types, categories, drivers and the rules made of them. Shared names only; no I/O here. */
+import { yearBeside } from "@/lib/aop/plan-year";
 
 export type Purpose = "mis" | "aop";
 export type Category = "mid" | "support";
@@ -113,6 +114,15 @@ export function volumeColumns(driver: string): VolumeColumn[] {
 }
 export const columnsFor = (ways: Way[]): VolumeColumn[] => { const used = new Set(ways.flatMap((w) => w.map((s) => s.driver))); return DRIVERS.filter((d) => used.has(d.id)).flatMap((d) => volumeColumns(d.id)); };
 export const ALL_COLUMNS = DRIVERS.flatMap((d) => volumeColumns(d.id));
+/** An AOP goes by the volumes of the year before for every driver that has none yet (loadFigures): those, by vertical and column. */
+export function lastVolumes(volumes: VolumeRow[], fy: string): Map<string, number> {
+  const out = new Map<string, number>(), before = yearBeside(fy, -1);
+  for (const d of DRIVERS) {
+    const keys = volumeColumns(d.id).map((c) => c.key), of = (y: string) => volumes.filter((v) => v.fiscal_year === y && keys.includes(v.driver));
+    if (!of(fy).some((v) => v.value > 0)) for (const v of of(before)) out.set(`${v.business_unit_id}|${v.driver}`, v.value);
+  }
+  return out;
+}
 
 /** The table has no column for the part of a row: it stands before the name there, and as the rows of an office make
  *  100% together, those of each part count half. Written and read only here. */
