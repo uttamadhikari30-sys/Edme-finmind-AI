@@ -77,8 +77,8 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "aop-build",
         label: "Preparation",
         pages: [
-          { href: "/aop-targets", label: "AOP Targets", kw: "company target top down stretch growth allocate new business required" },
           { href: "/aop-builder", label: "AOP Builder", kw: "aop annual operating plan" },
+          { href: "/aop-targets", label: "AOP Targets", kw: "company target top down stretch growth allocate new business required" },
         ],
       },
       {
