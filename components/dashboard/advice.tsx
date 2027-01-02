@@ -8,7 +8,7 @@ import type { Idea } from "@/lib/ideas";
 export default function Advice({ ideas, act }: { ideas: Idea[]; act: (i: Idea) => void }) {
   if (!ideas.length) return <p className="px-5 py-4 text-[13.5px] text-ink-muted">There is nothing to advise on yet. Advice appears once revenue and cost are posted.</p>;
   return (
-    <ol className="grid gap-px bg-[var(--border-2)] md:grid-cols-2 xl:grid-cols-3">
+    <ol className="grid overflow-hidden md:grid-cols-2 xl:grid-cols-3">
       {ideas.map((i) => {
         const open = !!(i.unit || i.href), body = (
           <>
@@ -17,7 +17,7 @@ export default function Advice({ ideas, act }: { ideas: Idea[]; act: (i: Idea) =
             <span className="mt-auto flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-3">{!!i.amount && <><span className="font-mono text-[19px] font-semibold text-edgreen"><Money v={i.amount} /></span><span className="text-[13px] text-ink-muted">{i.what}</span></>}<span className="ml-auto text-[13px] text-ink-subtle">{i.kind}</span></span>
           </>
         ), cell = "group flex h-full w-full flex-col px-5 py-4 text-left";
-        return <li key={i.id} className="bg-card">{open ? <button type="button" onClick={() => act(i)} className={`${cell} hover:bg-navy/[0.04] focus-visible:![outline-offset:-3px]`}>{body}</button> : <div className={cell}>{body}</div>}</li>;
+        return <li key={i.id} className="bg-card shadow-[0_0_0_1px_var(--border-2)]">{open ? <button type="button" onClick={() => act(i)} className={`${cell} hover:bg-navy/[0.04] focus-visible:![outline-offset:-3px]`}>{body}</button> : <div className={cell}>{body}</div>}</li>;
       })}
     </ol>
   );

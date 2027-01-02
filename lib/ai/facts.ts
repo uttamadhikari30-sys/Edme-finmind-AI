@@ -13,6 +13,10 @@ import { loadBook } from "@/lib/policy-book";
 import { unitLabel } from "@/lib/scope";
 import { createClient } from "@/lib/supabase/server";
 
+const FINANCE = ["owner", "cfo", "finance"];
+/** What only Finance, the CFO and the Owner do on a page that others may open too. */
+const FINANCE_ONLY: Record<string, RegExp> = { "/renewal-radar": /\b(import|upload)\b/g, "/department-costs": /\bapprov\w+/g };
+
 /** The figures, or in words why there are none. `currency`, `unit`: as chosen in the header. */
 export async function loadFacts({ currency, unit }: { currency?: unknown; unit?: unknown }): Promise<Facts | string> {
   const supabase = createClient(), { data: { user } } = await supabase.auth.getUser();
@@ -34,6 +38,6 @@ export async function loadFacts({ currency, unit }: { currency?: unknown; unit?:
     structure: structure ?? { verticals: (mine?.units ?? []).map((u) => ({ ...u, company_id: null, branches: [] })), groupings: [], only: mine?.md ?? mine?.units[0]?.name },
     year, cost, aop, impact, renewals: due.renewals, book: book.rows, today: istDate(),
     currency: CURRENCIES[String(currency)] ?? CURRENCIES.INR, unit: String(unit) in UNIT_DIVISOR ? (unit as Unit) : "lakhs",
-    pages: [{ ...HOME, section: "Overview" }, ...navFor(role, { isMd: !!mine?.md, noPlan: !!mine?.md && !mine.own, structure: !mine || mine.ids.length > 1 }).flatMap((s) => s.items.flatMap((i) => i.pages.map((p) => ({ href: p.href, label: p.label, kw: p.kw, section: s.label }))))],
+    pages: [{ ...HOME, section: "Overview" }, ...navFor(role, { isMd: !!mine?.md, noPlan: !!mine?.md && !mine.own, structure: !mine || mine.ids.length > 1 }).flatMap((s) => s.items.flatMap((i) => i.pages.map((p) => ({ href: p.href, label: p.label, kw: FINANCE.includes(role) ? p.kw : p.kw?.replace(FINANCE_ONLY[p.href] ?? "", ""), section: s.label }))))],
   };
 }
