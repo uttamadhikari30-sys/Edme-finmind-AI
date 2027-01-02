@@ -239,20 +239,3 @@ export function toReachAop(base: Totals[], done: number): Record<number, number>
   const all = addUp(base), open = addUp(base.slice(done)), need = open.rev + all.planRev - all.rev, k = base.length - done;
   return Object.fromEntries(base.slice(done).map((m, j) => [done + j, Math.max(0, open.rev > 0 ? (m.rev * need) / open.rev : need / k)]));
 }
-
-const pair = (list: string[]) => list.slice(0, 2).join(" and ");
-/** The period in a sentence: how far revenue is from its AOP and where that comes from. */
-export function headline(t: Totals, rows: ({ name: string } & Totals)[], by: "vertical" | "month"): string {
-  const gap = t.rev - t.planRev, pct = Math.abs((gap / t.planRev) * 100);
-  if (pct < 0.05) return "Revenue earned is in line with AOP";
-  const from = rows.map((r) => ({ name: r.name, v: r.rev - r.planRev })).filter((r) => (gap < 0 ? r.v < 0 : r.v > 0)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).map((r) => r.name);
-  const why = rows.length > 1 && from.length ? (by === "month" ? `, mainly in ${pair(from)}` : gap < 0 ? `, mainly in ${pair(from)}` : `, led by ${pair(from)}`) : "";
-  return `Revenue earned is ${pct.toFixed(1)}% ${gap < 0 ? "below" : "above"} AOP${why}`;
-}
-/** What revenue and cost together did to EBITDA. */
-export function profitLine(t: Totals): string {
-  const r = t.rev - t.planRev, c = t.exp - t.planExp;
-  if (Math.abs(r - c) < 1) return "EBITDA is in line with AOP.";
-  if (r >= c) return r >= 0 ? (c <= 0 ? "EBITDA is above AOP, on higher revenue and lower cost." : "EBITDA is above AOP, because the added revenue exceeds the added cost.") : "EBITDA is still above AOP, because the saving in cost is larger than the revenue shortfall.";
-  return r < 0 ? (c >= 0 ? "EBITDA is below AOP, on lower revenue and higher cost." : "EBITDA is below AOP, because the saving in cost is smaller than the revenue shortfall.") : "EBITDA is below AOP, because the added cost exceeds the added revenue.";
-}

@@ -10,6 +10,7 @@ import { teamOf } from "@/lib/aop/managing-directors";
 import { myVerticals } from "@/lib/own-vertical";
 import { loadSalesData } from "@/lib/sales/policy-rollups";
 import { loadTasks } from "@/lib/tasks";
+import { reachOf } from "@/lib/ideas";
 import { loadRenewals } from "@/lib/path-to-aop";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { fyFor } from "@/lib/dept-costs/model";
@@ -32,13 +33,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   }
 
   const april = Number(fyFor(0).slice(3, 7));
-  const [unitsQ, companiesQ, year, book, tasks, seeded, due, { data: people }] = await Promise.all([
+  const [unitsQ, companiesQ, year, book, tasks, due, { data: people }] = await Promise.all([
     supabase.from("business_units").select("id, code, name, company_id, manager_user_id").eq("org_id", orgId).eq("is_active", true).order("code"),
     supabase.from("companies").select("id, name, short_code").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
     loadYear(supabase, orgId, mine?.only),
     loadBook(supabase, orgId, mine?.only),
     loadTasks(supabase, { orgId, role, userId: user.id }),
-    supabase.from("policy_register").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("is_sample", true),
     // The page stands without the policy register.
     loadRenewals(supabase, orgId, { from: `${april}-04-01`, to: `${april + 1}-03-31` }, mine?.only).catch((e) => { console.error("dashboard renewals", e); return { renewals: [], sample: false }; }),
     supabase.from("org_members").select("user_id, full_name").eq("org_id", orgId),
@@ -54,7 +54,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   return (
     <>
       {row && <BhTargetPopup row={row} name={person} unit={mine!.one ? undefined : own!.name} period={done > 1 ? `${year.months[0].label.split(" ")[0]} to ${year.months[done - 1].label}` : year.months[0].label} />}
-      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book.rows} bookLabel={book.label} verticals={list} companies={rowsOf(companiesQ)} locked={!!mine?.one} person={person} sampleBook={!!seeded.count} org={(mine?.units.map((u) => u.name).join(", ") ?? member.organizations?.name ?? "The company") as string} tasks={tasks} renewals={due.renewals.filter((r) => r.status !== "renewed")} today={istDate()} />
+      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book.rows} bookLabel={book.label} verticals={list} companies={rowsOf(companiesQ)} locked={!!mine?.one} person={person} org={(mine?.units.map((u) => u.name).join(", ") ?? member.organizations?.name ?? "The company") as string} tasks={tasks} renewals={due.renewals.filter((r) => r.status !== "renewed")} reach={reachOf(due.renewals)} today={istDate()} />
     </>
   );
 }

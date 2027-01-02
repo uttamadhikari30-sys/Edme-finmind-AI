@@ -3,10 +3,10 @@ export default function Loading() {
   const box = "animate-pulse rounded-[14px] border border-[var(--border)] bg-[rgb(var(--surface-rgb)/0.7)]", line = "animate-pulse rounded-md bg-white/15";
   return (
     <div role="status" aria-label="Loading" className="fm-home">
-      <div className="fm-hero min-h-[479px] px-5 py-5 sm:min-h-[296px] sm:px-8 sm:py-6 min-[1360px]:min-h-[254px] 2xl:min-h-[186px]">
+      <div className="fm-hero min-h-[486px] px-5 py-5 sm:min-h-[451px] sm:px-8 sm:py-6 md:min-h-[428px] min-[1130px]:min-h-[261px] min-[1700px]:min-h-[192px]">
         <div className={`${line} h-5 w-52`} />
         <div className={`${line} mt-3 h-9 w-[min(100%,440px)]`} />
-        <div className={`${line} mt-7 h-4 w-[min(100%,720px)]`} />
+        <div className={`${line} mt-10 h-3 w-[min(100%,860px)]`} />
       </div>
       <div className="flex flex-col gap-2.5"><div className="fm-band deep" /><div className="fm-band" /></div>
       <div className={`${box} h-[39px] w-[min(100%,420px)]`} />

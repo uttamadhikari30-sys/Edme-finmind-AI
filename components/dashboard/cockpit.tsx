@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useGroupings, useOrg, useTeamName } from "@/components/shell/org-context";
@@ -9,14 +10,16 @@ import Choice from "@/components/ui/choice";
 import ExportButtons from "@/components/ui/export-buttons";
 import Money from "@/components/ui/money";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
+import Advice from "@/components/dashboard/advice";
 import Band, { figures, type Running } from "@/components/dashboard/bands";
 import Decisions from "@/components/dashboard/decisions";
-import Hero from "@/components/dashboard/hero";
+import Hero, { type Hundred, type Latest } from "@/components/dashboard/hero";
 import Kpis, { Facts, type Fact } from "@/components/dashboard/kpis";
 import MarginTrend from "@/components/dashboard/margin";
-import { percent, type Look } from "@/components/dashboard/measure";
+import { inside, LOOKS, MEASURE, percent, type Look } from "@/components/dashboard/measure";
 import { added, ProductMix } from "@/components/dashboard/mixes";
 import Months, { type Trial } from "@/components/dashboard/months";
+import NewsBand from "@/components/dashboard/news-band";
 import PeriodPicker from "@/components/dashboard/period-picker";
 import StatesMap from "@/components/dashboard/states-map";
 import Variance, { Fives } from "@/components/dashboard/variance";
@@ -25,23 +28,24 @@ import Waterfall from "@/components/dashboard/waterfall";
 import WhatIf from "@/components/dashboard/what-if";
 import { formatCurrencyLakhs, unitOf, useCurrency } from "@/lib/currency";
 import { monthsInWords } from "@/lib/month-list";
-import { addUp, aopDays, byMonth, enteredMonths, inPeriod, ebitda, expected, headline, outlook, mixOf, profitLine, share, spanLabel, toReachAop, whatIf, type Book, type Span, type Totals, type UnitYear, type Year } from "@/lib/dashboard-year";
+import { addUp, aopDays, byMonth, enteredMonths, inPeriod, ebitda, expected, outlook, mixOf, share, spanLabel, toReachAop, whatIf, type Book, type Span, type Totals, type UnitYear, type Year } from "@/lib/dashboard-year";
 import { causes, decide } from "@/lib/dashboard-decisions";
+import { ASSISTANT } from "@/lib/ui/assistant";
 import { groupAt } from "@/lib/groups";
+import { ideasFor, type Idea, type Reach } from "@/lib/ideas";
 import type { Renewal } from "@/lib/path-to-aop";
 import { scopeIds } from "@/lib/scope";
 import type { Task } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
-/** The dashboard. First the greeting with where the year stands, then two bands through which the year to date and the
- *  latest month run. Below them are the figures of the chosen period, the chosen one by month, the decisions, the
- *  verticals and what the revenue and the cost consist of. The lists and the months of the chart pick the period and the
- *  part of the business, and every figure follows. Nothing is fetched again. */
-export default function Cockpit({ year, book, bookLabel, verticals, companies, locked, person, org, tasks, renewals, today, open = "", sampleBook }: {
-  year: Year; book: Book; /** The months the policies cover. */ bookLabel: string; verticals: (FilterVertical & { /** Vertical head. */ head?: string | null })[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[]; /** This year's, less those renewed. */ renewals: Renewal[]; today: string; /** A vertical to start on, from a link. */ open?: string;
-  /** The policy list is still the sample one. */ sampleBook?: boolean;
+/** The dashboard. First the greeting with the latest month in actual figures, then two bands: the year to date runs through
+ *  one, the market news and ideas of our own through the other. Below them are the figures of the chosen period against the
+ *  AOP, the chosen one by month, the decisions, the verticals and what the revenue and the cost consist of. The lists and the
+ *  months of the chart pick the period and the part of the business, and every figure follows. Only the news is fetched. */
+export default function Cockpit({ year, book, bookLabel, verticals, companies, locked, person, org, tasks, renewals, reach, today, open = "" }: {
+  year: Year; book: Book; /** The months the policies cover. */ bookLabel: string; verticals: (FilterVertical & { /** Vertical head. */ head?: string | null })[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[]; /** This year's, less those renewed. */ renewals: Renewal[]; /** Who holds which policies. */ reach: Reach; today: string; /** A vertical to start on, from a link. */ open?: string;
 }) {
-  const cur = useCurrency();
+  const cur = useCurrency(), router = useRouter(), full = useOrg().role !== "bh";
   const money = (v: number) => formatCurrencyLakhs(v, cur);
   const groupings = useGroupings(), team = useTeamName();
   const [unit, setUnit] = useState(locked ? verticals[0]?.id ?? "" : verticals.some((v) => v.id === open) || groupAt(groupings, open) ? open : "");
@@ -78,7 +82,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const end = outlook(units, done);
   // Before the months commence there is no revenue to split, so the mix is that of the last year.
   const mix = ahead ? book.filter((b) => inScope(b.unit)) : mixOf(book, units, at), mixTime = ahead ? bookLabel : period, map = !locked && mix.some((b) => b.state && b.revenue > 0);
-  const sample = { rev: at.some((i) => year.sample.rev[i]), exp: at.some((i) => year.sample.exp[i]) };
+  const sample = at.some((i) => year.sample.rev[i] || year.sample.exp[i]);
   const compared = mode === "actual" && now.planRev > 0;
 
   if (!year.months.length) return <Card><CardBody className="py-14 text-center text-[14px] text-ink-muted">The fiscal periods for this year have not been set up.</CardBody></Card>;
@@ -111,14 +115,31 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const decisions = decide({ tasks, places, renewals, today, narrowed: !locked && !!(unit || company), mine: locked, team: !!team, gap: end ? end.planRev - end.rev : 0 });
 
   const trialOf: Trial = { changed: trial, set: (i, v) => setTrial((t) => ({ ...t, [i]: v })), back: (i) => setTrial(({ [i]: _, ...t }) => t), reach: () => setTrial(toReachAop(base, done)), reset: () => setTrial({}), moves, setMoves }, tried = whatIf(base, done, trial, moves);
-  // The two bands: the year to date and its latest month, or the month in progress before the first one has ended.
+  // The year to date, and its latest month or, before the first one has ended, the month in progress.
   const ended = year.months.map((_, i) => i).slice(0, done), ytd = addUp(ended.map((i) => months[i])), month = months[last], before = months[last - 1], name = year.months[last].label;
-  const best = rank(units.map((u) => row(u, inMonths(u, ended)))), peak = ended.reduce((a, i) => (months[i].rev > months[a].rev ? i : a), 0), grown = done > 1 && before.rev > 0 ? (month.rev / before.rev - 1) * 100 : null;
-  const place = (title: string, r: (typeof best)[number]): Running => ({ label: title, value: `${r.name}, ${share(r.rev, r.planRev).toFixed(1)}% of AOP` });
-  const bands = {
-    ytd: [...figures("YTD", ytd, money), ...(best.length > 1 ? [place("Highest", best[0]), place("Lowest", best[best.length - 1])] : done > 1 ? [{ label: "Highest month", value: `${year.months[peak].label}, ${money(months[peak].rev)}` }] : [])],
-    mtd: [...figures("MTD", done ? month : { ...month, planRev: 0, planExp: 0 }, money), ...(grown !== null ? [{ label: `Revenue on ${year.months[last - 1].label}`, value: `${grown < 0 ? "−" : "+"}${Math.abs(grown).toFixed(1)}%` }] : [])],
+  const peak = ended.reduce((a, i) => (months[i].rev > months[a].rev ? i : a), 0), policies = mixOf(book, units, ended);
+  const first = (label: string, list: [string, number][]): Running[] => (list.length > 1 ? [{ label, value: `${list[0][0]}, ${money(list[0][1])}` }] : []);
+  const band = [...figures("YTD", ytd, money), ...(done > 1 ? [{ label: "Highest month", value: `${year.months[peak].label}, ${money(months[peak].rev)}` }] : []),
+    ...first("Largest vertical", units.flatMap((u): [string, number][] => (u.id && names.has(u.id) ? [[names.get(u.id)!, inMonths(u, ended).rev]] : [])).sort((a, b) => b[1] - a[1])), ...first("Largest product line", added(policies, "product")), ...first("Largest state", added(policies, "state"))];
+  // The latest month by itself, each figure against the month before it.
+  const changed = (l: Look) => {
+    const m = MEASURE[l];
+    if (!done || !before || before.rev <= 0 || (!m.points && m.now(before) <= 0)) return undefined;
+    const gap = m.now(month) - m.now(before), text = m.points ? `${Math.abs(gap).toFixed(1)} points` : `${Math.abs((gap / m.now(before)) * 100).toFixed(1)}%`;
+    return { text, up: gap > 0, good: l === "exp" || !/[1-9]/.test(text) ? undefined : gap > 0 }; // cost grows with revenue
   };
+  const latest: Latest | undefined = month.rev !== 0 || month.exp !== 0 ? {
+    name, before: done > 1 ? year.months[last - 1].label : undefined, choose: (l) => { setSpan([last, last]); setLook(l); },
+    figures: LOOKS.filter((l) => l !== "year").map((l) => ({ look: l, name: MEASURE[l].name, value: MEASURE[l].points ? percent(MEASURE[l].now(month)) : money(MEASURE[l].now(month)), change: changed(l) })),
+  } : undefined;
+  // Of a hundred earned. What is left over after rounding goes to the other costs, so that it adds up.
+  const spent = accounts.filter((a) => a.now > 0).sort((a, b) => b.now - a.now), of100 = (v: number) => Math.round((v / now.rev) * 1000) / 10, top = spent.slice(0, 3).map((a) => ({ name: a.name, v: of100(a.now) })), kept = of100(ebitda(now));
+  const hundred: Hundred | undefined = !ahead && now.rev > 0 && spent.length ? {
+    title: `Of every ${cur.symbol}100 earned, ${period}`,
+    parts: [...top, ...(spent.length > 3 ? [{ name: spent.length > 4 ? "Other costs" : spent[3].name, v: Math.round((100 - kept - top.reduce((t, p) => t + p.v, 0)) * 10) / 10 }] : []), { name: "EBITDA", v: kept, kept: true }],
+  } : undefined;
+  const ideas = ideasFor({ months: year.months, done, units, names, costs: year.costs.filter((c) => inScope(c.unit)), open: end && done < n ? addUp(base.slice(done)) : null, reach, ids: picked, states: added(policies, "state"), today, full });
+  const act = (i: Idea) => (i.unit ? showUnit(i.unit) : i.href && router.push(i.href));
   // Where the year stands, whichever period is shown.
   const all = addUp(months), left = n - done, rest = left ? spanLabel(year.months, [done, n - 1]) : "", days = done && ytd.planRev > 0 ? aopDays(year.months, ended, ytd.rev, months.map((t) => t.planRev)) : null, apart = days && Math.round(Math.abs(days.days));
   const facts: Fact[] = [
@@ -130,24 +151,23 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   // A period that is not compared with the AOP has no variance of its own, so it shows that of the year to date.
   const todate = compared || !done ? { at, label: period } : inPeriod(year.months, null);
   const variance = (of: Look, most?: number) => <Variance look={of} now={addUp(todate.at.map((i) => months[i]))} compared={compared || done > 0} period={todate.label} other={todate.label !== period} accounts={headsOf(todate.at)} lost={(by) => causes(renewals, ids, todate.at, year.fy, today, by)} most={most} />;
-  const states = map && <States book={mix} order={stateOrder} names={names} time={mixTime} money={money} sample={sampleBook} />;
-  const note = ahead ? "" : sample.rev ? "Sample data" : sample.exp ? "Sample cost data" : mode === "actual" ? (at.every((i) => year.months[i].final) ? "Final" : "Provisional") : "", choose = (l: Look) => setLook(l);
+  const states = map && <States book={mix} order={stateOrder} names={names} time={mixTime} money={money} full={full} />;
+  const badge = mode !== "actual" || sample ? undefined : at.every((i) => year.months[i].final) ? "Final" : "Provisional", choose = (l: Look) => setLook(l);
+  // Said under the greeting, where the period needs it.
+  const notes = empty ? [`No revenue, cost or AOP has been entered for ${group ? "these verticals" : "this company"} in ${year.fy}.`] : [
+    blank ? "Nothing has been posted yet; the figures shown are the AOP." : ahead ? `${at.length > 1 ? "These months have" : "This month has"} not commenced; the figures shown are the AOP.`
+      : running ? (at.some((i) => year.months[i].state === "due") ? `The books of ${period} are not complete, so it is not compared with the AOP.` : `${period} is in progress, so it is not compared with the full-month AOP.`) : compared ? "" : "No AOP is available for this period.",
+    waiting && `${waiting} ${/ to /.test(waiting) ? "have" : "has"} not closed and ${/ to /.test(waiting) ? "are" : "is"} excluded.`, !span && due && `${due} will be included once revenue and cost are posted.`,
+  ].filter(Boolean);
 
   return (
     <div className="fm-home">
-      <Hero person={person} chosen={locked ? "" : chosen} fy={year.fy} note={note} aop={all.planRev} earned={ytd.rev} open={left ? year.months[n - 1].label : undefined} money={money}>
-        {empty ? <>No revenue, cost or AOP has been entered for {group ? "these verticals" : "this company"} in {year.fy}.</> : <>
-        <b className="font-semibold text-white">{ahead ? <>AOP revenue of <span className="whitespace-nowrap">{money(now.planRev)}</span> for {period}</> : compared ? headline(now, one ? at.map((i) => ({ name: year.months[i].label, ...months[i] })) : parts, one ? "month" : "vertical") : <>Revenue earned <span className="whitespace-nowrap">{money(now.rev)}</span>, with {ebitda(now) < 0 ? "an EBITDA loss" : "EBITDA"} of <span className="whitespace-nowrap">{money(Math.abs(ebitda(now)))}</span></>}.</b>{" "}
-        {blank ? "Nothing has been posted yet; the figures shown are the AOP." : ahead ? `${at.length > 1 ? "These months have" : "This month has"} not commenced; the figures shown are the AOP.` : running ? (at.some((i) => year.months[i].state === "due") ? `The books of ${period} are not complete, so it is not compared with the AOP.` : `${period} is in progress, so it is not compared with the full-month AOP.`) : compared ? profitLine(now) : "No AOP is available for this period."}
-        {waiting && ` ${waiting} ${/ to /.test(waiting) ? "have" : "has"} not closed and ${/ to /.test(waiting) ? "are" : "is"} excluded.`}{!span && due && ` ${due} will be included once revenue and cost are posted.`}</>}
-      </Hero>
+      <Hero person={person} chosen={locked ? "" : chosen} badge={badge} hundred={hundred} symbol={cur.symbol} latest={latest}>{notes.length > 0 && notes.join(" ")}</Hero>
 
-      {!empty && (done > 0 || month.rev !== 0 || month.exp !== 0) && (
-        <div className="flex flex-col gap-2.5 print:hidden">
-          {done > 0 && <Band name="YTD" title="Year to date" period={spanLabel(year.months, [0, last])} items={bands.ytd} deep on={!span} choose={() => setSpan(null)} />}
-          <Band name="MTD" title={done ? "Latest month" : "Month in progress"} period={name} items={bands.mtd} on={!!span && span[0] === last && span[1] === last} choose={() => setSpan([last, last])} />
-        </div>
-      )}
+      <div className="flex flex-col gap-2.5 empty:hidden print:hidden">
+        {!empty && done > 0 && <Band name="YTD" title="Year to date" period={spanLabel(year.months, [0, last])} items={band} on={!span} choose={() => setSpan(null)} />}
+        <NewsBand ideas={ideas} money={money} act={act} />
+      </div>
 
       {/* The choices stay in view on the way down the page. */}
       <div className="fm-choices flex flex-wrap items-center gap-2 print:hidden">
@@ -166,7 +186,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
         <div className="min-w-0">{trying ? <WhatIf months={year.months} done={done} earned={ytd.rev} base={base} tried={tried} trial={trialOf} close={() => setLook("rev")} /> : <Waterfall costs={accounts.map((a) => [a.name, ahead ? a.plan : a.now])} revenue={ahead ? now.planRev : now.rev} plan={ahead} period={period} />}</div>
       </div>
 
-      <Decisions list={decisions} sample={!!sampleBook} show={showUnit} />
+      <Decisions list={decisions} show={showUnit} />
 
       {fives && <div className="grid gap-4 xl:grid-cols-2"><Fives ranked={ranked} still={still} period={period} pick={showUnit} open={done < n} fy={year.fy} /></div>}
       {!locked && <Verticals look={look} choose={choose} year={!!end} rows={table} mode={mode} period={look === "year" ? year.fy : period} unit={one} pick={showUnit} whole={group?.name ?? (company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "Total" : team ? "All my verticals" : "All verticals")}
@@ -174,7 +194,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="min-w-0"><MarginTrend months={year.months} base={end ? base : months} done={done} on={(i) => at.includes(i)} /></div>
-        <div className="min-w-0"><ProductMix book={mix} note={ahead ? `Policies of ${mixTime}` : sampleBook ? "Sample policies" : undefined} /></div>
+        <div className="min-w-0"><ProductMix book={mix} note={ahead ? `Policies of ${mixTime}` : undefined} /></div>
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         <div className={cn("min-w-0", !states && !locked && "xl:col-span-2")}>{variance(look, states ? 11 : undefined)}</div>
@@ -183,21 +203,21 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
       </div>
       <div ref={monthTable} className="min-w-0"><MonthTable months={months} year={year} span={span} pick={pick} /></div>
 
-      <AIInsightsCard page="dashboard" density="wide" context={{
+      <AIInsightsCard page="dashboard" density="wide" title={`${ASSISTANT}'s advice`} lead={<Advice ideas={ideas.slice(0, 6)} act={act} />} context={{
         org, period, scope, revenue_inr: now.rev, expense_inr: now.exp, ebitda_inr: ebitda(now), ebitda_margin_pct: share(ebitda(now), now.rev), aop_revenue_inr: now.planRev, aop_expense_inr: now.planExp, currency: "INR",
-        note: `Insurance broker MIS. Actuals and AOP cover the same months.${sample.rev ? " The revenue is SAMPLE data, not the company's books: say so." : ""}${sample.exp ? " The cost is SAMPLE data: say so." : ""}`,
+        note: "Insurance broker MIS. Actuals and AOP cover the same months.",
       }} />
       </>}
     </div>
   );
 }
 
-function States({ sample, ...of }: { book: Book; order: string[]; names: Map<string, string>; time: string; money: (v: number) => string; sample?: boolean }) {
-  const { time } = of, full = useOrg().role !== "bh"; // the Sales Map shows the company
+function States(of: { book: Book; order: string[]; names: Map<string, string>; time: string; money: (v: number) => string; /** The Sales Map shows the company. */ full: boolean }) {
+  const { time, full } = of;
   return (
     <Card className="h-full">
-      <CardHeader title="Revenue by state" right={<span className="flex items-center gap-3 text-[12.5px] text-ink-subtle">{sample && "Sample policies, "}{sample ? time : time[0]?.toUpperCase() + time.slice(1)}{full && <Link href="/sales-map" className="font-semibold text-navy hover:underline">View map</Link>}</span>} />
-      <CardBody><StatesMap {...of} full={full} /></CardBody>
+      <CardHeader title="Revenue by state" right={<span className="flex items-center gap-3 text-[12.5px] text-ink-subtle">{time[0]?.toUpperCase() + time.slice(1)}{full && <Link href="/sales-map" className="font-semibold text-navy hover:underline">View map</Link>}</span>} />
+      <CardBody><StatesMap {...of} /></CardBody>
     </Card>
   );
 }

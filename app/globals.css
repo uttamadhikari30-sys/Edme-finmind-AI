@@ -136,21 +136,24 @@ html, body {
 .fm-hero { background: var(--hero-grad); border: 1px solid rgb(255 255 255 / 0.08); }
 /* A band of running figures. The list stands in it twice, each time at least as wide as the band, and moves on by its own
    width, so there is no seam. It rests under the mouse and while its name has the focus. */
-.fm-band { display: flex; height: 50px; overflow: hidden; background: rgb(var(--surface-rgb)); border: 1px solid var(--border); --good: var(--green); --bad: var(--red); --name: var(--text); --quiet: var(--text-2); --dot: var(--amber); }
-.fm-band.deep { background: linear-gradient(90deg, var(--deep-1), var(--deep-2) 45%, var(--deep-3)); border-color: rgb(255 255 255 / 0.08); --good: var(--lit-up); --bad: var(--lit-down); --name: #fff; --quiet: rgb(255 255 255 / 0.72); --dot: var(--lit-up); }
+.fm-band { display: flex; height: 50px; overflow: hidden; background: rgb(var(--surface-rgb)); border: 1px solid var(--border); --name: var(--text); --quiet: var(--text-2); --dot: var(--amber); }
+.fm-band.deep { background: linear-gradient(90deg, var(--deep-1), var(--deep-2) 45%, var(--deep-3)); border-color: rgb(255 255 255 / 0.08); --name: #fff; --quiet: rgb(255 255 255 / 0.72); --dot: var(--lit-up); }
 .fm-band-name { display: flex; flex: none; align-items: center; gap: 10px; padding: 0 20px; border-right: 1px solid color-mix(in srgb, var(--name) 16%, transparent); color: var(--quiet); font-size: 13px; }
 .fm-band-name b { color: var(--name); font-size: 15px; font-weight: 700; letter-spacing: 0.02em; }
 .fm-band-name i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); animation: fm-blink 2s infinite; }
 .fm-band-name:hover b { text-decoration: underline; text-underline-offset: 4px; }
 .fm-band-name:focus-visible { outline-offset: -4px; }
 .fm-band-view { flex: 1; min-width: 0; overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
-.fm-band-run { display: flex; width: max-content; min-width: 200%; height: 100%; animation: fm-run 64s linear infinite; }
+.fm-band-run { display: flex; width: max-content; min-width: 200%; height: 100%; animation: fm-run var(--run, 64s) linear infinite; }
 .fm-band-run ul { display: flex; flex: none; min-width: 50%; align-items: center; justify-content: space-around; }
 .fm-band-run li { display: flex; align-items: baseline; gap: 9px; padding: 0 24px; white-space: nowrap; border-right: 1px solid color-mix(in srgb, var(--name) 12%, transparent); font-size: 13px; color: var(--quiet); }
 .fm-band-run b { color: var(--name); font-family: var(--font-jetbrains), ui-monospace, monospace; font-size: 17px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums lining-nums; }
-.fm-band-run em { display: inline-flex; align-items: baseline; gap: 5px; font-style: normal; font-weight: 600; }
-.fm-band-run em.good { color: var(--good); }
-.fm-band-run em.bad { color: var(--bad); }
+.fm-band-run :is(a, button) { color: var(--name); font-size: 14.5px; font-weight: 600; }
+.fm-band-run :is(a, button):hover { text-decoration: underline; text-underline-offset: 4px; }
+/* Where a line of the news band comes from: India, the world, or the company's own figures. */
+.fm-band-run em { --tag: var(--teal); align-self: center; padding: 2px 9px; border-radius: 99px; background: color-mix(in srgb, var(--tag) 13%, transparent); color: var(--tag); font-size: 12px; font-style: normal; font-weight: 700; }
+.fm-band-run em[data-tag="India"] { --tag: var(--ink-text); }
+.fm-band-run em[data-tag="Idea"] { --tag: var(--green); }
 .fm-band:hover .fm-band-run, .fm-band:focus-within .fm-band-run { animation-play-state: paused; }
 @keyframes fm-run { to { transform: translateX(-50%); } }
 @keyframes fm-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }

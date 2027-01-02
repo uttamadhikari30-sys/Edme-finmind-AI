@@ -13,11 +13,14 @@ export default function AIInsightsCard({
   context,
   title = `${ASSISTANT} insights`,
   density = "compact",
+  lead,
 }: {
   page: string;
   context: Record<string, any>;
   title?: string;
   density?: "compact" | "wide";
+  /** Advice worked out from the page's own figures. It stands first, and the AI service adds to it when it is available. */
+  lead?: React.ReactNode;
 }) {
   const [insights, setInsights] = useState<Insight[] | null>(null);
   const [source, setSource] = useState<Source | null>(null);
@@ -57,12 +60,13 @@ export default function AIInsightsCard({
       <div className="px-5 py-3.5 flex items-center gap-2.5 border-b border-[var(--border-2)]">
         <span className="font-serif text-[17px] font-semibold text-ink flex-1">{title}</span>
         {source === "claude" && <span className="pill pill-green">Live</span>}
-        {source && source !== "claude" && <span className="pill pill-plain">General guidance</span>}
+        {lead ? <span className="text-[12.5px] text-ink-subtle">From your own figures</span> : source && source !== "claude" && <span className="pill pill-plain">General guidance</span>}
         <button type="button" onClick={load} title="Refresh the insights" aria-label="Refresh the insights" className="rounded p-1 text-navy hover:bg-navy/[0.08] disabled:opacity-60" disabled={loading}>
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} aria-hidden />
         </button>
       </div>
-      <div className="p-5">
+      {lead}
+      <div className={cn("p-5", lead && (source === "claude" && insights?.length ? "border-t border-[var(--border-2)]" : "hidden"))}>
         {loading && !insights && (
           <div className="text-[12.5px] text-ink-subtle italic">Analysing the figures…</div>
         )}
