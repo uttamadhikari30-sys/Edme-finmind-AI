@@ -17,6 +17,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
   const openRow = rows.find((r) => r.id === openId) ?? null;
   const withFees = total.fees > 0, withTarget = rows.some((r) => r.target !== null), asked = rows.reduce((t, r) => t + (r.target ?? 0), 0);
   const Target = ({ t, plan }: { t: number | null; plan: number }) => (t === null ? <>—</> : <>{L(t)}{plan > 0 && shortOf(t, plan) > 0 && <span className="block whitespace-nowrap font-sans text-[12px] font-semibold text-edred">{L(shortOf(t, plan))} below</span>}</>);
+  const fresh = rows.filter((r) => r.revenue > 0 && r.base <= 0).length;
   const waits = (r: PlanRow) => awaitsCost({ brokerage: r.revenue, costed: r.costed });
   const margin = (r: PlanRow) => (r.revenue > 0 ? `${((r.profit / r.revenue) * 100).toFixed(1)}%` : "—");
 
@@ -85,6 +86,7 @@ export default function AopBoardTable({ fiscalYear, basisYear, rows, details, to
         {total.planned < rows.length && total.planned > 0 && (
           <p className="px-4 py-2.5 text-[12px] text-ink-muted">Company growth covers the {total.planned} of {rows.length} verticals that have a plan so far.</p>
         )}
+        {total.growth !== null && fresh > 0 && <p className="px-4 py-2.5 text-[12.5px] text-ink-muted">Company growth includes {fresh} {fresh === 1 ? "vertical that has" : "verticals that have"} no Latest Estimate to compare with.</p>}
         {total.uncosted > 0 && <p className="px-4 py-2.5 text-[12.5px] text-ink-muted">EBITDA is {beforeCost(total.uncosted).toLowerCase()}, which Finance adds after submission.</p>}
       </CardBody>
 

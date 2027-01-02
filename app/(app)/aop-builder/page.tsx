@@ -18,9 +18,9 @@ import { isFee, isOwn, loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
 import { IN_REVIEW } from "@/lib/aop/status";
 import { teamOf } from "@/lib/aop/managing-directors";
 import { loadTargets } from "@/lib/aop/targets";
-import { planYear, yearBeside } from "@/lib/aop/plan-year";
+import { aopLocked, planYear, yearBeside } from "@/lib/aop/plan-year";
 import { loadFees } from "@/lib/pl/fees";
-import { unitLabel } from "@/lib/scope";
+import { PLATFORM, unitLabel } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,7 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
   if (!bu) return <PageHeader title="AOP Builder" subtitle="No verticals have been added yet." />;
   const unit = bu.id, { fy: planFy, basis: thisFy } = await planYear(supabase, orgId);
 
-  const [productsQ, saved, costs, overheadQ, subQ, cycleQ, base, targets, pays] = await Promise.all([
+  const [productsQ, saved, costs, overheadQ, subQ, cycleQ, base, targets, pays, locked] = await Promise.all([
     supabase.from("product_lines").select("id, code, name, default_brokerage_pct").eq("org_id", orgId).order("code"),
     fetchAll<any>((a, b) => supabase.from("aop_plan_lines").select("id, client_id, product_line_id, planned_premium, brokerage_pct, irdai_pct, conversion_pct, basis, last_year_premium, ytd_actual, est_dec, est_jan, est_feb, est_mar, clients(name)").eq("org_id", orgId).eq("business_unit_id", unit).eq("fiscal_year", planFy).order("id").range(a, b)),
     loadPlanCosts(supabase, orgId, planFy, unit, role !== "bh"),
@@ -57,8 +57,10 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
     loadBase(supabase, orgId, unit, thisFy),
     loadTargets(supabase, orgId, planFy),
     loadFees(supabase, orgId),
+    aopLocked(supabase, orgId, planFy),
   ]);
   for (const q of [productsQ, overheadQ, subQ, cycleQ]) if (q.error) throw q.error;
+  const canEnter = canEdit && !locked;
   const products: ProductOpt[] = ((productsQ.data as any[]) ?? []).map((p) => ({ id: p.id, code: p.code, name: p.name, brokerage_pct: Number(p.default_brokerage_pct) || 0 }));
   const code = new Map(products.map((p) => [p.id, p.code])), rate = new Map(products.map((p) => [p.id, p.brokerage_pct])), n = (v: unknown) => Number(v) || 0;
 
@@ -80,8 +82,8 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
   // Once a plan is saved, a client left out of it is offered and never added by itself. One that is
   // inside a saved "Other clients" line is not offered, as it would count twice.
   const has = new Set(plan.map(lineKey)), grouped = new Set(plan.filter((l) => l.client_id === null).map((l) => l.product_line_id));
-  const start = plan.length || !canEdit ? plan : carried.filter((l) => renewable(l) > 0), began = new Set(start.map(lineKey));
-  const rest = !canEdit ? [] : carried.filter((l) => !began.has(lineKey(l)) && !has.has(lineKey(l)) && !(plan.length > 0 && grouped.has(l.product_line_id)));
+  const start = plan.length || !canEnter ? plan : carried.filter((l) => renewable(l) > 0), began = new Set(start.map(lineKey));
+  const rest = !canEnter ? [] : carried.filter((l) => !began.has(lineKey(l)) && !has.has(lineKey(l)) && !(plan.length > 0 && grouped.has(l.product_line_id)));
   const shown = tellApart([...start, ...rest]), lines = shown.slice(0, start.length), spare = shown.slice(start.length);
 
   const committed = lines.reduce((t, l) => t + committedBrokerage(l), 0), paper = lines.reduce((t, l) => t + (isCommitted(l) ? paperImpact(l) : 0), 0);
@@ -94,13 +96,13 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
     return { category: c.category as CostLine["category"], label: c.label, headcount: c.headcount, ctc_fixed: fixed, ctc_variable: c.ctc_variable, ctc_annual: fixed + c.ctc_variable, start_month: c.start_month ?? 1, amount: c.amount };
   });
   // Mid office and support stay with Finance until they are frozen.
-  const frozen = !!(overheadQ.data as any)?.frozen, seen = frozen || role !== "bh";
+  const frozen = locked || !!(overheadQ.data as any)?.frozen, seen = frozen || role !== "bh";
   const midOffice = seen ? sumCost(costs, (c) => c.category === "mid_office") : 0, support = seen ? sumCost(costs, (c) => c.category === "back_office") : 0;
 
-  const sub = subQ.data as any, status = (sub?.status ?? "draft") as SubmissionStatus, inReview = IN_REVIEW.includes(status), canType = canEdit && !inReview;
+  const sub = subQ.data as any, status = (sub?.status ?? "draft") as SubmissionStatus, inReview = IN_REVIEW.includes(status), canType = canEnter && !inReview;
   const ownCost = sumCost(costs, isOwn), growth = growthOn(committed, base.of(unit).revenue), lakh = (v: number) => +(v / 1e5).toFixed(1);
   const aiContext = {
-    org: "Edme Insurance Brokers Limited", vertical: unitLabel(bu), plan_fy: planFy, basis_fy: thisFy,
+    org: PLATFORM, vertical: unitLabel(bu), plan_fy: planFy, basis_fy: thisFy,
     committed_brokerage_lakh: lakh(committed), planned_premium_lakh: lakh(lines.reduce((t, l) => t + l.planned_premium, 0)), pipeline_brokerage_lakh: lakh(lines.reduce((t, l) => t + (isCommitted(l) ? 0 : lineBrokerage(l)), 0)),
     consultation_paper_impact_lakh: lakh(paper), latest_estimate_revenue_lakh: lakh(base.of(unit).revenue), growth_on_latest_estimate_pct: growth === null ? null : +growth.toFixed(1), revenue_target_lakh: targets.of(unit) === null ? null : lakh(targets.of(unit)!),
     client_lines: lines.length, new_business_lines: lines.filter((l) => l.basis === "new").length, renewal_lines: lines.filter((l) => l.basis === "renewal").length,
@@ -112,9 +114,9 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
       <PageHeader title="AOP Builder" subtitle={`${unitLabel(bu)}, ${planFy} AOP. Starts from this year's business in the policy list`} />
       {all.length > 0 && <VerticalSwitcher verticals={all} current={unit} canEdit={canEdit} />}
       <AopSubmitBar
-        key={`bar-${unit}`} fiscalYear={planFy} basisYear={thisFy} businessUnitId={unit} status={status} canSubmit={canEdit} hasPlan={plan.length > 0}
+        key={`bar-${unit}`} fiscalYear={planFy} basisYear={thisFy} businessUnitId={unit} status={status} closed={locked} canSubmit={canEdit} hasPlan={plan.length > 0}
         due={(cycleQ.data as any)?.due_on ?? null} note={sub?.decision_note ?? null} target={targets.of(unit)} gapNote={sub?.gap_note ?? null} brokerage={committed} base={base.of(unit).revenue}
-        fees={fees} ownCost={ownCost} overhead={status === "finance_updated" || status === "approved" ? n(sub?.overhead_cost) : null}
+        fees={fees} ownCost={ownCost} overhead={seen && (frozen || status === "finance_updated" || status === "approved") ? midOffice + support : null}
       />
       <AopBuilderClient
         key={`plan-${unit}-${canType}`} years={[yearBeside(planFy, -2), thisFy, planFy]} verticalName={unitLabel(bu)} businessUnitId={unit} initialLines={lines} spare={spare}
@@ -123,7 +125,7 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
       <div className="mt-8">
         <h2 className="mb-1 font-serif text-[18px] font-semibold text-ink">Cost Plan and AOP P&amp;L</h2>
         <p className="mb-3 text-[12.5px] text-ink-muted">
-          {canEdit
+          {canEnter
             ? "Enter your vertical's new hiring and direct costs. Payroll of the present team, and costs that departments mark direct to your vertical, are added for you. The P&L uses the client plan as last saved."
             : "New hiring and direct costs entered by the Business Head, with the payroll Finance enters and the costs that departments mark direct to this vertical."}
         </p>

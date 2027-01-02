@@ -11,7 +11,7 @@ import Stat, { Stats } from "@/components/ui/stat";
 import { EMPTY_DETAIL, type AopDetail } from "@/lib/aop-details";
 import { growthOn } from "@/lib/aop/base";
 import { stanceFromGrowth } from "@/lib/aop/economics";
-import { CLEARED, GROWTH_PROFILE, planStatus } from "@/lib/aop/status";
+import { CLEARED, GROWTH_PROFILE, IN_REVIEW, planStatus } from "@/lib/aop/status";
 import { shortOf } from "@/lib/aop/targets";
 import type { PlanRow } from "@/lib/aop/summary";
 import { formatCurrencyLakhs } from "@/lib/currency";
@@ -35,7 +35,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
   const [typed, setTyped] = useState<Record<string, number>>({}), [openId, setOpenId] = useState<string | null>(null), [dueOn, setDueOn] = useState(cycle?.dueOn ?? ""), [nextDue, setNextDue] = useState("");
   const opened = rows.find((r) => r.id === openId) ?? null;
 
-  const sent = rows.filter((r) => CLEARED.includes(r.status)), costed = sent.filter((r) => r.status !== "submitted"), approved = rows.filter((r) => r.status === "approved").length;
+  const sent = rows.filter((r) => CLEARED.includes(r.status)), costed = sent.filter((r) => r.status !== "submitted"), approved = rows.filter((r) => r.status === "approved").length, withMd = rows.filter((r) => r.status === "md_review").length;
   const sum = (list: ApprovalRow[], f: (r: ApprovalRow) => number) => list.reduce((t, r) => t + f(r), 0), growth = growthOn(sum(sent, (r) => r.revenue), sum(sent, (r) => r.base));
 
   async function post(url: string, body: object, key: string, done: string) {
@@ -45,7 +45,10 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
     setBusy("");
     setMsg(res?.ok ? { ok: true, text: out?.note ?? done } : { ok: false, text: out?.error ?? "The server did not respond. Please try again." });
     if (res?.ok || res?.status === 409) router.refresh();
+    return !!res?.ok;
   }
+  /** An amount typed here is done with once it is saved, or once the plan has gone back. */
+  const clear = (id: string) => setTyped(({ [id]: _, ...rest }) => rest);
   const setCycle = (action: "open" | "close") => post("/api/aop/cycle", { action, due_on: dueOn }, "cycle", action === "open" ? `Plans are due on ${dayLabel(dueOn)}.` : "The submission cycle is closed. Reminders have stopped.");
   async function startNext() {
     if (await ask({ title: `Start planning ${nextYear}?`, text: `The AOP pages then show ${nextYear}, and each Business Head is asked to submit a plan by ${dayLabel(nextDue)}.${locked ? "" : ` The ${fiscalYear} AOP is not approved yet, and these pages will no longer show it.`}`, action: "Open the cycle", danger: !locked })) await post("/api/aop/cycle", { fiscal_year: nextYear, action: "open", due_on: nextDue }, "cycle", `Plans for ${nextYear} are due on ${dayLabel(nextDue)}.`);
@@ -54,7 +57,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
   const costOf = (r: ApprovalRow) => (frozen ? r.entered : typed[r.id] ?? r.entered); // Finance's own part
 
   async function setFrozen(action: "freeze" | "reopen") {
-    if (rows.some((r) => costOf(r) !== r.entered)) return setMsg({ ok: false, text: "Save the amounts you have typed before you freeze the cost." });
+    if (rows.some((r) => ["submitted", "finance_updated"].includes(r.status) && costOf(r) !== r.entered)) return setMsg({ ok: false, text: "Save the amounts you have typed before you freeze the cost." });
     if (await ask(action === "freeze"
       ? { title: `Freeze mid office and support cost for ${fiscalYear}?`, text: "Each Business Head will then see the full P&L, with this cost in it.", action: "Freeze" }
       : { title: `Reopen mid office and support cost for ${fiscalYear}?`, text: "The amounts can then be changed again, and Business Heads no longer see them.", action: "Reopen" }))
@@ -66,7 +69,8 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
     if (!cost && !(await ask(r.shared
       ? { title: `Only shared cost for ${unitLabel(r)}?`, text: `The plan goes to the CEO / CFO with ${formatCurrencyLakhs(r.shared)} of payroll and department cost by the Allocation Rules, and no other mid office and support cost. You can change it until it is approved.`, action: "Continue" }
       : { title: `No mid office and support cost for ${unitLabel(r)}?`, text: "The plan goes to the CEO / CFO with nil cost. You can change it until it is approved.", action: "Continue with nil" }))) return;
-    await post("/api/aop/finance-update", { business_unit_id: r.id, overhead_cost: cost }, r.id, `Mid office and support cost is added to ${unitLabel(r)}. It is ready for approval.`);
+    const saved = await post("/api/aop/finance-update", { business_unit_id: r.id, overhead_cost: cost }, r.id, `Mid office and support cost is added to ${unitLabel(r)}. It is ready for approval.`);
+    if (saved) clear(r.id);
   }
   async function approve(r: ApprovalRow) {
     if (!(await ask({ title: `Approve the ${fiscalYear} AOP of ${unitLabel(r)}?`, text: `Committed brokerage ${formatCurrencyLakhs(r.revenue)}${shortOf(r.target, r.revenue) ? `, ${formatCurrencyLakhs(shortOf(r.target, r.revenue))} below the target,` : ""} and EBITDA ${formatCurrencyLakhs(r.profit)}. The plan is locked once it is approved.`, action: "Approve" }))) return;
@@ -74,7 +78,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
   }
   async function giveBack(r: ApprovalRow) {
     const answer = await ask({ title: `Return the ${fiscalYear} AOP of ${unitLabel(r)}?`, text: r.status === "approved" ? "Its approval is taken back, and the Business Head can change the plan and submit it again." : "The Business Head can change the plan and submit it again.", action: "Return for revision", note: { label: "Changes required", required: true } });
-    if (answer) await post("/api/aop/approve", { business_unit_id: r.id, action: "request_changes", note: answer.note }, r.id, `The AOP of ${unitLabel(r)} was returned for revision.`);
+    if (answer && (await post("/api/aop/approve", { business_unit_id: r.id, action: "request_changes", note: answer.note }, r.id, `The AOP of ${unitLabel(r)} was returned for revision.`))) clear(r.id);
   }
 
   const left = cycle ? Math.round((Date.parse(cycle.dueOn) - Date.parse(istDate())) / 864e5) : 0, pending = rows.filter((r) => ["not_submitted", "draft", "changes_requested"].includes(r.status)).length;
@@ -113,8 +117,8 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
       {msg && <p role="status" className={cn("rounded-lg border px-4 py-2.5 text-[13px] font-semibold", msg.ok ? "border-edgreen/20 bg-edgreen-50 text-edgreen" : "border-edred/20 bg-edred-50 text-edred")}>{msg.text}</p>}
 
       <Stats>
-        <Stat label="Plans submitted" value={`${sent.length} of ${rows.length}`} sub={`${approved} approved`} />
-        <Stat label="Committed brokerage" value={<Money v={sum(sent, (r) => r.revenue)} />} sub={growth === null ? "Submitted verticals" : `${signed(growth)} on the ${basisYear} Latest Estimate`} />
+        <Stat label="Plans submitted" value={`${rows.filter((r) => IN_REVIEW.includes(r.status)).length} of ${rows.length}`} sub={`${withMd ? `${withMd} with the Managing Director, ` : ""}${approved} approved`} />
+        <Stat label="Committed brokerage" value={<Money v={sum(sent, (r) => r.revenue)} />} sub={growth === null ? "Plans that are with Finance or further" : `${signed(growth)} on the ${basisYear} Latest Estimate`} />
         <Stat label="Mid office and support" value={<Money v={sum(costed, (r) => r.overhead)} />} sub={sum(costed, (r) => r.shared) ? <><Money v={sum(costed, (r) => r.shared)} /> shared by the Allocation Rules, the rest by Finance</> : "Added by Finance"} />
         <Stat label="EBITDA" value={<Money v={sum(costed, (r) => r.profit)} />} sub={`${costed.length} ${costed.length === 1 ? "vertical" : "verticals"} with all costs`} />
       </Stats>

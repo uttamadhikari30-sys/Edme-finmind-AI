@@ -14,7 +14,7 @@ import { committedBrokerage } from "@/lib/aop/economics";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { loadPerformance } from "@/lib/performance";
 import { rowsOf } from "@/lib/supabase/rows";
-import { unitLabel } from "@/lib/scope";
+import { PLATFORM, unitLabel } from "@/lib/scope";
 import { ATTAINMENT_NOTE, ATTAINMENT_PILL, ON_TRACK, attainment } from "@/lib/attainment";
 
 export const dynamic = "force-dynamic";
@@ -187,7 +187,7 @@ export default async function AOPComparisonPage() {
           page="budget-aop"
           density="wide"
           context={{
-            org: "Edme Insurance Brokers Limited",
+            org: PLATFORM,
             view: "AOP comparison",
             scope: scopeBuId ? "single vertical" : "company-wide",
             cy_fy: CY_FY,

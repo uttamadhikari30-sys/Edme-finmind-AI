@@ -5,7 +5,7 @@ import { teamOf } from "@/lib/aop/managing-directors";
 import { loadTargets } from "@/lib/aop/targets";
 import { fyFor } from "@/lib/dept-costs/model";
 import { countLate } from "@/lib/dept-costs/server";
-import { planYear } from "@/lib/aop/plan-year";
+import { aopLocked, planYear } from "@/lib/aop/plan-year";
 import { dayLabel, istDate, leftLabel } from "@/lib/dept-costs/timeline";
 import { loadCloseStatus, nextToClose, spanOf } from "@/lib/month-close";
 import { gapOf, loadVariance, pendingFor, type VarianceUnit } from "@/lib/variance";
@@ -27,8 +27,10 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
   };
 
   const [team, variance, { fy: planFy }] = await Promise.all([teamOf(supabase, orgId, userId), loadVariance(supabase), planYear(supabase, orgId)]);
+  // Once the whole AOP is frozen or approved, nobody is asked to submit or approve a plan of it.
+  const lockedQ = aopLocked(supabase, orgId, planFy).catch(() => false);
   const cycleQ = supabase.from("aop_cycles").select("due_on").eq("org_id", orgId).eq("fiscal_year", planFy).eq("active", true).maybeSingle();
-  if (team?.length) {
+  if (team?.length && !(await lockedQ)) {
     const { count } = await supabase.from("aop_submissions").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("fiscal_year", planFy).eq("status", "md_review").in("business_unit_id", team);
     if (count) out.push({ id: "aop-md", menu: "aop-approve", title: `${n(count, "director's AOP needs", "directors' AOPs need")} your approval`, href: "/md-review", count, urgent: false });
   }
@@ -49,12 +51,13 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
   if (role === "bh") {
     const { data: bus } = await supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("manager_user_id", userId).eq("is_active", true);
     if (!bus?.length) return out;
-    const [{ data: subs, error }, { data: cycle }, targets, sales, dates] = await Promise.all([
+    const [{ data: subs, error }, { data: cycle }, targets, sales, dates, locked] = await Promise.all([
       supabase.from("aop_submissions").select("business_unit_id, status, decision_note").eq("org_id", orgId).eq("fiscal_year", planFy).in("business_unit_id", bus.map((b: any) => b.id)),
       cycleQ,
       loadTargets(supabase, orgId, planFy),
       supabase.from("dept_cost_sheets").select("department, fiscal_year, status, note").eq("org_id", orgId).in("department", bus.map((b: any) => `sales:${b.id}`)),
       supabase.from("dept_cost_deadlines").select("submit_by").eq("org_id", orgId).eq("fiscal_year", planFy).maybeSingle(),
+      lockedQ,
     ]);
     if (error) return out;
     const due = dueText((cycle as any)?.due_on), costDue = dueText((dates.data as any)?.submit_by);
@@ -65,6 +68,7 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
         if (cost?.status === "returned") out.push({ id, menu, title: `Your ${planFy} Sales Team cost${of} was returned for revision`, detail: cost.note || costDue.text, href, count: 1, urgent: true });
         else if (!cost || cost.status === "draft") out.push({ id, menu, title: `Submit your ${planFy} Sales Team cost${of}`, detail: costDue.text, href, count: 1, urgent: costDue.late });
       }
+      if (locked) continue;
       const s = (subs as any[])?.find((x) => x.business_unit_id === b.id);
       if (s?.status === "changes_requested") out.push({ id: `aop-${b.id}`, menu: "aop-build", title: `Your ${planFy} AOP was returned for revision`, detail: s.decision_note || due.text, href: "/aop-builder", count: 1, urgent: true });
       else if (!s || s.status === "draft") out.push({ id: `aop-${b.id}`, menu: "aop-build", title: `Submit your ${planFy} AOP`, detail: due.text, href: "/aop-builder", count: 1, urgent: due.late, amount: targets.of(b.id) ?? undefined, what: "revenue target" });
@@ -74,12 +78,12 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
 
   if (!["owner", "cfo", "ceo", "finance"].includes(role)) return out;
   const approver = role === "owner" || role === "cfo", board = role !== "finance";
-  const [costs, late, subs, targets, version, close] = await Promise.all([
+  const [costs, late, subs, targets, locked, close] = await Promise.all([
     supabase.from("dept_cost_sheets").select("submitted_inr", { count: "exact" }).eq("org_id", orgId).eq("status", "hod_approved"),
     countLate(supabase, orgId),
     supabase.from("aop_submissions").select("status, committed_brokerage").eq("org_id", orgId).eq("fiscal_year", planFy).in("status", ["md_review", "submitted", "finance_updated"]),
     board ? loadTargets(supabase, orgId, planFy) : null,
-    supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", planFy).maybeSingle(),
+    lockedQ,
     // This list is on every page, so if the books cannot be added up only this line is missing.
     role !== "ceo" ? loadCloseStatus(supabase).catch((e) => { console.error("month close", e); return null; }) : null,
   ]);
@@ -90,14 +94,14 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
     if (next && Date.parse(today) - Date.parse(next.end) > 3 * 864e5) out.push({ id: "month-close", menu: "month-close", title: `Close the books of ${next.label}`, detail: next.moved ? "Its figures changed after it was marked ready" : next.blocks[0] ?? "Ready to be marked for sign-off", href: "/month-close", count: 1, urgent: false, owner: role === "finance" ? undefined : "Finance" });
   }
   // Targets come before the verticals plan, so they are asked for from October.
-  const season = today.slice(5, 7) >= "10" || today.slice(5, 7) <= "03", open = !["frozen", "approved"].includes((version.data as any)?.status);
+  const season = today.slice(5, 7) >= "10" || today.slice(5, 7) <= "03", open = !locked;
   if (targets && !targets.header?.issuedAt && season && open) out.push({ id: "aop-targets", menu: "aop-build", title: targets.header ? `Issue the ${planFy} targets to the Business Heads` : `Set the ${planFy} company target`, href: "/aop-targets", count: 1, urgent: false });
   if (costs.count && role !== "ceo") {
     out.push({ id: "dept-review", menu: "department-costs", title: approver ? `${n(costs.count, "department cost needs", "department costs need")} your approval` : `${n(costs.count, "department cost is", "department costs are")} with the CFO`, detail: approver ? undefined : "You may still edit or return it", href: "/department-costs", count: costs.count, urgent: false, amount: ((costs.data as any[]) ?? []).reduce((t, s) => t + (Number(s.submitted_inr) || 0), 0) || undefined, what: "submitted cost", owner: approver ? undefined : "CFO" });
   }
   if (late) out.push({ id: "dept-late", menu: "department-costs", title: `${n(late, "department cost is", "department costs are")} past the due date`, href: "/department-costs", count: late, urgent: true, owner: "Department heads" });
   const planned = (s: string) => ({ amount: ((subs.data as any[]) ?? []).reduce((t, x) => (x.status === s ? t + (Number(x.committed_brokerage) || 0) : t), 0) || undefined, what: "planned revenue" });
-  const st = ((subs.data as any[]) ?? []).map((s) => s.status), forFinance = st.filter((s) => s === "submitted").length, forBoard = st.filter((s) => s === "finance_updated").length, forMd = st.filter((s) => s === "md_review").length;
+  const st = open ? ((subs.data as any[]) ?? []).map((s) => s.status) : [], forFinance = st.filter((s) => s === "submitted").length, forBoard = st.filter((s) => s === "finance_updated").length, forMd = st.filter((s) => s === "md_review").length;
   if (forMd && role === "owner" && !team?.length) out.push({ id: "aop-md-wait", menu: "aop-approve", title: `${n(forMd, "AOP plan is", "AOP plans are")} with a Managing Director`, href: "/md-review", count: forMd, urgent: false, owner: "Managing Director", ...planned("md_review") });
   if (forFinance && role !== "ceo") out.push({ id: "aop-finance", menu: "aop-approve", title: `${n(forFinance, "AOP plan needs", "AOP plans need")} mid office and support cost`, href: "/aop-approvals", count: forFinance, urgent: false, ...planned("submitted") });
   if (forBoard && board) out.push({ id: "aop-board", menu: "aop-approve", title: `${n(forBoard, "AOP plan is", "AOP plans are")} ready for approval`, href: "/aop-approvals", count: forBoard, urgent: false, ...planned("finance_updated") });

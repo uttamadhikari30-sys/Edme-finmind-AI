@@ -64,7 +64,7 @@ export default function AopHeadPLClient({
   const kpis = [
     { label: "AOP Revenue", value: plan.REV_TOTAL, delta: growth(plan.REV_TOTAL, basis.REV_TOTAL) },
     { label: "Normalised EBITDA", value: plan.EBITDA, delta: growth(plan.EBITDA, basis.EBITDA) },
-    { label: "EBITDA Margin", pct: plan.EBITDA_PCT, pp: plan.EBITDA_PCT - basis.EBITDA_PCT },
+    { label: "EBITDA Margin", pct: plan.EBITDA_PCT, pp: basis.REV_TOTAL > 0 ? plan.EBITDA_PCT - basis.EBITDA_PCT : null },
     { label: "Net Revenue", value: plan.NET_FEES, delta: growth(plan.NET_FEES, basis.NET_FEES) },
   ];
 
@@ -93,10 +93,8 @@ export default function AopHeadPLClient({
       <Stats>
         {kpis.map((k) => (
           <Stat key={k.label} label={k.label} value={k.pct != null ? `${k.pct.toFixed(1)}%` : formatCurrencyLakhs(k.value ?? 0, currency)}
-            sub={<span className={`font-medium ${(k.delta ?? k.pp ?? 0) >= 0 ? "text-edgreen" : "text-edred"}`}>
-              {k.pct != null
-                ? `${(k.pp ?? 0) >= 0 ? "+" : ""}${(k.pp ?? 0).toFixed(1)} points vs ${basisFy}`
-                : `${(k.delta ?? 0) >= 0 ? "+" : ""}${(k.delta ?? 0).toFixed(1)}% vs ${basisFy}`}
+            sub={(k.delta ?? k.pp) == null ? `No ${basisFy} figures to compare with` : <span className={`font-medium ${(k.delta ?? k.pp)! >= 0 ? "text-edgreen" : "text-edred"}`}>
+              {`${(k.delta ?? k.pp)! >= 0 ? "+" : ""}${(k.delta ?? k.pp)!.toFixed(1)}${k.pct != null ? " points" : "%"} vs ${basisFy}`}
             </span>} />
         ))}
       </Stats>
@@ -121,6 +119,7 @@ export default function AopHeadPLClient({
   );
 }
 
-function growth(a: number, b: number): number {
-  return b !== 0 ? ((a - b) / Math.abs(b)) * 100 : 0;
+/** null when there is nothing to compare with, as for a new vertical. */
+function growth(a: number, b: number): number | null {
+  return b !== 0 ? ((a - b) / Math.abs(b)) * 100 : null;
 }

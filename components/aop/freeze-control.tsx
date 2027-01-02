@@ -26,7 +26,7 @@ export default function FreezeControl({ fiscalYear, status, approved, verticals 
         text: waiting ? `${waiting} of ${verticals} verticals do not have an approved plan yet. Their figures are not final.${mis}` : `All ${verticals} vertical plans are approved. The AOP will be locked.${mis}`,
         action: waiting ? "Approve with plans outstanding" : "Approve", danger: waiting > 0,
       },
-      reopen: { title: `Reopen the ${fiscalYear} AOP?`, text: "Business Heads and Finance will be able to change the figures again.", action: "Reopen", danger: true },
+      reopen: { title: `Reopen the ${fiscalYear} AOP?`, text: "Plans and cost are open again. A Business Head can change a plan that was not submitted or has been returned.", action: "Reopen", danger: true },
     }[action];
     if (!(await ask(question))) return;
     setBusy(action); setMsg(null);

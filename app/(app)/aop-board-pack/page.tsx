@@ -8,6 +8,8 @@ import { loadOpening } from "@/lib/aop-financials-data";
 import { scenarioOf, scenarioText, underScenario, withLevers } from "@/lib/aop/scenarios";
 import { planYear } from "@/lib/aop/plan-year";
 import { loadAopSummary } from "@/lib/aop/summary";
+import { PLATFORM } from "@/lib/scope";
+import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
 
@@ -30,14 +32,21 @@ export default async function BoardPackPage({ searchParams }: { searchParams?: {
   if ((member.role || "").toLowerCase() === "bh") redirect("/dashboard");
   const { fy: planFy, basis: basisFy } = await planYear(supabase, member.org_id);
 
-  const [{ rows: plans, details, version }, opening] = await Promise.all([loadAopSummary(supabase, member.org_id, planFy), loadOpening(supabase, member.org_id, planFy)]);
+  const [{ rows: plans, details, version }, opening, companies, units] = await Promise.all([
+    loadAopSummary(supabase, member.org_id, planFy), loadOpening(supabase, member.org_id, planFy),
+    supabase.from("companies").select("id, name, sort_order").eq("org_id", member.org_id).order("sort_order"),
+    supabase.from("business_units").select("id, company_id").eq("org_id", member.org_id),
+  ]);
+  // The companies whose verticals are in the plan.
+  const planned = new Set(plans.filter((p) => p.revenue > 0).map((p) => p.id)), owners = new Set(rowsOf<any>(units).filter((u) => planned.has(u.id)).map((u) => u.company_id));
+  const org = rowsOf<any>(companies).filter((c) => owners.has(c.id)).map((c) => c.name as string);
   const { total: plan, uncosted } = underScenario(plans), { rows, total } = underScenario(plans, drivers);
   const sum = (k: "hiring" | "team" | "payroll") => plans.reduce((t, r) => t + (details[r.id]?.[k] ?? 0), 0), own = 1 + drivers.cost / 100;
   const hiring = sum("hiring") * own, team = sum("team") * own, shared = (sum("payroll") - sum("team")) * (1 + drivers.overhead / 100);
   const fin = computeFinancials({ revenue: total.revenue, fees: total.fees, hiring, payroll: team + shared, direct: total.ownCost - team - hiring, overhead: total.overhead - shared }, opening, planFy);
 
   const deck: DeckData = {
-    org: "Edme Insurance Brokers Limited", planFy, basisFy, status: version, scenario: text, plan, total, rows, uncosted,
+    org: org.length > 1 ? `${org.slice(0, -1).join(", ")} and ${org[org.length - 1]}` : org[0] ?? PLATFORM, planFy, basisFy, status: version, scenario: text, plan, total, rows, uncosted,
     lines: summaryLines(fin), patMargin: fin.pl.patMargin, ebitdaMargin: fin.pl.ebitdaMargin, schedules: fin.pl.schedules,
     hasSheet: SHEET.some((k) => opening[k] !== 0), difference: fin.bs.check,
   };

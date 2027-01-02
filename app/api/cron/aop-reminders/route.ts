@@ -1,3 +1,4 @@
+import { aopLocked } from "@/lib/aop/plan-year";
 import { IN_REVIEW } from "@/lib/aop/status";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -54,6 +55,7 @@ export async function GET(req: NextRequest) {
     const orgId = cyc.org_id as string;
     const fy = cyc.fiscal_year as string;
     const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+    if (await aopLocked(supabase, orgId, fy).catch(() => false)) { summary.push({ org_id: orgId, fy, skipped: "the AOP is locked" }); continue; }
     const daysPending = Math.max(0, days(cyc.opens_on, todayStr));
     const daysLeft = days(todayStr, cyc.due_on);
     const overdue = daysLeft < 0;

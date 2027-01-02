@@ -25,14 +25,14 @@ const NEXT: Record<SubmissionStatus, { own: string; viewer?: string }> = {
 };
 
 /** Where a vertical's AOP stands, what is in it, and the button that sends it for review. */
-export default function AopSubmitBar({ fiscalYear, basisYear, businessUnitId, status, canSubmit, hasPlan, due, note, target, gapNote, brokerage, base, fees, ownCost, overhead }: {
-  fiscalYear: string; basisYear: string; businessUnitId: string; status: SubmissionStatus; canSubmit: boolean; hasPlan: boolean;
+export default function AopSubmitBar({ fiscalYear, basisYear, businessUnitId, status, closed, canSubmit, hasPlan, due, note, target, gapNote, brokerage, base, fees, ownCost, overhead }: {
+  fiscalYear: string; basisYear: string; businessUnitId: string; status: SubmissionStatus; /** The whole AOP is frozen or approved. */ closed: boolean; canSubmit: boolean; hasPlan: boolean;
   /** Last day of the submission cycle. */ due: string | null; /** What the approver asked to change. */ note: string | null;
   /** The revenue this vertical was asked to plan for; null when none is issued. */ target: number | null; /** Why the submitted plan is below it. */ gapNote: string | null;
   brokerage: number; /** This year's Latest Estimate revenue. */ base: number; /** Distribution fees, which a Retail vertical pays out of its brokerage. */ fees: number; ownCost: number; /** Mid office and support; null until Finance adds them. */ overhead: number | null;
 }) {
   const router = useRouter(), unsaved = useAnyUnsaved(), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
-  const st = planStatus(status), locked = IN_REVIEW.includes(status), growth = growthOn(brokerage, base), profile = growth === null || !hasPlan ? null : GROWTH_PROFILE[stanceFromGrowth(growth)], cm1 = brokerage - fees - ownCost;
+  const st = planStatus(status), locked = closed || IN_REVIEW.includes(status), growth = growthOn(brokerage, base), profile = growth === null || !hasPlan ? null : GROWTH_PROFILE[stanceFromGrowth(growth)], cm1 = brokerage - fees - ownCost;
   const short = hasPlan ? shortOf(target, brokerage) : 0;
 
   async function submit() {
@@ -54,7 +54,7 @@ export default function AopSubmitBar({ fiscalYear, basisYear, businessUnitId, st
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <span className={`pill ${st.pill}`}>{st.label}</span>
         <p className="min-w-[220px] flex-1 text-[13px] text-ink-muted">
-          {(!canSubmit && NEXT[status].viewer) || NEXT[status].own}
+          {closed && status !== "approved" ? `The ${fiscalYear} AOP is locked, so plans can no longer be changed or submitted.` : (!canSubmit && NEXT[status].viewer) || NEXT[status].own}
           {!locked && due && <> <span className="whitespace-nowrap">Due {dayLabel(due)}, {leftLabel(Math.round((Date.parse(due) - Date.parse(istDate())) / 864e5))}.</span></>}
         </p>
         {canSubmit && !locked && (

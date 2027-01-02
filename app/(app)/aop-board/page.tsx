@@ -15,7 +15,7 @@ import { loadPhased } from "@/lib/aop/phased";
 import { beforeCost } from "@/lib/aop/status";
 import { loadAopSummary } from "@/lib/aop/summary";
 import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
-import { unitLabel } from "@/lib/scope";
+import { PLATFORM, unitLabel } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +76,7 @@ export default async function AopBoardPage() {
           page="budget-aop"
           density="wide"
           context={{
-            org: "Edme Insurance Brokers Limited",
+            org: PLATFORM,
             plan_fy: planFy,
             status: version,
             committed_brokerage_lakh: +(total.revenue / 1e5).toFixed(1),

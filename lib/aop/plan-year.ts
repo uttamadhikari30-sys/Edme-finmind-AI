@@ -6,6 +6,13 @@ export const yearBeside = (fy: string, by: number) => { const y = Number(fy.slic
 /** The twelve months of a year: "Apr 2026" to "Mar 2027". */
 export const monthNames = (fy: string): string[] => ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"].map((m, i) => `${m} ${Number(fy.slice(3, 7)) + (i > 8 ? 1 : 0)}`);
 
+/** The whole AOP of a year is frozen or approved for the Board: no plan, cost or decision in it can change until Board Review reopens it. */
+export async function aopLocked(supabase: SupabaseClient, orgId: string, fy: string): Promise<boolean> {
+  const { data, error } = await supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", fy).maybeSingle();
+  if (error) throw error;
+  return ["frozen", "approved"].includes((data as any)?.status);
+}
+
 export type PlanYear = { /** The year being planned. */ fy: string; /** The year before, which it is measured against. */ basis: string; /** It has begun already. */ begun: boolean };
 
 /**

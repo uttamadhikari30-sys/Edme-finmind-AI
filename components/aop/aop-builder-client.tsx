@@ -92,9 +92,9 @@ export default function AopBuilderClient({ years, verticalName, businessUnitId, 
 
   async function download() {
     setBusy("file"); setMsg(null);
-    const res = await fetch("/api/aop/plan-file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vertical: verticalName, lines }) });
+    const res = await fetch("/api/aop/plan-file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vertical: verticalName, lines }) }).catch(() => null);
     setBusy("");
-    if (!res.ok) return setMsg({ ok: false, text: (await read(res)).error });
+    if (!res?.ok) return setMsg({ ok: false, text: res ? (await read(res)).error : "The file could not be prepared. Please try again." });
     downloadBlob(await res.blob(), `${verticalName} ${next} client plan.xlsx`);
   }
   async function upload(f: File) {

@@ -8,7 +8,7 @@ export type TargetHeader = { revenue: number; ebitda: number; version: number; /
 export type Targets = {
   /** null when none is saved, and for a Business Head, who sees only their own vertical. */ header: TargetHeader | null;
   /** By vertical, issued or not. */ saved: Map<string, number>;
-  /** What a vertical has been asked to reach; null until it is issued. */ of: (unit: string) => number | null;
+  /** What a vertical has been asked to reach; null until it is issued, and for one that was given none. */ of: (unit: string) => number | null;
 };
 
 export async function loadTargets(supabase: SupabaseClient, orgId: string, fy: string): Promise<Targets> {
@@ -20,7 +20,7 @@ export async function loadTargets(supabase: SupabaseClient, orgId: string, fy: s
   if (l.error) throw l.error;
   const t = h.data as any, saved = new Map(((l.data as any[]) ?? []).map((r) => [r.business_unit_id as string, Number(r.revenue) || 0]));
   const header: TargetHeader | null = t && { revenue: Number(t.revenue), ebitda: Number(t.ebitda), version: t.version, issuedAt: t.issued_at, issuedName: t.issued_name };
-  return { header, saved, of: (unit) => (header && !header.issuedAt ? null : saved.get(unit) ?? null) };
+  return { header, saved, of: (unit) => (header && !header.issuedAt ? null : saved.get(unit) || null) };
 }
 
 /** How far a plan is below its target, in rupees. Less than 0.1% is rounding, not a gap. */

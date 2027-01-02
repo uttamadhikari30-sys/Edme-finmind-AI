@@ -48,7 +48,8 @@ const without = (p: PL): PL => ({ ...p, brokerage: p.brokerage - p.paper, paper:
 
 /** A Managing Director approves their directors' plans here. Only approved plans
  *  are added into the combined P&L; the rest stand beside it until then. */
-export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { fiscalYear: string; teams: Team[]; loose: string[]; canMap: boolean }) {
+export default function MdReviewClient({ fiscalYear, locked, partCost, teams, loose, canMap }: { fiscalYear: string; /** The whole AOP is frozen or approved. */ locked: boolean;
+  /** A Managing Director sees the shared cost of departments and payroll only once Finance has frozen it. */ partCost: boolean; teams: Team[]; loose: string[]; canMap: boolean }) {
   const router = useRouter();
   const [pick, setPick] = useState(teams.length === 1 ? teams[0].id : "");
   const [open, setOpen] = useState<TeamUnit | null>(null);
@@ -71,10 +72,10 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
 
   async function decide(u: TeamUnit, approve: boolean, note?: string) {
     setBusy(u.id); setMsg(null);
-    const res = await fetch("/api/aop/md-decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: u.id, approve, note }) });
-    const out = await res.json().catch(() => ({ error: "The server did not respond. Please try again." }));
+    const res = await fetch("/api/aop/md-decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fiscal_year: fiscalYear, business_unit_id: u.id, approve, note }) }).catch(() => null);
+    const out = res ? await res.json().catch(() => null) : null;
     setBusy("");
-    if (!res.ok) return setMsg({ ok: false, text: out.error });
+    if (!res?.ok) return setMsg({ ok: false, text: out?.error ?? "The server did not respond. Please try again." });
     setBack(null);
     setMsg({ ok: true, text: approve ? `${u.name} is approved and has been forwarded to Finance. It is included in the combined P&L.` : `${u.name} was returned for revision.` });
     router.refresh();
@@ -111,7 +112,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
         <h2 className="mt-1 max-w-[48ch] font-serif text-[23px] font-semibold leading-[1.2] text-ink sm:text-[28px]">
           {done === 0 ? (units.length ? "No AOP has been approved" : "No directors assigned") : <><Money v={all.brokerage} /> brokerage, <span className={profit(all) < 0 ? "text-edred" : ""}><Money v={profit(all)} /></span> EBITDA</>}
         </h2>
-        <p className="mt-2 text-[13.5px] text-ink-muted">{done} of {units.length} directors approved. {done < units.length ? "Remaining AOPs are added on approval." : units.length && !uncosted ? "The combined P&L is complete." : ""}{uncosted > 0 && ` EBITDA is ${beforeCost(uncosted).toLowerCase()}, which Finance has not added yet.`}</p>
+        <p className="mt-2 text-[13.5px] text-ink-muted">{done} of {units.length} directors approved. {done < units.length ? "Remaining AOPs are added on approval." : units.length && !uncosted && !partCost ? "The combined P&L is complete." : ""}{partCost ? done > 0 && " EBITDA is before shared mid office and support cost, until Finance freezes it." : uncosted > 0 && ` EBITDA is ${beforeCost(uncosted).toLowerCase()}, which Finance has not added yet.`}</p>
         {units.length > 0 && <div className="mt-4 flex max-w-[520px] gap-[3px]" aria-hidden>{units.map((u) => <i key={u.id} className="h-1.5 flex-1 rounded-[2px]" style={{ background: cleared(u) ? "var(--actual)" : u.status === "md_review" ? "var(--actual-2)" : "var(--border)" }} />)}</div>}
       </section>
 
@@ -120,6 +121,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
       {waiting.length > 0 && (
         <Card>
           <CardHeader title="Pending with the Managing Director" />
+          {locked && <p className="border-b border-[var(--border-2)] px-5 py-3 text-[13px] text-ink-muted">The {fiscalYear} AOP is locked, so these plans can no longer be approved or returned.</p>}
           <ul className="divide-y divide-[var(--border-2)]">
             {waiting.map(({ t, u }) => {
               const p = combine([u.detail]);
