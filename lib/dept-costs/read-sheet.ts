@@ -5,6 +5,7 @@ import { baseDept, monthLabel, monthName, sheetLabel, unitOf, type Line, type Sh
 import { REST_HEAD } from "@/lib/dept-costs/one-sheet";
 import { fixedCharge } from "@/lib/dept-costs/sheet-edit";
 import { chargeOf, DEPT, paise, plain, text } from "@/lib/dept-costs/import-file";
+import { labelParts } from "@/lib/scope";
 
 /** One row of the file, with an amount per month asked for (one for an AOP). null = left blank. */
 export type FileRow = Omit<Line, "amount_inr"> & { amounts: (number | null)[]; /** This year: the actual to date, and the months left. */ ytd: number | null; left: number | null };
@@ -14,18 +15,27 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: SheetId; 
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as any); } catch { return { error: "This file could not be read as Excel (.xlsx)." }; }
 
-  let ws: ExcelJS.Worksheet | undefined, at = 0, heads: string[] = [];
-  for (const s of wb.worksheets) for (let r = 1; r <= Math.min(20, s.rowCount) && !at; r++) {
+  // Every sheet of the file with a row of headings. Our own file says in the title whose cost a sheet is, and of which year.
+  const found: { ws: ExcelJS.Worksheet; at: number; heads: string[]; of?: { name: string; fy: string } }[] = [], label = sheetLabel(department, verticals);
+  for (const s of wb.worksheets) for (let r = 1; r <= Math.min(20, s.rowCount); r++) {
     // A month heading can be a real date in Excel.
     const h = Array.from({ length: Math.min(60, s.columnCount) }, (_, i) => { const v = plain(s.getCell(r, i + 1).value); return (v instanceof Date ? monthLabel(`FY ${v.getUTCFullYear() - (v.getUTCMonth() < 3 ? 1 : 0)}-00`, ((v.getUTCMonth() + 9) % 12) + 1) : text(v)).toLowerCase(); });
-    if (h.some((x) => /^vendor( name)?$/.test(x))) { ws = s; at = r; heads = h; }
+    if (!h.some((x) => /^vendor( name)?$/.test(x))) continue;
+    let of: { name: string; fy: string } | undefined;
+    for (let t = 1; t < r; t++) for (let c = 1; c <= 3; c++) {
+      const said = text(s.getCell(t, c).value), spent = / · Actual (FY \d{4}-\d{2})$/.exec(said), m = /^(.+) · Non Payroll Cost · (FY \d{4}-\d{2}) AOP$/.exec(said);
+      if (spent && !actual) return { error: `This file is the Actual of ${spent[1]}, but you have the ${fy} AOP open.` };
+      if (m) of = { name: m[1], fy: m[2] };
+    }
+    found.push({ ws: s, at: r, heads: h, of });
+    break;
   }
-  if (!ws) return { error: "No row with the heading Vendor Name was found. Use Download Excel for the template." };
-  // Our own file names its sheet in the title; stop a file meant for another year or tab.
-  for (let r = 1; r < at; r++) for (let c = 1; c <= 3; c++) {
-    const m = /costs · (fy \d{4}-\d{2}) (aop|actual)$/i.exec(text(ws.getCell(r, c).value));
-    if (m && (m[1].toUpperCase() !== fy || (m[2].toLowerCase() === "actual") !== actual)) return { error: `This file is the ${m[1].toUpperCase()} ${m[2]}, but you have the ${fy} ${actual ? "Actual" : "AOP"} open.` };
-  }
+  if (!found.length) return { error: "No row with the heading Vendor Name was found. Use Download Excel for the template." };
+  // A file can name the code of a vertical where this login sees the name only.
+  const ours = found.filter((x) => x.of), plainly = (x: string) => labelParts(x).name.toLowerCase(), mine = ours.find((x) => x.of!.name === label) ?? ours.find((x) => plainly(x.of!.name) === plainly(label));
+  if (ours.length && !mine) return { error: `This file holds the cost of ${ours.length === 1 ? ours[0].of!.name : "other departments"}, but you have ${label} open. Use Download Excel on this sheet for its template.` };
+  if (mine && mine.of!.fy !== fy) return { error: `This file is the ${mine.of!.fy} AOP, but you have the ${fy} AOP open.` };
+  const { ws, at, heads } = mine ?? found[0];
   const find = (...res: RegExp[]) => { for (const re of res) { const i = heads.findIndex((h) => re.test(h)); if (i >= 0) return i + 1; } return 0; };
   const dep = find(/^department$/), vendor = find(/^vendor( name)?$/), nature = find(/^nature of expenses?$/, /^remarks?$/);
   const head = find(/^expenses? head$/, /^category of expenses?$/) || nature, charge = find(/^charge(d)? to$/, /^vertical$/, /^cost cent(re|er)$/), ref = find(/^line ref$/), left = actual ? 0 : find(REST_HEAD), ytd = actual ? 0 : find(/^ytd( [a-z]{3} \d{4})? actual$/);
@@ -39,7 +49,7 @@ export async function readDeptSheet(buf: ArrayBuffer, o: { department: SheetId; 
   const rows: FileRow[] = [];
   let ignored = 0;
   for (let n = at + 1; n <= ws.rowCount; n++) {
-    const cell = (c: number) => (c ? text(ws!.getCell(n, c).value) : "");
+    const cell = (c: number) => (c ? text(ws.getCell(n, c).value) : "");
     const v = cell(vendor), h = cell(head);
     if ([v, cell(1), cell(dep)].some((x) => /^(grand )?total$/i.test(x))) continue;
     if (!v && !h) {

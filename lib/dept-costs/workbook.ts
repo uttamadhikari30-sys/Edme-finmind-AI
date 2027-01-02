@@ -122,14 +122,15 @@ function addSheet(wb: ExcelJS.Workbook, { label, title = label, rows }: Dept, ta
     if (r) {
       const v = values(r);
       row.values = [r.vendor_name, r.expense_head, r.allocation === "vertical" ? name.get(r.business_unit_id ?? "") ?? "" : ALLOCATED_LABEL[r.allocation], r.remarks ?? "", v[0], v[1], v[2], null, v[4], null, ...more.map((x) => x.of(r) ?? "")];
-      if (o.fill && r.source_key) row.getCell(ref).value = r.source_key;
+      if (r.source_key) row.getCell(ref).value = r.source_key;
     }
     row.getCell(8).value = { formula: `F${n}+G${n}`, result: r ? values(r)[3] ?? 0 : 0 };
     row.getCell(10).value = { formula: `IF(I${n}="","",I${n}-H${n})`, result: r && r.amount_inr !== null ? r.amount_inr - (values(r)[3] ?? 0) : "" };
     paint(row, heads.length, 5, 9, false);
     if (o.fill) row.getCell(3).dataValidation = { type: "list", allowBlank: true, formulae: [`'Charge To'!$A$1:$A$${chargesOf(o).length}`], showErrorMessage: true, errorTitle: "Charged To", error: "Choose from the list." };
   }
-  if (o.fill) { ws.getRow(4).getCell(ref).value = "Line Ref"; ws.getColumn(ref).hidden = true; } // matches a line to this year's even when its name is changed
+  // Matches a line to this year's even when its name is changed. In every file: Finance may edit a sheet under review by Excel too.
+  ws.getRow(4).getCell(ref).value = "Line Ref"; ws.getColumn(ref).hidden = true;
   const row = ws.getRow(foot);
   row.getCell(1).value = "Total";
   for (let c = 5; c <= 9; c++) row.getCell(c).value = foot > 5 ? { formula: `SUM(${"ABCDEFGHI"[c - 1]}5:${"ABCDEFGHI"[c - 1]}${foot - 1})`, result: sumOf(rows, c - 5) } : 0;

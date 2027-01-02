@@ -86,6 +86,8 @@ export default function AopHeadPLClient({
           title={`AOP P&L (Yearly) — ${scopeLabel} — ${planFy}`}
           exportKind="aop"
           exportView={view}
+          company={company}
+          vertical={vertical}
           containerRef={tableRef}
         />
       </div>

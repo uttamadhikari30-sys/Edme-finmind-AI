@@ -2,6 +2,7 @@
  *  department, a head the ones they approve, and a Business Head the Sales Team cost of their vertical. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { dbMessage } from "@/lib/supabase/message";
 import { rowsOf } from "@/lib/supabase/rows";
 import { actualYears, enteredHere, fyFor, parseSheet, seesMonths, sheetKey, unitOf, type Actor, type Sheet, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import type { Added, Estimate, Renamed } from "@/lib/dept-costs/one-sheet";
@@ -175,5 +176,5 @@ export async function countLate(supabase: SupabaseClient, orgId: string): Promis
 
 /** Database messages are written for people; anything else gets a plain fallback. */
 export function plainError(e: { code?: string; message: string }): string {
-  return e.code === "P0001" ? e.message : "The cost could not be saved. Please check the lines and try again.";
+  return dbMessage(e, "The cost could not be saved. Please check the lines and try again.");
 }

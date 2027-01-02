@@ -226,7 +226,7 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
                     {st.note && <div className="mt-1 text-[12px] text-ink-subtle">{st.note}</div>}
                     {hide && <div className="mt-1 text-[12px] text-ink-subtle">Displayed once {opensWhen(d.id)}</div>}
                     {s?.status === "submitted" && <div className="mt-1 text-[12px] text-ink-subtle">Submitted by {s.submitted_by_name}, {when(s.submitted_at)}</div>}
-                    {s?.status === "hod_approved" && <div className="mt-1 text-[12px] text-ink-subtle">{s.hod_at ? `${head} approved: ${s.hod_by_name}, ${when(s.hod_at)}` : `Submitted by ${s.submitted_by_name}, ${when(s.submitted_at)}`}</div>}
+                    {s?.status === "hod_approved" && <div className="mt-1 text-[12px] text-ink-subtle">{head && s.hod_at ? `${head} approved: ${s.hod_by_name}, ${when(s.hod_at)}` : `Submitted by ${s.submitted_by_name}, ${when(s.submitted_at)}`}</div>}
                     {s?.edited_at && !hide && <div className="mt-1 text-[12px] text-ink-subtle">Changed during review by {s.edited_by_name}, {when(s.edited_at)}</div>}
                     {due(d.ids)}
                   </td>

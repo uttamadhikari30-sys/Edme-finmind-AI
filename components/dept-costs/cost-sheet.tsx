@@ -8,7 +8,7 @@ import { readCell } from "@/lib/amount";
 import { IN_RUPEES, TypedAs } from "@/components/ui/amount-input";
 import { expenseAmounts, fieldAmount, unitOf as unitName, useCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
-import { ALLOCATED_LABEL, canEnter, canRevise, EXPENSE_HEADS, headOf, isHidden, opensWhen, sheetLabel, submitsTo, totals, unitOf, type Actor, type Line, type Sheet, type SheetId, type StoredLine, type Vertical, type Allocation } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, canEnter, canRevise, enteredBy, EXPENSE_HEADS, headOf, isHidden, opensWhen, sheetLabel, submitsTo, totals, unitOf, type Actor, type Line, type Sheet, type SheetId, type StoredLine, type Vertical, type Allocation } from "@/lib/dept-costs/model";
 import { headings, sameName, sheetRows, sumYear, type YearRow } from "@/lib/dept-costs/one-sheet";
 import { blank, fixedCharge, fromFile, inYear, isBlank, isOwn, keepVendor, nextPart, openVendor, planned, problemOf, thisYearOf, toRow, typeCost, typeVendor, yearPart, type Row, type Stored } from "@/lib/dept-costs/sheet-edit";
 import { countOf, countText, diffOf, putBack, removedFrom, rowFor, stateOf, track, withoutNext, type Tracked, type Was } from "@/lib/dept-costs/review";
@@ -177,16 +177,16 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
           </>}
         </div>
         {status === "submitted" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {actor.kind === "hod" ? "On approval it is forwarded to Finance and the CFO." : revises ? `It is with the ${head} for approval and comes to you next. You may edit it now.` : `It is locked during review by the ${head}, after which it is forwarded to Finance and the CFO.`}</p>}
-        {status === "hod_approved" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{actor.kind === "cfo" ? "You may edit it, return it or approve it. On approval it is included in the P&L and frozen." : actor.kind === "finance" ? "You may edit it or return it for revision." : "It is locked while Finance and the CFO review it."}</p>}
+        {status === "hod_approved" && <p className="mt-3 text-[13px] text-ink-muted">Submitted by {sheet!.submitted_by_name}, {when(sheet!.submitted_at)}. {head && sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{actor.kind === "cfo" ? "You may edit it, send it back or approve it. On approval it is included in the P&L and frozen." : actor.kind === "finance" ? "You may edit it or send it back." : "It is locked while Finance and the CFO review it."}</p>}
         {hidden && <p className="mt-3 text-[13px] text-ink-muted">{h.next} is displayed once {opensWhen(department)} it.</p>}
-        {status === "approved" && <p className="mt-3 text-[13px] text-ink-muted">{sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{sheet!.loaded ? `Imported from Excel by ${sheet!.submitted_by_name}, ${when(sheet!.submitted_at)}. To correct it, import the file again from All departments.` : `Final approval by ${sheet!.reviewed_by_name}, ${when(sheet!.reviewed_at)}.`} {fixed ? "It is included in the vertical's P&L." : shared ? "It is distributed through the Allocation Rules." : "Direct cost is included in the respective vertical's P&L; common cost is distributed through the Allocation Rules."}</p>}
+        {status === "approved" && <p className="mt-3 text-[13px] text-ink-muted">{head && sheet!.hod_at && `Approved by the ${head}, ${sheet!.hod_by_name}, ${when(sheet!.hod_at)}. `}{sheet!.loaded ? `Imported from Excel by ${sheet!.submitted_by_name}, ${when(sheet!.submitted_at)}. To correct it, import the file again from All departments.` : `Final approval by ${sheet!.reviewed_by_name}, ${when(sheet!.reviewed_at)}.`} {fixed ? "It is included in the vertical's P&L." : shared ? "It is distributed through the Allocation Rules." : "Direct cost is included in the respective vertical's P&L; common cost is distributed through the Allocation Rules."}</p>}
         {!hidden && (sheet?.edited_at || review) && <p className="mt-2 text-[13px] text-ink">{sheet?.edited_at ? <><b>Changed during review</b> by {sheet.edited_by_name}, {when(sheet.edited_at)}. </> : !!n?.all && <><b>Not saved yet</b>. </>}{n ? n.all ? `Submitted ${fine(sumOf(before!))}, now ${fine(t.total)}: ${countText(n)}.` : "Every line is as it was submitted." : sheet!.submitted_inr != null && `The earlier amount was ${fine(Number(sheet!.submitted_inr))}.`}</p>}
         {status === "returned" && <div className="mt-3 rounded-lg border border-edred/30 bg-edred/[0.06] px-4 py-2.5 text-[13px] text-ink"><b>{sheet!.reviewed_by_name} returned this for revision:</b> {sheet!.note}</div>}
 
         {!canEdit && (returns || changes) && (
           <div className="mt-4 flex gap-2 flex-wrap">
             {decides && <Btn main onClick={() => { setAsk(actor.kind === "hod" ? "hod_approve" : "approve"); setErr(null); }}>{actor.kind === "hod" ? "Approve" : "Approve and freeze"}</Btn>}
-            {returns && <Btn onClick={() => { setAsk("return"); setNote(""); setErr(null); }}>Return for revision</Btn>}
+            {returns && <Btn onClick={() => { setAsk("return"); setNote(""); setErr(null); }}>Send back to {enteredBy(department)}</Btn>}
             {changes && <Btn onClick={() => { setRevising(true); setAsk(null); setErr(null); setDone(null); }}>{revises ? "Edit costs" : `Edit ${current}`}</Btn>}
             {actor.kind === "cfo" && status === "approved" && <Btn onClick={() => { setAsk("reopen"); setNote(""); setErr(null); }}>Unfreeze {h.next}</Btn>}
             {returns && actor.kind === "finance" && <span className="self-center text-[12.5px] text-ink-subtle">The CFO gives the final approval.</span>}
@@ -199,12 +199,12 @@ export default function CostSheet({ actor, department, current, fy, sheet, thisS
               {ask === "submit" && `Submit ${filled.length} line${filled.length === 1 ? "" : "s"} totalling ${fine(t.total)} ${self ? "for approval" : `to the ${next}`}?${actor.kind === "dept" ? " It cannot be edited unless it is returned." : head && next === "CFO" ? ` The ${head} has no login yet, so the CFO approves it directly.` : ""}${empty ? ` ${empty} line${empty === 1 ? " has" : "s have"} no ${h.next} and will not be carried forward.` : ""}`}
               {ask === "hod_approve" && `Approve ${fine(t.total)} for ${name}? It will be forwarded to Finance and the CFO for final approval.`}
               {ask === "approve" && `Approve ${fine(t.total)} for ${name}? ${fixed ? "It will be charged to this vertical." : shared ? "It will be distributed through allocation." : `${fine(t.vertical)} will be charged to the selected verticals and ${fine(t.common)} distributed through allocation.`}`}
-              {ask === "return" && "State the changes required."}
+              {ask === "return" && `Send ${name} back to ${enteredBy(department)}? State the changes required; your note is shown at the top of the sheet.`}
               {ask === "reopen" && "Once unfrozen, this cost is excluded from the P&L until it is approved again. State the reason."}
             </p>
             {(ask === "return" || ask === "reopen") && <textarea autoFocus aria-label="Reason" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} rows={2} className={cn(field, "mt-3")} />}
             <div className="mt-3 flex gap-2">
-              <Btn main busy={!!busy} onClick={() => (ask === "submit" ? onSubmit() : decide(ask))}>{busy ? "Working…" : { submit: submitLabel, hod_approve: "Approve", approve: "Approve and freeze", return: "Return for revision", reopen: "Unfreeze" }[ask]}</Btn>
+              <Btn main busy={!!busy} onClick={() => (ask === "submit" ? onSubmit() : decide(ask))}>{busy ? "Working…" : { submit: submitLabel, hod_approve: "Approve", approve: "Approve and freeze", return: "Send back", reopen: "Unfreeze" }[ask]}</Btn>
               <Btn onClick={() => setAsk(null)}>Cancel</Btn>
             </div>
           </div>

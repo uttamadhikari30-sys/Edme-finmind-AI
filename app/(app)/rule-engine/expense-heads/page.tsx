@@ -19,7 +19,7 @@ export default async function ExpenseHeadsPage() {
   return (
     <>
       <PageHeader title="Expense Heads" subtitle={`What Mid Office and Support cost is made of, from ${RULES_FROM}: one setting for the AOP, the Latest Estimate and MIS Actual`} />
-      <ExpenseHeadsClient cost={await loadCostConfig(supabase, (member as any).org_id)} canEdit={["owner", "finance"].includes(role)} />
+      <ExpenseHeadsClient cost={await loadCostConfig(supabase, (member as any).org_id)} canEdit={["owner", "cfo", "finance"].includes(role)} />
     </>
   );
 }

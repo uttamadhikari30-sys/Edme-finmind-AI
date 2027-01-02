@@ -91,6 +91,8 @@ export default function PLStatementClient({
           title={`P&L Statement — ${who} — ${scopeLabel}`}
           exportKind="mis"
           exportScope={scope}
+          company={company}
+          vertical={effectiveVertical}
           containerRef={tableRef}
         />
       </div>

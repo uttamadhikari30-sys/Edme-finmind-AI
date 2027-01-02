@@ -10,7 +10,7 @@ import { loadCostConfig } from "@/lib/pl/cost-config";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { beforeAndAfter, impactByUnit } from "@/lib/pl/paper";
-import { totalName } from "@/lib/groups";
+import { groupValue, totalName } from "@/lib/groups";
 import { loadStructureFor } from "@/lib/groups-load";
 import { myVerticals } from "@/lib/own-vertical";
 import { PLATFORM, scopeIds, unitLabel } from "@/lib/scope";
@@ -31,6 +31,17 @@ function misCols(m: Record<string, Vals>, prior: boolean): HeadCol[] {
 }
 
 const meta = (c: HeadCol) => ({ key: c.key, label: c.label, mark: c.mark });
+
+/** The full year as on the page: the Latest Estimate against the AOP, beside the actual to date. A part of the year is never set against all of it. */
+function yearCols(m: Record<string, Vals>, prior: boolean): HeadCol[] {
+  return [
+    { type: "value", key: "actual", label: "Actual to date", vals: m.actual, mark: "act" },
+    { type: "value", key: "le", label: "Latest Estimate", vals: m.le },
+    { type: "value", key: "aop", label: "AOP", vals: m.aop, mark: "aop" },
+    { type: "varPct", key: "varpct", label: "Variance %", a: m.le, b: m.aop },
+    ...(prior ? priorColumns(m.le, m.py) : []),
+  ];
+}
 
 function colValues(cols: HeadCol[]) {
   const values: Record<string, (number | null)[]> = {};
@@ -77,19 +88,23 @@ export async function GET(req: NextRequest) {
   const units = rowsOf(unitsQ).filter((b) => isOf(mine?.only, b.id)), companies = rowsOf(companiesQ);
   // The first sheet is the platform, or for a Managing Director all their verticals, which are not told apart by company.
   const team = totalName(structure), first = team ?? PLATFORM;
-  const scopeOf = (b: any) => ({ kind: "vertical" as const, name: unitLabel(b), company: team ?? ((companies.find((c) => c.id === b.company_id)?.name ?? PLATFORM) as string), ids: [b.id as string] });
+  const scopeOf = (b: any) => ({ at: b.id as string, kind: "vertical" as const, name: unitLabel(b), company: team ?? ((companies.find((c) => c.id === b.company_id)?.name ?? PLATFORM) as string), ids: [b.id as string] });
 
-  let scopeList: (Omit<WbScope, "data"> & { ids?: string[] })[];
+  let scopeList: (Omit<WbScope, "data"> & { ids?: string[]; /** Its value in the filter of the page. */ at: string })[];
   if (!structure) scopeList = units.map(scopeOf);
   else {
     scopeList = [
-      { kind: "platform", name: first, company: first, ids: mine?.ids },
-      ...(team ? [] : companies).map((c) => ({ kind: "company" as const, name: c.name, company: c.name, ids: scopeIds(units as any[], c.id, "") })),
+      { at: "", kind: "platform", name: first, company: first, ids: mine?.ids },
+      ...(team ? [] : companies).map((c) => ({ at: `company ${c.id}`, kind: "company" as const, name: c.name, company: c.name, ids: scopeIds(units as any[], c.id, "") })),
       // The groups of the filter on screen. A vertical may have the name of one, so the list says what kind it is.
-      ...structure.groupings.filter((g) => g.id !== "company").flatMap((g) => g.groups.filter((x) => x.units.length).map((x) => ({ kind: "group" as const, name: `${x.name} (${g.name})`, company: first, ids: x.units }))),
+      ...structure.groupings.filter((g) => g.id !== "company").flatMap((g) => g.groups.filter((x) => x.units.length).map((x) => ({ at: groupValue(g.id, x.id), kind: "group" as const, name: `${x.name} (${g.name})`, company: first, ids: x.units }))),
       ...units.map(scopeOf),
     ];
   }
+
+  // The first sheet opens on what is chosen on the page; its two lists lead to everything else.
+  const chosen = (k: string) => req.nextUrl.searchParams.get(k) ?? "", co = companies.find((c) => c.id === chosen("company")), place = Math.max(0, scopeList.findIndex((s) => s.at === (chosen("vertical") || (co ? `company ${co.id}` : ""))));
+  const start = { place, company: !team && co && scopeList[place]?.kind !== "group" ? (co.name as string) : first };
 
   const cost = await loadCostConfig(supabase, orgId, mine?.only, { aop: kind === "aop" });
   const scaled = (ds: Dataset, idx: number[], s: { ids?: string[] }): Vals => computeHead(scopedValues(ds, idx, cost, s.ids));
@@ -104,7 +119,7 @@ export async function GET(req: NextRequest) {
     for (const c in mine) all[c] = mine[c].map((k, i) => (k !== "blank" ? k : all[c]?.[i] ?? k));
     return values;
   };
-  const head = ({ ids, ...s }: (typeof scopeList)[number]) => s;
+  const head = ({ ids, at, ...s }: (typeof scopeList)[number]) => s;
   let scopes: WbScope[];
 
   if (kind === "aop") {
@@ -124,15 +139,17 @@ export async function GET(req: NextRequest) {
     const label = (idx: number[]) => { const state = standing(cost, idx); return `${monthsLabel(cost, idx)}${state && ` (${state.toLowerCase()})`}`; };
     const ftmLabel = `FTM — ${label(ftmIdx)}`;
     const ytdLabel = `YTD — ${label(ytdIdx)}`;
-    const prior = hasPrior(cost), colMeta = misCols({} as any, prior).map(meta);
+    const prior = hasPrior(cost), colMeta = misCols({} as any, prior).map(meta), full = chosen("scope") === "fy";
     blocks = [
+      ...(full ? [{ key: "fy", label: `Full Year — ${cost.books?.fy ?? ""}, Latest Estimate against AOP`, columns: yearCols({} as any, prior).map(meta) }] : []),
       { key: "ftm", label: ftmLabel, columns: colMeta },
       { key: "ytd", label: ytdLabel, columns: colMeta },
     ];
     scopes = scopeList.map((s) => {
       const ftm = misCols({ actual: scaled("mis_actual", ftmIdx, s), aop: scaled("mis_aop", ftmIdx, s), py: scaled("mis_py", ftmIdx, s) }, prior);
       const ytd = misCols({ actual: scaled("mis_actual", ytdIdx, s), aop: scaled("mis_aop", ytdIdx, s), py: scaled("mis_py", ytdIdx, s) }, prior);
-      return { ...head(s), data: { ftm: add("ftm", ftm), ytd: add("ytd", ytd) } };
+      const year = full ? { fy: add("fy", yearCols({ actual: scaled("mis_actual", ytdIdx, s), le: scaled("mis_le", ALL_MONTHS, s), aop: scaled("mis_aop", ALL_MONTHS, s), py: scaled("mis_py", ALL_MONTHS, s) }, prior)) } : {};
+      return { ...head(s), data: { ...year, ftm: add("ftm", ftm), ytd: add("ytd", ytd) } };
     });
   }
 
@@ -145,7 +162,7 @@ export async function GET(req: NextRequest) {
 
   const title = kind === "aop" ? "AOP P&L (Yearly)" : kind === "mom" ? "AOP P&L (Monthly)" : "MIS P&L — Management";
   const subtitle = "Contribution-margin structure";
-  const wb = buildHeadWorkbook({ title, subtitle, blocks, kinds, scopes, logo });
+  const wb = buildHeadWorkbook({ title, subtitle, blocks, kinds, scopes, start, logo });
 
   const buf = await wb.xlsx.writeBuffer();
   const stamp = istDate();

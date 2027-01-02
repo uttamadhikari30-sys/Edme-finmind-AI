@@ -20,7 +20,7 @@ export default async function DepartmentCostsPage({ searchParams }: { searchPara
         title={DEPT_COST_TITLE} start={searchParams}
         subtitle={
           actor.kind === "dept" ? `${own}: enter next year's AOP beside this year's cost, then submit to the ${headOf(actor.departments[0]) ?? "CFO"}. You can also change a vendor or add an expense in this year`
-          : actor.kind === "hod" ? `Review the cost submitted by ${actor.departments.map(deptLabel).join(", ")}, then approve it or return it for revision`
+          : actor.kind === "hod" ? `Review the cost submitted by ${actor.departments.map(deptLabel).join(", ")}, then approve it or send it back`
           : `This year's ${enteredHere(data.sheets, data.lines, data.years.current).length ? "actual is" : "AOP and actual are"} imported from Excel; next year's AOP is entered by the department, Finance, the CFO or the Owner`
         }
         actor={{ kind: actor.kind, department: actor.department, departments: actor.departments }} {...data} rules={rules}

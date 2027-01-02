@@ -57,7 +57,7 @@ export default function MomHeadClient({
         />
         <Pick label="Figures" value={dataset} onChange={(v) => setDataset(v as Dataset)}>{choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Pick>
         <div className="flex-1" />
-        <HeadExportBar title={`AOP P&L (Monthly) — ${scopeLabel} — ${title}`} exportKind="mom" exportOf={dataset} containerRef={tableRef} />
+        <HeadExportBar title={`AOP P&L (Monthly) — ${scopeLabel} — ${title}`} exportKind="mom" exportOf={dataset} company={company} vertical={vertical} containerRef={tableRef} />
       </div>
 
       <div ref={tableRef}>

@@ -25,8 +25,8 @@ export async function POST(_req: NextRequest) {
   if (!member) return NextResponse.json({ error: "Your account is not linked to an organisation." }, { status: 403 });
   const orgId = (member as any).org_id as string;
   const role = ((member as any).role as string).toLowerCase();
-  if (!["owner", "finance"].includes(role)) {
-    return NextResponse.json({ error: "Only Finance or the Owner can reset expense heads." }, { status: 403 });
+  if (!["owner", "cfo", "finance"].includes(role)) {
+    return NextResponse.json({ error: "Only Finance, the CFO or the Owner can reset expense heads." }, { status: 403 });
   }
 
   const base = defaultCostPct();

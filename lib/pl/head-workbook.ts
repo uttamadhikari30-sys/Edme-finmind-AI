@@ -31,6 +31,9 @@ export function fmtFor(kind: string): string {
   return "@";
 }
 const GOLD = "FFB07A1E";
+const COL_WIDTH = 13;
+/** How many lines of this width a heading takes, word by word. */
+const linesOf = (text: string, width: number) => text.split(/\s+/).reduce((t, w) => (t.at && t.at + 1 + w.length <= width ? { n: t.n, at: t.at + 1 + w.length } : { n: t.n + 1, at: w.length }), { n: 0, at: 0 }).n;
 const HAIR = "FFEDF0F7"; // hairline row separator
 /** The colour under a heading, and under a figure on a line that has `line` for its own. */
 export const headFill = (mark?: Mark) => (mark ? MARK_FILL[mark].head : NAVY);
@@ -54,9 +57,11 @@ export function buildHeadWorkbook(opts: {
   kinds: BlockKinds;
   /** The platform, its companies, the groups of verticals, then the verticals; or one vertical alone. */
   scopes: WbScope[];
+  /** What the first sheet opens on: its place among the scopes, and the company in the list. Left out: everything. */
+  start?: { place: number; company: string };
   logo?: Buffer;
 }): ExcelJS.Workbook {
-  const { title, subtitle, blocks, kinds, scopes, logo } = opts;
+  const { title, subtitle, blocks, kinds, scopes, start: from, logo } = opts;
   const wb = new ExcelJS.Workbook();
   wb.creator = "FINMIND AI";
   wb.created = new Date();
@@ -81,6 +86,8 @@ export function buildHeadWorkbook(opts: {
     col += 1 + b.columns.length + 1; // label + data + gap
   }
   const totalCols = col - 1;
+  // A heading longer than its column goes on in the next line, so that it can be read in full.
+  const headHeight = 4 + 14 * Math.max(1, ...blocks.flatMap((b) => b.columns.map((c) => linesOf(c.label.toUpperCase(), COL_WIDTH - 1))));
   const DATA_ROW0 = 9; // first head row
   const BLK_ROW = DATA_ROW0 - 2; // block header
   const HDR_ROW = DATA_ROW0 - 1; // column header
@@ -118,7 +125,7 @@ export function buildHeadWorkbook(opts: {
   };
   scopes.forEach((scope) => {
     if (scope.kind === "company" || scope.kind === "group") return; // chosen on the first sheet
-    const interactive = scope.kind === "platform";
+    const interactive = scope.kind === "platform", /** What the sheet shows when it is opened. */ on = interactive && from ? scopes[from.place] : scope, whole = on.kind === "platform" || on.kind === "company", company = interactive ? from?.company ?? scope.company : scope.company;
     const ws = wb.addWorksheet(tabOf(scope.name), { views: [{ showGridLines: false, state: "frozen", ySplit: DATA_ROW0 - 1 }] });
 
     // Logo (top-left) — title starts at col C so they never overlap
@@ -131,7 +138,7 @@ export function buildHeadWorkbook(opts: {
     ws.mergeCells(1, 3, 1, Math.max(totalCols, 4));
     const t = ws.getCell(1, 3), heading = `FINMIND AI   ·   ${title} — `, POS = placeOf(totalCols + 3);
     t.value = interactive
-      ? ({ formula: scopeTitle(heading, totalCols + 3), result: `${heading}${scope.name}` } as ExcelJS.CellFormulaValue)
+      ? ({ formula: scopeTitle(heading, totalCols + 3), result: `${heading}${whole ? company : `${on.name}  ·  ${company}`}` } as ExcelJS.CellFormulaValue)
       : `${heading}${scope.name}`;
     t.font = { bold: true, size: 14, color: { argb: NAVY } };
     t.alignment = { horizontal: "left", vertical: "middle" };
@@ -148,12 +155,12 @@ export function buildHeadWorkbook(opts: {
     ws.getCell(4, 1).font = { bold: true, color: { argb: NAVY }, size: 10 };
     ws.mergeCells(4, 2, 4, 4);
     const compCell = ws.getCell(4, 2);
-    compCell.value = scope.company;
+    compCell.value = company;
     ws.getCell(5, 1).value = "Vertical";
     ws.getCell(5, 1).font = { bold: true, color: { argb: NAVY }, size: 10 };
     ws.mergeCells(5, 2, 5, 4);
     const vertCell = ws.getCell(5, 2);
-    vertCell.value = interactive ? ALL_VERTICALS : scope.name;
+    vertCell.value = interactive && whole ? ALL_VERTICALS : on.name;
     ws.getRow(4).height = 19;
     ws.getRow(5).height = 19;
     [compCell, vertCell].forEach((c) => {
@@ -163,7 +170,7 @@ export function buildHeadWorkbook(opts: {
       c.border = { top: fieldBorder, left: fieldBorder, bottom: fieldBorder, right: fieldBorder };
     });
 
-    if (interactive) addScopePicker(ws, totalCols + 3, scopes); // the place of the choice is its place in _data
+    if (interactive) addScopePicker(ws, totalCols + 3, scopes, (from?.place ?? 0) + 1); // the place of the choice is its place in _data
 
     // Render each block
     for (const b of blocks) {
@@ -182,9 +189,9 @@ export function buildHeadWorkbook(opts: {
         const cell = ws.getCell(HDR_ROW, start + k);
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: headFill(b.columns[k - 1]?.mark) } };
         cell.font = { bold: true, color: { argb: WHITE }, size: 10 };
-        cell.alignment = { horizontal: k === 0 ? "left" : "right", vertical: "middle" };
+        cell.alignment = { horizontal: k === 0 ? "left" : "right", vertical: "middle", wrapText: k > 0 };
       }
-      ws.getRow(HDR_ROW).height = 18;
+      ws.getRow(HDR_ROW).height = headHeight;
 
       // body
       HEAD_ROWS.forEach((hr, i) => {
@@ -208,7 +215,7 @@ export function buildHeadWorkbook(opts: {
         b.columns.forEach((c, k) => {
           const cell = ws.getCell(rowNum, start + 1 + k);
           const kind = kinds[b.key][c.key][i];
-          const num = scope.data[b.key][c.key][i];
+          const num = on.data[b.key][c.key][i];
           // On the first sheet a figure the platform does not have may still be one of a vertical.
           if (kind === "blank" || (num == null && !interactive)) {
             cell.value = "—";
@@ -233,7 +240,7 @@ export function buildHeadWorkbook(opts: {
 
       // widths
       ws.getColumn(start).width = 36;
-      b.columns.forEach((_, k) => (ws.getColumn(start + 1 + k).width = 12));
+      b.columns.forEach((_, k) => (ws.getColumn(start + 1 + k).width = COL_WIDTH));
       if (start + b.columns.length + 1 <= totalCols) ws.getColumn(start + b.columns.length + 1).width = 2;
     }
   });

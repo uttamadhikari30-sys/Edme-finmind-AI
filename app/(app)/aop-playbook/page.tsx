@@ -6,6 +6,7 @@ import AopPlaybookClient from "@/components/aop/aop-playbook-client";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { planYear } from "@/lib/aop/plan-year";
 import { loadAopSummary } from "@/lib/aop/summary";
+import { PLATFORM } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function AopPlaybookPage() {
           page="aop-playbook"
           density="wide"
           context={{
-            org: "Edme Insurance Brokers Limited",
+            org: PLATFORM,
             plan_fy: planFy,
             basis_fy: basisFy,
             committed_brokerage_lakh: lakh(total.revenue),
