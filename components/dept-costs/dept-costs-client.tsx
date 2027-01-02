@@ -6,15 +6,18 @@ import PageHeader from "@/components/ui/page-header";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { askToLeave } from "@/lib/ui/unsaved";
-import { ALLOCATED_LABEL, canEnter, DEPARTMENTS, enteredHere, headOf, isHidden, opensWhen, parseSheet, partLabel, seesMonths, sheetKey, sheetLabel, totals, unitOf, type Actor, type DeptId, type Sheet, type SheetId, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
+import { ALLOCATED_LABEL, bookYears, canEnter, DEPARTMENTS, enteredHere, headOf, isHidden, monthLabel, opensWhen, parseSheet, partLabel, seesMonths, sheetKey, sheetLabel, totals, unitOf, uploadFrom, type Actor, type Book, type DeptId, type Sheet, type SheetId, type Status, type StoredLine, type Vertical } from "@/lib/dept-costs/model";
 import { headings, sumYear, type Added, type Estimate, type Renamed } from "@/lib/dept-costs/one-sheet";
 import { openSheets, type Sheets } from "@/lib/dept-costs/sheets";
 import type { Was } from "@/lib/dept-costs/review";
 import { dueOf } from "@/lib/dept-costs/timeline";
-import type { MonthState } from "@/lib/dept-costs/month-edit";
+import { statesOf } from "@/lib/dept-costs/month-edit";
 import type { Freeze, Ledger } from "@/lib/dept-costs/server";
-import Choice from "@/components/ui/choice";
 import Pick from "@/components/ui/pick";
+import ActualAhead from "@/components/dept-costs/actual-ahead";
+import ActualUpload from "@/components/dept-costs/actual-upload";
+import BookChoice from "@/components/dept-costs/book-choice";
+import YearSheet from "@/components/dept-costs/year-sheet";
 import CostSheet, { Increase } from "@/components/dept-costs/cost-sheet";
 import MonthSheet, { MonthOverview } from "@/components/dept-costs/month-sheet";
 import LoadFile from "@/components/dept-costs/load-file";
@@ -29,8 +32,8 @@ export const statusOf = (s: Status, d: SheetId, loaded?: boolean): { label: stri
   approved: { label: loaded ? "Imported from Excel" : "Approved and frozen", pill: "pill-green" },
 }[s]);
 
-export default function DeptCostsClient({ title, subtitle, actor, years, lines, estimates, names, added, freezes, ledger, submitted, sheets, verticals, headless, heads, salesLast, dates }: {
-  title: string; subtitle: string; actor: Actor; years: Years; lines: StoredLine[]; estimates: Estimate[]; /** Changed this year: vendor names, and expenses added. */ names: Renamed[]; added: Added[];
+export default function DeptCostsClient({ title, subtitle, start, actor, years, lines, estimates, names, added, freezes, ledger, submitted, sheets, verticals, headless, heads, salesLast, dates }: {
+  title: string; subtitle: string; /** What the address asks for: ?view=actual&year=2027. */ start?: { view?: string; year?: string }; actor: Actor; years: Years; lines: StoredLine[]; estimates: Estimate[]; /** Changed this year: vendor names, and expenses added. */ names: Renamed[]; added: Added[];
   freezes: Freeze[]; /** For Finance only. */ ledger?: Ledger; /** Next year's AOP of each sheet as it was submitted. */ submitted: Record<string, Was[]>; sheets: Sheet[]; verticals: Vertical[]; /** Verticals without a Business Head login. */ headless: string[]; /** Department heads with one, see submitsTo(). */ heads: string[]; /** See openSheets(). */ salesLast: number; dates: Dates;
 }) {
   const [dept, setDept] = useState<SheetId | null>(actor.department);
@@ -58,19 +61,20 @@ export default function DeptCostsClient({ title, subtitle, actor, years, lines, 
   const team = company && dept === "sales", open = team ? part : dept;
   const go = (to: SheetId | null) => { setDept(to); setPart(null); };
 
-  // Month on month, for Finance, the CFO and the Owner: this year, and until June last year too.
-  const canSeeMonths = seesMonths(actor), ended = years.actual.filter((y) => y.over > 0);
-  const [monthly, setMonthly] = useState(false);
-  const [ofYear, setOfYear] = useState(ended[0]?.fy ?? current);
+  // Finance, the CFO and the Owner choose between AOP and actual, and the year of each. Everyone else has next year's AOP.
+  const canSeeMonths = seesMonths(actor), offered = useMemo(() => bookYears(dates.today), [dates.today]), asked: Book = canSeeMonths && start?.view === "actual" ? "actual" : "aop";
+  const [shows, setShows] = useState<Book>(asked);
+  const [yearOf, setYearOf] = useState<Record<Book, string>>(() => ({ aop: next, actual: current, ...(canSeeMonths && Object.fromEntries(offered[asked].filter((y) => y.slice(3, 7) === start?.year).map((y) => [asked, y]))) }));
+  const ofYear = yearOf[shows], monthly = shows === "actual", planning = !monthly && ofYear === next;
   const months = useMemo(() => {
     const n = years.actual.find((y) => y.fy === ofYear)?.over ?? 0, list = Array.from({ length: n }, (_, i) => i + 1);
-    const rows = new Map(DEPARTMENTS.map((d) => [d.id as DeptId, book.rows(d.id, ofYear)]));
-    const is = (m: number): MonthState => { const k = sheetKey(ofYear, m); return ledger?.closed.includes(k) ? "closed" : freezes.some((f) => f.fiscal_year === k) ? "frozen" : "open"; };
-    return { list, rows, state: Object.fromEntries(list.map((m) => [m, is(m)])) as Record<number, MonthState>, inPl: list.filter((m) => freezes.some((f) => f.fiscal_year === sheetKey(ofYear, m))) };
-  }, [years, ofYear, book, freezes, ledger]);
+    const rows = new Map(DEPARTMENTS.map((d) => [d.id as DeptId, planning ? [] : book.rows(d.id, ofYear)]));
+    return { list, rows, state: statesOf(ofYear, n, freezes, ledger?.closed), inPl: list.filter((m) => freezes.some((f) => f.fiscal_year === sheetKey(ofYear, m))) };
+  }, [years, ofYear, planning, book, freezes, ledger]);
+  const ahead = monthly && !months.list.length, file = useRef<HTMLInputElement>(null), [sent, setSent] = useState<File | null>(null);
   const versions = (d: DeptId) => Object.fromEntries(months.list.map((m) => [m, sheets.find((s) => s.department === d && s.fiscal_year === sheetKey(ofYear, m))?.version ?? 0]));
   const chosen = (d: SheetId | null) => depts.filter((x) => !d || x.id === d);
-  const actualOf = (d: SheetId | null) => chosen(d).reduce((t, x) => t + months.rows.get(x.id as DeptId)!.reduce((s, r) => s + r.ytd, 0), 0);
+  const inYear = (d: SheetId | null) => chosen(d).reduce((t, x) => t + months.rows.get(x.id as DeptId)!.reduce((s, r) => s + (monthly ? r.ytd : r.aop ?? 0), 0), 0);
   const sheetOf = (d: SheetId) => sheets.find((s) => s.department === d && s.fiscal_year === next);
   const planOf = (d: SheetId | null) => totals(chosen(d).flatMap((x) => book.of(x.id)).flatMap((id) => book.sheet(id).plan)).total;
   // The step this person decides: a department's head first, then the CFO.
@@ -82,31 +86,36 @@ export default function DeptCostsClient({ title, subtitle, actor, years, lines, 
   const rows: Row[] = team
     ? book.of("sales").map((id) => ({ id, label: partLabel(id, verticals), note: !unitOf(id) ? "Entered by Finance" : headless.includes(unitOf(id)!) ? "No Business Head login yet" : undefined, ids: [id] }))
     : depts.map((d) => ({ ...d, ids: book.of(d.id) }));
-  const canLoad = (actor.kind === "cfo" || actor.kind === "finance") && !dept;
-  const button = "px-3.5 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink-muted hover:text-navy";
+  const canLoad = (actor.kind === "cfo" || actor.kind === "finance") && !dept && !monthly;
+  const button = "px-3.5 py-2 rounded-lg border border-[var(--border)] bg-card text-[12.5px] font-semibold text-ink-muted hover:text-navy disabled:opacity-50";
 
   return (
     <div className="space-y-4">
       <PageHeader
         title={title}
-        subtitle={subtitle}
+        subtitle={monthly ? "The actual of a month is uploaded once the month has ended. A frozen month is in the month-wise P&L of every vertical" : subtitle}
         right={
           <div className="flex max-w-full flex-shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-            {canSeeMonths && monthly && ended.length > 1 && <Choice label="Year" value={ofYear} options={ended.map((y) => ({ id: y.fy, label: y.fy }))} onChange={(v) => leave(() => setOfYear(v))} />}
-            {canSeeMonths && <Choice label="View" value={monthly ? "month" : "year"} options={[{ id: "year", label: "Full Year" }, { id: "month", label: "Month on Month" }]} onChange={(v) => v !== (monthly ? "month" : "year") && leave(() => setMonthly(v === "month"))} />}
+            {canSeeMonths && <BookChoice years={offered} book={shows} fy={ofYear} onBook={(b) => leave(() => { setShows(b); setSent(null); setLoading(false); })} onYear={(fy) => leave(() => { setYearOf((y) => ({ ...y, [shows]: fy })); setSent(null); })} />}
             {canLoad && !loading && <button onClick={() => setLoading(true)} className={button}>Import from Excel</button>}
-            <a href={`/api/export/dept-costs-xlsx${open && !monthly ? `?sheet=${encodeURIComponent(open)}` : dept ? `?dept=${encodeURIComponent(dept)}` : ""}`} download className={button}>Download Excel</a>
+            {!monthly ? <a href={`/api/export/dept-costs-xlsx${open ? `?sheet=${encodeURIComponent(open)}` : dept ? `?dept=${encodeURIComponent(dept)}` : ""}`} download className={button}>Download Excel</a> : (
+              <>
+                <a href={`/api/dept-costs/actual?year=${ofYear.slice(3, 7)}${dept && !ahead ? `&dept=${encodeURIComponent(dept)}` : ""}`} download className={button}>Download Template</a>
+                <button disabled={ahead} title={ahead ? `${monthLabel(ofYear, 1)} can be uploaded from ${uploadFrom(ofYear, 1)}` : undefined} onClick={() => leave(() => file.current?.click())} className={button}>Upload Actual</button>
+                <input ref={file} type="file" accept=".xlsx" hidden aria-label="File of the actual" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ""; if (x) setSent(x); }} />
+              </>
+            )}
           </div>
         }
       />
-      {depts.length > 1 && (
+      {depts.length > 1 && !ahead && (
           <div ref={deptStrip} role="group" aria-label="Department" className="flex max-w-full gap-0.5 overflow-x-auto overflow-y-hidden border-b border-[var(--border)]">
             {[{ id: null, label: depts.some((d) => unitOf(d.id)) ? "All verticals" : "All departments" }, ...depts].map((d) => {
-              const v = monthly ? actualOf(d.id) : planOf(d.id);
+              const v = planning ? planOf(d.id) : inYear(d.id);
               return (
                 <button key={d.id ?? "all"} aria-pressed={dept === d.id} onClick={() => (dept !== d.id || part) && leave(() => go(d.id))}
                   className={cn("whitespace-nowrap rounded-t-lg border border-b-0 px-2.5 py-2 text-left transition", dept === d.id ? "border-[var(--border)] bg-card text-navy shadow-[inset_0_3px_0_var(--navy-3)]" : "border-transparent text-ink-muted hover:bg-bg-alt hover:text-navy")}>
-                  <span className="block text-[13.5px] font-bold">{d.label}{d.id && waits(book.of(d.id)) && <span className="ml-2 pill pill-gold">Review</span>}</span>
+                  <span className="block text-[13.5px] font-bold">{d.label}{planning && d.id && waits(book.of(d.id)) && <span className="ml-2 pill pill-gold">Review</span>}</span>
                   <span className="block text-[12px] text-ink-subtle">{v > 0 ? <span className="font-mono">{formatCurrencyLakhs(v, cur)}</span> : monthly ? "No actual" : "AOP not entered"}</span>
                 </button>
               );
@@ -116,10 +125,12 @@ export default function DeptCostsClient({ title, subtitle, actor, years, lines, 
 
       {canLoad && loading && <LoadFile fy={current} own={enteredHere(sheets, lines, current)} onClose={() => setLoading(false)} />}
 
-      {monthly ? (!dept
+      {sent && monthly && !ahead && <ActualUpload fy={ofYear} file={sent} another={() => file.current?.click()} onClose={() => setSent(null)} />}
+
+      {ahead ? <ActualAhead fy={ofYear} holds="It starts with the vendors and expenses of the year, each with the vertical it is charged to." /> : monthly ? (!dept
         ? <MonthOverview actor={actor} fy={ofYear} months={months.list} state={months.state} freezes={freezes} depts={DEPARTMENTS} by={months.rows} ledger={ledger?.cost[ofYear] ?? []} open={go} />
         : <MonthSheet key={`${dept}-${ofYear}`} department={dept as DeptId} fy={ofYear} months={months.list} state={months.state} inPl={months.inPl} rows={months.rows.get(dept as DeptId)!} versions={versions(dept as DeptId)} verticals={verticals} onDirty={setDirty} />
-      ) : !open ? (
+      ) : !planning ? <YearSheet key={`${dept}-${ofYear}`} fy={ofYear} department={dept as DeptId | null} by={months.rows} verticals={verticals} open={go} /> : !open ? (
         <>
           <Overview due={(ids) => due(ids, "mt-1")} actor={actor} rows={rows} of={team ? "team" : company ? "company" : "own"} waits={waits} years={years} book={book} sheetOf={sheetOf} verticals={verticals} open={(d) => leave(() => (team ? setPart(d) : go(d)))} />
           {!team && <Timeline actor={actor} fy={next} sheets={sheets} verticals={verticals} deadline={deadline} today={dates.today} emailOn={dates.emailOn} />}

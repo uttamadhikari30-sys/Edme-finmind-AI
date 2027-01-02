@@ -1,10 +1,13 @@
 /** The expenses month by month, as Finance types them, and what one Save sends. No I/O here. */
-import { lineProblem, type Line } from "@/lib/dept-costs/model";
+import { lineProblem, sheetKey, type Line } from "@/lib/dept-costs/model";
 import type { YearRow } from "@/lib/dept-costs/one-sheet";
 
 /** frozen = by Finance here, so in the P&L; closed = in Month Close, frozen here before or not. Only an open month is edited. */
 export type MonthState = "open" | "frozen" | "closed";
 export const STATE_LABEL: Record<MonthState, string> = { open: "Open", frozen: "Frozen", closed: "Closed" };
+/** Where each month stands that has ended. `over`: how many have. */
+export const statesOf = (fy: string, over: number, freezes: { fiscal_year: string }[], closed: string[] = []): Record<number, MonthState> =>
+  Object.fromEntries(Array.from({ length: over }, (_, i) => { const k = sheetKey(fy, i + 1); return [i + 1, closed.includes(k) ? "closed" : freezes.some((f) => f.fiscal_year === k) ? "frozen" : "open"]; }));
 /** Row key, then month (April = 1), then the text typed. */
 export type Typed = Record<string, Record<number, string>>;
 export type NewExpense = Pick<Line, "vendor_name" | "expense_head" | "allocation" | "business_unit_id" | "remarks"> & { id: string; months: Record<number, string> };

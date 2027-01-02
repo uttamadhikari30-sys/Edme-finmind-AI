@@ -63,7 +63,7 @@ export function MonthOverview({ actor, fy, months, state, freezes, depts, by, le
         {ready.length > 0 && <Btn main busy={busy} onClick={() => change(ready, true)}>{busy ? "Working…" : `Freeze ${monthsLabel(fy, ready)}`}</Btn>}
       </div>
       {msg && <div className="px-5 pb-4"><Notice ok={msg.ok}>{msg.text}</Notice></div>}
-      {!rows.length ? <p className="border-t border-[var(--border)] px-5 py-6 text-[13px] text-ink-muted">No expense is recorded for {fy} yet. Import it from Excel, or open a department to enter it.</p> : (
+      {!rows.length ? <p className="border-t border-[var(--border)] px-5 py-6 text-[13px] text-ink-muted">No expense is recorded for {fy} yet. Upload the actual, or open a department to enter it.</p> : (
         <div className="overflow-x-auto">
           <table className="fm-table fm-sheet [&_td.r]:whitespace-nowrap">
             <thead><tr><th className="pin min-w-[130px] sm:min-w-[170px]">Department</th><MonthHeads fy={fy} months={months} state={state} width={84} /><th className="r full" style={{ minWidth: 100 }}>{months.length ? monthsLabel(fy, months) : "Actual"}</th></tr></thead>

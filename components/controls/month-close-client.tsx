@@ -76,7 +76,7 @@ export default function MonthCloseClient({ status: { months, can_prepare, can_si
             <ul className="mt-2 divide-y divide-[var(--border-2)]">
               {open.map(({ label, block, page }) => (
                 <li key={label} className="flex items-center gap-3 py-2 text-[13.5px]">
-                  <span className={cn("min-w-0 flex-1", block ? "text-ink" : "text-ink-muted")}>{label}{block && /journal/.test(block) && <span className="block text-[12.5px] text-ink-subtle">{block}</span>}{block && page && (can_prepare || can_sign) && <Link href={page.href} className="block text-[12.5px] font-semibold text-navy hover:underline">Open {page.name}</Link>}</span>
+                  <span className={cn("min-w-0 flex-1", block ? "text-ink" : "text-ink-muted")}>{label}{block && /journal/.test(block) && <span className="block text-[12.5px] text-ink-subtle">{block}</span>}{block && page && (can_prepare || can_sign) && <Link href={`${page.href}?view=actual&year=${yearOf(m.start).slice(3, 7)}`} className="block text-[12.5px] font-semibold text-navy hover:underline">Open {page.name}</Link>}</span>
                   <span className={`pill ${block ? "pill-gold" : "pill-green"}`}>{block ? "Pending" : "Done"}</span>
                 </li>
               ))}

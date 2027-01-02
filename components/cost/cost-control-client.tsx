@@ -67,7 +67,7 @@ export default function CostControlClient({ bus, cost: live, heads, incomplete, 
   };
   const every = openable(rows), allOpen = every.length > 0 && every.every((k) => open.has(k));
   const toggle = (key: string) => setOpen((s) => { const n = new Set(s); if (!n.delete(key)) n.add(key); return n; });
-  const page = { admin: heads.length ? <Link href="/department-costs" className={link}>{DEPT_COST_TITLE}</Link> : DEPT_COST_TITLE, payroll: payroll ? <Link href="/salary-costs" className={link}>{PAYROLL_COST}</Link> : PAYROLL_COST };
+  const at = `?view=${actual ? "actual" : "aop"}&year=${fy.slice(3, 7)}`, page = { admin: heads.length ? <Link href={`/department-costs${at}`} className={link}>{DEPT_COST_TITLE}</Link> : DEPT_COST_TITLE, payroll: payroll ? <Link href={`/salary-costs${at}`} className={link}>{PAYROLL_COST}</Link> : PAYROLL_COST };
   const how = [...new Set((cat === "all" ? [...SOURCES] : [cat]).map((c) => { const [mid, support] = (["mid", "support"] as const).map((b) => SHARED[sharing(dataset, c, b, live)]); return mid === support ? `Mid Office and Support cost are ${mid}` : `Mid Office cost is ${mid} and Support cost is ${support}`; }))];
 
   const tile = (c: ControlCat) => {

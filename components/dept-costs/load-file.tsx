@@ -53,7 +53,7 @@ export default function LoadFile({ fy, own, onClose }: { fy: string; own: DeptId
         <input ref={pick} type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setSum(null); send(f, false); } }} />
       </div>
       {err && <div className="mt-3"><Notice ok={false}>{err}</Notice></div>}
-      {done && sum && <div className="mt-3"><Notice ok>Import complete. {withAop ? `AOP ${C(add(sum.departments, "aop"))} and actual ${C(add(sum.departments, "actual"))} are` : `Actual ${C(add(sum.departments, "actual"))} is`} recorded. Departments can prepare the next AOP on the same lines. Review and freeze the months under Month on Month.</Notice></div>}
+      {done && sum && <div className="mt-3"><Notice ok>Import complete. {withAop ? `AOP ${C(add(sum.departments, "aop"))} and actual ${C(add(sum.departments, "actual"))} are` : `Actual ${C(add(sum.departments, "actual"))} is`} recorded. Departments can prepare the next AOP on the same lines. Review and freeze the months under Actual.</Notice></div>}
       {sum && !done && (
         <div className="mt-4 space-y-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

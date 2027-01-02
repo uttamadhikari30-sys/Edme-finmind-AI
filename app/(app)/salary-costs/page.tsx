@@ -1,15 +1,19 @@
 import { redirect } from "next/navigation";
 import PayrollClient from "@/components/payroll/payroll-client";
 import { requireUser } from "@/lib/auth";
-import { loadPayroll, payrollMember, payrollYears } from "@/lib/payroll/server";
+import { actualYears, baseYear, bookYears, type Book } from "@/lib/dept-costs/model";
+import { istDate } from "@/lib/dept-costs/timeline";
+import { loadPayroll, payrollMember } from "@/lib/payroll/server";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Entered by Finance, the CFO and the Owner, and seen by them only. */
-export default async function PayrollCostPage({ searchParams }: { searchParams: { year?: string } }) {
+/** Entered by Finance, the CFO and the Owner, and seen by them only. ?view=actual&year=2027 opens that year's actual. */
+export default async function PayrollCostPage({ searchParams }: { searchParams: { year?: string; view?: string } }) {
   const user = await requireUser(), supabase = createClient(), member = await payrollMember(supabase, user.id);
   if (!member) redirect("/dashboard");
-  const years = payrollYears(), data = await loadPayroll(supabase, member.orgId, payrollYears(searchParams.year)[0]);
-  return <PayrollClient key={data.fy} data={data} years={years} unfreezes={member.role !== "finance"} />;
+  const today = istDate(), years = bookYears(today), book: Book = searchParams.view === "actual" ? "actual" : "aop";
+  const first: Record<Book, string> = { aop: years.aop[0], actual: actualYears(today)[0].fy }, fy = years[book].find((y) => y.slice(3, 7) === searchParams.year) ?? first[book];
+  const data = await loadPayroll(supabase, member.orgId, baseYear(today, book, fy));
+  return <PayrollClient key={`${book} ${fy}`} data={data} today={today} years={years} book={book} of={{ ...first, [book]: fy }} unfreezes={member.role !== "finance"} />;
 }
