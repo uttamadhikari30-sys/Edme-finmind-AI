@@ -58,10 +58,10 @@ export default function Months({ look, months, totals, base, tried, now, at, mod
 }
 
 const SOFT = { background: "color-mix(in srgb, var(--actual) 24%, rgb(var(--surface-rgb)))" };
-type Column = { label: string; /** null: nothing yet. */ now: number | null; plan: number; /** Not complete, or an estimate. */ soft: boolean; compared: boolean; /** Part of the figures above. */ on: boolean };
+export type Column = { label: string; /** null: nothing yet. */ now: number | null; plan: number; /** Not complete, or an estimate. */ soft: boolean; compared: boolean; /** Part of the figures above. */ on: boolean };
 
 /** The year in twelve columns, with the amount above each and its variance to the AOP below. */
-function Bars({ columns, brief, tone, tell, peek, chosen, choose, slide }: {
+export function Bars({ columns, brief, tone, tell, peek, chosen, choose, slide }: {
   columns: Column[]; /** An amount without its currency, unit or sign. */ brief: (v: number) => string; tone: (gap: number) => string; tell: (c: Column, i: number) => string; peek: (i: number | null) => void;
   chosen: (i: number) => boolean; choose?: (i: number, extend?: boolean) => void; /** Open months can be drawn to another amount. */ slide?: { least: (i: number) => number; top: number; set: (i: number, v: number) => void; back: (i: number) => void };
 }) {

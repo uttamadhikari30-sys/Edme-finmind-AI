@@ -55,7 +55,7 @@ export default function Verticals({ look, choose, year: outlook, rows, mode, per
           <thead>
             <tr>
               <th className="w-[17%] !pl-5 max-sm:w-[40%]">Vertical</th>
-              <th className="w-[34%] !px-2 max-sm:hidden">{compared ? <span className="relative block"><span className="sr-only">Share of the AOP</span><span aria-hidden className="absolute top-0 -translate-x-1/2" style={{ left: `${100 / most}%` }}>AOP</span>&nbsp;</span> : <span className="sr-only">Compared</span>}</th>
+              <th data-bars className="w-[34%] !px-2 max-sm:hidden">{compared ? <span className="relative block"><span className="sr-only">Share of the AOP</span><span aria-hidden className="absolute top-0 -translate-x-1/2" style={{ left: `${100 / most}%` }}>AOP</span>&nbsp;</span> : <span className="sr-only">Compared</span>}</th>
               {[...first, ...rest].map((c) => <th key={c.head} title={c.title} className={cn("r !px-2 last:!pr-5", c.mark, c.className?.includes("max-md:hidden") && "max-md:hidden")}>{c.head}</th>)}
             </tr>
           </thead>

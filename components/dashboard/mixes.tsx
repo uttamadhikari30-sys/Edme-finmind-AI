@@ -16,7 +16,8 @@ export const brief = (name: string, all: string[]) => { const cut = (t: string) 
 /** The first `n`, with the others as one line. */
 export const few = (all: [string, number][], n: number, rest: string): [string, number][] => (all.length > n ? [...all.slice(0, n - 1), [rest, all.slice(n - 1).reduce((t, [, v]) => t + v, 0)]] : all);
 
-const TONES = ["var(--actual)", "var(--amber)", "var(--teal)", "var(--purple)", "var(--green)", "var(--orange)"], REST = "Other lines";
+/** One colour for each part of a whole, in this order. */
+export const TONES = ["var(--actual)", "var(--amber)", "var(--teal)", "var(--purple)", "var(--green)", "var(--orange)"], REST = "Other lines";
 
 /** Revenue by product line, each line with a colour of its own. */
 export function ProductMix({ book, note }: { book: Book; /** What the policies are, when they are not those of the period. */ note?: string }) {
@@ -29,7 +30,7 @@ export function ProductMix({ book, note }: { book: Book; /** What the policies a
           <tbody>
             {rows.map(([name, v], i) => (
               <tr key={name} className="border-b border-[var(--border-2)]">
-                <td className="w-[34%] max-w-0 truncate py-1.5 pl-5 pr-3" title={name}>{brief(name, names)}</td>
+                <td className="w-[34%] max-w-0 py-1.5 pl-5 pr-3 max-sm:leading-tight sm:truncate" title={name}>{brief(name, names)}</td>
                 <td className="w-[40%] py-1.5" aria-hidden><i className="block h-3 rounded-full" style={{ width: `${Math.max(2, (v / most) * 100)}%`, background: name === REST ? "var(--text-3)" : TONES[i % TONES.length] }} /></td>
                 <td className="whitespace-nowrap py-1.5 pl-3 text-right font-mono font-medium"><Money v={v} bare /></td>
                 <td className="whitespace-nowrap py-1.5 pl-3 pr-5 text-right font-mono text-ink-subtle">{share(v, total).toFixed(0)}%</td>

@@ -8,8 +8,7 @@ import UnitName from "@/components/ui/unit-name";
 import { compactLakhs, unitOf, useCurrency } from "@/lib/currency";
 import type { Cause } from "@/lib/dashboard-decisions";
 import { share, type Totals } from "@/lib/dashboard-year";
-import { MEASURE, reached, withSign, type Look } from "@/components/dashboard/measure";
-import type { Row } from "@/components/dashboard/verticals";
+import { MEASURE, withSign, type Look } from "@/components/dashboard/measure";
 import { cn } from "@/lib/utils";
 
 export type Account = { name: string; now: number; plan: number };
@@ -60,42 +59,6 @@ export default function Variance({ look, now, compared, period, other, accounts,
         )}
         {compared && renewals && <p className="mt-auto pt-2.5 text-[12.5px] leading-snug text-ink-subtle">Renewals due in {period} that were lost, or expired with no result recorded. The AOP is set by vertical, so these are likely causes of a shortfall and do not add up to it.</p>}
       </div>
-    </Card>
-  );
-}
-
-const count = (n: number) => ["", "one", "two", "three", "four", "five"][n] ?? String(n);
-
-/** The best and the weakest verticals by their share of the AOP. Choosing one sets the page to it. */
-export function Fives({ ranked, still, period, pick, open, fy }: { /** With an AOP, the best first. */ ranked: Row[]; /** What a vertical still has to earn a month to finish on its AOP. */ still: (id: string) => number; period: string; pick: (id: string) => void; /** The year has months to come. */ open: boolean; fy: string }) {
-  const five = Math.min(5, Math.ceil(ranked.length / 2)), low = ranked.slice(five).slice(-5).reverse();
-  return (
-    <>
-      <Five title={`Top ${count(five)} verticals`} rows={ranked.slice(0, five)} under={(r) => <><Money v={r.rev - r.planRev} plus /> to AOP</>} period={period} pick={pick} good />
-      <Five title={`Bottom ${count(low.length)}: improvement required`} rows={low} under={(r) => (!open ? <><Money v={r.rev - r.planRev} plus /> to AOP</> : still(r.id) > 0 ? <><Money v={still(r.id)} /> required a month</> : "Full-year AOP met")} period={period} pick={pick} foot={open ? `Required a month: the average monthly revenue needed over the remaining months to achieve the ${fy} AOP.` : undefined} />
-    </>
-  );
-}
-
-function Five({ title, rows, under, period, pick, good, foot }: { title: string; rows: Row[]; /** Below the share of the AOP. */ under: (r: Row) => React.ReactNode; period: string; pick: (id: string) => void; good?: boolean; foot?: string }) {
-  return (
-    <Card className="flex h-full flex-col">
-      <CardHeader title={title} right={<span className="text-[12.5px] text-ink-subtle">Revenue, {period}</span>} />
-      <ol className="flex flex-1 flex-col divide-y divide-[var(--border-2)]">
-        {rows.map((r, i) => {
-          const pace = share(r.rev, r.planRev);
-          return (
-            <li key={r.id} className="flex flex-1">
-              <button type="button" onClick={() => pick(r.id)} title={`Show ${r.name} only`} className="flex w-full items-center gap-4 px-5 py-2.5 text-left hover:bg-navy/[0.04] focus-visible:![outline-offset:-3px]">
-                <span aria-hidden className={cn("grid h-8 w-8 flex-shrink-0 place-items-center rounded-full font-mono text-[14px] font-semibold", good ? "bg-edgreen-50 text-edgreen" : "bg-edred-50 text-edred")}>{i + 1}</span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold text-ink"><UnitName name={r.name} /></span><span className="block text-[13px] text-ink-muted"><Money v={r.rev} /> against <Money v={r.planRev} /></span></span>
-                <span className="text-right"><span className={cn("block font-mono text-[18px] font-semibold leading-tight", reached(pace / 100).text)}>{pace.toFixed(1)}%</span><span className="block whitespace-nowrap text-[12.5px] text-ink-subtle">{under(r)}</span></span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      {foot && <p className="border-t border-[var(--border-2)] px-5 py-2.5 text-[12.5px] leading-snug text-ink-subtle">{foot}</p>}
     </Card>
   );
 }

@@ -23,7 +23,7 @@ export default function Hero({ person, chosen, badge, hundred, symbol, latest, c
   const day = part && new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   const fill = (i: number, kept?: boolean) => (kept ? "var(--lit)" : TONE[Math.min(i, TONE.length - 1)]);
   return (
-    <header className="fm-hero flex flex-wrap items-center gap-x-10 gap-y-5 px-5 py-5 sm:px-8 sm:py-6">
+    <header className="fm-hero flex flex-wrap items-center gap-x-10 gap-y-5 px-5 py-5 max-sm:gap-y-3.5 max-sm:px-4 max-sm:py-4 sm:px-8 sm:py-6">
       <div className="min-w-[min(100%,420px)] flex-1">
         <p className="flex min-h-[24px] flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-white/75">{badge && <span className="rounded-full border border-white/25 px-2.5 py-0.5 text-[12.5px] font-semibold text-white">{badge}</span>}{day}</p>
         <h1 className="mt-1.5 min-h-[38px] font-serif text-[29px] font-semibold leading-[1.15] text-white sm:min-h-[44px] sm:text-[38px]">{chosen || (part && <>{part}, <span className="text-[color:var(--lit)]">{person}</span></>)}</h1>
@@ -41,9 +41,9 @@ export default function Hero({ person, chosen, badge, hundred, symbol, latest, c
       {latest && (
         <section aria-label={`${latest.name}, actual`} className="w-full sm:w-auto">
           <p className="mb-2 text-[13px] text-white/75">{latest.name}, actual{latest.before && `, with the change on ${latest.before}`}</p>
-          <div className="grid grid-cols-2 gap-3 min-[1700px]:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 max-sm:gap-2 min-[1700px]:grid-cols-4">
             {latest.figures.map((f) => (
-              <button key={f.name} type="button" onClick={() => latest.choose(f.look)} title={`Show ${latest.name}`} className="flex min-w-0 flex-col rounded-[10px] border border-white/15 bg-white/[0.07] px-4 py-3 text-left hover:border-white/40 hover:bg-white/[0.11] sm:min-w-[150px]">
+              <button key={f.name} type="button" onClick={() => latest.choose(f.look)} title={`Show ${latest.name}`} className="flex min-w-0 flex-col rounded-[10px] border border-white/15 bg-white/[0.07] px-4 py-3 text-left max-sm:px-3 max-sm:py-2 hover:border-white/40 hover:bg-white/[0.11] sm:min-w-[150px]">
                 <span className="text-[13px] text-white/75">{f.name}</span>
                 <span className="mt-1.5 whitespace-nowrap font-mono text-[20px] font-semibold leading-none text-white sm:text-[22px] min-[1850px]:text-[25px]"><Amount text={f.value} /></span>
                 <span className="mt-auto flex items-baseline gap-1 pt-2 text-[12.5px] font-semibold leading-tight" style={{ color: f.change?.good === undefined ? "rgb(255 255 255 / 0.72)" : f.change.good ? "var(--lit-up)" : "var(--lit-down)" }}>{f.change ? <>{/[1-9]/.test(f.change.text) && <Arrow up={f.change.up} />}{f.change.text}<span className="sr-only"> {f.change.up ? "above" : "below"} {latest.before}</span></> : " "}</span>

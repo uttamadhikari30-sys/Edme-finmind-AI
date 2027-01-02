@@ -36,7 +36,9 @@ function readTable(table: HTMLTableElement): { grid: Grid; heads: number } {
   grid.forEach((row, i) => row.forEach((c, j) => { if (c && !c.mark && (c.across ?? 1) === 1) c.mark = markOf(rows[i]) ?? (i >= heads ? grid[heads - 1]?.[j]?.mark : undefined); }));
   pads.slice(heads).forEach((row) => row.forEach((p, j) => { edge[j] = Math.min(edge[j] ?? p, p); }));
   grid.forEach((row, i) => row.forEach((c, j) => { if (c && i >= heads) c.indent = Math.min(6, Math.round((pads[i][j] - edge[j]) / 12)); }));
-  return { grid, heads };
+  // A column of bars has nothing to say in a file.
+  const bars = Array.from(table.tHead?.rows[heads - 1]?.cells ?? []).flatMap((c, j) => (c.dataset.bars !== undefined ? [j] : []));
+  return { grid: bars.length ? grid.map((row) => row.filter((_, j) => !bars.includes(j))) : grid, heads };
 }
 
 /** The table as read, or a message where there is none. */

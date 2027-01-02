@@ -13,25 +13,30 @@ import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Advice from "@/components/dashboard/advice";
 import Band, { figures, type Running } from "@/components/dashboard/bands";
 import Decisions from "@/components/dashboard/decisions";
+import Fives from "@/components/dashboard/fives";
 import Hero, { type Hundred, type Latest } from "@/components/dashboard/hero";
 import Kpis, { Facts, type Fact } from "@/components/dashboard/kpis";
 import MarginTrend from "@/components/dashboard/margin";
-import { inside, LOOKS, MEASURE, percent, type Look } from "@/components/dashboard/measure";
+import { LOOKS, MEASURE, percent, quiet, type Look } from "@/components/dashboard/measure";
 import { added, ProductMix } from "@/components/dashboard/mixes";
 import Months, { type Trial } from "@/components/dashboard/months";
+import MyView, { useBoard, type Known } from "@/components/dashboard/my-view";
 import NewsBand from "@/components/dashboard/news-band";
 import PeriodPicker from "@/components/dashboard/period-picker";
+import Plot from "@/components/dashboard/plot";
 import StatesMap from "@/components/dashboard/states-map";
-import Variance, { Fives } from "@/components/dashboard/variance";
+import Variance from "@/components/dashboard/variance";
 import Verticals from "@/components/dashboard/verticals";
+import Views from "@/components/dashboard/views";
 import Waterfall from "@/components/dashboard/waterfall";
 import WhatIf from "@/components/dashboard/what-if";
+import { byPolicy, fitting, partsOf, suggested, titleOf, waysOf, type Spec, type World } from "@/lib/board";
 import { formatCurrencyLakhs, unitOf, useCurrency } from "@/lib/currency";
 import { monthsInWords } from "@/lib/month-list";
 import { addUp, aopDays, byMonth, enteredMonths, inPeriod, ebitda, expected, outlook, mixOf, share, spanLabel, toReachAop, whatIf, type Book, type Span, type Totals, type UnitYear, type Year } from "@/lib/dashboard-year";
 import { causes, decide } from "@/lib/dashboard-decisions";
 import { ASSISTANT } from "@/lib/ui/assistant";
-import { groupAt } from "@/lib/groups";
+import { groupAt, groupValue, type Grouping } from "@/lib/groups";
 import { ideasFor, type Idea, type Reach } from "@/lib/ideas";
 import type { Renewal } from "@/lib/path-to-aop";
 import { scopeIds, unitLabel } from "@/lib/scope";
@@ -40,10 +45,11 @@ import { cn } from "@/lib/utils";
 
 /** The dashboard. First the greeting with the latest month in actual figures, then two bands: the year to date runs through
  *  one, the market news, what it means for the own book, and ideas through the other. Below them are the figures of the chosen period against the
- *  AOP, the chosen one by month, the decisions, the verticals and what the revenue and the cost consist of. The lists and the
- *  months of the chart pick the period and the part of the business, and every figure follows. Only the news is fetched. */
-export default function Cockpit({ year, book, bookLabel, verticals, companies, locked, person, org, tasks, renewals, reach, today, open = "" }: {
-  year: Year; book: Book; /** The months the policies cover. */ bookLabel: string; verticals: (FilterVertical & { /** Vertical head. */ head?: string | null })[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[]; /** This year's, less those renewed. */ renewals: Renewal[]; /** Who holds which policies. */ reach: Reach; today: string; /** A vertical to start on, from a link. */ open?: string;
+ *  AOP, and then one view at a time: the overview, the verticals, what the variance consists of, the months, the advice, and
+ *  the cards and charts each login puts together. The lists and the months of a chart pick the period and the part of the
+ *  business, and every figure follows. Only the news is fetched. */
+export default function Cockpit({ year, book, bookLabel, verticals, companies, locked, person, org, tasks, renewals, reach, today, open = "", start: at0, login, mine }: {
+  year: Year; book: Book; /** The months the policies cover. */ bookLabel: string; verticals: (FilterVertical & { /** Vertical head. */ head?: string | null })[]; companies: FilterCompany[]; locked: boolean; person: string; org: string; tasks: Task[]; /** This year's, less those renewed. */ renewals: Renewal[]; /** Who holds which policies. */ reach: Reach; today: string; /** A vertical to start on, from a link. */ open?: string; /** The view to start on, from a link. */ start?: string; login: string; /** The cards and charts kept with the login. */ mine?: unknown;
 }) {
   const cur = useCurrency(), router = useRouter(), full = useOrg().role !== "bh";
   const money = (v: number) => formatCurrencyLakhs(v, cur);
@@ -56,7 +62,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const [span, setSpan] = useState<Span | null>(start);
   // One month; the same month again goes back; with Shift the period runs up to it.
   const pick = (i: number, extend?: boolean) => setSpan(extend && span ? [Math.min(span[0], i), Math.max(span[1], i)] : span && span[0] === i && span[1] === i ? start : [i, i]);
-  const monthTable = useRef<HTMLDivElement>(null);
+  const monthTable = useRef<HTMLDivElement>(null), verticalTable = useRef<HTMLDivElement>(null);
   // The same vertical again goes back to all of them.
   const showUnit = (id: string) => { setUnit(id === unit ? "" : id); window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   const [figure, setLook] = useState<Look>("rev");
@@ -64,6 +70,13 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const [trial, setTrial] = useState<Record<number, number>>({});
   const [moves, setMoves] = useState(true);
   useEffect(() => setTrial({}), [unit, company]);
+
+  // What each login puts together. The companies divide a chart as the other groupings do, where there are several.
+  const ways = useMemo((): Grouping[] => (locked ? [] : [...groupings, ...(companies.length > 1 ? [{ id: "company", name: "Company", rest: "Not assigned", groups: companies.map((c) => ({ id: c.id, name: c.name, units: verticals.filter((v) => v.company_id === c.id).map((v) => v.id) })) }] : [])]), [locked, groupings, companies, verticals]);
+  const board = useBoard(login, mine, CARDS.filter((id) => !locked || !["fives", "verticals", "map"].includes(id)), useMemo(() => suggested(locked, ways), [locked, ways]));
+  const [view, setView] = useState<View>(() => (VIEWS.some((v) => v === at0) && !(locked && at0 === "verticals") ? (at0 as View) : board.first ? "mine" : "overview"));
+  // The address names the view, so a link and the way back from another page lead to it.
+  const open_ = (v: View) => { setView(v); const q = new URLSearchParams(window.location.search); q.set("view", v); window.history.replaceState(null, "", `?${q}`); };
 
   const names = useMemo(() => new Map(verticals.map((v) => [v.id, unitLabel(v)])), [verticals]), stateOrder = useMemo(() => added(book, "state").map(([n]) => n), [book]);
   // A group of verticals is chosen in the same list; `one` is a single vertical.
@@ -157,14 +170,53 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   // A period that is not compared with the AOP has no variance of its own, so it shows that of the year to date.
   const todate = compared || !done ? { at, label: period } : inPeriod(year.months, null);
   const variance = (of: Look, most?: number) => <Variance look={of} now={addUp(todate.at.map((i) => months[i]))} compared={compared || done > 0} period={todate.label} other={todate.label !== period} accounts={headsOf(todate.at)} lost={(by) => causes(renewals, ids, todate.at, year.fy, today, by)} most={most} />;
-  const states = map && <States book={mix} order={stateOrder} names={names} time={mixTime} money={money} full={full} />;
-  const badge = mode !== "actual" || sample ? undefined : at.every((i) => year.months[i].final) ? "Final" : "Provisional", choose = (l: Look) => setLook(l);
+  const badge = mode !== "actual" || sample ? undefined : at.every((i) => year.months[i].final) ? "Final" : "Provisional", choose = (l: Look) => { setLook(l); if (!["overview", "verticals"].includes(view) && !(view === "mine" && board.cards.some((c) => c.key === "months" || c.key === "verticals"))) open_("overview"); };
   // Said under the greeting, where the period needs it.
   const notes = empty ? [`No revenue, cost or AOP has been entered for ${group ? "these verticals" : "this company"} in ${year.fy}.`] : [
     blank ? "Nothing has been posted yet; the figures shown are the AOP." : ahead ? `${at.length > 1 ? "These months have" : "This month has"} not commenced; the figures shown are the AOP.`
       : running ? (at.some((i) => year.months[i].state === "due") ? `The books of ${period} are not complete, so it is not compared with the AOP.` : `${period} is in progress, so it is not compared with the full-month AOP.`) : compared ? "" : "No AOP is available for this period.",
     waiting && `${waiting} ${/ to /.test(waiting) ? "have" : "has"} not closed and ${/ to /.test(waiting) ? "are" : "is"} excluded.`, !span && due && `${due} will be included once revenue and cost are posted.`,
   ].filter(Boolean);
+
+  // Every card once. A view shows some of them, and My view those that were chosen for it.
+  const whole = group?.name ?? (company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "Total" : team ? "All my verticals" : "All verticals");
+  const table12 = <MonthTable months={months} year={year} span={span} pick={pick} />;
+  const every: Known[] = [
+    { id: "months", title: "Key figure by month", about: "Revenue, cost, EBITDA or margin by month against the AOP.", size: 2, show: () => <Months look={look} months={year.months} totals={months} base={base} tried={tried} now={now} at={at} mode={mode} span={span} pick={pick} reset={span && done ? () => setSpan(null) : undefined} end={end} entered={entered} trial={trialOf} estimate={end && left ? () => { setLook("year"); open_("overview"); } : undefined} /> },
+    { id: "waterfall", title: "From revenue to EBITDA", about: "What each cost takes from the revenue.", size: 2, show: () => (trying ? <WhatIf months={year.months} done={done} earned={ytd.rev} base={base} tried={tried} trial={trialOf} close={() => setLook("rev")} /> : <Waterfall costs={accounts.map((a) => [a.name, ahead ? a.plan : a.now])} revenue={ahead ? now.planRev : now.rev} plan={ahead} period={period} />) },
+    { id: "decisions", title: "Decisions today", about: "What needs your decision, with its amount.", size: 3, show: () => <Decisions list={decisions} show={showUnit} /> },
+    { id: "fives", title: "Top and bottom verticals", about: "The best and the weakest by their share of the AOP.", size: 2, none: "The verticals are ranked once several of them have an AOP and a month has ended.", show: () => fives && <Fives ranked={ranked} still={still} period={period} pick={showUnit} open={done < n} fy={year.fy} /> },
+    { id: "mix", title: "Product mix", about: "Revenue by product line.", size: 2, show: () => <ProductMix book={mix} note={ahead ? `Policies of ${mixTime}` : undefined} /> },
+    { id: "map", title: "Revenue by state", about: "The map of India with the leading states.", size: 2, none: "No revenue of this selection has a state.", show: () => map && <States book={mix} order={stateOrder} names={names} time={mixTime} money={money} full={full} /> },
+    { id: "verticals", title: "Verticals against AOP", about: "Every vertical with its variance, days and margin.", size: 3, show: () => <Verticals look={look} choose={choose} year={!!end} rows={table} mode={mode} period={look === "year" ? year.fy : period} unit={one} pick={showUnit} whole={whole}
+      days={(id) => aopDays(year.months, at, addUp(at.map((i) => byMonth(beside.filter((u) => !id || u.id === id), n)[i])).rev, byMonth(beside.filter((u) => !id || u.id === id), n).map((t) => t.planRev))?.days} /> },
+    { id: "renewals", title: "Renewals lost or unresolved", about: "By client or product, for the chosen months.", size: 2, show: () => variance("rev") },
+    { id: "cost", title: "Cost variance by head", about: "Which cost heads are above or below the AOP.", size: 2, show: () => variance("exp") },
+    { id: "ebitda", title: "EBITDA variance", about: "How much of it is revenue and how much is cost.", size: 2, show: () => variance("ebitda") },
+    { id: "margin", title: "EBITDA margin trend", about: "The margin by month against the AOP.", size: 2, show: () => <MarginTrend months={year.months} base={end ? base : months} done={done} on={(i) => at.includes(i)} pick={pick} /> },
+    { id: "table", title: `${year.fy}, month by month`, about: "Revenue, cost and EBITDA with the AOP in twelve columns.", size: 3, show: () => table12 },
+    { id: "advice", title: `${ASSISTANT}'s advice`, about: "Steps to raise revenue and EBITDA, with their worth.", size: 3, show: () => <AIInsightsCard page="dashboard" density="wide" title={`${ASSISTANT}'s advice`} lead={<Advice ideas={ideas} act={act} />} context={{
+      org, period, scope, revenue_inr: now.rev, expense_inr: now.exp, ebitda_inr: ebitda(now), ebitda_margin_pct: share(ebitda(now), now.rev), aop_revenue_inr: now.planRev, aop_expense_inr: now.planExp, currency: "INR",
+      note: "Insurance broker MIS. Actuals and AOP cover the same months.",
+    }} /> },
+  ], known = every.filter((k) => !locked || !["fives", "verticals", "map"].includes(k.id)), card = (id: string) => known.find((k) => k.id === id)?.show();
+  const below = [...(fives ? ["fives"] : []), "mix", ...(map ? ["map"] : locked ? ["renewals"] : [])];
+  const views: { id: View; label: string; count?: number }[] = VIEWS.filter((v) => v !== "verticals" || !locked).map((id) => ({ id, label: VIEW[id], count: id === "advice" ? ideas.length : undefined }));
+
+  // A chart of one's own, with the figures of the page.
+  const single = locked || !!one, world: World = { months: year.months, at, units, costs: year.costs.filter((c) => inScope(c.unit)), mix, names, groupings: ways };
+  const draw = (wanted: Spec, edit?: () => void) => {
+    // As in the table of the verticals, the others stay beside the one that is chosen.
+    const s = fitting(wanted, locked, ways), wide = !!one && !locked && (s.by === "unit" || s.by.startsWith("g:")), list = partsOf(wide ? { ...world, units: beside } : world, s.by), time = s.by === "month" ? year.fy : byPolicy(s.by) && ahead ? `Policies of ${mixTime}` : period;
+    return (
+      <Card className="flex h-full flex-col">
+        <CardHeader title={titleOf(s, locked, ways)} right={<><span className="text-[12.5px] text-ink-subtle">{s.figure === "margin" ? "Per cent" : unitOf(cur)}{s.aop && s.form !== "table" && s.form !== "share" && (s.by === "month" || compared) && " · line: AOP"} · {time}</span>{edit && <button type="button" onClick={edit} className={quiet}>Edit</button>}</>} />
+        {list.length ? <Plot {...s} list={list} mode={mode} months={year.months} done={done} on={(i) => at.includes(i)} head={waysOf(s.figure, locked, ways).find((w) => w.id === s.by)?.label ?? ""} pick={pick}
+          chosen={!wide ? undefined : s.by === "unit" ? one : ways.find((g) => `g:${g.id}` === s.by)?.groups.find((g) => g.units.includes(one))?.id}
+          open={s.by === "unit" ? (p) => showUnit(p.key) : s.by.startsWith("g:") && s.by !== "g:company" ? (p) => showUnit(groupValue(s.by.slice(2), p.key)) : undefined} /> : <p className="px-5 py-4 text-[13.5px] text-ink-muted">There is nothing to show for this selection.</p>}
+      </Card>
+    );
+  };
 
   return (
     <div className="fm-home">
@@ -180,43 +232,37 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
         {done > 0 && <Choice<"mtd" | "ytd" | ""> big label="Period" value={!span ? "ytd" : span[0] === last && span[1] === last ? "mtd" : ""} onChange={(v) => setSpan(v === "ytd" ? null : [last, last])} options={[{ id: "mtd", label: "MTD", title: name }, { id: "ytd", label: "YTD", title: spanLabel(year.months, [0, last]) }]} />}
         <PeriodPicker fy={year.fy} months={year.months} span={span} onChange={setSpan} />
         {!locked && <CompanyVerticalFilter companies={companies} verticals={verticals} value={unit} company={company} onChange={setUnit} onCompanyChange={setCompany} />}
-        {!empty && <span className="ml-auto"><ExportButtons reportName={`Dashboard ${scope} ${year.fy}`} containerRef={monthTable} /></span>}
+        {!empty && <span className="ml-auto"><ExportButtons reportName={`Dashboard ${scope} ${year.fy}`} containerRef={view === "verticals" ? verticalTable : monthTable} /></span>}
       </div>
 
       {empty ? <Card><CardBody className="py-14 text-center"><p className="font-serif text-[22px] font-semibold text-ink">{chosen}</p><p className="mt-2 text-[14px] text-ink-muted">Nothing has been entered in {year.fy} yet.</p></CardBody></Card> : <>
       <Kpis look={look} choose={choose} now={now} end={end} base={end ? base : months} at={at} done={done} mode={mode} open={blank ? "Nothing posted yet" : "Not commenced"} />
       <Facts list={facts} />
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="min-w-0"><Months look={look} months={year.months} totals={months} base={base} tried={tried} now={now} at={at} mode={mode} span={span} pick={pick} reset={span && done ? () => setSpan(null) : undefined} end={end} entered={entered} trial={trialOf} estimate={end && left ? () => setLook("year") : undefined} /></div>
-        <div className="min-w-0">{trying ? <WhatIf months={year.months} done={done} earned={ytd.rev} base={base} tried={tried} trial={trialOf} close={() => setLook("rev")} /> : <Waterfall costs={accounts.map((a) => [a.name, ahead ? a.plan : a.now])} revenue={ahead ? now.planRev : now.rev} plan={ahead} period={period} />}</div>
-      </div>
+      <Views list={views} value={view} onChange={open_} />
 
-      <Decisions list={decisions} show={showUnit} />
-
-      {fives && <div className="grid gap-4 xl:grid-cols-2"><Fives ranked={ranked} still={still} period={period} pick={showUnit} open={done < n} fy={year.fy} /></div>}
-      {!locked && <Verticals look={look} choose={choose} year={!!end} rows={table} mode={mode} period={look === "year" ? year.fy : period} unit={one} pick={showUnit} whole={group?.name ?? (company ? companies.find((c) => c.id === company)?.short_code || companies.find((c) => c.id === company)?.name || "Total" : team ? "All my verticals" : "All verticals")}
-        days={(id) => aopDays(year.months, at, addUp(at.map((i) => byMonth(beside.filter((u) => !id || u.id === id), n)[i])).rev, byMonth(beside.filter((u) => !id || u.id === id), n).map((t) => t.planRev))?.days} />}
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <div className="min-w-0"><MarginTrend months={year.months} base={end ? base : months} done={done} on={(i) => at.includes(i)} /></div>
-        <div className="min-w-0"><ProductMix book={mix} note={ahead ? `Policies of ${mixTime}` : undefined} /></div>
-      </div>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <div className={cn("min-w-0", !states && !locked && "xl:col-span-2")}>{variance(look, states ? 11 : undefined)}</div>
-        {locked && <div className="min-w-0">{variance(look === "rev" || look === "year" ? "exp" : "rev")}</div>}
-        {states && <div className="min-w-0">{states}</div>}
-      </div>
-      <div ref={monthTable} className="min-w-0"><MonthTable months={months} year={year} span={span} pick={pick} /></div>
-
-      <AIInsightsCard page="dashboard" density="wide" title={`${ASSISTANT}'s advice`} lead={<Advice ideas={ideas.slice(0, 6)} act={act} />} context={{
-        org, period, scope, revenue_inr: now.rev, expense_inr: now.exp, ebitda_inr: ebitda(now), ebitda_margin_pct: share(ebitda(now), now.rev), aop_revenue_inr: now.planRev, aop_expense_inr: now.planExp, currency: "INR",
-        note: "Insurance broker MIS. Actuals and AOP cover the same months.",
-      }} />
+      {view === "overview" && <>
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"><div className="min-w-0">{card("months")}</div><div className="min-w-0">{card("waterfall")}</div></div>
+        {card("decisions")}
+        <div className={cn("grid gap-4 xl:grid-cols-2", below.length === 3 && "min-[1850px]:grid-cols-3")}>{below.map((id, i) => <div key={id} className={cn("min-w-0", below.length % 2 > 0 && i === below.length - 1 && "xl:col-span-2", below.length === 3 && "min-[1850px]:!col-span-1")}>{card(id)}</div>)}</div>
+      </>}
+      {view === "verticals" && <div ref={verticalTable}>{card("verticals")}</div>}
+      {view === "variance" && <div className={cn("grid gap-4 xl:grid-cols-2", !locked && "min-[1850px]:grid-cols-3")}>{(locked ? ["cost", "ebitda"] : ["renewals", "cost", "ebitda"]).map((id, i) => <div key={id} className={cn("min-w-0", i === 2 && "xl:col-span-2 min-[1850px]:col-span-1")}>{card(id)}</div>)}</div>}
+      {/* The months are what Export writes from every view but the verticals, so they are always there. */}
+      <div ref={monthTable} className={view === "months" ? "min-w-0" : "hidden"}>{table12}</div>
+      {view === "months" && card("margin")}
+      {view === "advice" && card("advice")}
+      {view === "mine" && <MyView board={board} known={known} draw={draw} one={single} groupings={ways} />}
       </>}
     </div>
   );
 }
+
+/** The cards a login can choose for My view. */
+const CARDS = ["months", "waterfall", "decisions", "fives", "mix", "map", "verticals", "renewals", "cost", "ebitda", "margin", "table", "advice"];
+const VIEW = { overview: "Overview", verticals: "Verticals", variance: "Variance analysis", months: "Month by month", advice: `${ASSISTANT}'s advice`, mine: "My view" };
+type View = keyof typeof VIEW;
+const VIEWS = Object.keys(VIEW) as View[];
 
 function States(of: { book: Book; order: string[]; names: Map<string, string>; time: string; money: (v: number) => string; /** The Sales Map shows the company. */ full: boolean }) {
   const { time, full } = of;

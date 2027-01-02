@@ -18,7 +18,7 @@ import { unitLabel } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage({ searchParams }: { searchParams: { bu?: string } }) {
+export default async function DashboardPage({ searchParams }: { searchParams: { bu?: string; view?: string } }) {
   const user = await requireUser();
   const supabase = createClient();
   const { data: member, error: unread } = (await supabase.from("org_members").select("org_id, role, full_name, organizations(name)").eq("user_id", user.id).limit(1).maybeSingle()) as { data: any; error: any };
@@ -55,7 +55,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   return (
     <>
       {row && <BhTargetPopup row={row} name={person} unit={mine!.one ? undefined : unitLabel(own!)} period={done > 1 ? `${year.months[0].label.split(" ")[0]} to ${year.months[done - 1].label}` : year.months[0].label} />}
-      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} year={year} book={book.rows} bookLabel={book.label} verticals={list} companies={rowsOf(companiesQ)} locked={!!mine?.one} person={person} org={(mine?.units.map(unitLabel).join(", ") ?? member.organizations?.name ?? "The company") as string} tasks={tasks} renewals={due.renewals.filter((r) => r.status !== "renewed")} reach={reachOf(due.renewals)} today={istDate()} />
+      <Cockpit key={searchParams.bu ?? ""} open={searchParams.bu} start={searchParams.view} login={user.id} mine={user.user_metadata?.dashboard} year={year} book={book.rows} bookLabel={book.label} verticals={list} companies={rowsOf(companiesQ)} locked={!!mine?.one} person={person} org={(mine?.units.map(unitLabel).join(", ") ?? member.organizations?.name ?? "The company") as string} tasks={tasks} renewals={due.renewals.filter((r) => r.status !== "renewed")} reach={reachOf(due.renewals)} today={istDate()} />
     </>
   );
 }

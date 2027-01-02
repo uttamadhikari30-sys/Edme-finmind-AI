@@ -192,6 +192,12 @@ html, body {
 .fm-kpi:enabled:hover { border-color: var(--c); }
 .fm-kpi[aria-pressed="true"] { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), var(--shadow); }
 .fm-chip { background: color-mix(in srgb, var(--c) 14%, rgb(var(--surface-rgb))); color: var(--c); }
+/* Small cards beside each other move sideways on a phone, where the next one shows at the edge. */
+@media (max-width: 767px) { .fm-swipe { display: flex; margin: 0 -0.75rem; padding: 0 0.75rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; } .fm-swipe::-webkit-scrollbar { display: none; } .fm-swipe > * { flex: 0 0 72%; scroll-snap-align: center; } }
+/* The views of the dashboard. On a phone they stay in view, and the strip moves sideways. */
+.fm-views { display: flex; gap: 22px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.fm-views::-webkit-scrollbar { display: none; }
+@media (max-width: 1023px) { .fm-views { position: sticky; top: 60px; z-index: 40; margin: 0 -0.75rem; padding: 4px 0.75rem 0; background: var(--bg); } }
 @media (min-width: 1024px) { .fm-choices { position: sticky; top: 60px; z-index: 40; margin: -8px -1.25rem; padding: 8px 1.25rem; background: var(--bg); } }
 
 /* Pills */
