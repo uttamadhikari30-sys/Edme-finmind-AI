@@ -16,7 +16,7 @@ const GREEN = "FF1F7A4D";
 
 /**
  * GET /api/export/cost-config-template
- * The round-trip Cost Control template: one row per expense head with the
+ * The round-trip Expense Heads template: one row per expense head with the
  * current MIS Actual & AOP Plan company ₹ Cr. Edit the two amount columns and
  * upload it back at /api/cost-config/upload — matched by the hidden Code column.
  */
@@ -58,7 +58,7 @@ export async function GET(_req: NextRequest) {
 
   ws.mergeCells("B1:F1");
   const title = ws.getCell("B1");
-  title.value = "FINMIND AI · Cost Control Template — edit MIS Actual / AOP Plan (₹ Cr), then upload";
+  title.value = "FINMIND AI · Expense Heads. Edit MIS Actual and AOP Plan (₹ Cr), then upload";
   title.font = { bold: true, size: 12, color: { argb: NAVY } };
   title.alignment = { vertical: "middle" };
   ws.getRow(1).height = 30;
@@ -100,7 +100,7 @@ export async function GET(_req: NextRequest) {
   return new NextResponse(buf, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="Cost-Control-Template-${stamp}.xlsx"`,
+      "Content-Disposition": `attachment; filename="Expense-Heads-${stamp}.xlsx"`,
       "Cache-Control": "no-store",
     },
   });

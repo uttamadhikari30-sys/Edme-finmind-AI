@@ -99,6 +99,17 @@ html, body {
   --plan-cell: color-mix(in srgb, rgb(var(--gold-50-rgb)) 62%, rgb(var(--surface-rgb)));
   --plan-sum: color-mix(in srgb, rgb(var(--gold-rgb)) 9%, rgb(var(--gold-50-rgb)));
 }
+/* This year's AOP is blue and what is actual is green in every table, whether they stand in columns or in rows. */
+:root {
+  --aop-head: color-mix(in srgb, rgb(var(--navy-3-rgb)) 28%, rgb(var(--surface-2-rgb)));
+  --aop-cell: color-mix(in srgb, rgb(var(--navy-3-rgb)) 13%, rgb(var(--surface-rgb)));
+  --act-head: color-mix(in srgb, rgb(var(--green-rgb)) 28%, rgb(var(--surface-2-rgb)));
+  --act-cell: color-mix(in srgb, rgb(var(--green-rgb)) 13%, rgb(var(--surface-rgb)));
+}
+.fm-table tbody tr.is-aop > td { background: var(--aop-cell); }
+.fm-table tbody tr.is-actual > td { background: var(--act-cell); }
+.fm-table tbody tr.is-aop:hover > td, .fm-table tbody tr.is-aop > td.on { background: var(--aop-head); }
+.fm-table tbody tr.is-actual:hover > td, .fm-table tbody tr.is-actual > td.on { background: var(--act-head); }
 .fm-table thead th.hi { background: var(--plan-head); --line: var(--gold); }
 .fm-table tbody td.hi { background: var(--plan-cell); }
 .fm-table tbody tr.total td.hi, .fm-table tbody tr:hover td.hi { background: var(--plan-sum); }
@@ -109,19 +120,19 @@ html, body {
 .fm-sheet .pin { position: sticky; left: 0; z-index: 2; background: rgb(var(--surface-rgb)); border-right: 1px solid var(--border-2); }
 .fm-table.fm-sheet thead th.pin { z-index: 5; background: rgb(var(--surface-2-rgb)); }
 .fm-sheet td.plan { background: var(--plan-cell); }
-.fm-sheet td.aop { background: color-mix(in srgb, rgb(var(--navy-3-rgb)) 13%, rgb(var(--surface-rgb))); }
-.fm-sheet td.full { background: color-mix(in srgb, rgb(var(--green-rgb)) 13%, rgb(var(--surface-rgb))); }
+.fm-sheet td.aop { background: var(--aop-cell); }
+.fm-sheet td.full { background: var(--act-cell); }
 .fm-table.fm-sheet thead th { background: rgb(var(--surface-2-rgb)); color: var(--ink-text); --line: var(--navy-3); white-space: normal; vertical-align: bottom; }
 .fm-sheet th, .fm-sheet td { padding-left: 8px; padding-right: 8px; }
 .fm-table.fm-sheet thead th.plan { background: var(--plan-head); --line: var(--gold); }
-.fm-table.fm-sheet thead th.aop { background: color-mix(in srgb, rgb(var(--navy-3-rgb)) 28%, rgb(var(--surface-2-rgb))); }
-.fm-table.fm-sheet thead th.full { background: color-mix(in srgb, rgb(var(--green-rgb)) 28%, rgb(var(--surface-2-rgb))); --line: var(--green); }
+.fm-table.fm-sheet thead th.aop { background: var(--aop-head); }
+.fm-table.fm-sheet thead th.full { background: var(--act-head); --line: var(--green); }
 .fm-sheet tfoot td { position: sticky; bottom: 0; z-index: 2; background: rgb(var(--surface-2-rgb)); border-top: 1.5px solid var(--navy-3); font-weight: 700; }
 .fm-sheet tfoot td.pin { z-index: 4; background: rgb(var(--surface-2-rgb)); }
 .fm-sheet tbody tr.sum td { background: rgb(var(--surface-2-rgb)); font-weight: 700; }
 .fm-sheet tfoot td.plan, .fm-sheet tbody tr.sum td.plan { background: var(--plan-head); }
-.fm-sheet tfoot td.aop, .fm-sheet tbody tr.sum td.aop { background: color-mix(in srgb, rgb(var(--navy-3-rgb)) 28%, rgb(var(--surface-2-rgb))); }
-.fm-sheet tfoot td.full, .fm-sheet tbody tr.sum td.full { background: color-mix(in srgb, rgb(var(--green-rgb)) 28%, rgb(var(--surface-2-rgb))); }
+.fm-sheet tfoot td.aop, .fm-sheet tbody tr.sum td.aop { background: var(--aop-head); }
+.fm-sheet tfoot td.full, .fm-sheet tbody tr.sum td.full { background: var(--act-head); }
 @media (min-width: 900px) {
   /* The column being filled never scrolls out of view. With fixed and variable pay beside it (.fm-split) it is three columns, and they scroll. */
   .fm-sheet:not(.fm-split) td.plan { position: sticky; right: 0; z-index: 2; }
@@ -135,7 +146,7 @@ html, body {
 .fm-home .fm-glass, .fm-hero, .fm-kpi, .fm-band { border-radius: 14px; }
 .fm-hero { background: var(--hero-grad); border: 1px solid rgb(255 255 255 / 0.08); }
 /* A band of running figures. The list stands in it twice, each time at least as wide as the band, and moves on by its own
-   width, so there is no seam. It rests under the mouse and while its name has the focus. */
+   width, so there is no seam. When it waits is decided in components/dashboard/bands.tsx. */
 .fm-band { display: flex; height: 50px; overflow: hidden; background: rgb(var(--surface-rgb)); border: 1px solid var(--border); --name: var(--text); --quiet: var(--text-2); --dot: var(--amber); }
 .fm-band.deep { background: linear-gradient(90deg, var(--deep-1), var(--deep-2) 45%, var(--deep-3)); border-color: rgb(255 255 255 / 0.08); --name: #fff; --quiet: rgb(255 255 255 / 0.72); --dot: var(--lit-up); }
 .fm-band-name { display: flex; flex: none; align-items: center; gap: 10px; padding: 0 20px; border-right: 1px solid color-mix(in srgb, var(--name) 16%, transparent); color: var(--quiet); font-size: 13px; }
@@ -154,7 +165,8 @@ html, body {
 .fm-band-run em { --tag: var(--teal); align-self: center; padding: 2px 9px; border-radius: 99px; background: color-mix(in srgb, var(--tag) 13%, transparent); color: var(--tag); font-size: 12px; font-style: normal; font-weight: 700; }
 .fm-band-run em[data-tag="India"] { --tag: var(--ink-text); }
 .fm-band-run em[data-tag="Idea"] { --tag: var(--green); }
-.fm-band:hover .fm-band-run, .fm-band:focus-within .fm-band-run { animation-play-state: paused; }
+.fm-band[data-held] .fm-band-run { animation-play-state: paused; }
+.fm-band-run:has(:focus-visible) { animation-play-state: paused; }
 @keyframes fm-run { to { transform: translateX(-50%); } }
 @keyframes fm-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 /* The five figures, each in its own colour (--c). */

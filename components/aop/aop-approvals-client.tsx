@@ -20,15 +20,15 @@ import { ask } from "@/lib/ui/ask";
 import { cn } from "@/lib/utils";
 
 /** Figures are worked out from the saved plan and cost, as on every other AOP page. */
-export type ApprovalRow = PlanRow & { /** Mid office and support cost has its own lines in the Cost Planner. */ planner: boolean; /** What was asked to change. */ note: string | null;
+export type ApprovalRow = PlanRow & { /** What was asked to change. */ note: string | null;
   /** Mid office and support cost that Finance entered here, and what the Allocation Rules share out: of the department sheets and of Payroll Cost. */ entered: number; shared: number };
 
 const ACT = "whitespace-nowrap rounded-md px-2.5 py-1 text-[12.5px] font-semibold disabled:opacity-60", LINE = `${ACT} border border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy`;
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
-export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, rows, details, isFinance, isBoard, locked, cycle }: {
+export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, rows, details, isFinance, isBoard, locked, frozen, cycle }: {
   fiscalYear: string; basisYear: string; /** The year to plan next, once this one has begun. */ nextYear: string | null; rows: ApprovalRow[]; details: Record<string, AopDetail>; isFinance: boolean; isBoard: boolean;
-  /** The whole AOP is frozen or approved. */ locked: boolean; cycle: { opensOn: string; dueOn: string } | null;
+  /** The whole AOP is frozen or approved. */ locked: boolean; /** Mid office and support cost no longer changes, and each Business Head sees it. */ frozen: boolean; cycle: { opensOn: string; dueOn: string } | null;
 }) {
   const router = useRouter(), [busy, setBusy] = useState(""), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [typed, setTyped] = useState<Record<string, number>>({}), [openId, setOpenId] = useState<string | null>(null), [dueOn, setDueOn] = useState(cycle?.dueOn ?? ""), [nextDue, setNextDue] = useState("");
@@ -50,7 +50,15 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
     if (await ask({ title: `Start planning ${nextYear}?`, text: `The AOP pages then show ${nextYear}, and each Business Head is asked to submit a plan by ${dayLabel(nextDue)}.${locked ? "" : ` The ${fiscalYear} AOP is not approved yet, and these pages will no longer show it.`}`, action: "Open the cycle", danger: !locked })) await post("/api/aop/cycle", { fiscal_year: nextYear, action: "open", due_on: nextDue }, "cycle", `Plans for ${nextYear} are due on ${dayLabel(nextDue)}.`);
   }
   const remind = (r: ApprovalRow) => post("/api/aop/send-reminder", { business_unit_id: r.id }, r.id, `A reminder was sent for ${r.name}.`);
-  const costOf = (r: ApprovalRow) => (r.planner ? r.entered : typed[r.id] ?? r.entered); // Finance's own part
+  const costOf = (r: ApprovalRow) => (frozen ? r.entered : typed[r.id] ?? r.entered); // Finance's own part
+
+  async function setFrozen(action: "freeze" | "reopen") {
+    if (rows.some((r) => costOf(r) !== r.entered)) return setMsg({ ok: false, text: "Save the amounts you have typed before you freeze the cost." });
+    if (await ask(action === "freeze"
+      ? { title: `Freeze mid office and support cost for ${fiscalYear}?`, text: "Each Business Head will then see the full P&L, with this cost in it.", action: "Freeze" }
+      : { title: `Reopen mid office and support cost for ${fiscalYear}?`, text: "The amounts can then be changed again, and Business Heads no longer see them.", action: "Reopen" }))
+      await post("/api/aop/freeze-overhead", { action }, "cost", action === "freeze" ? "Mid office and support cost is frozen. Business Heads now see the full P&L." : "Mid office and support cost is open for changes again.");
+  }
 
   async function addCost(r: ApprovalRow) {
     const cost = costOf(r);
@@ -112,6 +120,12 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
 
       <Card>
         <CardHeader title="Vertical plans" tag={{ label: `${rows.length} verticals` }} right={locked ? <span className="pill pill-plain">Locked</span> : undefined} />
+        {isFinance && !locked && (frozen || rows.some((r) => r.entered + r.shared > 0)) && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--border-2)] px-5 py-3">
+            <p className="min-w-[240px] flex-1 text-[13px] text-ink-muted"><b className="font-semibold text-ink">Mid office and support cost is {frozen ? "frozen" : "open"}.</b> {frozen ? "Business Heads see the full P&L with it, and the amounts no longer change." : "Business Heads see it in their P&L once it is frozen."}</p>
+            <button type="button" onClick={() => setFrozen(frozen ? "reopen" : "freeze")} disabled={!!busy} className={cn("rounded-lg px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-60", frozen ? "border border-[var(--border)] bg-card text-ink-muted hover:border-navy hover:text-navy" : "bg-navy text-white")}>{busy === "cost" ? "Saving…" : frozen ? "Reopen cost" : "Freeze cost"}</button>
+          </div>
+        )}
         <CardBody className="overflow-x-auto p-0">
           <table className="fm-table fm-sheet">
             <thead><tr><th className="pin">Vertical</th><th>Status</th><th className="r">Committed brokerage</th>{withTarget && <th className="r">Target</th>}<th className="r">Growth</th><th className="r">Own cost</th><th className="r">Contribution Margin 1</th><th className="r">Mid office and support</th><th className="r">EBITDA</th><th>Action</th></tr></thead>
@@ -129,10 +143,9 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
                     <td className="r">{r.ownCost ? <Money v={r.ownCost} /> : none}</td>
                     <td className="r">{plan ? <Money v={r.revenue - r.ownCost} /> : none}</td>
                     <td className="r">
-                      {canCost && r.planner ? <Link href="/aop-costs" title="From the Cost Planner. Open it to change the amount" className="underline decoration-dotted underline-offset-2"><Money v={r.overhead} /></Link>
-                        : canCost ? <AmountInput label={`Mid office and support cost, ${r.name}`} value={costOf(r)} onChange={(v) => setTyped((t) => ({ ...t, [r.id]: v }))} />
-                        : withCost ? <Money v={r.overhead} /> : none}
-                      {r.shared > 0 && (canCost || withCost) && <span className="ml-auto block max-w-[170px] font-sans text-[12px] text-ink-subtle">{canCost && !r.planner ? "plus" : "with"} <Money v={r.shared} /> by the Allocation Rules</span>}
+                      {canCost && !frozen ? <AmountInput label={`Mid office and support cost, ${r.name}`} value={costOf(r)} onChange={(v) => setTyped((t) => ({ ...t, [r.id]: v }))} />
+                        : canCost || withCost ? <Money v={r.overhead} /> : none}
+                      {r.shared > 0 && (canCost || withCost) && <span className="ml-auto block max-w-[170px] font-sans text-[12px] text-ink-subtle">{canCost && !frozen ? "plus" : "with"} <Money v={r.shared} /> by the Allocation Rules</span>}
                     </td>
                     <td className="r font-semibold">{withCost ? <Money v={r.profit} /> : none}</td>
                     <td>

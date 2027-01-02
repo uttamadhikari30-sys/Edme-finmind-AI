@@ -21,9 +21,14 @@ const nextConfig = {
     return [
       { source: "/budget-aop", destination: "/aop-builder", permanent: false },
       { source: "/aop-financials", destination: "/aop-pl", permanent: false },
-      { source: "/balance-sheet", destination: "/aop-bs", permanent: false },
+      { source: "/balance-sheet", destination: "/aop-pl?statement=bs", permanent: false },
+      { source: "/aop-bs", destination: "/aop-pl?statement=bs", permanent: false },
+      { source: "/aop-cfs", destination: "/aop-pl?statement=cfs", permanent: false },
       { source: "/reconciliation", destination: "/reconciliation-fs", permanent: false },
       { source: "/auth/callback", destination: "/callback", permanent: false },
+      { source: "/allocation-rules", destination: "/rule-engine/allocation", permanent: false },
+      { source: "/adjustments", destination: "/rule-engine/adjustments", permanent: false },
+      { source: "/aop-costs", destination: "/aop-approvals", permanent: false },
       ...["/journal-entries/:path*", "/debtors-payables", "/chart-of-accounts"].map((source) => ({ source, destination: "/ledger-upload", permanent: false })),
     ];
   },

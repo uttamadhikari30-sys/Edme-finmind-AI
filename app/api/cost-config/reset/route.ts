@@ -7,7 +7,6 @@ import { defaultCostPct } from "@/lib/pl/head-data";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const PROPAGATE = ["/cost-control", "/pl", "/aop-management-pl", "/management-pl-mom"];
 
 /**
  * POST /api/cost-config/reset
@@ -59,6 +58,6 @@ export async function POST(_req: NextRequest) {
     metadata: { heads: rows.length },
   });
 
-  for (const p of PROPAGATE) revalidatePath(p);
+  revalidatePath("/", "layout"); // every P&L depends on this
   return NextResponse.json({ ok: true });
 }

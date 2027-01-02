@@ -15,7 +15,7 @@ export const STANDARD_TIERS: Tier[] = ([["Stretch 125%", 110, 9999, 125, "purple
 const NONE: Tier = { id: "none", label: "Below threshold", min_pct: 0, max_pct: 0, vpb_pct: 0, tone: "red", priority: 0, is_active: true };
 const NO_AOP: Tier = { ...NONE, id: "no-aop", label: "No AOP", tone: "navy" };
 
-/** The tiers as saved on the Variable Pay page. */
+/** The tiers as saved in the Rule Engine. */
 export async function loadTiers(supabase: SupabaseClient, orgId: string): Promise<Tier[]> {
   const rows = rowsOf(await supabase.from("vpb_tiers").select("id, label, min_pct, max_pct, vpb_pct, tone, priority, is_active").eq("org_id", orgId).order("priority"));
   return rows.map((t: any) => ({ ...t, min_pct: Number(t.min_pct), max_pct: Number(t.max_pct), vpb_pct: Number(t.vpb_pct) }));

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
@@ -21,6 +22,7 @@ export default async function AllocationRulesPage() {
     .maybeSingle()) as { data: { org_id: string; role: string } | null; error: any };
   if (unread) throw unread;
   if (!membership) return null;
+  if ((membership.role || "").toLowerCase() === "bh") redirect("/dashboard");
   const orgId = membership.org_id;
 
   const [rulesQ, targetsQ, accountsQ, busQ, allocation, cost] = await Promise.all([

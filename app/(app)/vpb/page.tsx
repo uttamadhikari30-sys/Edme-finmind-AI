@@ -23,7 +23,6 @@ export default async function VPBPage() {
   if (error) throw error;
   if (!membership) return null;
   const orgId = membership.org_id;
-  const canEditTiers = ["owner", "cfo"].includes(membership.role);
 
   const [unitsQ, { data: members }, perf, base, tiers, companiesQ] = await Promise.all([
     supabase
@@ -67,9 +66,7 @@ export default async function VPBPage() {
       <VPBClient
         verticals={verticals}
         companies={rowsOf(companiesQ)}
-        orgId={orgId}
         tiers={tiers}
-        canEditTiers={canEditTiers}
         posted={perf.months > 0}
       />
       <div className="mt-4">

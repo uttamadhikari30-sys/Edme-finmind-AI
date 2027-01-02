@@ -115,8 +115,8 @@ export default function MoMTrackerClient({ months, accounts, note, units, tiers,
       </Card>
 
       <div className="text-[12px] text-ink-subtle px-2">
-        The pool is {POOL_PCT}% of the revenue of each vertical. A vertical&apos;s tier follows the average of its revenue and EBITDA achievement, by the tiers set under{" "}
-        {lockVertical ? "Variable Pay" : <a href="/vpb" className="text-navy font-semibold hover:underline">Variable Pay</a>}
+        The pool is {POOL_PCT}% of the revenue of each vertical. A vertical&apos;s tier follows the average of its revenue and EBITDA achievement, by the{" "}
+        {lockVertical ? "tiers of the Rule Engine" : <a href="/rule-engine/variable-pay" className="text-navy font-semibold hover:underline">VPB Tiers</a>}
         {vertical ? "" : ", and the total is its verticals added together"}. The year to date is measured as a whole, as on the Variable Pay page, so the months do not add up to it.
       </div>
     </div>

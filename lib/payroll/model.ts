@@ -26,7 +26,7 @@ export type PayrollYear = {
   /** Months of the year that have ended, and the last of them with a payroll recorded. April = 1. */ ended: number; last: number;
   rows: Row[];
   /** What was entered here, by period: "FY 2026-27" is the AOP, "FY 2026-27 M08" November, "FY 2026-27 EST" the months left. */ entries: Record<string, Entry>;
-  /** What MIS holds where nothing was entered: the ledger and the AOP, split by the percentages in Cost Control. */ mis: Record<string, Lines>;
+  /** What MIS holds where nothing was entered: the ledger and the AOP, split by the Expense Heads of the Rule Engine. */ mis: Record<string, Lines>;
   /** This year's AOP was approved in this system: MIS has the last word on it. */ approved: boolean;
   /** Why a period takes no change now; null when it can be entered. */ shut: Record<string, string | null>;
   /** Months signed off in Month Close. */ closed: number[];

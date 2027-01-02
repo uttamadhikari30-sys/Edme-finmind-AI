@@ -11,7 +11,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CR = 1e7;
-const PROPAGATE = ["/cost-control", "/pl", "/aop-management-pl", "/management-pl-mom"];
 const VALID = new Set<string>(COST_LEAVES);
 
 const norm = (v: any) => String(v ?? "").trim().toLowerCase();
@@ -23,7 +22,7 @@ const num = (v: any) => {
 
 /**
  * POST /api/cost-config/upload  (multipart: file=<xlsx>)
- * Parses the Cost Control template and upserts every matched head for both
+ * Parses the Expense Heads template and upserts every matched head for both
  * profiles, converting the company ₹ Cr amounts to % of revenue. Matched by the
  * CODE column (label fallback). One upload flows to MIS, AOP, MoM & the assistant.
  */
@@ -120,6 +119,6 @@ export async function POST(req: NextRequest) {
     metadata: { heads: heads.size, rows: rows.length, skipped },
   });
 
-  for (const p of PROPAGATE) revalidatePath(p);
+  revalidatePath("/", "layout"); // every P&L depends on this
   return NextResponse.json({ ok: true, heads: heads.size, skipped });
 }

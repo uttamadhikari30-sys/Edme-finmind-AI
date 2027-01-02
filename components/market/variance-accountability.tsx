@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
@@ -28,7 +29,6 @@ export default function VarianceAccountability({ board, renewals = [] }: { board
   const first = units.find((u) => u.own && (u.state === "explain" || u.state === "returned"));
   const [open, setOpen] = useState(first?.id ?? "");
   const [clientsOpen, setClientsOpen] = useState("");
-  const [settings, setSettings] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -52,9 +52,8 @@ export default function VarianceAccountability({ board, renewals = [] }: { board
       {msg && <p role="status" className={cn("rounded-lg border px-4 py-2.5 text-[13px] font-semibold", msg.ok ? "border-edgreen/20 bg-edgreen-50 text-edgreen" : "border-edred/20 bg-edred-50 text-edred")}>{msg.text}</p>}
       <Card>
         <CardHeader title="Shortfalls against AOP" right={
-          board.can_set ? <button onClick={() => setSettings(!settings)} aria-expanded={settings} className="text-[12.5px] font-semibold text-navy hover:underline">Limit {limit}%, reply in {days} working {days === 1 ? "day" : "days"}</button>
+          board.can_set ? <Link href="/rule-engine" title="Change it in the Rule Engine" className="text-[12.5px] font-semibold text-navy hover:underline">Limit {limit}%, reply in {days} working {days === 1 ? "day" : "days"}</Link>
             : <span className="text-[12.5px] text-ink-subtle">Limit {limit}%, reply in {days} working {days === 1 ? "day" : "days"}</span>} />
-        {settings && <Settings board={board} busy={busy} send={send} close={() => setSettings(false)} />}
         <CardBody className="pb-4">
           <p className="max-w-[130ch] text-[15px] text-ink">
             {short.length === 0 ? <>As at {month.label}, {board.all ? "every vertical is" : units.length === 1 ? `${units[0].name} is` : "every vertical in your team is"} within {limit}% of its AOP.</>
@@ -208,15 +207,3 @@ function Detail({ r, reviews, forMd, today, busy, send }: { today: string; r: Va
   );
 }
 const Item = ({ t, children }: { t: string; children: React.ReactNode }) => <div><dt className="text-[12.5px] font-semibold text-ink-muted">{t}</dt><dd className="mt-0.5 max-w-[70ch] whitespace-pre-line break-words text-ink">{children}</dd></div>;
-
-function Settings({ board, busy, send, close }: { board: VarianceBoard; busy: boolean; send: Send; close: () => void }) {
-  const [limit, setLimit] = useState(String(board.limit)), [days, setDays] = useState(String(board.days));
-  return (
-    <form className="flex flex-wrap items-end gap-3 border-b border-[var(--border-2)] bg-navy/[0.03] px-5 py-4" onSubmit={async (e) => { e.preventDefault(); if (await send({ do: "settings", limit: Number(limit), days: Number(days) }, "The settings have been saved.")) close(); }}>
-      <label className={label}>Explain when below AOP by more than, %<input required type="number" min={1} max={50} step="0.5" value={limit} onChange={(e) => setLimit(e.target.value)} className={cn(field, "max-w-[160px]")} /></label>
-      <label className={label}>Time to reply, working days<input required type="number" min={1} max={30} value={days} onChange={(e) => setDays(e.target.value)} className={cn(field, "max-w-[160px]")} /></label>
-      <button disabled={busy} className={primary}>{busy ? "Saving…" : "Save"}</button>
-      <button type="button" onClick={close} className={plain}>Cancel</button>
-    </form>
-  );
-}

@@ -194,7 +194,7 @@ export default function EngineStatementTable({
               <tr>
                 <th className="left-0" style={{ minWidth: 240 }}>Particulars</th>
                 {fin.monthly.map((x) => <th key={x.label} className="r">{x.label}</th>)}
-                <th className="r">{fyLabel}</th>
+                <th className="r hi">{fyLabel}</th>
               </tr>
             </thead>
             <tbody>
@@ -217,14 +217,14 @@ function StatementSection({ sec, view }: { sec: Section; view: string }) {
         const mode = ln.fy ?? (view === "bs" ? "last" : "sum");
         const fyTotal = mode === "last" ? ln.monthly[ln.monthly.length - 1] : mode === "first" ? ln.monthly[0] : sum(ln.monthly);
         return (
-          <tr key={ln.name} className={ln.isTotal ? "bg-navy-50/40 font-semibold border-y border-navy/15" : ""}>
+          <tr key={ln.name} className={ln.isTotal ? "total bg-navy-50/40 font-semibold border-y border-navy/15" : ""}>
             <td className={`sticky left-0 z-[2] ${ln.isTotal ? "text-ink" : `bg-card text-ink-muted ${ln.indent ? "!pl-7" : ""}`}`} style={solid(ln.isTotal ? 40 : 0)}>
               {ln.name}
             </td>
             {ln.monthly.map((v, i) => (
               <td key={i} className="r font-mono text-ink">{amount(v)}</td>
             ))}
-            <td className="r font-mono font-semibold bg-navy-50/30 text-ink">{amount(fyTotal)}</td>
+            <td className="r hi font-mono font-semibold text-ink">{amount(fyTotal)}</td>
           </tr>
         );
       })}

@@ -130,7 +130,7 @@ export function deptTotal(dataset: Dataset, months: number[], cost?: CostOverrid
   return t;
 }
 
-// Each cost head as a percentage of revenue, until Finance sets its own in Cost Control.
+// Each cost head as a percentage of revenue, until Finance sets its own under Expense Heads.
 const PCT: Record<string, number> = {
   FO_PAY_FIX: 19, FO_PAY_VR: 8, FO_PAY_VJB: 3.5, FO_PAY_RI: 1.5, FO_PAY_LTIP: 2, FO_PAY_CAR: 1,
   FO_NP_TRAVEL: 7, FO_NP_OTHER: 4,
@@ -195,7 +195,7 @@ const weights = (cost: CostOverride | undefined, heads: string[], plan: boolean)
   return w.some((x) => x > 0) ? w : heads.map((c) => PCT[c] ?? 0);
 };
 
-/** The heads that fixed and variable pay go to. The percentages of Cost Control split an amount between them. */
+/** The heads that fixed and variable pay go to. The Expense Heads split an amount between them. */
 const PAY_HEADS: Record<PayGroup, Record<keyof Pay, string[]>> = {
   direct: { fixed: ["FO_PAY_FIX", "FO_PAY_CAR"], variable: ["FO_PAY_VR", "FO_PAY_VJB", "FO_PAY_RI", "FO_PAY_LTIP"] },
   mid: { fixed: ["MO_PAY_FIX", "MO_PAY_CAR"], variable: ["MO_PAY_VR", "MO_PAY_VJB", "MO_PAY_LTIP"] },

@@ -149,7 +149,7 @@ export default function BoardPackClient({ deck }: { deck: DeckData }) {
         {(!deck.hasSheet || Math.abs(deck.difference) >= 1) && (
           <p className="border-t border-[var(--border-2)] px-5 py-2.5 text-[12.5px] text-ink-muted">
             {!deck.hasSheet ? "The balance sheet and cash flow slide is left out, because the opening balance sheet is not entered. " : <>Assets differ from equity and liabilities by <Money v={deck.difference} />, because the opening balance sheet does not balance. </>}
-            <Link href="/aop-bs" className="font-semibold text-navy underline underline-offset-2">Open the AOP Balance Sheet</Link>
+            <Link href="/aop-pl?statement=bs" className="font-semibold text-navy underline underline-offset-2">Open the Balance Sheet</Link>
           </p>
         )}
       </Card>

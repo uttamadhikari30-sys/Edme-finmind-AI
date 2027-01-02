@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { growthOn, loadBase } from "@/lib/aop/base";
 import { isOwn, loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
 import { yearBeside } from "@/lib/aop/plan-year";
+import { GROWTH_STEPS } from "@/lib/aop/status";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 
 /**
@@ -14,7 +15,7 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 
 export const AOP_CONV_THRESHOLD = 60; // new business counts only at ≥ 60% conversion
 
-/** The label of a mid & support figure typed in Approvals instead of the Cost Planner. */
+/** The label of the mid office and support cost that Finance types in AOP Approvals. */
 export const OVERHEAD_LINE = "Mid & support cost";
 
 type Line = { planned_premium: any; brokerage_pct: any; irdai_pct?: any; conversion_pct: any; basis: any };
@@ -32,8 +33,8 @@ export const committedBrokerage = (l: Line) => (isCommitted(l) ? lineBrokerage(l
 export type Stance = "conservative" | "moderate" | "aggressive";
 
 export function stanceFromGrowth(growthPct: number): Stance {
-  if (growthPct < 5) return "conservative";
-  if (growthPct <= 18) return "moderate";
+  if (growthPct < GROWTH_STEPS[0]) return "conservative";
+  if (growthPct <= GROWTH_STEPS[1]) return "moderate";
   return "aggressive";
 }
 

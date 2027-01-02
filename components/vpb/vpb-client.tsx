@@ -1,11 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
-import TierRulesEditor from "@/components/vpb/tier-rules-editor";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import EmptyState from "@/components/ui/empty-state";
 import Stat, { Stats } from "@/components/ui/stat";
@@ -27,22 +27,18 @@ type Vertical = {
   estimate: { revenue: number; cost: number };
 };
 
-type Tab = "calculator" | "tier-rules" | "full-year";
+type Tab = "calculator" | "full-year";
 
 export default function VPBClient({
   verticals: allVerticals,
   companies = [],
-  orgId,
   tiers,
-  canEditTiers,
   posted,
 }: {
   verticals: Vertical[];
   companies?: FilterCompany[];
-  orgId: string;
   /** As saved; the standard ones apply while there are none. */
   tiers: Tier[];
-  canEditTiers: boolean;
   /** A month of this year has been posted: until then nothing has been earned or missed. */
   posted: boolean;
 }) {
@@ -94,7 +90,7 @@ export default function VPBClient({
       </Stats>
 
       {/* Tabs */}
-      <Choice label="View" value={tab} options={[{ id: "calculator", label: "Calculator" }, { id: "tier-rules", label: "Tier rules" }, { id: "full-year", label: "Full year, Latest Estimate" }]} onChange={(t) => setTab(t)} />
+      <Choice label="View" value={tab} options={[{ id: "calculator", label: "Calculator" }, { id: "full-year", label: "Full year, Latest Estimate" }]} onChange={(t) => setTab(t)} />
 
       {/* Tab content */}
       {tab === "calculator" && !posted && <Card><CardBody><EmptyState title={none} body="Variable pay to date is worked out from the months that have their revenue and cost posted. The Latest Estimate of the full year is on the last tab." /></CardBody></Card>}
@@ -195,10 +191,6 @@ export default function VPBClient({
         </Card>
       )}
 
-      {tab === "tier-rules" && (
-        <TierRulesEditor orgId={orgId} tiers={tiers} canEdit={canEditTiers} />
-      )}
-
       {tab === "full-year" && (
         <Card>
           <CardHeader title="Variable pay at the Latest Estimate of the year" />
@@ -236,6 +228,7 @@ export default function VPBClient({
           </CardBody>
         </Card>
       )}
+      <p className="px-2 text-[12.5px] text-ink-subtle">The average of revenue and EBITDA achievement decides the tier. The tiers are set under <Link href="/rule-engine/variable-pay" className="font-semibold text-navy hover:underline">VPB Tiers</Link> in the Rule Engine.</p>
     </div>
   );
 }

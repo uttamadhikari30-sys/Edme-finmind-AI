@@ -119,8 +119,12 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const ended = year.months.map((_, i) => i).slice(0, done), ytd = addUp(ended.map((i) => months[i])), month = months[last], before = months[last - 1], name = year.months[last].label;
   const peak = ended.reduce((a, i) => (months[i].rev > months[a].rev ? i : a), 0), policies = mixOf(book, units, ended);
   const first = (label: string, list: [string, number][]): Running[] => (list.length > 1 ? [{ label, value: `${list[0][0]}, ${money(list[0][1])}` }] : []);
-  const band = [...figures("YTD", ytd, money), ...(done > 1 ? [{ label: "Highest month", value: `${year.months[peak].label}, ${money(months[peak].rev)}` }] : []),
-    ...first("Largest vertical", units.flatMap((u): [string, number][] => (u.id && names.has(u.id) ? [[names.get(u.id)!, inMonths(u, ended).rev]] : [])).sort((a, b) => b[1] - a[1])), ...first("Largest product line", added(policies, "product")), ...first("Largest state", added(policies, "state"))];
+  // The three verticals that have earned the most, each with its code.
+  const named = (id: string) => { const code = verticals.find((v) => v.id === id)?.code; return code ? `${names.get(id)} (${code})` : names.get(id)!; };
+  const leaders = units.flatMap((u) => (u.id && names.has(u.id) ? [{ id: u.id, t: inMonths(u, ended) }] : [])).filter((x) => x.t.rev > 0).sort((a, b) => ebitda(b.t) - ebitda(a.t)).slice(0, 3);
+  const best: Running[] = leaders.length > 1 ? leaders.map(({ id, t }, i) => ({ label: `No. ${i + 1} by EBITDA`, value: named(id), more: [["Revenue", money(t.rev)], ["EBITDA", money(ebitda(t))]] })) : [];
+  const band = [...figures("YTD", ytd, money), ...best, ...(done > 1 ? [{ label: "Highest month", value: `${year.months[peak].label}, ${money(months[peak].rev)}` }] : []),
+    ...first("Largest vertical", units.flatMap((u): [string, number][] => (u.id && names.has(u.id) ? [[named(u.id), inMonths(u, ended).rev]] : [])).sort((a, b) => b[1] - a[1])), ...first("Largest product line", added(policies, "product")), ...first("Largest state", added(policies, "state"))];
   // The latest month by itself, each figure against the month before it.
   const changed = (l: Look) => {
     const m = MEASURE[l];
@@ -223,11 +227,11 @@ function States(of: { book: Book; order: string[]; names: Map<string, string>; t
 }
 
 function MonthTable({ months, year, span, pick }: { months: Totals[]; year: Year; span: Span | null; pick: (i: number, extend?: boolean) => void }) {
-  const cur = useCurrency(), all = addUp(months), rows: { label: string; of: (t: Totals, i?: number) => React.ReactNode; strong?: boolean }[] = [
-    { label: "Actual revenue", of: (t) => <Money v={t.rev} bare />, strong: true },
-    { label: "AOP revenue", of: (t) => <Money v={t.planRev} bare /> },
-    { label: "Cost", of: (t) => <Money v={t.exp} bare /> },
-    { label: "AOP cost", of: (t) => <Money v={t.planExp} bare /> },
+  const cur = useCurrency(), all = addUp(months), rows: { label: string; of: (t: Totals, i?: number) => React.ReactNode; strong?: boolean; /** Its colour: what is actual, or the AOP. */ is?: "actual" | "aop" }[] = [
+    { label: "Actual revenue", of: (t) => <Money v={t.rev} bare />, strong: true, is: "actual" },
+    { label: "AOP revenue", of: (t) => <Money v={t.planRev} bare />, is: "aop" },
+    { label: "Actual cost", of: (t) => <Money v={t.exp} bare />, strong: true, is: "actual" },
+    { label: "AOP cost", of: (t) => <Money v={t.planExp} bare />, is: "aop" },
     { label: "EBITDA", of: (t) => <Money v={ebitda(t)} bare />, strong: true },
     { label: "EBITDA margin", of: (t) => (t.rev > 0 ? percent(share(ebitda(t), t.rev)) : "—") },
   ];
@@ -242,9 +246,9 @@ function MonthTable({ months, year, span, pick }: { months: Totals[]; year: Year
           <thead><tr><th className="left-0 !pl-5">Figure</th>{year.months.map((m, i) => <th key={m.label} className="r !px-2"><button onClick={(e) => pick(i, e.shiftKey)} aria-pressed={on(i)} className={cn("hover:underline", on(i) && "underline")}>{m.label}</button></th>)}<th className="r sticky right-0 z-[4]">Year</th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.label} className={r.strong ? "font-semibold" : ""}>
+              <tr key={r.label} className={cn(r.is && `is-${r.is}`, r.strong && "font-semibold")}>
                 <td className="sticky left-0 z-[1] bg-card !pl-5 text-[13.5px] text-ink">{r.label}</td>
-                {months.map((m, i) => <td key={i} className={cn("r !px-2", on(i) && "bg-navy/[0.09]", !r.strong && "text-ink-muted")}>{nothing(i) && !r.label.startsWith("AOP") ? "—" : r.of(m)}</td>)}
+                {months.map((m, i) => <td key={i} className={cn("r !px-2", on(i) && "on bg-navy/[0.09]", !r.strong && "text-ink-muted")}>{nothing(i) && !r.label.startsWith("AOP") ? "—" : r.of(m)}</td>)}
                 <td className="r sticky right-0 z-[1] border-l border-[var(--border)] bg-card font-semibold">{r.of(all)}</td>
               </tr>
             ))}

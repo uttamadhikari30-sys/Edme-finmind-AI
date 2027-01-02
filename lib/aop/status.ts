@@ -20,9 +20,11 @@ export const awaitsCost = (d: { brokerage: number; costed: boolean }) => d.broke
 /** What an EBITDA of all plans leaves out while they are still being completed. The departments' part is in it. */
 export const beforeCost = (n: number) => (n ? `Before the remaining mid office and support cost of ${n} vertical${n === 1 ? "" : "s"}` : "");
 
+/** Where the growth of a plan stops being conservative, and where it becomes ambitious. In percent. */
+export const GROWTH_STEPS = [5, 18] as const;
 /** How ambitious a plan is, from its growth (stanceFromGrowth in economics.ts). */
 export const GROWTH_PROFILE = {
-  conservative: { label: "Conservative", why: "Less than 5% growth. The plan rests on keeping existing business." },
-  moderate: { label: "Moderate", why: "Growth of 5% to 18%, from renewals and measured new business." },
-  aggressive: { label: "Ambitious", why: "More than 18% growth. The plan depends on new business." },
+  conservative: { label: "Conservative", why: `Less than ${GROWTH_STEPS[0]}% growth. The plan rests on keeping existing business.` },
+  moderate: { label: "Moderate", why: `Growth of ${GROWTH_STEPS[0]}% to ${GROWTH_STEPS[1]}%, from renewals and measured new business.` },
+  aggressive: { label: "Ambitious", why: `More than ${GROWTH_STEPS[1]}% growth. The plan depends on new business.` },
 };

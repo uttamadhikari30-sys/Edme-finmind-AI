@@ -235,7 +235,7 @@ function Overview({ due, actor, rows: list, of, waits, years, book, sheetOf, ver
             <h3 className="font-serif text-[17px] font-semibold text-ink">Cost by vertical</h3>
             <p className="mt-0.5 text-[12.5px] text-ink-subtle">Direct cost goes to the vertical it is charged to. Mid Office and Support cost is shared between the verticals by the Allocation Rules. {h.next} is included in the P&amp;L on CFO approval.</p>
           </div>
-          <a href="/allocation-rules" className="pt-0.5 text-[12.5px] font-semibold text-navy hover:underline">Open Allocation Rules</a>
+          <a href="/rule-engine/allocation" className="pt-0.5 text-[12.5px] font-semibold text-navy hover:underline">Open Allocation Rules</a>
           <a href="/cost-control" className="pt-0.5 text-[12.5px] font-semibold text-navy hover:underline">Open Cost Control</a>
         </div>
         <table className="fm-table fm-sheet">

@@ -6,29 +6,18 @@ import { loadAopFinancials } from "@/lib/aop-financials-data";
 
 export const dynamic = "force-dynamic";
 
-export default async function AOPPLPage() {
+/** The AOP as profit and loss, balance sheet and cash flow: one page for the three. */
+export default async function AopStatutoryPage({ searchParams }: { searchParams: { statement?: string } }) {
   await requireUser();
-  const d = await loadAopFinancials();
+  const d = await loadAopFinancials(), asked = searchParams.statement;
   if (!d) return null;
   if (d.isBH) redirect("/dashboard");
   return (
     <>
-      <PageHeader
-        title="AOP P&L (Statutory)"
-        subtitle={`${d.planFy} · Derived from the AOP and opening balances, phased by month`}
-      />
+      <PageHeader title="Financials as per Companies Act" subtitle={`${d.planFy}. From the AOP and the opening balances, phased by month`} />
       <FinancialsClient
-        fiscalYear={d.planFy}
-        monthNote={d.note}
-        aop={d.aop}
-        paper={d.paper}
-        initialOpening={d.opening}
-        weights={d.weights}
-        joiners={d.joiners}
-        uncosted={d.uncosted}
-        canEdit={d.canEdit}
-        version={d.version}
-        view="pl"
+        fiscalYear={d.planFy} monthNote={d.note} aop={d.aop} paper={d.paper} initialOpening={d.opening} weights={d.weights} joiners={d.joiners}
+        uncosted={d.uncosted} canEdit={d.canEdit} version={d.version} first={asked === "bs" || asked === "cfs" ? asked : "pl"}
       />
     </>
   );

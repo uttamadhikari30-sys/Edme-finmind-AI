@@ -79,9 +79,6 @@ export const NAV_SECTIONS: NavSection[] = [
         pages: [
           { href: "/aop-targets", label: "AOP Targets", kw: "company target top down stretch growth allocate new business required" },
           { href: "/aop-builder", label: "AOP Builder", kw: "aop annual operating plan" },
-          { href: "/aop-phasing", label: "Monthly Phasing", kw: "percentage new business by month break annual aop months seasonality joining month renewal date", hideFrom: ["ceo", "viewer"] },
-          { href: "/aop-costs", label: "Cost Planner", kw: "aop cost finance" },
-          { href: "/allocation-rules", label: "Allocation Rules", kw: "cost allocation" },
         ],
       },
       {
@@ -89,20 +86,19 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Review & Approve",
         pages: [
           { href: "/md-review", label: "Managing Director P&L", kw: "md director approve combined aop" },
-          { href: "/aop-approvals", label: "AOP Approvals", kw: "submit finance board reminder cycle pendency" },
+          { href: "/aop-approvals", label: "AOP Approvals", kw: "submit finance board reminder cycle pendency mid office support cost freeze planner" },
           { href: "/aop-board", label: "Board Review", kw: "aop approval" },
           { href: "/aop-comparison", label: "AOP Comparison", kw: "aop compare scenarios" },
         ],
       },
       {
         id: "aop-fin",
-        label: "Financials",
+        label: "Financials (AOP)",
         pages: [
-          { href: "/management-pl-mom", label: "Management P&L (Monthly)", kw: "aop monthly" },
           { href: "/aop-management-pl", label: "Management P&L (Yearly)", kw: "aop cm1 cm2" },
-          { href: "/aop-pl", label: "AOP P&L (Statutory)", kw: "profit loss companies act" },
-          { href: "/aop-bs", label: "AOP Balance Sheet", kw: "bs opening" },
-          { href: "/aop-cfs", label: "AOP Cash Flow", kw: "cfs" },
+          { href: "/aop-phasing", label: "Monthly Phasing", kw: "percentage new business by month break annual aop months seasonality joining month renewal date", hideFrom: ["ceo", "viewer"] },
+          { href: "/management-pl-mom", label: "Management P&L (Monthly)", kw: "aop monthly" },
+          { href: "/aop-pl", label: "Financials as per Companies Act", kw: "aop statutory p&l profit loss balance sheet bs opening cash flow cfs schedule iii" },
         ],
       },
       {
@@ -164,6 +160,17 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Finance Desk",
     items: [
       {
+        id: "rule-engine",
+        label: "Rule Engine",
+        pages: [
+          { href: "/rule-engine", label: "Rule Engine", kw: "all rules settings limits threshold conversion consultation paper cap shortfall explanation status growth margin pool mis aop" },
+          { href: "/rule-engine/allocation", label: "Allocation Rules", kw: "cost allocation driver pool mid office support share" },
+          { href: "/rule-engine/expense-heads", label: "Expense Heads", kw: "cost heads split template upload" },
+          { href: "/rule-engine/variable-pay", label: "VPB Tiers", kw: "variable pay incentive bonus tier rules" },
+          { href: "/rule-engine/adjustments", label: "Adjustment Sheet", kw: "accrual prepaid", hideFrom: ["ceo", "viewer"] },
+        ],
+      },
+      {
         id: "cost-control",
         label: "Cost Control",
         pages: [
@@ -173,14 +180,7 @@ export const NAV_SECTIONS: NavSection[] = [
       },
       hide(["viewer", "ceo"], one("department-costs", DEPT_COST_TITLE, "/department-costs", "costs vendor admin marketing hr legal compliance it research strategy finance common cost approval")),
       hide(["viewer", "ceo"], one("payroll-cost", "Payroll Cost", "/salary-costs", "payroll salary fixed pay variable pay ctc vertical code upload excel freeze")),
-      {
-        id: "ledger",
-        label: "Ledger",
-        pages: [
-          { href: "/ledger-upload", label: "Ledger Upload", kw: "import account codes" },
-          { href: "/adjustments", label: "Adjustment Sheet", kw: "accrual prepaid" },
-        ],
-      },
+      one("ledger", "Ledger Upload", "/ledger-upload", "import account codes"),
       one("month-close", "Month Close", "/month-close", "close books sign off lock reopen control alerts checks"),
     ],
   },

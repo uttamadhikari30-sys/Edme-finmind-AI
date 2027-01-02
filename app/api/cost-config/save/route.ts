@@ -8,7 +8,6 @@ import { COST_LEAVES } from "@/lib/pl/head-structure";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const PROPAGATE = ["/cost-control", "/pl", "/aop-management-pl", "/management-pl-mom"];
 const VALID = new Set<string>(COST_LEAVES);
 
 /**
@@ -69,6 +68,6 @@ export async function POST(req: NextRequest) {
     metadata: { profile, heads: rows.map((r) => r.leaf_code) },
   });
 
-  for (const p of PROPAGATE) revalidatePath(p);
+  revalidatePath("/", "layout"); // every P&L depends on this
   return NextResponse.json({ ok: true, saved: rows.length });
 }

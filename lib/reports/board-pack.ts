@@ -1,5 +1,6 @@
 "use client";
 
+import { MARGIN_LIMIT } from "@/lib/attainment";
 import { tell } from "@/lib/ui/ask";
 import { createClient } from "@/lib/supabase/client";
 import { rowsOf } from "@/lib/supabase/rows";
@@ -31,8 +32,6 @@ export type BoardData = {
 
 const L = (n: number) => formatCurrencyLakhs(n, LAKHS);
 const fileName = (d: BoardData) => `${d.orgName}-BoardPack-${d.periodLabel}`.replace(/\s+/g, "");
-/** EBITDA margin the reports are read against. */
-const MARGIN = 15;
 
 /** Fetch live data needed for the board pack. null while no month has been posted. */
 export async function fetchBoardData(): Promise<BoardData | null> {
@@ -71,7 +70,7 @@ export async function fetchBoardData(): Promise<BoardData | null> {
   const insights: string[] = [], state = standingOf(ended);
   if (revenue > 0) {
     insights.push(`Revenue to date: ${L(revenue)} with ${margin.toFixed(1)}% EBITDA margin.`);
-    insights.push(margin >= MARGIN ? `EBITDA margin is above the ${MARGIN}% threshold.` : `EBITDA margin is below the ${MARGIN}% threshold; overhead allocation should be reviewed.`);
+    insights.push(margin >= MARGIN_LIMIT ? `EBITDA margin is above the ${MARGIN_LIMIT}% threshold.` : `EBITDA margin is below the ${MARGIN_LIMIT}% threshold; overhead allocation should be reviewed.`);
     const topVertical = own[0];
     if (topVertical && topVertical.revenue > 0)
       insights.push(`Top vertical: ${topVertical.name} at ${L(topVertical.revenue)} (${topVertical.margin.toFixed(1)}% margin).`);
@@ -162,7 +161,7 @@ export async function generateBoardPPT(data: BoardData) {
   const kpiTiles = [
     { label: "REVENUE",       value: L(data.revenue),  accent: COLORS.navy },
     { label: "EBITDA",        value: L(data.ebitda),   accent: COLORS.green },
-    { label: "EBITDA MARGIN", value: `${data.margin.toFixed(1)}%`, accent: data.margin >= MARGIN ? COLORS.green : COLORS.gold },
+    { label: "EBITDA MARGIN", value: `${data.margin.toFixed(1)}%`, accent: data.margin >= MARGIN_LIMIT ? COLORS.green : COLORS.gold },
     { label: "PAT (EST.)",    value: L(data.patEst),   accent: COLORS.navy },
     { label: "EXPENSE",       value: L(data.expense),  accent: COLORS.red },
     { label: "EXPENSE RATIO", value: `${data.expenseRatio.toFixed(1)}%`, accent: data.expenseRatio < 65 ? COLORS.green : COLORS.gold },
@@ -342,7 +341,7 @@ export function generateBoardPDF(data: BoardData) {
   <div class="kpi-grid">
     <div class="kpi"><div class="label">Revenue</div><div class="value">${L(data.revenue)}</div></div>
     <div class="kpi green"><div class="label">EBITDA</div><div class="value">${L(data.ebitda)}</div></div>
-    <div class="kpi ${data.margin >= MARGIN ? "green" : "gold"}"><div class="label">EBITDA Margin</div><div class="value">${data.margin.toFixed(1)}%</div></div>
+    <div class="kpi ${data.margin >= MARGIN_LIMIT ? "green" : "gold"}"><div class="label">EBITDA Margin</div><div class="value">${data.margin.toFixed(1)}%</div></div>
     <div class="kpi"><div class="label">PAT (Est.)</div><div class="value">${L(data.patEst)}</div></div>
     <div class="kpi red"><div class="label">Expense</div><div class="value">${L(data.expense)}</div></div>
     <div class="kpi ${data.expenseRatio < 65 ? "green" : "gold"}"><div class="label">Expense Ratio</div><div class="value">${data.expenseRatio.toFixed(1)}%</div></div>

@@ -1,7 +1,7 @@
 /**
  * What every contribution-margin P&L is worked out from, loaded in one place: the ledger
- * and the AOP by month and vertical, the department costs, the percentages Finance keeps
- * in Cost Control and the cost drivers. Every P&L screen, its Excel file and
+ * and the AOP by month and vertical, the department costs, the Expense Heads that Finance
+ * sets in the Rule Engine and the cost drivers. Every P&L screen, its Excel file and
  * the assistant read this, so a change in any of them shows everywhere.
  *
  * The percentages split a booked total between the P&L heads. They do not change the

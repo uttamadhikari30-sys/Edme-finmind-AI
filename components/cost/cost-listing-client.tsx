@@ -194,7 +194,7 @@ export default function CostListingClient({
                           ) : (
                             <span className="text-ink-subtle">
                               No rule.{" "}
-                              <a href="/allocation-rules" className="text-navy font-semibold hover:underline">
+                              <a href="/rule-engine/allocation" className="text-navy font-semibold hover:underline">
                                 Create
                               </a>
                             </span>
@@ -272,8 +272,8 @@ export default function CostListingClient({
       )}
 
       <div className="text-[12px] text-ink-subtle px-2">
-        {noHeadCount && <>A rule shares cost by head count, but no head count has been entered for this year. Enter it under <a href="/allocation-rules" className="text-navy font-semibold hover:underline">Allocation Rules</a>. </>}
-        {subtitle}. Allocations use the live <a href="/allocation-rules" className="text-navy font-semibold hover:underline">MIS Allocation Rules</a>. Amend the rules to change the distribution across verticals.
+        {noHeadCount && <>A rule shares cost by head count, but no head count has been entered for this year. Enter it under <a href="/rule-engine/allocation" className="text-navy font-semibold hover:underline">Allocation Rules</a>. </>}
+        {subtitle}. Allocations use the live <a href="/rule-engine/allocation" className="text-navy font-semibold hover:underline">MIS Allocation Rules</a>. Amend the rules to change the distribution across verticals.
       </div>
     </div>
   );

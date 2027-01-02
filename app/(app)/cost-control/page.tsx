@@ -33,7 +33,7 @@ export default async function CostControlPage() {
   const bus = rowsOf(await supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"));
   const cost = await loadCostConfig(supabase, orgId);
   const { heads, incomplete } = await loadDeptHeads(supabase, orgId, cost.books!.fy, planYears(cost).fy);
-  const role = (member.role || "").toLowerCase(), canEdit = ["owner", "finance"].includes(role);
+  const role = (member.role || "").toLowerCase();
 
   return (
     <>
@@ -41,7 +41,7 @@ export default async function CostControlPage() {
         title="Cost Control"
         subtitle={`AOP and Actual MIS month on month, as Direct, Mid Office and Support cost of each vertical. Administrative cost comes from ${DEPT_COST_TITLE} and payroll from Payroll Cost`}
       />
-      <CostControlClient bus={bus} cost={cost} heads={heads} incomplete={incomplete} canEdit={canEdit} payroll={PAYROLL_EDITORS.includes(role)} />
+      <CostControlClient bus={bus} cost={cost} heads={heads} incomplete={incomplete} payroll={PAYROLL_EDITORS.includes(role)} />
     </>
   );
 }

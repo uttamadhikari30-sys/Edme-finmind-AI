@@ -15,6 +15,11 @@ import { useUnsaved } from "@/lib/ui/unsaved";
 
 const L = (v: number | string) => <Money v={v} />;
 
+type Statement = "pl" | "bs" | "cfs";
+const STATEMENTS: { id: Statement; label: string; title: string }[] = [
+  { id: "pl", label: "Profit and Loss", title: "Statement of Profit and Loss" }, { id: "bs", label: "Balance Sheet", title: "Balance Sheet" }, { id: "cfs", label: "Cash Flow", title: "Statement of Cash Flows" },
+];
+
 const OPENING_FIELDS: { key: keyof Opening; label: string; group: "asset" | "liab" | "assum" | "sched"; suffix?: string }[] = [
   { key: "cash", label: "Cash & bank", group: "asset" },
   { key: "receivables", label: "Receivables (Debtors)", group: "asset" },
@@ -58,7 +63,7 @@ export default function FinancialsClient({
   uncosted,
   canEdit,
   version,
-  view,
+  first,
 }: {
   fiscalYear: string;
   /** How revenue and cost fall over the months, in words. */
@@ -73,8 +78,10 @@ export default function FinancialsClient({
   uncosted: number;
   canEdit: boolean;
   version: AopSummary["version"];
-  view: "pl" | "bs" | "cfs";
+  /** The statement to begin with. */
+  first: Statement;
 }) {
+  const [view, setView] = useState(first);
   const [o, setO] = useState<Opening>(initialOpening);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -84,7 +91,7 @@ export default function FinancialsClient({
 
   // Target-achievement scaling: revenue flexes with achievement %, cost stays at plan.
   const after = useMemo(() => computeFinancials({ ...aop, revenue: aop.revenue * (achievement / 100) }, o, fiscalYear, weights, joiners), [aop, achievement, o, fiscalYear, weights, joiners]);
-  // The same plan without the consultation paper. Only the P&L page offers it.
+  // The same plan without the consultation paper. Only the P&L offers it.
   const before = useMemo(() => computeFinancials({ ...aop, revenue: (aop.revenue - paper) * (achievement / 100) }, o, fiscalYear, weights, joiners), [aop, paper, achievement, o, fiscalYear, weights, joiners]);
   const [plView, setPlView] = useState(firstView(paper));
   const showPaper = view === "pl" && plView === "paper", fin = view === "pl" && plView === "normal" ? before : after;
@@ -119,6 +126,8 @@ export default function FinancialsClient({
 
   return (
     <div className="space-y-4">
+      <Choice big label="Statement" value={view} options={STATEMENTS} onChange={(v) => { setView(v); window.history.replaceState(null, "", v === "pl" ? "/aop-pl" : `/aop-pl?statement=${v}`); }} />
+
       {/* Target achievement selector */}
       <Card>
         <CardBody className="py-3 flex items-center gap-3 flex-wrap">
@@ -167,7 +176,7 @@ export default function FinancialsClient({
       )}
 
       <EngineStatementTable
-        title={view === "pl" ? "AOP P&L (Statutory)" : view === "bs" ? "AOP Balance Sheet" : "AOP Cash Flow"}
+        title={STATEMENTS.find((s) => s.id === view)!.title}
         fyLabel={fiscalYear}
         view={view}
         fin={fin}

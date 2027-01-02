@@ -113,9 +113,9 @@ export default function AopHeadPLClient({
       <div className="px-1 text-[12.5px] text-ink-subtle">
         Numbers are in {currency.code}.{" "}
         {view === "paper" && (total ? "The Consultation Paper Impact is the change in committed brokerage entered by the verticals in AOP Builder. " : `${NO_PAPER} `)}
-        {planIsEstimate(cost) && `Until the ${planFy} AOP is approved, cost heads set in Cost Control take the place of an estimate. `}
-        The Latest Estimate is actual to date, with the remaining months at the Business Head&apos;s own estimate or at the achievement so far. Select a company or a vertical to view its AOP. The Companies Act format is on{" "}
-        <a href="/aop-pl" className="text-navy font-semibold hover:underline not-italic">AOP P&amp;L (Statutory)</a>.
+        {planIsEstimate(cost) && `Until the ${planFy} AOP is approved, Expense Heads set in the Rule Engine take the place of an estimate. `}
+        The Latest Estimate is actual to date, with the remaining months at the Business Head&apos;s own estimate or at the achievement so far. Select a company or a vertical to view its AOP. The statutory format is on{" "}
+        <a href="/aop-pl" className="text-navy font-semibold hover:underline not-italic">Financials as per Companies Act</a>.
       </div>
     </div>
   );

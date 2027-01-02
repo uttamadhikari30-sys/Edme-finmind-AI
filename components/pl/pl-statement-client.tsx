@@ -109,7 +109,7 @@ export default function PLStatementClient({
       <div className="px-1 text-[12.5px] text-ink-subtle">
         Numbers are in {currency.code}. Revenue, cost and AOP are from the ledger and the approved AOP, the same as the
         dashboard. New and Renewal follow the policy register; payroll, travel and other cost are split between the heads
-        by the percentages in Cost Control. {frozenNote(cost?.books)} A dash means nothing is recorded.
+        by the Expense Heads of the Rule Engine. {frozenNote(cost?.books)} A dash means nothing is recorded.
         {!lockedBuId && ` Select ${team ? "" : "a company or "}a vertical to view its P&L.`}
       </div>
     </div>
