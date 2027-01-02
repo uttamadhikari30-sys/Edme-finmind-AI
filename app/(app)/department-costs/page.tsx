@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import DeptCostsClient from "@/components/dept-costs/dept-costs-client";
 import { DEPT_COST_TITLE, deptLabel, enteredHere, headOf, sheetLabel } from "@/lib/dept-costs/model";
 import { getActor, loadDeptCosts } from "@/lib/dept-costs/server";
+import { loadPageRules } from "@/lib/allocation/sharing";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,8 @@ export default async function DepartmentCostsPage({ searchParams }: { searchPara
   const supabase = createClient();
   const actor = await getActor(supabase);
   if (!actor) redirect("/dashboard");
-  const data = await loadDeptCosts(supabase, actor.orgId, actor), own = actor.departments.map((d) => sheetLabel(d, data.verticals)).join(" and ");
+  const all = actor.kind === "cfo" || actor.kind === "finance" || actor.kind === "ceo"; // a department may not see the rules
+  const [data, rules] = await Promise.all([loadDeptCosts(supabase, actor.orgId, actor), all ? loadPageRules(supabase, actor.orgId, actor.kind !== "ceo") : null]), own = actor.departments.map((d) => sheetLabel(d, data.verticals)).join(" and ");
   return (
     <DeptCostsClient
         title={DEPT_COST_TITLE} start={searchParams}
@@ -21,7 +23,7 @@ export default async function DepartmentCostsPage({ searchParams }: { searchPara
           : actor.kind === "hod" ? `Review the cost submitted by ${actor.departments.map(deptLabel).join(", ")}, then approve it or return it for revision`
           : `This year's ${enteredHere(data.sheets, data.lines, data.years.current).length ? "actual is" : "AOP and actual are"} imported from Excel; next year's AOP is entered by the department, Finance, the CFO or the Owner`
         }
-        actor={{ kind: actor.kind, department: actor.department, departments: actor.departments }} {...data}
+        actor={{ kind: actor.kind, department: actor.department, departments: actor.departments }} {...data} rules={rules}
     />
   );
 }

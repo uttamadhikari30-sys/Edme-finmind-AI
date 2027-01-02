@@ -4,12 +4,13 @@ import { z } from "zod";
 import { logAudit } from "@/lib/audit";
 import { requireMember } from "@/lib/sales/data-cuts-access";
 import { ALLOCATION_EDITORS, fyOf, misBegun, saveVolumes } from "@/lib/allocation/server";
-import { ALL_COLUMNS, CATEGORY_LABEL, inWords, isDriver, methodName, methodOf, poolProblem, RULES_START, toTable, type Pool as PoolInput, type Purpose as Book, type VolumeRow } from "@/lib/allocation/model";
+import { ALL_COLUMNS, BOOKED, CATEGORY_LABEL, hasRule, inWords, isDriver, PARTS, ruleProblem, RULES_START, toTable, wayFrom, wayName, type Pool as PoolInput, type Purpose as Book, type VolumeRow } from "@/lib/allocation/model";
+import { loadSharing } from "@/lib/allocation/sharing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const Driver = z.string().refine(isDriver);
+const Driver = z.string().refine((d) => d === BOOKED || isDriver(d));
 const Pool = z.object({
   name: z.string().trim().min(1).max(64), part: z.enum(["pay", "other"]).nullable(), pool_pct: z.number().min(0).max(100),
   driver: Driver, driver2: Driver.nullable(), mix_pct: z.number().min(0).max(100),
@@ -25,19 +26,32 @@ const Body = z.discriminatedUnion("action", [
   }),
 ]);
 
+/** GET ?purpose=aop|mis: all that is needed to choose how shared cost is divided, for the cost pages. */
+export async function GET(req: NextRequest) {
+  const m = await requireMember([...ALLOCATION_EDITORS, "ceo"]);
+  if (m.fail) return m.fail;
+  try {
+    const { volumes: _, ...d } = await loadSharing(m.supabase, m.orgId, m.role, req.nextUrl.searchParams.get("purpose") === "mis" && misBegun() ? "mis" : "aop");
+    return NextResponse.json(d, { headers: { "Cache-Control": "no-store" } });
+  } catch (e) {
+    console.error("[allocation]", e);
+    return NextResponse.json({ error: "The figures could not be read. Please try again." }, { status: 500 });
+  }
+}
+
 export async function POST(req: NextRequest) {
   const m = await requireMember(ALLOCATION_EDITORS);
   if (m.fail) return m.fail;
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return bad("Some entries are incomplete. Check the pool names, percentages and volumes.");
+  if (!parsed.success) return bad("Some entries are incomplete. Check the drivers, percentages and volumes.");
   const b = parsed.data;
   const book = b.purpose === "mis" ? "MIS" : "AOP", begun = misBegun();
   if (b.purpose === "mis" && !begun) return bad(`The Latest Estimate and MIS Actual take these rules from ${RULES_START}. Until then they are set for the AOP.`);
   let summary: string;
   if (b.action === "pools") {
     const rules = b.rules as { category: "mid" | "support"; active: boolean; pools: PoolInput[] }[], saved: string[] = [];
-    for (const r of rules) { const problem = poolProblem(r.pools); if (problem) return bad(rules.length > 1 ? `${CATEGORY_LABEL[r.category]}: ${problem}.` : `${problem}.`); }
+    for (const r of rules) { const problem = ruleProblem(r.pools); if (problem) return bad(rules.length > 1 ? `${CATEGORY_LABEL[r.category]}: ${problem}.` : `${problem}.`); }
     for (const r of rules) {
       // Until MIS begins with these rules it holds the same ones, not in use.
       const books: [Book, boolean][] = begun ? [[b.purpose, r.active]] : [["mis", false], ["aop", r.active]];
@@ -47,7 +61,11 @@ export async function POST(req: NextRequest) {
       }
       saved.push(CATEGORY_LABEL[r.category]);
     }
-    summary = `${book} ${fyOf(b.purpose)}: ${rules.map((r) => `${CATEGORY_LABEL[r.category]} by ${inWords(methodOf(r.pools.map((p) => ({ part: p.part, by: methodName(p) }))))}, ${r.active ? "in use" : "not in use"}`).join("; ")}`;
+    const words = (r: (typeof rules)[number]) => {
+      const by = Object.fromEntries(PARTS.flatMap((part) => { const way = wayFrom(r.pools.filter((p) => !p.part || p.part === part)); return hasRule(way) ? [[part, wayName(way)]] : []; }));
+      return `${CATEGORY_LABEL[r.category]} ${Object.keys(by).length ? `by ${inWords(by)}, ${r.active ? "in use" : "not in use"}` : "without a rule"}`;
+    };
+    summary = `${book} ${fyOf(b.purpose)}: ${rules.map(words).join("; ")}`;
   } else {
     const error = await saveVolumes(m.supabase, m.orgId, m.user.id, fyOf(b.purpose), b.rows as Omit<VolumeRow, "fiscal_year">[]);
     if (error) return bad(error);

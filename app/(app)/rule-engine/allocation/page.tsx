@@ -3,16 +3,15 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
-import DriverAllocationClient from "@/components/allocation/driver-allocation-client";
-import { byAopRevenue, RULES_FROM, RULES_START } from "@/lib/allocation/model";
-import { ALLOCATION_EDITORS, fyOf, loadAllocation, misBegun } from "@/lib/allocation/server";
-import { loadCostConfig } from "@/lib/pl/cost-config";
-import { aopRevenue } from "@/lib/pl/head-data";
+import DriverAllocationClient, { type Show } from "@/components/allocation/driver-allocation-client";
+import { RULES_FROM, RULES_START } from "@/lib/allocation/model";
+import { misBegun } from "@/lib/allocation/server";
+import { loadSharing } from "@/lib/allocation/sharing";
 import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
 
-export default async function AllocationRulesPage() {
+export default async function AllocationRulesPage({ searchParams }: { searchParams?: { show?: string } }) {
   const user = await requireUser();
   const supabase = createClient();
 
@@ -25,47 +24,27 @@ export default async function AllocationRulesPage() {
   if (unread) throw unread;
   if (!membership) return null;
   if ((membership.role || "").toLowerCase() === "bh") redirect("/dashboard");
-  const orgId = membership.org_id;
+  const orgId = membership.org_id, begun = misBegun();
 
-  const [rulesQ, targetsQ, accountsQ, busQ, allocation, cost] = await Promise.all([
-    supabase
-      .from("allocation_rules")
-      .select("*")
-      .eq("org_id", orgId)
-      .neq("method", "driver")
-      .order("priority"),
-    supabase
-      .from("allocation_rule_targets")
-      .select("*"),
-    supabase
-      .from("chart_of_accounts")
-      .select("id, account_code, account_name, account_type")
-      .eq("org_id", orgId)
-      .order("account_code"),
-    supabase
-      .from("business_units")
-      .select("id, code, name")
-      .eq("org_id", orgId)
-      .order("code"),
-    loadAllocation(supabase, orgId),
-    loadCostConfig(supabase, orgId),
+  const [rulesQ, targetsQ, accountsQ, busQ, ...books] = await Promise.all([
+    supabase.from("allocation_rules").select("*").eq("org_id", orgId).neq("method", "driver").order("priority"),
+    supabase.from("allocation_rule_targets").select("*"),
+    supabase.from("chart_of_accounts").select("id, account_code, account_name, account_type").eq("org_id", orgId).order("account_code"),
+    supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"),
+    loadSharing(supabase, orgId, membership.role),
+    ...(begun ? [loadSharing(supabase, orgId, membership.role, "mis")] : []),
   ]);
-  const begun = misBegun(), years = { mis: fyOf("mis"), aop: fyOf("aop") };
+  const show = (["impact", "volumes", "fixed"] as Show[]).find((x) => x === searchParams?.show);
 
   return (
     <>
       <PageHeader
         title="Allocation Rules"
-        subtitle={`How Mid Office and Support cost reaches the verticals, from ${RULES_FROM}${begun ? "" : `: in the AOP now, in the Latest Estimate and MIS Actual from ${RULES_START}`}`}
-        right={membership.role !== "viewer" && <Link href="/aop-allocation" className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy">See the impact on each vertical</Link>}
+        subtitle={`What Mid Office and Support cost is shared by, from ${RULES_FROM}${begun ? "" : `: in the AOP now, in the Latest Estimate and MIS Actual from ${RULES_START}`}`}
+        right={membership.role !== "viewer" && <Link href="/aop-allocation" className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12.5px] font-semibold text-navy hover:border-navy">Open the Allocation wise P&L</Link>}
       />
       <DriverAllocationClient
-        {...allocation}
-        shares={byAopRevenue(allocation.shares, aopRevenue(cost))}
-        cost={cost}
-        years={years}
-        begun={begun}
-        canEdit={ALLOCATION_EDITORS.includes(membership.role)}
+        books={books.map(({ volumes: _, ...d }) => d)} volumes={books[0].volumes} show={show}
         fixed={{ orgId, rules: rowsOf(rulesQ), targets: rowsOf(targetsQ), accounts: rowsOf(accountsQ), bus: rowsOf(busQ) }}
       />
     </>

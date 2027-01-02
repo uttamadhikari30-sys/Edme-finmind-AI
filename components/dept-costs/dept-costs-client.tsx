@@ -22,6 +22,8 @@ import CostSheet, { Increase } from "@/components/dept-costs/cost-sheet";
 import MonthSheet, { MonthOverview } from "@/components/dept-costs/month-sheet";
 import LoadFile from "@/components/dept-costs/load-file";
 import Timeline, { DueLine, type Dates } from "@/components/dept-costs/timeline";
+import SharedBy from "@/components/allocation/shared-by";
+import type { PageRules } from "@/lib/allocation/model";
 
 export type Years = { current: string; next: string; actual: { fy: string; open: number; over: number }[] };
 export const statusOf = (s: Status, d: SheetId, loaded?: boolean): { label: string; pill: string } => ({
@@ -32,9 +34,9 @@ export const statusOf = (s: Status, d: SheetId, loaded?: boolean): { label: stri
   approved: { label: loaded ? "Imported from Excel" : "Approved and frozen", pill: "pill-green" },
 }[s]);
 
-export default function DeptCostsClient({ title, subtitle, start, actor, years, lines, estimates, names, added, freezes, ledger, submitted, sheets, verticals, headless, heads, salesLast, dates }: {
+export default function DeptCostsClient({ title, subtitle, start, actor, years, lines, estimates, names, added, freezes, ledger, submitted, sheets, verticals, headless, heads, salesLast, dates, rules }: {
   title: string; subtitle: string; /** What the address asks for: ?view=actual&year=2027. */ start?: { view?: string; year?: string }; actor: Actor; years: Years; lines: StoredLine[]; estimates: Estimate[]; /** Changed this year: vendor names, and expenses added. */ names: Renamed[]; added: Added[];
-  freezes: Freeze[]; /** For Finance only. */ ledger?: Ledger; /** Next year's AOP of each sheet as it was submitted. */ submitted: Record<string, Was[]>; sheets: Sheet[]; verticals: Vertical[]; /** Verticals without a Business Head login. */ headless: string[]; /** Department heads with one, see submitsTo(). */ heads: string[]; /** See openSheets(). */ salesLast: number; dates: Dates;
+  freezes: Freeze[]; /** For Finance only. */ ledger?: Ledger; /** Next year's AOP of each sheet as it was submitted. */ submitted: Record<string, Was[]>; sheets: Sheet[]; verticals: Vertical[]; /** Verticals without a Business Head login. */ headless: string[]; /** Department heads with one, see submitsTo(). */ heads: string[]; /** See openSheets(). */ salesLast: number; dates: Dates; /** What common cost is shared by. Not for a department. */ rules?: PageRules | null;
 }) {
   const [dept, setDept] = useState<SheetId | null>(actor.department);
   /** The Sales Team has a sheet for each vertical: the one that is open. */
@@ -122,6 +124,8 @@ export default function DeptCostsClient({ title, subtitle, start, actor, years, 
             })}
           </div>
       )}
+
+      {rules && <SharedBy part="other" book={shows} fy={ofYear} today={dates.today} rules={rules} label={{ mid: ALLOCATED_LABEL.mid, support: ALLOCATED_LABEL.common }} />}
 
       {canLoad && loading && <LoadFile fy={current} own={enteredHere(sheets, lines, current)} onClose={() => setLoading(false)} />}
 

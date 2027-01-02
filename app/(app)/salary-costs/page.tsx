@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { actualYears, baseYear, bookYears, type Book } from "@/lib/dept-costs/model";
 import { istDate } from "@/lib/dept-costs/timeline";
 import { loadPayroll, payrollMember } from "@/lib/payroll/server";
+import { loadPageRules } from "@/lib/allocation/sharing";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,6 @@ export default async function PayrollCostPage({ searchParams }: { searchParams: 
   if (!member) redirect("/dashboard");
   const today = istDate(), years = bookYears(today), book: Book = searchParams.view === "actual" ? "actual" : "aop";
   const first: Record<Book, string> = { aop: years.aop[0], actual: actualYears(today)[0].fy }, fy = years[book].find((y) => y.slice(3, 7) === searchParams.year) ?? first[book];
-  const data = await loadPayroll(supabase, member.orgId, baseYear(today, book, fy));
-  return <PayrollClient key={`${book} ${fy}`} data={data} today={today} years={years} book={book} of={{ ...first, [book]: fy }} unfreezes={member.role !== "finance"} />;
+  const [data, rules] = await Promise.all([loadPayroll(supabase, member.orgId, baseYear(today, book, fy)), loadPageRules(supabase, member.orgId, true)]);
+  return <PayrollClient key={`${book} ${fy}`} data={data} today={today} years={years} book={book} of={{ ...first, [book]: fy }} unfreezes={member.role !== "finance"} rules={rules} />;
 }

@@ -21,14 +21,16 @@ import { asShown, changed, ctc, figures, fromLedger, headroom, linesOf, monthKey
 import { ask } from "@/lib/ui/ask";
 import { sendTo } from "@/lib/ui/send";
 import { askToLeave, useUnsaved } from "@/lib/ui/unsaved";
+import SharedBy from "@/components/allocation/shared-by";
+import type { PageRules } from "@/lib/allocation/model";
 
 /** What is being entered: this year's AOP, the actual to date, the months left, next year's AOP, or the actual by month. */
 export type Entering = "aop" | "ytd" | "rest" | "next" | "months";
 const EXCEL = "rounded-lg border border-[var(--border)] bg-card px-3.5 py-2 text-[12.5px] font-semibold text-ink-muted hover:border-navy hover:text-navy disabled:opacity-50";
 const percent = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed(1)}%`);
 
-export default function PayrollClient({ data: d, today, years, book, of, unfreezes }: {
-  data: PayrollYear; today: string; /** On offer: AOP and actual. */ years: Record<Book, string[]>; /** What is open first, and the year of each. */ book: Book; of: Record<Book, string>; /** The CFO and the Owner. */ unfreezes: boolean;
+export default function PayrollClient({ data: d, today, years, book, of, unfreezes, rules }: {
+  data: PayrollYear; today: string; /** On offer: AOP and actual. */ years: Record<Book, string[]>; /** What is open first, and the year of each. */ book: Book; of: Record<Book, string>; /** The CFO and the Owner. */ unfreezes: boolean; /** What common payroll is shared by. */ rules: PageRules;
 }) {
   const router = useRouter(), cur = useCurrency(), C = (v: number) => formatCurrencyLakhs(v, cur), h = headings(d.fy, d.next, d.last);
   const [shows, setShows] = useState(book), [yearOf, setYearOf] = useState(of), fy = yearOf[shows], monthly = shows === "actual";
@@ -148,6 +150,8 @@ export default function PayrollClient({ data: d, today, years, book, of, unfreez
           </div>
         }
       />
+
+      <SharedBy part="pay" book={shows} fy={fy} today={today} rules={rules} label={{ mid: "Mid Office payroll", support: "Support and Management payroll" }} />
 
       {ahead ? <ActualAhead fy={fy} holds="It starts with every vertical by its code, then Mid Office, Support and Management, each with fixed and variable pay." /> : <>
       <Stats>

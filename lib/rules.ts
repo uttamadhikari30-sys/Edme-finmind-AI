@@ -3,7 +3,7 @@
  * now, where it is used and who changes it. The settings come from where the calculations read them, so that none is
  * written here a second time.
  */
-import { inWords, RULES_FROM, type Purpose } from "@/lib/allocation/model";
+import { inWords, PARTS, RULES_FROM, type Purpose } from "@/lib/allocation/model";
 import { AOP_CONV_THRESHOLD } from "@/lib/aop/economics";
 import type { MonthSplit } from "@/lib/aop/month-split";
 import { PAPER_CAPS } from "@/lib/aop/paper-caps";
@@ -40,7 +40,11 @@ const on = (at: string) => dayLabel(istDate(at));
 
 export function ruleBook(f: RuleFacts): RuleGroup[] {
   const how = (office: "mid" | "support") => {
-    const way = (dataset: "aop_plan" | "mis_actual", book: Purpose) => { const by = f.cost.methods?.[book]?.[office], s = sharing(dataset, "admin", office, f.cost); return s === "drivers" && by ? `shared by ${inWords(by)}` : SHARED[s]; };
+    const way = (dataset: "aop_plan" | "mis_actual", book: Purpose) => {
+      const by = f.cost.methods?.[book]?.[office], [pay, other] = PARTS.map((p) => { const s = sharing(dataset, p === "pay" ? "payroll" : "admin", office, f.cost); return { drivers: s === "drivers" && !!by?.[p], text: SHARED[s] }; });
+      if (pay.drivers && other.drivers) return `shared by ${inWords(by!)}`;
+      return pay.drivers ? `shared by ${by!.pay} for payroll; non payroll is ${other.text}` : other.drivers ? `shared by ${by!.other} for non payroll; payroll is ${pay.text}` : other.text;
+    };
     const aop = way("aop_plan", "aop"), name = office === "mid" ? "Mid Office" : "Support";
     // MIS of the years before these rules is not theirs to describe.
     const mis = (f.cost.books?.fy ?? "") >= RULES_FROM ? way("mis_actual", "mis") : aop;

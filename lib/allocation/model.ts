@@ -1,9 +1,9 @@
-/** Cost types, categories, pools and drivers. Shared names only; no I/O here. */
+/** Cost types, categories, drivers and the rules made of them. Shared names only; no I/O here. */
 
 export type Purpose = "mis" | "aop";
 export type Category = "mid" | "support";
 export const CATEGORY_LABEL: Record<Category, string> = { mid: "Mid Office", support: "Support" };
-/** Payroll and non payroll cost of an office can each have pools of their own. */
+/** Payroll and non payroll cost of an office can each have a rule of their own. */
 export type Part = "pay" | "other";
 export const PARTS: Part[] = ["pay", "other"];
 export const PART_LABEL: Record<Part, string> = { pay: "Payroll", other: "Non Payroll" };
@@ -45,22 +45,55 @@ export const DRIVERS: Driver[] = [
   { id: "system_users", label: "System users and licences", group: "Workplace", hint: "IT and software" },
   { id: "equal", label: "Equal share", group: "Neutral", hint: "Costs every vertical causes alike", auto: true },
 ];
+/** Stands in the place of a driver where a cost has no rule: the cost stays as it is booked to each vertical, and goes by
+ *  revenue where it is booked to none. */
+export const BOOKED = "as_booked";
 export const isDriver = (id: unknown): id is string => DRIVERS.some((d) => d.id === id);
-export const driverLabel = (id: string) => DRIVERS.find((d) => d.id === id)?.label ?? id;
+export const driverLabel = (id: string) => DRIVERS.find((d) => d.id === id)?.label ?? (id === BOOKED ? "No rule" : id);
 
-/** `pool_pct` is of the cost the pool is for: of one part, or where `part` is null of payroll and non payroll alike. */
+/** One driver of a rule, and how much of the cost goes by it, in percent. `band_weights` is for claims counted by size: what
+ *  one claim of each size weighs. */
+export type Slice = { driver: string; pct: number; band_weights: number[] };
+/** How a cost is shared: by one driver or by several, which make 100% together. */
+export type Way = Slice[];
+export const slice = (driver: string, pct = 100, band_weights = DEFAULT_BAND_WEIGHTS): Slice => ({ driver, pct, band_weights });
+export const NO_RULE: Way = [slice(BOOKED)];
+export const hasRule = (way: Way) => way.some((s) => s.driver !== BOOKED);
+/** What Mid Office and Support work goes by in a broker's house: the mix the rules began with (migration 015). */
+export const RECOMMENDED: Record<Category, Way> = {
+  mid: [slice("rfq", 25), slice("eb_lives", 25), slice("non_eb_revenue", 25), slice("claims_count", 12.5), slice("claims_value", 12.5)],
+  support: [slice("revenue", 62.5), slice("headcount", 37.5)],
+};
+/** "AOP Revenue", or "50% RFQ count, 30% Head count and 20% AOP Revenue". */
+export function wayName(way: Way): string {
+  const list = way.filter((s) => s.pct > 0);
+  if (list.length < 2) return list.length ? driverLabel(list[0].driver) : "the cost drivers";
+  const names = list.map((s) => `${+s.pct.toFixed(2)}% ${driverLabel(s.driver)}`);
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** A row of the table: one driver of a rule. `pool_pct` is of the cost it is for: of one part, or where `part` is null of
+ *  payroll and non payroll alike. Rows from before January 2027 can hold a second driver, which takes what `mix_pct` leaves. */
 export type Pool = { name: string; part: Part | null; pool_pct: number; driver: string; driver2: string | null; mix_pct: number; band_weights: number[] };
 export type StoredPool = Pool & { id: string; purpose: Purpose; cost_category: Category; is_active: boolean };
-const pool = (name: string, pool_pct: number, driver: string, driver2: string | null = null): Pool => ({ name, part: null, pool_pct, driver, driver2, mix_pct: driver2 ? 50 : 100, band_weights: DEFAULT_BAND_WEIGHTS });
-/** The cost pools that both offices begin with (migration 015). */
-export const STANDARD_POOLS: Record<Category, Pool[]> = {
-  mid: [pool("Placement", 25, "rfq"), pool("EB Servicing", 25, "eb_lives"), pool("Non-EB Servicing", 25, "non_eb_revenue"), pool("Claims", 25, "claims_count", "claims_value")],
-  support: [pool("Management", 25, "revenue"), ...["Finance & Accounts", "Legal & Compliance", "Marketing"].map((name) => pool(name, 12.5, "revenue")), ...["HR & Training", "IT & Systems", "Office & Admin"].map((name) => pool(name, 12.5, "headcount"))],
-};
+const near = (v: number) => Math.round(v * 1e4) / 1e4;
+/** The rule that rows of the table make: a driver that stands in several of them is one. */
+export function wayFrom(pools: Pick<Pool, "pool_pct" | "driver" | "driver2" | "mix_pct" | "band_weights">[]): Way {
+  const out: Way = [];
+  for (const p of pools) for (const [driver, pct] of (p.driver2 === null ? [[p.driver, p.pool_pct]] : [[p.driver, (p.pool_pct * p.mix_pct) / 100], [p.driver2, (p.pool_pct * (100 - p.mix_pct)) / 100]]) as [string, number][]) {
+    const weights = driver === "claims_count" ? p.band_weights : DEFAULT_BAND_WEIGHTS, one = out.find((s) => s.driver === driver && s.band_weights.join() === weights.join());
+    if (one) one.pct += pct; else if (pct > 0) out.push(slice(driver, pct, weights));
+  }
+  const first = [...out].sort((a, b) => b.pct - a.pct)[0];
+  for (const s of out) s.pct = near(s.pct);
+  // Thirds are stored with four decimals: what they leave of the 100% is the largest driver's.
+  if (first) { const left = near(100 - out.reduce((t, s) => t + s.pct, 0)); if (Math.abs(left) <= 0.01) first.pct = near(first.pct + left); }
+  return out;
+}
 export type Basis = "ready" | "current" | "partial" | "revenue";
 export type ShareRow = {
   rule_id: string; purpose: Purpose; cost_category: Category; part: Part | null; pool_pct: number; is_active: boolean; business_unit_id: string; share: number; revenue_share: number; basis: Basis;
-  /** What the pool is shared by, in words, and the fraction of it that goes by AOP Revenue. */ by: string; aop: number;
+  /** The driver of the row, or its two, and the fraction of it that goes by AOP Revenue. */ by: Way; aop: number;
 };
 export type VolumeRow = { fiscal_year: string; business_unit_id: string; driver: string; value: number; /** Made up, until somebody enters the real figure. */ demo?: boolean };
 /** rule book -> category -> part of its cost */
@@ -78,13 +111,10 @@ export function volumeColumns(driver: string): VolumeColumn[] {
   const d = DRIVERS.find((x) => x.id === driver);
   return d && !d.auto ? [{ key: d.id, label: d.id === "payroll_cost" ? `${d.label} (₹)` : d.label }] : [];
 }
-export function columnsFor(pools: Pick<Pool, "driver" | "driver2" | "mix_pct">[]): VolumeColumn[] {
-  const used = new Set(pools.flatMap((p) => (p.driver2 ? [p.driver, p.driver2] : [p.driver])));
-  return DRIVERS.filter((d) => used.has(d.id)).flatMap((d) => volumeColumns(d.id));
-}
+export const columnsFor = (ways: Way[]): VolumeColumn[] => { const used = new Set(ways.flatMap((w) => w.map((s) => s.driver))); return DRIVERS.filter((d) => used.has(d.id)).flatMap((d) => volumeColumns(d.id)); };
 export const ALL_COLUMNS = DRIVERS.flatMap((d) => volumeColumns(d.id));
 
-/** The table has no column for the part of a pool: it stands before the name there, and as the pools of an office make
+/** The table has no column for the part of a row: it stands before the name there, and as the rows of an office make
  *  100% together, those of each part count half. Written and read only here. */
 const BEFORE: Record<Part, string> = { pay: "Payroll: ", other: "Non Payroll: " };
 export const toTable = (pools: Pool[]) => pools.map(({ part, ...p }) => (part ? { ...p, name: BEFORE[part] + p.name, pool_pct: p.pool_pct / 2 } : p));
@@ -93,11 +123,7 @@ export function fromTable<T extends { name: string; pool_pct: number }>(p: T): T
   return part ? { ...p, part, name: p.name.slice(BEFORE[part].length), pool_pct: p.pool_pct * 2 } : { ...p, part };
 }
 
-/** "AOP Revenue", or "60% AOP Revenue and 40% Head count". */
-export const methodName = (p: Pick<Pool, "driver" | "driver2" | "mix_pct">) =>
-  p.driver2 === null || p.mix_pct >= 100 ? driverLabel(p.driver) : p.mix_pct <= 0 ? driverLabel(p.driver2) : `${+p.mix_pct.toFixed(2)}% ${driverLabel(p.driver)} and ${+(100 - p.mix_pct).toFixed(2)}% ${driverLabel(p.driver2)}`;
-
-/** Pool shares rolled up to one split for each part of a category's cost. */
+/** The shares of each driver rolled up to one split for each part of a category's cost. A part without a rule has none. */
 export function splitsFrom(rows: ShareRow[], activeOnly = true): Splits {
   const out: Splits = {};
   for (const r of rows) {
@@ -110,21 +136,19 @@ export function splitsFrom(rows: ShareRow[], activeOnly = true): Splits {
   }
   return out;
 }
-/** What each part of an office's cost is shared by: the driver, or how many pools there are. */
-export function methodOf(pools: { part: Part | null; by: string }[]): Record<Part, string> {
-  const [pay, other] = PARTS.map((part) => { const by = pools.filter((p) => !p.part || p.part === part).map((p) => p.by); return new Set(by).size === 1 ? by[0] : `${by.length} cost pools`; });
-  return { pay, other };
-}
-/** The same in one phrase: "AOP Revenue", or "AOP Revenue for payroll and Head count for non payroll". */
-export const inWords = (m: Partial<Record<Part, string>>) => (m.pay === m.other ? m.pay ?? "" : `${m.pay} for payroll and ${m.other} for non payroll`);
-/** What the shared cost goes by where the drivers are in use. */
+/** Both parts of an office in one phrase: "AOP Revenue", or "AOP Revenue for payroll and Head count for non payroll". */
+export const inWords = (m: Partial<Record<Part, string>>) => (m.pay === m.other ? m.pay ?? "" : PARTS.filter((p) => m[p]).map((p) => `${m[p]} for ${PART_LABEL[p].toLowerCase()}`).join(" and "));
+/** What the shared cost goes by where the drivers are in use. A part without a rule is left out. */
 export function methodsFrom(rows: ShareRow[]): Methods {
-  const out: Methods = {}, pools = [...new Map(rows.filter((r) => r.is_active).map((r) => [r.rule_id, r])).values()];
-  for (const r of pools) (out[r.purpose] ??= {})[r.cost_category] ??= methodOf(pools.filter((x) => x.purpose === r.purpose && x.cost_category === r.cost_category));
+  const out: Methods = {}, list = [...new Map(rows.filter((r) => r.is_active).map((r) => [r.rule_id, r])).values()];
+  for (const r of list) for (const part of r.part ? [r.part] : PARTS) {
+    const own = list.filter((x) => x.purpose === r.purpose && x.cost_category === r.cost_category && (!x.part || x.part === part));
+    ((out[r.purpose] ??= {})[r.cost_category] ??= {})[part] ??= wayName(wayFrom(own.flatMap((x) => x.by.map((s) => ({ pool_pct: (x.pool_pct * s.pct) / 100, driver: s.driver, driver2: null, mix_pct: 100, band_weights: s.band_weights })))));
+  }
   return out;
 }
 
-/** AOP Revenue is worked out from the plans, and the database does not know it: it shares such a pool by the other driver,
+/** AOP Revenue is worked out from the plans, and the database does not know it: it shares such a row by its other driver,
  *  or by actual revenue. This puts the AOP's in. `revenue`: of every vertical, by rule book. */
 export function byAopRevenue(rows: ShareRow[], revenue: Partial<Record<Purpose, Record<string, number>>>): ShareRow[] {
   return rows.map((r) => {
@@ -152,23 +176,28 @@ export function shareOut(amount: number, weights: number[]): number[] {
   return paise.map((v) => v / 100);
 }
 
-/** What is wrong with the pools of an office, in words, or null. */
-export function poolProblem(pools: Pool[]): string | null {
+/** What a cost page knows of the rules: those of both books, which book has fixed percentages in use for Support, and
+ *  whether this login may change them. */
+export type PageRules = { pools: StoredPool[]; fixed: Purpose[]; canEdit: boolean };
+
+/** What is wrong with the rule of an office, in words, or null. */
+export function ruleProblem(pools: Pool[]): string | null {
   const apart = pools.some((p) => p.part);
-  if (apart && pools.some((p) => !p.part)) return "Every cost pool has to be for payroll or for non payroll";
+  if (apart && pools.some((p) => !p.part)) return "Every driver has to be for payroll or for non payroll";
   for (const part of apart ? PARTS : [null]) {
     const list = pools.filter((p) => p.part === part), of = part ? ` of ${PART_LABEL[part]}` : "", names = new Set<string>();
-    if (!list.length) return `Add at least one cost pool${of}`;
+    if (!list.length) return `Choose at least one driver${of}`;
     for (const p of list) {
       const n = p.name.trim().toLowerCase();
-      if (!n) return "Give every cost pool a name";
-      if (names.has(n)) return `Two cost pools${of} are called "${p.name.trim()}"`;
+      if (!n) return "Every driver needs a name";
+      if (names.has(n)) return `"${p.name.trim()}" is listed twice${of}`;
       names.add(n);
       if (!part && fromTable(p).part) return `"${p.name.trim()}" cannot begin with a part of the cost`;
       if (p.driver2 === p.driver) return `${p.name}: choose two different drivers`;
+      if (list.length + (p.driver2 === null ? 0 : 1) > 1 && [p.driver, p.driver2].includes(BOOKED)) return `A cost${of} either has drivers or no rule`;
     }
     const t = list.reduce((s, p) => s + (p.pool_pct || 0), 0);
-    if (Math.abs(t - 100) > 0.01) return `The pools${of} add up to ${+t.toFixed(2)}%. They must total 100%`;
+    if (Math.abs(t - 100) > 0.01) return `The drivers${of} add up to ${+t.toFixed(2)}%. They must total 100%`;
   }
   return null;
 }

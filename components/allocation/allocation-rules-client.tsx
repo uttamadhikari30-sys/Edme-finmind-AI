@@ -46,7 +46,7 @@ export default function AllocationRulesClient({ purpose, fy, copies, orgId, rule
     if (r.source_type === "revenue") return { label: "Not used", pill: "pill-gold", why: "Revenue is posted to its own vertical" };
     if (r.source_account && purpose === "aop") return { label: "Not used", pill: "pill-gold", why: "The AOP has no ledger accounts" };
     if (before) return { label: "Not used", pill: "pill-gold", why: "An earlier rule applies" };
-    if (!r.source_account && (r.method === "headcount" || r.method === "revenue")) return purpose === "aop" ? { label: "Not used", pill: "pill-gold", why: "Use the Support cost pools instead" } : { label: "In use", pill: "pill-green", why: "In the expense listings only" };
+    if (!r.source_account && (r.method === "headcount" || r.method === "revenue")) return purpose === "aop" ? { label: "Not used", pill: "pill-gold", why: "Use the Support drivers instead" } : { label: "In use", pill: "pill-green", why: "In the expense listings only" };
     return { label: "In use", pill: "pill-green" };
   }
 
@@ -85,7 +85,7 @@ export default function AllocationRulesClient({ purpose, fy, copies, orgId, rule
   }
   const toggle = (r: Rule) => run(async () => { const q = await supabase.from("allocation_rules").update({ is_active: !r.is_active }).eq("id", r.id).select("id"); return !q.error && !!q.data?.length; }, `${r.name} was not changed. Please try again.`);
   async function remove(r: Rule) {
-    if (!(await ask({ title: "Delete this allocation rule?", text: `${r.name}. The cost it shared then follows the next rule, or the Support cost pools.`, action: "Delete", danger: true }))) return;
+    if (!(await ask({ title: "Delete this allocation rule?", text: `${r.name}. The cost it shared then follows the next rule, or the Support drivers.`, action: "Delete", danger: true }))) return;
     await run(async () => { const q = await supabase.from("allocation_rules").delete().eq("id", r.id).select("id"); return !q.error && !!q.data?.length; }, `${r.name} was not deleted. Please try again.`);
   }
   async function copy(r: Rule) {
@@ -97,7 +97,7 @@ export default function AllocationRulesClient({ purpose, fy, copies, orgId, rule
   return (
     <div className="space-y-4">
       <p className="text-[12.5px] text-ink-muted">
-        The first active rule shares the department cost of {fy} that is marked Common Cost: Support. Without a rule, that cost follows the Support cost pools above.
+        The first active rule shares the department cost of {fy} that is marked Common Cost: Support. Without a rule, that cost follows the Support drivers above.
         {purpose === "mis" && " A rule kept for one ledger account shares only that account, in Administrative Expenses and Payroll Cost."}
       </p>
 
@@ -141,7 +141,7 @@ export default function AllocationRulesClient({ purpose, fy, copies, orgId, rule
           </CardBody>
         )}
         <CardBody className="overflow-x-auto p-0">
-          {book.length === 0 ? <EmptyState title={`No fixed percentages in the ${BOOK[purpose]} book`} body="Common cost follows the Support cost pools above." /> : (
+          {book.length === 0 ? <EmptyState title={`No fixed percentages in the ${BOOK[purpose]} book`} body="Common cost follows the Support drivers above." /> : (
             <table className="fm-table" style={{ minWidth: 860 }}>
               <thead><tr><th>Order</th><th>Rule</th><th>Applies to</th><th>Shared by</th><th>Verticals</th><th>Status</th>{canEdit && <th>Action</th>}</tr></thead>
               <tbody>

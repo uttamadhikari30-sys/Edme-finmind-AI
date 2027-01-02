@@ -95,7 +95,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "aop-fin",
         label: "Financials (AOP)",
         pages: [
-          { href: "/aop-allocation", label: "Allocation wise P&L", kw: "shared by driver method mid office support common cost payroll non payroll allocation rule impact vertical compare push", hideFrom: ["viewer"] },
+          { href: "/aop-allocation", label: "Allocation wise P&L", kw: "shared by driver drivers method mix percent mid office support common cost payroll non payroll allocation rule impact vertical compare push", hideFrom: ["viewer"] },
           { href: "/aop-management-pl", label: "AOP P&L (Yearly)", kw: "management cm1 cm2 net revenue distribution fees" },
           { href: "/aop-phasing", label: "Monthly Phasing", kw: "percentage new business by month break annual aop months seasonality joining month renewal date", hideFrom: ["ceo", "viewer"] },
           { href: "/management-pl-mom", label: "AOP P&L (Monthly)", kw: "management monthly" },
@@ -165,7 +165,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Rule Engine",
         pages: [
           { href: "/rule-engine", label: "Rule Engine", kw: "all rules settings limits threshold conversion consultation paper cap shortfall explanation status growth margin pool mis actual aop latest estimate le" },
-          { href: "/rule-engine/allocation", label: "Allocation Rules", kw: "cost allocation driver pool mid office support share" },
+          { href: "/rule-engine/allocation", label: "Allocation Rules", kw: "cost allocation driver drivers volumes mix percent mid office support share" },
           { href: "/rule-engine/expense-heads", label: "Expense Heads", kw: "cost heads split template upload" },
           { href: "/rule-engine/variable-pay", label: "VPB Tiers", kw: "variable pay incentive bonus tier rules" },
           { href: "/rule-engine/adjustments", label: "Adjustment Sheet", kw: "accrual prepaid", hideFrom: ["ceo", "viewer"] },
