@@ -19,6 +19,7 @@ import { IN_REVIEW } from "@/lib/aop/status";
 import { teamOf } from "@/lib/aop/managing-directors";
 import { loadTargets } from "@/lib/aop/targets";
 import { planYear, yearBeside } from "@/lib/aop/plan-year";
+import { unitLabel } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -95,7 +96,7 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
   const sub = subQ.data as any, status = (sub?.status ?? "draft") as SubmissionStatus, inReview = IN_REVIEW.includes(status), canType = canEdit && !inReview;
   const ownCost = costLines.reduce((t, c) => t + c.amount, 0) + sumCost(deptCosts) + (team?.amount ?? 0), growth = growthOn(committed, base.of(unit).revenue), lakh = (v: number) => +(v / 1e5).toFixed(1);
   const aiContext = {
-    org: "Edme Insurance Brokers Limited", vertical: bu.name, plan_fy: planFy, basis_fy: thisFy,
+    org: "Edme Insurance Brokers Limited", vertical: unitLabel(bu), plan_fy: planFy, basis_fy: thisFy,
     committed_brokerage_lakh: lakh(committed), planned_premium_lakh: lakh(lines.reduce((t, l) => t + l.planned_premium, 0)), pipeline_brokerage_lakh: lakh(lines.reduce((t, l) => t + (isCommitted(l) ? 0 : lineBrokerage(l)), 0)),
     consultation_paper_impact_lakh: lakh(paper), latest_estimate_revenue_lakh: lakh(base.of(unit).revenue), growth_on_latest_estimate_pct: growth === null ? null : +growth.toFixed(1), revenue_target_lakh: targets.of(unit) === null ? null : lakh(targets.of(unit)!),
     client_lines: lines.length, new_business_lines: lines.filter((l) => l.basis === "new").length, renewal_lines: lines.filter((l) => l.basis === "renewal").length,
@@ -104,7 +105,7 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
 
   return (
     <>
-      <PageHeader title="AOP Builder" subtitle={`${bu.name}, ${planFy} AOP. Starts from this year's business in the policy list`} />
+      <PageHeader title="AOP Builder" subtitle={`${unitLabel(bu)}, ${planFy} AOP. Starts from this year's business in the policy list`} />
       {all.length > 0 && <VerticalSwitcher verticals={all} current={unit} canEdit={canEdit} />}
       <AopSubmitBar
         key={`bar-${unit}`} fiscalYear={planFy} basisYear={thisFy} businessUnitId={unit} status={status} canSubmit={canEdit} hasPlan={plan.length > 0}
@@ -112,7 +113,7 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
         ownCost={ownCost} overhead={status === "finance_updated" || status === "approved" ? n(sub?.overhead_cost) : null}
       />
       <AopBuilderClient
-        key={`plan-${unit}-${canType}`} years={[yearBeside(planFy, -2), thisFy, planFy]} verticalName={bu.name} businessUnitId={unit} initialLines={lines} spare={spare}
+        key={`plan-${unit}-${canType}`} years={[yearBeside(planFy, -2), thisFy, planFy]} verticalName={unitLabel(bu)} businessUnitId={unit} initialLines={lines} spare={spare}
         products={products} base={base.of(unit).revenue} canEdit={canType} firstDraft={!plan.length}
       />
       <div className="mt-8">
@@ -123,7 +124,7 @@ export default async function AopBuilderPage({ searchParams }: { searchParams?: 
             : "New hiring and direct costs entered by the Business Head, with the payroll Finance enters and the costs that departments mark direct to this vertical."}
         </p>
         <CostPlannerClient
-          key={`cost-${unit}-${canType}`} fiscalYear={planFy} businessUnitId={unit} verticalName={bu.name} committedBrokerage={committed} paperImpact={paper} deptCosts={deptCosts} team={team && { fixed: team.ctc_fixed, variable: team.ctc_variable }}
+          key={`cost-${unit}-${canType}`} fiscalYear={planFy} businessUnitId={unit} verticalName={unitLabel(bu)} committedBrokerage={committed} paperImpact={paper} deptCosts={deptCosts} team={team && { fixed: team.ctc_fixed, variable: team.ctc_variable }}
           midOffice={midOffice} support={support} overheadFrozen={frozen} initialLines={costLines} canEdit={canType}
         />
       </div>

@@ -7,8 +7,10 @@ import AIInsightsCard from "@/components/ai/ai-insights-card";
 import Money from "@/components/ui/money";
 import NoMonthYet from "@/components/ui/no-month-yet";
 import Stat, { Stats } from "@/components/ui/stat";
+import UnitName from "@/components/ui/unit-name";
 import { loadPerformance, type Perf } from "@/lib/performance";
 import { rowsOf } from "@/lib/supabase/rows";
+import { unitLabel } from "@/lib/scope";
 import { unassigned, UNASSIGNED } from "@/lib/unassigned";
 
 export const dynamic = "force-dynamic";
@@ -27,14 +29,14 @@ export default async function RevenueReconBridgePage() {
 
   const [perf, unitsQ] = await Promise.all([
     loadPerformance(supabase, orgId),
-    supabase.from("business_units").select("id, name").eq("org_id", orgId),
+    supabase.from("business_units").select("id, code, name").eq("org_id", orgId),
   ]);
 
   if (!perf.months) return <NoMonthYet title="Revenue Bridge" subtitle={`From AOP to actual by revenue stream, ${perf.fy}`} body="The bridge compares revenue with the AOP for the months that have their revenue and cost posted." />;
 
   const streams: BridgeRow[] = perf.accounts.filter((a) => a.type === "revenue").map((a) => ({ label: a.name, aop: a.aop, actual: a.actual }));
   const units = rowsOf(unitsQ), rest = unassigned(perf, units.map((b) => b.id)), mover = (name: string, v: Perf) => ({ name, aop: v.revAOP, actual: v.revenue, variance: v.revenue - v.revAOP });
-  const vertMovers = [...units.map((b) => mover(b.name, perf.of(b.id))), ...(rest ? [mover(UNASSIGNED, rest)] : [])]
+  const vertMovers = [...units.map((b) => mover(unitLabel(b), perf.of(b.id))), ...(rest ? [mover(UNASSIGNED, rest)] : [])]
     .filter((v) => Math.abs(v.aop) >= 1 || Math.abs(v.actual) >= 1)
     .sort((a, b) => Math.abs(b.variance) - Math.abs(a.variance))
     .slice(0, 6);
@@ -73,7 +75,7 @@ export default async function RevenueReconBridgePage() {
             <tbody>
               {vertMovers.map((v) => (
                 <tr key={v.name}>
-                  <td className="font-semibold">{v.name}</td>
+                  <td className="font-semibold"><UnitName name={v.name} /></td>
                   <td className="r text-ink-subtle">{L(v.aop)}</td>
                   <td className="r">{L(v.actual)}</td>
                   <td className={`r font-semibold ${v.variance >= 0 ? "text-edgreen" : "text-edred"}`}><Money v={v.variance} plus /></td>

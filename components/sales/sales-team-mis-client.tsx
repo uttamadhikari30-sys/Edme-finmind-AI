@@ -11,6 +11,7 @@ import { scopedValues, ALL_MONTHS, closedMonths, monthsLabel, type Dataset, type
 import { teamMembers, type TeamLite, type BuLite } from "@/lib/pl/teams";
 import { hasPrior, priorColumns, type HeadCol } from "@/lib/pl/head-render";
 import { UNASSIGNED, unassignedHeads } from "@/lib/unassigned";
+import { unitLabel } from "@/lib/scope";
 
 export default function SalesTeamMisClient({
   bus,
@@ -121,7 +122,7 @@ export default function SalesTeamMisClient({
         <CardBody className="py-3 px-4">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <h3 className="font-serif text-[17px] font-semibold text-ink flex-1">{selName} — Contribution-margin P&L</h3>
-            {teamId && <span className="text-[12px] text-ink-subtle">{members.map((m) => m.name).join(" · ")}</span>}
+            {teamId && <span className="text-[12px] text-ink-subtle">{members.map(unitLabel).join(" · ")}</span>}
           </div>
           <PLHeadStatement columns={columns} currency={currency} />
         </CardBody>

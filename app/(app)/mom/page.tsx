@@ -13,7 +13,7 @@ import { BUCKETS, BUCKET_LABEL } from "@/lib/pl/cost-control";
 import { accountName, costIn, FROZEN_KINDS, frozenNote } from "@/lib/pl/month-cost";
 import { groupAt, totalName } from "@/lib/groups";
 import { loadStructureFor } from "@/lib/groups-load";
-import { scopeIds } from "@/lib/scope";
+import { scopeIds, unitLabel } from "@/lib/scope";
 import { isOf, rowsOf } from "@/lib/supabase/rows";
 import { loadTiers } from "@/lib/vpb/tiers";
 
@@ -95,7 +95,7 @@ export default async function MoMPLPage({ searchParams }: { searchParams?: { bu?
           density="wide"
           context={{
             org: "Edme Insurance Brokers Limited",
-            scope: group?.name ?? vertical?.name ?? company?.name ?? totalName(structure) ?? "company-wide",
+            scope: group?.name ?? (vertical && unitLabel(vertical)) ?? company?.name ?? totalName(structure) ?? "company-wide",
             actual_months: ytd.months,
             ytd_revenue_lakh: lakh(ytd.revenue),
             ytd_expense_lakh: lakh(ytd.expense),

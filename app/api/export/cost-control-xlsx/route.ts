@@ -8,7 +8,7 @@ import { buildCostControlWorkbook, type Side } from "@/lib/pl/cost-control-workb
 import { hasPay, monthsLabel, type Dataset } from "@/lib/pl/head-data";
 import { monthNames } from "@/lib/aop/plan-year";
 import { DEPT_COST_TITLE, monthsLabel as monthList } from "@/lib/dept-costs/model";
-import { PLATFORM } from "@/lib/scope";
+import { PLATFORM, unitLabel } from "@/lib/scope";
 import { rowsOf } from "@/lib/supabase/rows";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { istDate } from "@/lib/dept-costs/timeline";
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     supabase.from("companies").select("id, name").eq("org_id", orgId).eq("is_active", true).order("sort_order"),
     loadCostConfig(supabase, orgId),
   ]);
-  const bus = rowsOf<{ id: string; name: string; company_id: string | null }>(busQ as any), companies = rowsOf<{ id: string; name: string }>(compsQ as any);
+  const bus = rowsOf<{ id: string; code: string; name: string; company_id: string | null }>(busQ as any).map((b) => ({ ...b, name: unitLabel(b) })), companies = rowsOf<{ id: string; name: string }>(compsQ as any);
 
   const years = aopYears(cost), next = years.length > 1 && req.nextUrl.searchParams.get("aop") === "next", aop = years[next ? 1 : 0], fy = cost.books!.fy;
   const cats = (dataset: Dataset) => COST_CATS.map((c) => ({ label: c.label, rows: controlRows(dataset, c.key, bus, cost) }));

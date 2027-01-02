@@ -9,6 +9,7 @@ import { planYear } from "@/lib/aop/plan-year";
 import { dayLabel, istDate, leftLabel } from "@/lib/dept-costs/timeline";
 import { loadCloseStatus, nextToClose, spanOf } from "@/lib/month-close";
 import { gapOf, loadVariance, pendingFor, type VarianceUnit } from "@/lib/variance";
+import { unitLabel } from "@/lib/scope";
 
 export type Task = { id: string; menu: string; title: string; detail?: string; href: string; count: number; urgent: boolean; /** In rupees, and what it is. */ amount?: number; what?: string; /** Who must act, when it is not this person. */ owner?: string };
 
@@ -46,7 +47,7 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
   }
 
   if (role === "bh") {
-    const { data: bus } = await supabase.from("business_units").select("id, name").eq("org_id", orgId).eq("manager_user_id", userId).eq("is_active", true);
+    const { data: bus } = await supabase.from("business_units").select("id, code, name").eq("org_id", orgId).eq("manager_user_id", userId).eq("is_active", true);
     if (!bus?.length) return out;
     const [{ data: subs, error }, { data: cycle }, targets, sales, dates] = await Promise.all([
       supabase.from("aop_submissions").select("business_unit_id, status, decision_note").eq("org_id", orgId).eq("fiscal_year", planFy).in("business_unit_id", bus.map((b: any) => b.id)),
@@ -59,7 +60,7 @@ export async function loadTasks(supabase: SupabaseClient, who: { orgId: string; 
     const due = dueText((cycle as any)?.due_on), costDue = dueText((dates.data as any)?.submit_by);
     for (const b of bus as any[]) {
       // The Sales Team cost of the vertical: asked for when it had one this year. It is entered for the next year only.
-      const own = ((sales.data as any[]) ?? []).filter((x) => x.department === `sales:${b.id}`), cost = own.find((x) => x.fiscal_year === planFy), menu = "department-costs", href = "/department-costs", id = `sales-${b.id}`, of = bus.length > 1 ? ` of ${b.name}` : "";
+      const own = ((sales.data as any[]) ?? []).filter((x) => x.department === `sales:${b.id}`), cost = own.find((x) => x.fiscal_year === planFy), menu = "department-costs", href = "/department-costs", id = `sales-${b.id}`, of = bus.length > 1 ? ` of ${unitLabel(b)}` : "";
       if (planFy === fyFor(1) && own.length) {
         if (cost?.status === "returned") out.push({ id, menu, title: `Your ${planFy} Sales Team cost${of} was returned for revision`, detail: cost.note || costDue.text, href, count: 1, urgent: true });
         else if (!cost || cost.status === "draft") out.push({ id, menu, title: `Submit your ${planFy} Sales Team cost${of}`, detail: costDue.text, href, count: 1, urgent: costDue.late });

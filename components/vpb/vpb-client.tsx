@@ -9,6 +9,7 @@ import ExportButtons from "@/components/ui/export-buttons";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import EmptyState from "@/components/ui/empty-state";
 import Stat, { Stats } from "@/components/ui/stat";
+import UnitName from "@/components/ui/unit-name";
 import { payTotal, POOL_PCT, variablePay, type Tier } from "@/lib/vpb/tiers";
 
 type Vertical = {
@@ -139,7 +140,7 @@ export default function VPBClient({
                             </div>
                             <div className="whitespace-nowrap">
                               <div className="font-semibold text-navy text-[12.5px]">{c.headName}</div>
-                              <div className="text-[12px] text-ink-subtle">{c.code}</div>
+                              <div className="text-[12px] text-ink-subtle"><UnitName name={c.name} code={c.code} /></div>
                             </div>
                           </div>
                         </td>
@@ -203,7 +204,7 @@ export default function VPBClient({
                 <tbody>
                   {year.map((c) => (
                     <tr key={c.id}>
-                      <td className="pin whitespace-nowrap font-semibold">{c.headName}</td>
+                      <td className="pin whitespace-nowrap font-semibold">{c.headName}<span className="block text-[12px] font-normal text-ink-subtle"><UnitName name={c.name} code={c.code} /></span></td>
                       <td className="r font-mono">{formatCurrencyLakhs(c.estimate.revenue, currency)}</td>
                       <td className="r font-mono text-ink-subtle">{c.fyRevAOP > 0 ? formatCurrencyLakhs(c.fyRevAOP, currency) : "—"}</td>
                       <td className="r font-mono">{c.fyRevAOP > 0 ? `${c.revPct.toFixed(1)}%` : "—"}</td>

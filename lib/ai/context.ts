@@ -18,6 +18,7 @@ import { cut, layerRows, measure, type CutDim, type Measures } from "@/lib/sales
 import { loadPerformance, type Perf } from "@/lib/performance";
 import { isOf } from "@/lib/supabase/rows";
 import { myVerticals } from "@/lib/own-vertical";
+import { unitLabel } from "@/lib/scope";
 
 const CR = 1e7;
 const cr = (v: number) => (v / CR).toFixed(0);
@@ -63,7 +64,7 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
     const role = ((membership as any).role as string) || "";
 
     // A Business Head has one vertical, a Managing Director those that report to them.
-    const mine = role.toLowerCase() === "bh" ? await myVerticals(supabase, orgId, user.id) : null, names = mine?.units.map((u) => u.name).join(", ");
+    const mine = role.toLowerCase() === "bh" ? await myVerticals(supabase, orgId, user.id) : null, names = mine?.units.map(unitLabel).join(", ");
     const access = !mine ? null : mine.one || !mine.md
       ? "this user is a Business Head — only ever discuss THEIR vertical. Refuse company-wide or other-vertical questions, pointing to CFO/CEO/Admin."
       : "this user is a Managing Director — only ever discuss THEIR verticals, which are named below, one by one or together. Refuse company-wide questions and questions about any other vertical, pointing to CFO/CEO/Admin.";
@@ -77,10 +78,10 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
     const vertById = new Map<string, VRow>();
     try {
       perf = await loadPerformance(supabase, orgId);
-      const { data: units } = await supabase.from("business_units").select("id, name").eq("org_id", orgId);
+      const { data: units } = await supabase.from("business_units").select("id, code, name").eq("org_id", orgId);
       (units ?? []).filter((b: any) => isOf(mine?.only, b.id)).forEach((b: any) => {
         const v = perf!.of(b.id);
-        if (v.revenue || v.expense) vertById.set(b.id, { name: b.name, rev: v.revenue, exp: v.expense, aop: v.revAOP });
+        if (v.revenue || v.expense) vertById.set(b.id, { name: unitLabel(b), rev: v.revenue, exp: v.expense, aop: v.revAOP });
       });
     } catch {
       /* ignore ledger errors */

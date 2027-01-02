@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
   let logo: Buffer | undefined;
   try { logo = readFileSync(join(process.cwd(), "public", "edme-logo.png")); } catch { /* no logo */ }
   const wb = buildDeptCostWorkbook({ next: years.next, heads: headings(years.current, years.next, last), departments, verticals, charges, by: list.every((id) => baseDept(id) === "sales") ? "Vertical" : "Department", logo, fill, summary: !sheet, months });
-  const name = (sheet ? sheetLabel(sheet, verticals) : team ? deptLabel("sales") : "Department wise").replace(/[^A-Za-z0-9]+/g, "-");
+  const name = (sheet ? sheetLabel(sheet, verticals) : team ? deptLabel("sales") : "Department wise").replace(/[^A-Za-z0-9]+/g, "-").replace(/-$/, "");
   return new NextResponse(await wb.xlsx.writeBuffer(), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

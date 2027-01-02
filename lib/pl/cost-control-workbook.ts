@@ -6,7 +6,7 @@
  */
 
 import ExcelJS from "exceljs";
-import { PLATFORM } from "@/lib/scope";
+import { labelParts, PLATFORM } from "@/lib/scope";
 import { BUCKETS, BUCKET_LABEL, total, type MonthRow } from "./cost-control";
 import { addScopePicker, ALL_VERTICALS, numToCol, placeOf, scopeTitle, type PickScope } from "./scope-picker";
 
@@ -93,7 +93,7 @@ export function buildCostControlWorkbook(o: { sides: Side[]; units: { id: string
   };
   const used = new Set<string>(["_data"]);
   const sheet = (name: string, frozen: number) => {
-    const base = name.replace(/[\\/?*[\]:]/g, " ").trim().slice(0, 28) || "Sheet";
+    const base = labelParts(name).name.replace(/[\\/?*[\]:]/g, " ").trim().slice(0, 28) || "Sheet";
     let n = base;
     for (let i = 2; used.has(n.toLowerCase()); i++) n = `${base.slice(0, 25)} ${i}`;
     used.add(n.toLowerCase());

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
+import UnitName from "@/components/ui/unit-name";
 import { LAYER_LABEL, type Basis, type DataCuts, type Layer } from "@/lib/sales/data-cuts";
 
 type Vals = { rm: string; ctc: string; reward: string };
@@ -76,7 +77,7 @@ export default function DataCutsSetup({ dc }: { dc: DataCuts }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.code}>
-                <td className="font-semibold text-ink whitespace-nowrap">{r.name}</td>
+                <td className="font-semibold text-ink whitespace-nowrap"><UnitName name={r.name} code={r.code} /></td>
                 <td>
                   <select aria-label={`${r.name} team`} value={r.unit} onChange={(e) => patch(r.code, { unit: e.target.value })} className="rounded-md border border-[var(--border)] bg-card px-2 py-1 text-[12.5px] text-ink">
                     <option value="">Unassigned</option>

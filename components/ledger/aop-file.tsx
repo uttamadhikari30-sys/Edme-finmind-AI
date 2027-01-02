@@ -2,6 +2,7 @@
 
 import ImportCard from "@/components/ledger/import-card";
 import Money from "@/components/ui/money";
+import UnitName from "@/components/ui/unit-name";
 import type { AopFileRead } from "@/lib/ledger/aop-file";
 
 type Check = Omit<AopFileRead, "lines"> & { /** What it replaces: none, sample, or the date of the last file. */ before: string };
@@ -20,7 +21,7 @@ export default function AopFile({ fy }: { fy: string }) {
           <div className="mt-3 max-h-[420px] overflow-auto rounded-lg border border-[var(--border)]">
             <table className="fm-table">
               <thead><tr><th>Vertical</th><th className="r">Revenue</th><th className="r">Cost</th><th className="r">EBITDA</th></tr></thead>
-              <tbody>{c.units.map((u) => <tr key={u.name}><td className="font-semibold text-ink">{u.name}</td><td className="r">{u.revenue ? <Money v={u.revenue} /> : "—"}</td><td className="r">{u.cost ? <Money v={u.cost} /> : "—"}</td><td className="r font-semibold">{c.revenue && c.cost ? <Money v={u.revenue - u.cost} /> : "—"}</td></tr>)}</tbody>
+              <tbody>{c.units.map((u) => <tr key={u.name}><td className="font-semibold text-ink"><UnitName name={u.name} /></td><td className="r">{u.revenue ? <Money v={u.revenue} /> : "—"}</td><td className="r">{u.cost ? <Money v={u.cost} /> : "—"}</td><td className="r font-semibold">{c.revenue && c.cost ? <Money v={u.revenue - u.cost} /> : "—"}</td></tr>)}</tbody>
             </table>
           </div>
           <p className="mt-3 max-w-[130ch] text-[13px] text-ink-muted">

@@ -13,6 +13,7 @@ import { deptStatus, sumCost, type PlanCost } from "@/lib/aop/plan-costs";
 import { DEPT_COST_TITLE, deptLabel } from "@/lib/dept-costs/model";
 import { downloadBlob } from "@/lib/export";
 import type { Pay } from "@/lib/pl/kinds";
+import UnitName from "@/components/ui/unit-name";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import { cn } from "@/lib/utils";
 
@@ -111,7 +112,7 @@ export default function CostPlannerClient({ fiscalYear, businessUnitId, vertical
           <Section title="Payroll of the Present Team" subtitle="Everyone the vertical employs today. Finance enters it on Payroll Cost" total={payroll}>
             <table className="fm-table" style={{ minWidth: 420 }}>
               <thead><tr><th>Team</th><th className="r">Fixed Pay</th><th className="r">Variable Pay</th><th className="r">Total CTC</th></tr></thead>
-              <tbody>{team ? <tr><td className="font-semibold">{verticalName}</td><td className="r"><Money v={team.fixed} /></td><td className="r"><Money v={team.variable} /></td><td className="r font-semibold"><Money v={payroll} /></td></tr> : <EmptyRow cols={4} text={`Finance has not entered the ${fiscalYear} payroll of this vertical yet.`} />}</tbody>
+              <tbody>{team ? <tr><td className="font-semibold"><UnitName name={verticalName} /></td><td className="r"><Money v={team.fixed} /></td><td className="r"><Money v={team.variable} /></td><td className="r font-semibold"><Money v={payroll} /></td></tr> : <EmptyRow cols={4} text={`Finance has not entered the ${fiscalYear} payroll of this vertical yet.`} />}</tbody>
             </table>
           </Section>
 

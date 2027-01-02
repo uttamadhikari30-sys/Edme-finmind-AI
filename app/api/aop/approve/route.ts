@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
 import { computeVerticalEconomics } from "@/lib/aop/economics";
 import { isOverhead, loadPlanCosts, sumCost } from "@/lib/aop/plan-costs";
+import { unitLabel } from "@/lib/scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,10 +30,10 @@ export async function POST(req: NextRequest) {
   const [sub, ver, bu] = await Promise.all([
     supabase.from("aop_submissions").select("id, status").eq("org_id", orgId).eq("business_unit_id", unit).eq("fiscal_year", fy).maybeSingle(),
     supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", fy).maybeSingle(),
-    supabase.from("business_units").select("name").eq("org_id", orgId).eq("id", unit).maybeSingle(),
+    supabase.from("business_units").select("code, name").eq("org_id", orgId).eq("id", unit).maybeSingle(),
   ]);
   if (sub.error || ver.error) return no("The plan could not be read. Please try again.", 500);
-  const was = (sub.data as any)?.status as string | undefined, name = (bu.data as any)?.name ?? "This vertical";
+  const was = (sub.data as any)?.status as string | undefined, name = bu.data ? unitLabel(bu.data as any) : "This vertical";
   if (["frozen", "approved"].includes((ver.data as any)?.status)) return no(`The ${fy} AOP is locked. Reopen it in Board Review first.`, 409);
   if (!was || was === "draft" || was === "changes_requested") return no(`${name} has not submitted its AOP.`, 409);
   if (was === "md_review") return no("The Managing Director must approve this AOP first.", 409);

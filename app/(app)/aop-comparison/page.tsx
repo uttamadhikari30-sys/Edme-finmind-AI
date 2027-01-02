@@ -7,12 +7,14 @@ import Money from "@/components/ui/money";
 import Stat, { Stats } from "@/components/ui/stat";
 import { ownVertical } from "@/lib/own-vertical";
 import NoVertical from "@/components/ui/no-vertical";
+import UnitName from "@/components/ui/unit-name";
 import { planYear } from "@/lib/aop/plan-year";
 import { growthOn, loadBase } from "@/lib/aop/base";
 import { committedBrokerage } from "@/lib/aop/economics";
 import { loadPlanLines } from "@/lib/aop/plan-lines";
 import { loadPerformance } from "@/lib/performance";
 import { rowsOf } from "@/lib/supabase/rows";
+import { unitLabel } from "@/lib/scope";
 import { ATTAINMENT_NOTE, ATTAINMENT_PILL, ON_TRACK, attainment } from "@/lib/attainment";
 
 export const dynamic = "force-dynamic";
@@ -112,7 +114,7 @@ export default async function AOPComparisonPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="font-semibold">{r.name}</td>
+                    <td className="font-semibold"><UnitName name={r.name} code={r.code} /></td>
                     <td className="r text-ink-subtle">{L(r.aop)}</td>
                     <td className="r">{L(r.act)}</td>
                     <td className={`r font-semibold ${r.aop === 0 ? "text-ink-muted" : r.delivery >= ON_TRACK ? "text-edgreen" : "text-edred"}`}>{r.aop > 0 ? `${r.delivery.toFixed(0)}%` : "—"}</td>
@@ -200,7 +202,7 @@ export default async function AOPComparisonPage() {
             verticals_total: toPlan,
             company_aop_ebitda_lakh: +(aopEbitda / 1e5).toFixed(1),
             company_actual_ebitda_lakh: +(actEbitda / 1e5).toFixed(1),
-            under_delivering: rows.filter((r) => r.aop > 0 && r.delivery < 95).map((r) => ({ name: r.name, delivery_pct: +r.delivery.toFixed(0) })),
+            under_delivering: rows.filter((r) => r.aop > 0 && r.delivery < 95).map((r) => ({ name: unitLabel(r), delivery_pct: +r.delivery.toFixed(0) })),
           }}
         />
       </div>

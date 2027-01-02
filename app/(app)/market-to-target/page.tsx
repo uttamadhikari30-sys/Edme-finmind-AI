@@ -13,6 +13,7 @@ import { istDate } from "@/lib/dept-costs/timeline";
 import { loadRenewals, monthsLeft } from "@/lib/path-to-aop";
 import { loadPerformance, type Perf } from "@/lib/performance";
 import { isOf, rowsOf } from "@/lib/supabase/rows";
+import { unitLabel } from "@/lib/scope";
 import { unassigned, UNASSIGNED } from "@/lib/unassigned";
 import { pendingFor, readVariance } from "@/lib/variance";
 
@@ -73,7 +74,7 @@ export default async function MarketToTargetPage() {
   };
   const rows = rowsOf(unitsQ)
     .filter((b) => isOf(mine?.only, b.id))
-    .map((b) => rowOf(b.id, b.name, perf.of(b.id), base.of(b.id).revenue))
+    .map((b) => rowOf(b.id, unitLabel(b), perf.of(b.id), base.of(b.id).revenue))
     .filter((r) => r.actual || r.expense || r.target)
     .sort((a, b) => b.expected - a.expected);
   const onTrack = rows.filter((r) => r.status === "Ahead" || r.status === "On track").length, withAop = rows.filter((r) => r.target > 0).length;

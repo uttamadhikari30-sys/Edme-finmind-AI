@@ -34,7 +34,7 @@ import { ASSISTANT } from "@/lib/ui/assistant";
 import { groupAt } from "@/lib/groups";
 import { ideasFor, type Idea, type Reach } from "@/lib/ideas";
 import type { Renewal } from "@/lib/path-to-aop";
-import { scopeIds } from "@/lib/scope";
+import { scopeIds, unitLabel } from "@/lib/scope";
 import type { Task } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +65,7 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const [moves, setMoves] = useState(true);
   useEffect(() => setTrial({}), [unit, company]);
 
-  const names = useMemo(() => new Map(verticals.map((v) => [v.id, v.name])), [verticals]), stateOrder = useMemo(() => added(book, "state").map(([n]) => n), [book]);
+  const names = useMemo(() => new Map(verticals.map((v) => [v.id, unitLabel(v)])), [verticals]), stateOrder = useMemo(() => added(book, "state").map(([n]) => n), [book]);
   // A group of verticals is chosen in the same list; `one` is a single vertical.
   const group = groupAt(groupings, unit), one = group ? "" : unit, picked = scopeIds(verticals, company, unit, groupings);
   const inScope = (id: string | null) => !picked || picked.includes(id ?? "");
@@ -120,14 +120,13 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const peak = ended.reduce((a, i) => (months[i].rev > months[a].rev ? i : a), 0), policies = mixOf(book, units, ended);
   const first = (label: string, list: [string, number][]): Running[] => (list.length > 1 ? [{ label, value: `${list[0][0]}, ${money(list[0][1])}` }] : []);
   // The three verticals that have earned the most, each with its code.
-  const named = (id: string) => { const code = verticals.find((v) => v.id === id)?.code; return code ? `${names.get(id)} (${code})` : names.get(id)!; };
   const leaders = units.flatMap((u) => (u.id && names.has(u.id) ? [{ id: u.id, t: inMonths(u, ended) }] : [])).filter((x) => x.t.rev > 0).sort((a, b) => ebitda(b.t) - ebitda(a.t)).slice(0, 3);
-  const best: Running[] = leaders.length > 1 ? leaders.map(({ id, t }, i) => ({ label: `No. ${i + 1} by EBITDA`, value: named(id), more: [["Revenue", money(t.rev)], ["EBITDA", money(ebitda(t))]] })) : [];
+  const best: Running[] = leaders.length > 1 ? leaders.map(({ id, t }, i) => ({ label: `No. ${i + 1} by EBITDA`, value: names.get(id)!, more: [["Revenue", money(t.rev)], ["EBITDA", money(ebitda(t))]] })) : [];
   // Revenue, and right after it what is left once Retail has paid its distributors.
   const [earned, ...others] = figures("YTD", ytd, money), fees = units.reduce((t, u) => t + ended.reduce((s, i) => s + (u.fees?.[i] ?? 0), 0), 0);
   const net: Running[] = fees >= 1 ? [{ label: "YTD net revenue", value: money(ytd.rev - fees), more: [["Distribution fees of Retail", money(fees)]] }] : [];
   const band = [earned, ...net, ...others, ...best, ...(done > 1 ? [{ label: "Highest month", value: `${year.months[peak].label}, ${money(months[peak].rev)}` }] : []),
-    ...first("Largest vertical", units.flatMap((u): [string, number][] => (u.id && names.has(u.id) ? [[named(u.id), inMonths(u, ended).rev]] : [])).sort((a, b) => b[1] - a[1])), ...first("Largest product line", added(policies, "product")), ...first("Largest state", added(policies, "state"))];
+    ...first("Largest vertical", units.flatMap((u): [string, number][] => (u.id && names.has(u.id) ? [[names.get(u.id)!, inMonths(u, ended).rev]] : [])).sort((a, b) => b[1] - a[1])), ...first("Largest product line", added(policies, "product")), ...first("Largest state", added(policies, "state"))];
   // The latest month by itself, each figure against the month before it.
   const changed = (l: Look) => {
     const m = MEASURE[l];

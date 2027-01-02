@@ -7,6 +7,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import ExportButtons from "@/components/ui/export-buttons";
 import Pick from "@/components/ui/pick";
 import Money from "@/components/ui/money";
+import UnitName from "@/components/ui/unit-name";
 import AopVerticalDetail from "@/components/aop/aop-vertical-detail";
 import { combine, type PL } from "@/lib/aop/combine";
 import { firstView, NO_PAPER, PlViewSelect, type PlView } from "@/components/aop/pl-view";
@@ -121,7 +122,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
                 <li key={u.id} className="px-5 py-4">
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                     <div className="min-w-[180px] flex-1">
-                      <button onClick={() => setOpen(u)} className="text-left text-[15px] font-semibold text-ink hover:underline">{u.name}</button>
+                      <button onClick={() => setOpen(u)} className="text-left text-[15px] font-semibold text-ink hover:underline"><UnitName name={u.name} /></button>
                       <span className="block text-[12.5px] text-ink-subtle">{team ? (u.branches.length ? list(u.branches) : "No branch assigned") : `Reports to ${t.name}`}</span>
                       {u.gapNote && <span className="mt-1 block max-w-[60ch] text-[12.5px] text-ink-muted"><b>Below target:</b> {u.gapNote}</span>}
                     </div>
@@ -161,7 +162,7 @@ export default function MdReviewClient({ fiscalYear, teams, loose, canMap }: { f
                 <th className="r" style={{ minWidth: 130 }}>Combined</th>
                 {cols.map((c) => (
                   <th key={c.id} className="r" style={{ minWidth: 140 }}>
-                    <button onClick={() => (c.unit ? setOpen(c.unit) : setPick(c.id))} className="hover:underline">{c.name}</button>
+                    <button onClick={() => (c.unit ? setOpen(c.unit) : setPick(c.id))} className="hover:underline"><UnitName name={c.name} below /></button>
                     {c.sub && <span className="block text-[12px] font-normal text-ink-subtle">{c.sub}</span>}
                   </th>
                 ))}

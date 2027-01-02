@@ -16,6 +16,7 @@ import { shortOf } from "@/lib/aop/targets";
 import type { PlanRow } from "@/lib/aop/summary";
 import { formatCurrencyLakhs } from "@/lib/currency";
 import { dayLabel, istDate, leftLabel } from "@/lib/dept-costs/timeline";
+import { unitLabel } from "@/lib/scope";
 import { ask } from "@/lib/ui/ask";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +50,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
   async function startNext() {
     if (await ask({ title: `Start planning ${nextYear}?`, text: `The AOP pages then show ${nextYear}, and each Business Head is asked to submit a plan by ${dayLabel(nextDue)}.${locked ? "" : ` The ${fiscalYear} AOP is not approved yet, and these pages will no longer show it.`}`, action: "Open the cycle", danger: !locked })) await post("/api/aop/cycle", { fiscal_year: nextYear, action: "open", due_on: nextDue }, "cycle", `Plans for ${nextYear} are due on ${dayLabel(nextDue)}.`);
   }
-  const remind = (r: ApprovalRow) => post("/api/aop/send-reminder", { business_unit_id: r.id }, r.id, `A reminder was sent for ${r.name}.`);
+  const remind = (r: ApprovalRow) => post("/api/aop/send-reminder", { business_unit_id: r.id }, r.id, `A reminder was sent for ${unitLabel(r)}.`);
   const costOf = (r: ApprovalRow) => (frozen ? r.entered : typed[r.id] ?? r.entered); // Finance's own part
 
   async function setFrozen(action: "freeze" | "reopen") {
@@ -63,17 +64,17 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
   async function addCost(r: ApprovalRow) {
     const cost = costOf(r);
     if (!cost && !(await ask(r.shared
-      ? { title: `Only shared cost for ${r.name}?`, text: `The plan goes to the CEO / CFO with ${formatCurrencyLakhs(r.shared)} of payroll and department cost by the Allocation Rules, and no other mid office and support cost. You can change it until it is approved.`, action: "Continue" }
-      : { title: `No mid office and support cost for ${r.name}?`, text: "The plan goes to the CEO / CFO with nil cost. You can change it until it is approved.", action: "Continue with nil" }))) return;
-    await post("/api/aop/finance-update", { business_unit_id: r.id, overhead_cost: cost }, r.id, `Mid office and support cost is added to ${r.name}. It is ready for approval.`);
+      ? { title: `Only shared cost for ${unitLabel(r)}?`, text: `The plan goes to the CEO / CFO with ${formatCurrencyLakhs(r.shared)} of payroll and department cost by the Allocation Rules, and no other mid office and support cost. You can change it until it is approved.`, action: "Continue" }
+      : { title: `No mid office and support cost for ${unitLabel(r)}?`, text: "The plan goes to the CEO / CFO with nil cost. You can change it until it is approved.", action: "Continue with nil" }))) return;
+    await post("/api/aop/finance-update", { business_unit_id: r.id, overhead_cost: cost }, r.id, `Mid office and support cost is added to ${unitLabel(r)}. It is ready for approval.`);
   }
   async function approve(r: ApprovalRow) {
-    if (!(await ask({ title: `Approve the ${fiscalYear} AOP of ${r.name}?`, text: `Committed brokerage ${formatCurrencyLakhs(r.revenue)}${shortOf(r.target, r.revenue) ? `, ${formatCurrencyLakhs(shortOf(r.target, r.revenue))} below the target,` : ""} and EBITDA ${formatCurrencyLakhs(r.profit)}. The plan is locked once it is approved.`, action: "Approve" }))) return;
-    await post("/api/aop/approve", { business_unit_id: r.id, action: "approve", profit: r.profit }, r.id, `The AOP of ${r.name} is approved.`);
+    if (!(await ask({ title: `Approve the ${fiscalYear} AOP of ${unitLabel(r)}?`, text: `Committed brokerage ${formatCurrencyLakhs(r.revenue)}${shortOf(r.target, r.revenue) ? `, ${formatCurrencyLakhs(shortOf(r.target, r.revenue))} below the target,` : ""} and EBITDA ${formatCurrencyLakhs(r.profit)}. The plan is locked once it is approved.`, action: "Approve" }))) return;
+    await post("/api/aop/approve", { business_unit_id: r.id, action: "approve", profit: r.profit }, r.id, `The AOP of ${unitLabel(r)} is approved.`);
   }
   async function giveBack(r: ApprovalRow) {
-    const answer = await ask({ title: `Return the ${fiscalYear} AOP of ${r.name}?`, text: r.status === "approved" ? "Its approval is taken back, and the Business Head can change the plan and submit it again." : "The Business Head can change the plan and submit it again.", action: "Return for revision", note: { label: "Changes required", required: true } });
-    if (answer) await post("/api/aop/approve", { business_unit_id: r.id, action: "request_changes", note: answer.note }, r.id, `The AOP of ${r.name} was returned for revision.`);
+    const answer = await ask({ title: `Return the ${fiscalYear} AOP of ${unitLabel(r)}?`, text: r.status === "approved" ? "Its approval is taken back, and the Business Head can change the plan and submit it again." : "The Business Head can change the plan and submit it again.", action: "Return for revision", note: { label: "Changes required", required: true } });
+    if (answer) await post("/api/aop/approve", { business_unit_id: r.id, action: "request_changes", note: answer.note }, r.id, `The AOP of ${unitLabel(r)} was returned for revision.`);
   }
 
   const left = cycle ? Math.round((Date.parse(cycle.dueOn) - Date.parse(istDate())) / 864e5) : 0, pending = rows.filter((r) => ["not_submitted", "draft", "changes_requested"].includes(r.status)).length;
@@ -143,7 +144,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
                     <td className="r">{r.ownCost ? <Money v={r.ownCost} /> : none}</td>
                     <td className="r">{plan ? <Money v={r.revenue - r.ownCost} /> : none}</td>
                     <td className="r">
-                      {canCost && !frozen ? <AmountInput label={`Mid office and support cost, ${r.name}`} value={costOf(r)} onChange={(v) => setTyped((t) => ({ ...t, [r.id]: v }))} />
+                      {canCost && !frozen ? <AmountInput label={`Mid office and support cost, ${unitLabel(r)}`} value={costOf(r)} onChange={(v) => setTyped((t) => ({ ...t, [r.id]: v }))} />
                         : canCost || withCost ? <Money v={r.overhead} /> : none}
                       {r.shared > 0 && (canCost || withCost) && <span className="ml-auto block max-w-[170px] font-sans text-[12px] text-ink-subtle">{canCost && !frozen ? "plus" : "with"} <Money v={r.shared} /> by the Allocation Rules</span>}
                     </td>
@@ -171,7 +172,7 @@ export default function AopApprovalsClient({ fiscalYear, basisYear, nextYear, ro
         </p>
       </Card>
 
-      <AopVerticalDetail title={opened?.name ?? ""} subtitle={`${fiscalYear} AOP`} detail={opened ? details[opened.id] ?? EMPTY_DETAIL : null} onClose={() => setOpenId(null)} />
+      <AopVerticalDetail title={opened ? unitLabel(opened) : ""} subtitle={`${fiscalYear} AOP`} detail={opened ? details[opened.id] ?? EMPTY_DETAIL : null} onClose={() => setOpenId(null)} />
     </div>
   );
 }

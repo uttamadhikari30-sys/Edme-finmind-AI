@@ -4,6 +4,7 @@ import PageHeader from "@/components/ui/page-header";
 import AddUsers from "@/components/admin/add-users";
 import DeptLogins, { type DeptLogin } from "@/components/admin/dept-logins";
 import UsersClient from "@/components/admin/users-client";
+import { unitLabel } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +62,7 @@ export default async function UsersPage() {
           isOwner={isOwner}
           taken={[...people, ...logins].map((p) => p.email).filter(Boolean)}
           verticals={active.map((b) => ({ id: b.id, code: b.code, name: b.name, head: nameOf(b.manager_user_id) }))}
-          directors={((mds as any[]) ?? []).map((d) => ({ id: d.id, name: d.name, verticals: active.filter((b) => b.managing_director_id === d.id).map((b) => b.name).join(", ") }))}
+          directors={((mds as any[]) ?? []).map((d) => ({ id: d.id, name: d.name, verticals: active.filter((b) => b.managing_director_id === d.id).map(unitLabel).join(", ") }))}
         />
       ) : (
         <PageHeader title="Users & Roles" subtitle="Users of this workspace. Only administrators can add users or change roles." />

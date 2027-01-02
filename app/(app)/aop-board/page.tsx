@@ -15,6 +15,7 @@ import { loadPhased } from "@/lib/aop/phased";
 import { beforeCost } from "@/lib/aop/status";
 import { loadAopSummary } from "@/lib/aop/summary";
 import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
+import { unitLabel } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -86,7 +87,7 @@ export default async function AopBoardPage() {
             growth_on_latest_estimate_pct: total.growth == null ? null : +total.growth.toFixed(1),
             verticals: rows.length,
             verticals_approved: approved,
-            top_vertical: [...rows].sort((a, b) => b.revenue - a.revenue)[0]?.name ?? "—",
+            top_vertical: [...rows].sort((a, b) => b.revenue - a.revenue).slice(0, 1).map(unitLabel)[0] ?? "—",
           }}
         />
       </div>

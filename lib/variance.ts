@@ -2,6 +2,7 @@
  *  explain it and commit to a recovery. The database decides who is short, who may
  *  see it and who acts next (migration 023); this only names things for the screen. */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { unitLabel } from "@/lib/scope";
 
 export type State = "ok" | "awaiting" | "explain" | "running" | "md_review" | "cfo_review" | "accepted" | "returned";
 export type VarianceUnit = {
@@ -58,11 +59,14 @@ export const CLIENT_RESULTS: Record<ClientResult, { label: string; pill: string 
   lost: { label: "Lost", pill: "pill-red" }, open: { label: "Renewal open", pill: "pill-navy" }, gone: { label: "Not in the policy register", pill: "pill-navy" },
 };
 
-/** Null when the person has no company access. */
+/** Null when the person has no company access. The board names the verticals; their codes are read beside it, and a
+ *  name stands alone where its code cannot be read. */
 export async function readVariance(supabase: SupabaseClient): Promise<VarianceBoard | null> {
-  const { data, error } = await supabase.rpc("fn_variance_board");
+  const [{ data, error }, units] = await Promise.all([supabase.rpc("fn_variance_board"), supabase.from("business_units").select("id, code")]);
   if (error) throw error;
-  return (data as VarianceBoard) ?? null;
+  const board = data as VarianceBoard | null, codes = new Map(((units.data as any[]) ?? []).map((u) => [u.id as string, u.code as string]));
+  const named = (id: string, name: string) => unitLabel({ name, code: codes.get(id) });
+  return board && { ...board, units: board.units.map((u) => ({ ...u, name: named(u.id, u.name) })), responses: board.responses.map((r) => ({ ...r, name: named(r.unit, r.name) })) };
 }
 /** For the task list, which every page shows and which stands without it. */
 export const loadVariance = (supabase: SupabaseClient) => readVariance(supabase).catch((e) => { console.error("variance board", e); return null; });

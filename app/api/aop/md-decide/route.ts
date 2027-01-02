@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
+import { unitLabel } from "@/lib/scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,11 +24,11 @@ export async function POST(req: NextRequest) {
 
   const [{ data: m }, { data: bu }] = await Promise.all([
     supabase.from("org_members").select("org_id, role").eq("user_id", user.id).limit(1).maybeSingle(),
-    supabase.from("business_units").select("name").eq("id", business_unit_id).maybeSingle(),
+    supabase.from("business_units").select("code, name").eq("id", business_unit_id).maybeSingle(),
   ]);
   await logAudit(supabase, {
     orgId: (m as any)?.org_id, user, role: (m as any)?.role, action: approve ? "aop.md_approve" : "aop.md_send_back", entity: "aop_submissions",
-    summary: `${approve ? "Approved" : "Sent back"} ${(bu as any)?.name ?? "a vertical"}'s AOP for ${fiscal_year} as Managing Director`,
+    summary: `${approve ? "Approved" : "Returned"} the ${fiscal_year} AOP of ${bu ? unitLabel(bu as any) : "a vertical"} as Managing Director`,
     metadata: { fiscal_year, business_unit_id, note: note ?? null },
   });
   return NextResponse.json({ ok: true, status });

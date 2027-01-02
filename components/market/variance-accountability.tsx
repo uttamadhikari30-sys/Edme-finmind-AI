@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
+import UnitName from "@/components/ui/unit-name";
 import { dayLabel } from "@/lib/dept-costs/timeline";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import { clientsOf, type Renewal } from "@/lib/path-to-aop";
@@ -73,7 +74,7 @@ export default function VarianceAccountability({ board, renewals = [] }: { board
                   return (
                     <Fragment key={u.id}>
                       <tr>
-                        <td className="min-w-[150px]"><span className="font-semibold text-ink">{u.name}</span>{u.state === "explain" && !u.has_head ? <span className="block text-[12.5px] text-edred">No Business Head login</span> : u.md && <span className="block text-[12.5px] text-ink-subtle">Reports to {u.md}</span>}</td>
+                        <td className="min-w-[150px]"><UnitName className="font-semibold text-ink" name={u.name} />{u.state === "explain" && !u.has_head ? <span className="block text-[12.5px] text-edred">No Business Head login</span> : u.md && <span className="block text-[12.5px] text-ink-subtle">Reports to {u.md}</span>}</td>
                         <Pct v={variancePct(u.revenue, u.revenue_aop)} limit={limit} off={u.state === "awaiting"} />
                         <Pct v={variancePct(u.ebitda, u.ebitda_aop)} limit={limit} off={u.state === "awaiting"} />
                         <td className="r">{u.measure && u.state !== "awaiting" ? <><Money v={gapOf(u)} /><span className="block text-[12.5px] text-ink-subtle">{MEASURE[u.measure]}</span></> : "—"}</td>
@@ -106,7 +107,7 @@ export default function VarianceAccountability({ board, renewals = [] }: { board
                   const res = RESULTS[resultOf(r)], named = r.clients ?? [], on = clientsOpen === r.id;
                   return (
                     <Fragment key={r.id}><tr>
-                      <td className="font-semibold text-ink">{r.name}</td><td>{r.month}</td><td>{CAUSES[r.cause] ?? r.cause}</td>
+                      <td className="font-semibold text-ink"><UnitName name={r.name} /></td><td>{r.month}</td><td>{CAUSES[r.cause] ?? r.cause}</td>
                       <td className="r"><Money v={r.amount} /><span className="block text-[12.5px] text-ink-subtle">{MEASURE[r.measure]}</span></td>
                       <td>{monthOf(r.by!)}</td>
                       <td>{named.length === 0 ? "None" : <button onClick={() => setClientsOpen(on ? "" : r.id)} aria-expanded={on} className="whitespace-nowrap text-[13px] font-semibold text-navy hover:underline">{named.filter((c) => clientResult(c) === "renewed").length} of {named.length} renewed</button>}

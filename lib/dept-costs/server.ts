@@ -9,6 +9,7 @@ import type { Was } from "@/lib/dept-costs/review";
 import type { Stand } from "@/lib/dept-costs/import-file";
 import { actualDue, aopDue, istDate, toSubmit, type Deadline, type MonthDays } from "@/lib/dept-costs/timeline";
 import { kindOf, type CostKind } from "@/lib/pl/kinds";
+import { unitLabel } from "@/lib/scope";
 
 export async function getActor(supabase: SupabaseClient): Promise<(Actor & { orgId: string; person: string }) | null> {
   const rows = rowsOf(await supabase.rpc("fn_dept_actor"));
@@ -18,8 +19,11 @@ export async function getActor(supabase: SupabaseClient): Promise<(Actor & { org
   return { kind: a.kind, department: departments.length === 1 ? departments[0] : null, departments, orgId: a.org_id, person: a.person ?? "" };
 }
 
+/** Everyone here reads the names of the verticals. Their codes are read beside them, which a department's login may not. */
 export async function loadVerticals(supabase: SupabaseClient): Promise<Vertical[]> {
-  return rowsOf(await supabase.rpc("fn_dept_verticals")).map((v) => ({ id: v.id, name: v.name }));
+  const [names, units] = await Promise.all([supabase.rpc("fn_dept_verticals"), supabase.from("business_units").select("id, code")]);
+  const codes = new Map(((units.data as any[]) ?? []).map((u) => [u.id as string, u.code as string]));
+  return rowsOf(names).map((v) => { const code = (v.code ?? codes.get(v.id)) as string | undefined; return { id: v.id, name: unitLabel({ name: v.name, code }), code }; });
 }
 
 export async function loadLines(supabase: SupabaseClient, orgId: string, years: string[]): Promise<StoredLine[]> {

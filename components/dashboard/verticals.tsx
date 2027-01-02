@@ -3,6 +3,7 @@
 import { Card, CardHeader } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
 import Money from "@/components/ui/money";
+import UnitName from "@/components/ui/unit-name";
 import { compactLakhs, unitOf, useCurrency } from "@/lib/currency";
 import { addUp, ebitda, planEbitda, share, type Totals } from "@/lib/dashboard-year";
 import { inside, LOOKS, MEASURE, percent, REACHED, reached, toneOf, withSign, type Look, type Mode } from "@/components/dashboard/measure";
@@ -60,7 +61,7 @@ export default function Verticals({ look, choose, year: outlook, rows, mode, per
           <tbody>
             {order.map((r) => (
               <tr key={r.id} onClick={r.id ? () => pick(r.id) : undefined} className={cn(r.id && "cursor-pointer", r.id && unit === r.id && "bg-navy/[0.09]")}>
-                <td className="!py-[7px] !pl-5 !pr-1">{r.id ? <button type="button" aria-pressed={unit === r.id} title={unit === r.id ? "Show all verticals" : `Show ${r.name} only`} className={cn("block w-full text-left text-[14px] text-ink max-sm:leading-tight", unit === r.id && "font-semibold")}>{r.name}</button> : <span className="text-[14px] text-ink-muted">{r.name}</span>}</td>
+                <td className="!py-[7px] !pl-5 !pr-1">{r.id ? <button type="button" aria-pressed={unit === r.id} title={unit === r.id ? "Show all verticals" : `Show ${r.name} only`} className={cn("block w-full text-left text-[14px] text-ink max-sm:leading-tight", unit === r.id && "font-semibold")}><UnitName name={r.name} /></button> : <span className="text-[14px] text-ink-muted">{r.name}</span>}</td>
                 {bar(r)}{[...first, ...rest].map((c) => line(r, c))}
               </tr>
             ))}

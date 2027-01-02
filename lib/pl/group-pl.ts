@@ -1,6 +1,7 @@
 /** A P&L for any set of verticals side by side: groups, their verticals and their totals. The figures are those of
  *  P&L Statement, added up vertical by vertical, so a vertical can be put in another group and the P&L follows. */
 import { restOf, totalName, type Structure } from "@/lib/groups";
+import { unitLabel } from "@/lib/scope";
 import { monthNames } from "@/lib/aop/plan-year";
 import { namesOf, type Spec } from "./ask";
 import { computeHead, LEAF_CODES, type Vals } from "./head-structure";
@@ -36,7 +37,7 @@ export function blocksOf(spec: Spec, s: Structure): Block[] {
   const all = s.verticals.map((v) => v.id), of = new Map(s.verticals.map((v) => [v.id, v])), out = new Set(s.verticals.filter((v) => spec.except.includes(v.code)).map((v) => v.id));
   const g = groupsOf(s, spec.by, spec.moves), names = new Map(namesOf(s).map((n) => [n.key, n]));
   const kept = (units: string[]) => units.filter((u) => !out.has(u));
-  const one = (id: string, level: 0 | 1 = 0): Block => { const v = of.get(id)!; return { id: `${level ? "in" : "v"}:${v.code}`, name: v.name, note: v.team, units: [id], level, kind: "vertical" }; };
+  const one = (id: string, level: 0 | 1 = 0): Block => { const v = of.get(id)!; return { id: `${level ? "in" : "v"}:${v.code}`, name: v.name, note: [v.code, v.team].filter(Boolean).join(" · "), units: [id], level, kind: "vertical" }; };
   const sets: Block[] = spec.pick.length
     ? spec.pick.flatMap((key): Block[] => {
         const n = names.get(key), moved = g?.groups.find((x) => `${spec.by}/${x.id}` === key);
@@ -49,7 +50,7 @@ export function blocksOf(spec: Spec, s: Structure): Block[] {
   const shown = sets.flatMap((b): Block[] => {
     if (b.kind === "vertical") return [b];
     const opens = b.units.length > 1 || (b.units.length === 1 && of.get(b.units[0])!.name !== b.name), open = opens && (spec.open.includes("*") || spec.open.includes(b.id));
-    const group = { ...b, opens, open, note: b.units.length === 1 && opens ? of.get(b.units[0])!.name : b.units.length ? `${b.units.length} ${b.units.length === 1 ? "vertical" : "verticals"}` : "No vertical" };
+    const group = { ...b, opens, open, note: b.units.length === 1 ? (opens ? unitLabel(of.get(b.units[0])!) : of.get(b.units[0])!.code) : b.units.length ? `${b.units.length} verticals` : "No vertical" };
     return open ? [...b.units.map((u) => ({ ...one(u, 1), id: `${b.id}:${of.get(u)!.code}` })), { ...group, name: `${b.name} Total` }] : [group];
   });
   // Everything together is the company, or for a Managing Director all their verticals.
@@ -118,7 +119,7 @@ export const showLabel = (show: Spec["show"], e: PlEngine, months: number[]): st
 const and = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 /** The P&L in words, as its heading and file name. */
 export function titleOf(spec: Spec, s: Structure, e: PlEngine): string {
-  const names = new Map(namesOf(s).map((n) => [n.key, n.name])), months = monthsOf(spec.period, e.cost), of = (keys: string[]) => and(keys.map((k) => names.get(k) ?? k));
+  const names = new Map(namesOf(s).map((n) => [n.key, n.kind === "Vertical" ? unitLabel({ name: n.name, code: n.key }) : n.name])), months = monthsOf(spec.period, e.cost), of = (keys: string[]) => and(keys.map((k) => names.get(k) ?? k));
   const what = spec.pick.length ? `P&L of ${of(spec.pick)}` : spec.by === "total" ? `P&L of ${totalName(s) ?? "the company"}` : `P&L by ${spec.by === "vertical" ? "Vertical" : s.groupings.find((g) => g.id === spec.by)?.name ?? "Vertical"}`;
   const when = isNext(spec) && spec.period === "fy" ? "" : whenOf(spec, e); // the figures name the year already
   return [what + (spec.except.length ? ` without ${of(spec.except)}` : ""), when, showLabel(spec.show, e, months)].filter(Boolean).join(" · ") + (Object.keys(spec.moves).length ? " · Trial structure" : "");

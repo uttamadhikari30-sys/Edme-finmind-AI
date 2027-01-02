@@ -8,6 +8,7 @@ import { loadReporting } from "@/lib/aop/managing-directors";
 import { loadTargets } from "@/lib/aop/targets";
 import { growthOn, loadBase } from "@/lib/aop/base";
 import { planYear, yearBeside } from "@/lib/aop/plan-year";
+import { unitLabel } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +38,10 @@ export default async function MdReviewPage() {
       const s = (subs.data as any[])?.find((x) => x.business_unit_id === u.id), planned = details[u.id]?.brokerage ?? 0;
       // Without this year's figures at hand it is the growth saved with the submission.
       const growth = (planned > 0 ? growthOn(planned, base.of(u.id).revenue) : null) ?? (s ? Number(s.growth_pct) || 0 : null);
-      return { id: u.id, name: u.name, status: s?.status ?? "not_submitted", note: s?.decision_note ?? null, growth, target: targets.of(u.id), gapNote: s?.gap_note ?? null, branches: reporting.branches.filter((b) => b.unit === u.id).map((b) => b.name), detail: details[u.id] ?? null };
+      return { id: u.id, name: unitLabel(u), status: s?.status ?? "not_submitted", note: s?.decision_note ?? null, growth, target: targets.of(u.id), gapNote: s?.gap_note ?? null, branches: reporting.branches.filter((b) => b.unit === u.id).map((b) => b.name), detail: details[u.id] ?? null };
     }),
   }));
-  const loose = role === "bh" ? [] : reporting.units.filter((u) => !u.md).map((u) => u.name);
+  const loose = role === "bh" ? [] : reporting.units.filter((u) => !u.md).map(unitLabel);
 
   return (
     <>

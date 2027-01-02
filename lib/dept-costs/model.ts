@@ -72,7 +72,7 @@ export type Line = {
   source_key?: string | null;
 };
 export type StoredLine = Line & { department: SheetId; fiscal_year: string; /** Known to Finance only, who edits a month line by line. */ id?: string };
-export type Vertical = { id: string; name: string };
+export type Vertical = { id: string; /** As it is shown, with its code. */ name: string; code?: string | null };
 /** dept (enters: a department, or a Business Head for the own vertical), hod (approves first), finance (reviews), cfo = Owner /
  *  CFO (approves and freezes), ceo (reads). `departments` is what a dept or hod covers; `department` when it is one. */
 export type Actor = { kind: "cfo" | "finance" | "ceo" | "dept" | "hod"; department: SheetId | null; departments: SheetId[] };

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Money from "@/components/ui/money";
 import Pick from "@/components/ui/pick";
+import UnitName from "@/components/ui/unit-name";
 import { dayLabel } from "@/lib/dept-costs/timeline";
 import { clientsOf, pathOf, type PathUnit, type Renewal } from "@/lib/path-to-aop";
 import { cn } from "@/lib/utils";
@@ -96,7 +97,7 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
             <tbody>
               {byUnit.map((u) => (
                 <tr key={u.id}>
-                  <td><button type="button" onClick={() => choose(u.id)} className="text-left text-[13.5px] font-semibold text-ink hover:underline">{u.name}</button></td>
+                  <td><button type="button" onClick={() => choose(u.id)} className="text-left text-[13.5px] font-semibold text-ink hover:underline"><UnitName name={u.name} /></button></td>
                   <td className="r"><Money v={u.path.required} /></td><td className="r"><Money v={u.path.renewed} /></td><td className="r"><Money v={u.path.likely} /></td>
                   <td className="r font-semibold">{u.path.missing > 0 ? <Money v={u.path.missing} /> : "None"}</td>
                   <td className={cn("r font-semibold", u.path.missing > 0 ? "text-edred" : "text-edgreen")}>{pct(u.path.outlook, u.aop)}</td>
@@ -115,7 +116,7 @@ export default function PathToAop({ units, renewals, period, end, today, scoped,
                   <tr key={c.key} className={cn(picked.has(c.key) && "bg-navy/[0.07]")}>
                     <td className="w-10"><input type="checkbox" id={`path-${c.key}`} checked={picked.has(c.key)} onChange={() => tick(c.key)} aria-label={`Count ${c.client} as renewed`} className="h-4 w-4 cursor-pointer accent-navy" /></td>
                     <td><label htmlFor={`path-${c.key}`} className="cursor-pointer font-semibold text-ink">{c.client}</label>{c.policies > 1 && <span className="block text-[12.5px] text-ink-subtle">{c.policies} policies</span>}</td>
-                    {lists && <td>{names.get(c.unit)}</td>}
+                    {lists && <td><UnitName name={names.get(c.unit) ?? ""} /></td>}
                     <td className="whitespace-nowrap">{dayLabel(c.expiry)}{c.expiry < today && <span className="block text-[12.5px] font-semibold text-edred">Expired, still open</span>}</td>
                     <td className="r"><Money v={c.amount} /></td>
                     <td className={cn("r font-semibold", c.chance < 0.55 ? "text-edred" : c.chance < 0.75 ? "text-gold" : "text-edgreen")}>{(c.chance * 100).toFixed(0)}%</td>

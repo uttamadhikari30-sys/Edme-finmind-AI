@@ -3,6 +3,7 @@
 import ExcelJS from "exceljs";
 import { raw, text } from "@/lib/policies/file";
 import { readAmount } from "@/lib/amount";
+import { unitLabel } from "@/lib/scope";
 
 export type AopUnit = { id: string; code: string; name: string };
 export type AopAccount = { code: string; name: string; type: "revenue" | "expense" };
@@ -104,7 +105,7 @@ export async function readAopFile(buf: ArrayBuffer, fy: string, units: AopUnit[]
     if (!acc) return { error: account ? `Row ${n}: "${account}" is not an income or expense account in the system.` : `Row ${n}: enter the account code.` };
     if (!unit && acc.type === "revenue") return { error: `Row ${n}: revenue needs a vertical.` };
     const where = `${unit?.id ?? null}|${acc.code}`;
-    if (seen.has(where)) return { error: `${unit?.name ?? COMPANY.name}, ${acc.name} is on rows ${seen.get(where)} and ${n}. Keep one row for each vertical and account.` };
+    if (seen.has(where)) return { error: `${unit ? unitLabel(unit) : COMPANY.name}, ${acc.name} is on rows ${seen.get(where)} and ${n}. Keep one row for each vertical and account.` };
     seen.set(where, n);
     const amounts: number[] = [];
     for (let i = 0; i < 12; i++) {
@@ -123,7 +124,7 @@ export async function readAopFile(buf: ArrayBuffer, fy: string, units: AopUnit[]
     by.set(unit?.id ?? null, t);
   }
   if (!lines.length) return { error: "The file does not contain any AOP figures." };
-  const list = [...units.map((u) => ({ id: u.id as string | null, name: u.name })), { id: null, name: COMPANY.name }].filter((u) => by.has(u.id)).map((u) => ({ id: u.id, name: u.name, ...by.get(u.id)! }));
+  const list = [...units.map((u) => ({ id: u.id as string | null, name: unitLabel(u) })), { id: null, name: COMPANY.name }].filter((u) => by.has(u.id)).map((u) => ({ id: u.id, name: u.name, ...by.get(u.id)! }));
   const revenue = list.reduce((t, u) => t + u.revenue, 0), cost = list.reduce((t, u) => t + u.cost, 0);
   // Worth pointing out only when the file has both kinds.
   const partial = revenue && cost ? list.filter((u) => u.id && (!u.revenue || !u.cost)).map((u) => `${u.name} has no ${u.revenue ? "cost" : "revenue"}`) : [];

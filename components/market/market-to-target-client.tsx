@@ -6,6 +6,7 @@ import Choice, { pickCard } from "@/components/ui/choice";
 import Money from "@/components/ui/money";
 import Range from "@/components/ui/range";
 import Stat, { Figure, Stats } from "@/components/ui/stat";
+import UnitName from "@/components/ui/unit-name";
 import { ATTAINMENT_NOTE, ATTAINMENT_PILL, type Attainment } from "@/lib/attainment";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
 
@@ -107,7 +108,7 @@ export default function MarketToTargetClient({
           <div className="space-y-2.5">
             {chartRows.map((r) => (
               <div key={r.id} className="flex items-center gap-3">
-                <div className="w-[120px] sm:w-[190px] flex-shrink-0 text-[12.5px] font-semibold text-ink max-sm:leading-tight sm:truncate" title={r.name}>{r.name}</div>
+                <div className="w-[120px] sm:w-[250px] flex-shrink-0 text-[12.5px] font-semibold text-ink max-sm:leading-tight sm:truncate" title={r.name}><UnitName name={r.name} /></div>
                 <div className="flex-1 min-w-0">
                   {view === "target" && <TargetBar r={r} maxVal={maxVal} pace={pace} />}
                   {view === "pnl" && <PnlBar r={r} maxRev={maxRev} />}
@@ -144,7 +145,7 @@ export default function MarketToTargetClient({
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="font-semibold">{r.name}</td>
+                    <td className="font-semibold"><UnitName name={r.name} /></td>
                     <td className="r">{L(r.actual)}</td>
                     <td className="r text-ink-subtle">{L(r.expense)}</td>
                     <td className={`r font-semibold ${r.profit < 0 ? "text-edred" : ""}`}>{L(r.profit)}</td>

@@ -3,6 +3,7 @@
  * New/Renewal, LOB, geography, branch), parameter (premium, brokerage, reward)
  * and KPI. Pure and client-safe: the page and the Excel export share it.
  */
+import { unitLabel } from "@/lib/scope";
 
 export type Basis = "mis" | "aop";
 /** le: the year before the AOP in full, the actual mix of each head at its Latest Estimate. The
@@ -59,6 +60,9 @@ export const NOT_TAGGED = "Not tagged";
 export type Filters = Partial<Record<CutDim, number>>;
 export type Scope = { id: string; label: string; group: string; heads: number[] };
 
+/** A team, or a layer, that is one vertical of the same name shows the code of that vertical. */
+const teamLabel = (d: Dims, name: string, own: number[]) => (own.length === 1 && d.heads[own[0]].name === name ? unitLabel(d.heads[own[0]]) : name);
+
 /** Every selectable level: platform → layer → team → sales head. Labels are unique. */
 export function buildScopes(d: Dims): Scope[] {
   const all = d.heads.map((_, i) => i);
@@ -69,11 +73,11 @@ export function buildScopes(d: Dims): Scope[] {
     const heads = inUnits(new Set(d.units.filter((u) => u.layer === l).map((u) => u.id)));
     out.push({ id: `layer:${l}`, label: LAYER_LABEL[l], group: "Reporting layer", heads: l === "corporate" ? [...heads, ...unassigned] : heads });
   });
-  d.units.forEach((u) => out.push({ id: `unit:${u.id}`, label: u.name, group: "Team", heads: inUnits(new Set([u.id])) }));
+  d.units.forEach((u) => { const own = inUnits(new Set([u.id])); out.push({ id: `unit:${u.id}`, label: teamLabel(d, u.name, own), group: "Team", heads: own }); });
   if (unassigned.length) out.push({ id: "unassigned", label: "Unassigned sales heads", group: "Team", heads: unassigned });
-  const used = new Set(out.map((s) => s.label));
+  const used = new Set([...out.map((s) => s.label), ...d.units.map((u) => u.name)]);
   d.heads.forEach((h, i) => {
-    if (!used.has(h.name)) out.push({ id: `head:${h.id}`, label: h.name, group: "Sales head", heads: [i] });
+    if (!used.has(h.name)) out.push({ id: `head:${h.id}`, label: unitLabel(h), group: "Sales head", heads: [i] });
   });
   return out;
 }
@@ -217,14 +221,14 @@ export function layerRows(dc: DataCuts, heads: number[], filters: Filters = {}):
     const layerHeads = groups.flatMap((g) => g.hs);
     if (!full && !layerHeads.length) return;
     const single = units.length === 1 && units[0].name === LAYER_LABEL[l];
-    out.push(row(`l-${l}`, single ? groups[0].scopeId : `layer:${l}`, LAYER_LABEL[l], 0, layerHeads));
+    out.push(row(`l-${l}`, single ? groups[0].scopeId : `layer:${l}`, single ? teamLabel(dims, LAYER_LABEL[l], layerHeads) : LAYER_LABEL[l], 0, layerHeads));
     groups.forEach((g) => {
       if (!full && !g.hs.length) return;
-      if (!single) out.push(row(`u-${g.id}`, g.scopeId, g.name, 1, g.hs));
+      if (!single) out.push(row(`u-${g.id}`, g.scopeId, teamLabel(dims, g.name, g.hs), 1, g.hs));
       g.hs
         .filter((i) => dims.heads[i].name !== g.name)
         .sort((a, b) => dc.control.mis[b] - dc.control.mis[a] || dc.control.le[b] - dc.control.le[a])
-        .forEach((i) => out.push(row(`h-${dims.heads[i].id}`, `head:${dims.heads[i].id}`, dims.heads[i].name, 2, [i])));
+        .forEach((i) => out.push(row(`h-${dims.heads[i].id}`, `head:${dims.heads[i].id}`, unitLabel(dims.heads[i]), 2, [i])));
     });
   });
   return out;

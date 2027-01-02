@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronRight } from "lucide-react";
+import UnitName from "@/components/ui/unit-name";
 import { compactLakhs, formatCurrencyLakhs, useCurrency } from "@/lib/currency";
 import { monthName } from "@/lib/dept-costs/model";
 import { ALL_MONTHS } from "@/lib/pl/head-data";
@@ -34,9 +35,9 @@ export default function MonthTable({ first, sum, rows, totalLabel, tone, notes, 
             {more.length ? (
               <button type="button" onClick={() => onToggle(r.key)} aria-expanded={isOpen} className={cn("flex w-full items-start gap-1 text-left hover:text-navy", text)}>
                 {isOpen ? <ChevronDown size={15} className="mt-0.5 shrink-0 text-ink-subtle" aria-hidden /> : <ChevronRight size={15} className="mt-0.5 shrink-0 text-ink-subtle" aria-hidden />}
-                <span>{r.name}</span>
+                <UnitName name={r.name} />
               </button>
-            ) : <span className={cn("block pl-[19px]", text)}>{r.name}</span>}
+            ) : <UnitName className={cn("block pl-[19px]", text)} name={r.name} />}
             {r.note && <span className="block pl-[19px] text-[12px] text-ink-subtle">{r.note}</span>}
           </div>
         </td>

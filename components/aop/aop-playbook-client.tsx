@@ -11,6 +11,7 @@ import { stanceFromGrowth } from "@/lib/aop/economics";
 import { NO_CHANGE, SCENARIOS, assumes, scenarioOf, underScenario, type Drivers, type ScenarioKey } from "@/lib/aop/scenarios";
 import { GROWTH_PROFILE, beforeCost } from "@/lib/aop/status";
 import type { PlanRow } from "@/lib/aop/summary";
+import { unitLabel } from "@/lib/scope";
 import { cn } from "@/lib/utils";
 
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
@@ -108,7 +109,7 @@ export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: Pla
             <div className="flex flex-wrap items-end gap-4">
               <label className="text-[12.5px] font-semibold text-ink-muted">Business Owner
                 <select value={one.id} onChange={(e) => setOwner(e.target.value)} className="mt-1 block min-w-[220px] rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-[13px] font-semibold text-ink">
-                  {rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  {rows.map((r) => <option key={r.id} value={r.id}>{unitLabel(r)}</option>)}
                 </select>
               </label>
               <Choice label="Scenario of this owner" value={choice.key} options={CHOICES} onChange={(k) => setOwnerKey(k)} />
@@ -119,7 +120,7 @@ export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: Pla
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="rounded-xl border border-[var(--border)] p-4">
-                <h4 className="mb-2 text-[13.5px] font-semibold text-ink">P&amp;L of {one.name}</h4>
+                <h4 className="mb-2 text-[13.5px] font-semibold text-ink">P&amp;L of {unitLabel(one)}</h4>
                 <Line label="Committed brokerage" plan={own.plan.revenue} now={own.scen.revenue} />
                 <Line label="Own cost" plan={own.plan.ownCost} now={own.scen.ownCost} cost />
                 <Line label="Contribution Margin 1" plan={own.plan.cm1} now={own.scen.cm1} strong />
@@ -127,7 +128,7 @@ export default function AopPlaybookClient({ rows, planFy, basisFy }: { rows: Pla
                 <div className="mt-1 border-t border-[var(--border)] pt-1"><Line label="EBITDA" plan={own.plan.ebitda} now={own.scen.ebitda} strong /></div>
               </div>
               <div className="rounded-xl border border-[var(--border)] p-4">
-                <h4 className="mb-2 text-[13.5px] font-semibold text-ink">Company, with only {one.name} on {choice.key === "base" ? "the base plan" : `the ${choice.label.toLowerCase()} scenario`}</h4>
+                <h4 className="mb-2 text-[13.5px] font-semibold text-ink">Company, with only {unitLabel(one)} on {choice.key === "base" ? "the base plan" : `the ${choice.label.toLowerCase()} scenario`}</h4>
                 <Line label="EBITDA, plan" plan={plan.total.ebitda} now={plan.total.ebitda} />
                 <Line label="EBITDA, scenario" plan={plan.total.ebitda} now={plan.total.ebitda + ownChange} strong />
                 <p className="mt-3 text-[12.5px] text-ink-muted">

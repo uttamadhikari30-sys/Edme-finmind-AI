@@ -8,6 +8,7 @@
  */
 
 import ExcelJS from "exceljs";
+import { labelParts } from "@/lib/scope";
 import { HEAD_ROWS } from "./head-structure";
 import { addScopePicker, ALL_VERTICALS, numToCol, placeOf, scopeTitle, type PickScope } from "./scope-picker";
 
@@ -107,7 +108,7 @@ export function buildHeadWorkbook(opts: {
 
   // A long name is cut to what a tab holds, and two tabs never have the same one.
   const tabs = new Set<string>(), tabOf = (name: string) => {
-    const t = name.replace(/[\\/?*[\]:]/g, " "); let tab = t.slice(0, 28) || "Sheet";
+    const t = labelParts(name).name.replace(/[\\/?*[\]:]/g, " "); let tab = t.slice(0, 28) || "Sheet";
     for (let k = 2; tabs.has(tab.toLowerCase()); k++) tab = `${t.slice(0, 24)} ${k}`;
     tabs.add(tab.toLowerCase());
     return tab;

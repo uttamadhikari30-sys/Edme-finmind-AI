@@ -7,6 +7,7 @@ import Choice from "@/components/ui/choice";
 import Money from "@/components/ui/money";
 import Stat, { Stats } from "@/components/ui/stat";
 import { ON_TRACK } from "@/lib/attainment";
+import { unitLabel } from "@/lib/scope";
 
 /* ============================================================================
  * Behind-target strategy advisor
@@ -91,7 +92,7 @@ export default function BehindTargetAdvisor({
           </Stats>
 
           <p className="mt-4 text-[12.5px] leading-relaxed text-ink-muted">
-            {focus.name} is <b className="text-edred">{money(focus.gap)}</b> behind its AOP for {period}. To finish the year on its AOP of{" "}
+            {unitLabel(focus)} is <b className="text-edred">{money(focus.gap)}</b> behind its AOP for {period}. To finish the year on its AOP of{" "}
             <b className="text-ink">{money(focus.fyAOP)}</b> it needs <b className="text-ink">{money(neededMonthly)}</b> a month for the remaining <b>{left} months</b>,
             against <b>{money(currentMonthly)}</b> a month to date. The recommended actions are set out below.
           </p>

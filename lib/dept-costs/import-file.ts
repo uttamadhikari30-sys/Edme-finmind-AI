@@ -36,9 +36,10 @@ export const plain = (v: any): any => (v && typeof v === "object" && !(v instanc
 export const text = (v: any) => String(plain(v) ?? "").replace(/\s+/g, " ").trim();
 export const paise = (n: number) => Math.round(n * 100) / 100;
 
-/** Who a cost centre named in a file belongs to; null when the app does not know it. */
+/** Who a cost centre named in a file belongs to: a vertical by its name, by its code, or by both as our own files write
+ *  them. Null when the app does not know it. */
 export function chargeOf(centre: string, verticals: Vertical[]): Pick<Line, "allocation" | "business_unit_id"> | null {
-  const key = centre.trim().toLowerCase(), named = (n: string) => verticals.find((v) => v.name.trim().toLowerCase() === n);
+  const key = centre.trim().toLowerCase(), named = (n: string) => verticals.find((v) => [v.name, v.code, v.code && v.name.replace(` (${v.code})`, "")].some((x) => !!x && x.trim().toLowerCase() === n));
   const v = named(key) ?? named(key.replace(/^reinsurance- ?/, ""));
   if (v) return { allocation: "vertical", business_unit_id: v.id };
   if (key === ALLOCATED_LABEL.mid.toLowerCase() || /^mid-?office\b/.test(key)) return { allocation: "mid", business_unit_id: null };

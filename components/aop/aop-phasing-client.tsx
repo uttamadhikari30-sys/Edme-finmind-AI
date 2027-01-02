@@ -6,10 +6,12 @@ import { X } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PercentInput } from "@/components/ui/amount-input";
 import Money from "@/components/ui/money";
+import UnitName from "@/components/ui/unit-name";
 import type { MonthSplit } from "@/lib/aop/month-split";
 import { add, asPct, EVEN, pattern, spread, sumPct, totalOf } from "@/lib/aop/months";
 import { monthNames } from "@/lib/aop/plan-year";
 import { dayLabel, istDate } from "@/lib/dept-costs/timeline";
+import { unitLabel } from "@/lib/scope";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +48,7 @@ export default function AopPhasingClient({ fiscalYear, basisYear, rows, split, l
   const falls = (r: PhaseRow) => spread(r.fresh, pattern(r.falls)), fresh = (r: PhaseRow) => { const by = own[r.id] ?? all; return by ? by.map((p) => (r.fresh * p) / 100) : falls(r); };
   const common = rows.filter((r) => !own[r.id]), lines = [
     { id: ALL, name: common.length < rows.length ? "All other verticals" : "All verticals", list: common, pct: all ?? asPct(sum(common, falls)) },
-    ...rows.filter((r) => own[r.id]).map((r) => ({ id: r.id, name: r.name, list: [r], pct: own[r.id] })),
+    ...rows.filter((r) => own[r.id]).map((r) => ({ id: r.id, name: unitLabel(r), list: [r], pct: own[r.id] })),
   ];
   const put = (id: string, pct: number[]) => { const p = pct.map((v) => Math.round(v * 100) / 100); setError(""); id === ALL ? setAll(p) : setOwn((o) => ({ ...o, [id]: p })); };
   const drop = (id: string) => setOwn(({ [id]: _, ...rest }) => rest), open = lines.filter((l) => sumPct(l.pct) !== 100);
@@ -106,7 +108,7 @@ export default function AopPhasingClient({ fiscalYear, basisYear, rows, split, l
                   <tr key={l.id} onPaste={(e) => !locked && paste(e, l)} className="align-top">
                     <td className="pin">
                       <div className="flex items-start gap-1">
-                        <span className="flex-1 text-[13px] font-semibold leading-snug text-ink">{l.name}</span>
+                        <span className="flex-1 text-[13px] font-semibold leading-snug text-ink"><UnitName name={l.name} /></span>
                         {l.id !== ALL && !locked && <button type="button" onClick={() => drop(l.id)} aria-label={`Remove the percentages of ${l.name}`} title="Follow the percentages for all verticals" className="rounded p-0.5 text-ink-subtle hover:text-edred"><X size={14} aria-hidden /></button>}
                       </div>
                       {!locked && (
@@ -150,7 +152,7 @@ export default function AopPhasingClient({ fiscalYear, basisYear, rows, split, l
         } />
         <div className="overflow-x-auto">
           <table className="fm-table fm-sheet" style={{ minWidth: 1190, tableLayout: "fixed" }}>
-            {columns}{head(scope ? shown[0]?.name ?? "" : "Edme Platform", "Full Year", true)}
+            {columns}{head(scope ? shown.slice(0, 1).map(unitLabel).join("") : "Edme Platform", "Full Year", true)}
             <tbody>
               <tr aria-hidden className="!bg-transparent">
                 <td className="pin align-bottom text-[12.5px] text-ink-subtle">Renewals and new business</td>

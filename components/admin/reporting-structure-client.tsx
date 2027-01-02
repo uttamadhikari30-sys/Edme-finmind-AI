@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import UnitName from "@/components/ui/unit-name";
 import type { ReportingSetup } from "@/lib/aop/managing-directors";
 import { LAYERS, problemIn, type OwnGrouping } from "@/lib/groups";
+import { unitLabel } from "@/lib/scope";
 import { useUnsaved } from "@/lib/ui/unsaved";
 import { cn } from "@/lib/utils";
 
@@ -61,7 +63,7 @@ function Structure({ data, people, canEdit, saved, setSaved }: Props & { saved: 
   const directorOf = (label: string, value: string | null, set: (v: string | null) => void) => (
     <select aria-label={label} value={value ?? ""} disabled={!canEdit} onChange={(e) => edit(() => set(e.target.value || null))} className={field}>
       <option value="">Not assigned</option>
-      {data.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+      {data.units.map((u) => <option key={u.id} value={u.id}>{unitLabel(u)}</option>)}
     </select>
   );
 
@@ -141,7 +143,7 @@ function Structure({ data, people, canEdit, saved, setSaved }: Props & { saved: 
             <tbody>
               {data.units.map((u) => (
                 <tr key={u.id}>
-                  <td className="text-[13.5px] font-semibold text-ink" style={{ minWidth: 150 }}>{u.name}</td>
+                  <td className="text-[13.5px] font-semibold text-ink" style={{ minWidth: 150 }}><UnitName name={u.name} code={u.code} /></td>
                   <td style={{ minWidth: 210 }}>
                     <select aria-label={`${u.name} reports to`} value={units[u.id] ?? ""} disabled={!canEdit || !mds.length} onChange={(e) => edit(() => setUnits({ ...units, [u.id]: e.target.value || null }))} className={field}>
                       <option value="">None (routed directly to Finance)</option>

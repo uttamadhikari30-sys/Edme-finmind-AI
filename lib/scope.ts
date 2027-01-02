@@ -2,11 +2,16 @@
  *  groups of verticals, such as Asset 1 (lib/groups.ts). */
 import { groupAt, type Grouping } from "@/lib/groups";
 
-type Unit = { id: string; name: string; company_id?: string | null };
+type Unit = { id: string; name: string; code?: string | null; company_id?: string | null };
 export const PLATFORM = "Edme Platform";
 
-/** A vertical in words, its name with its code: "Retail (EIBLCC017)". */
+/** A vertical in words, its name with its code: "Retail (EIBLCC017)". Everywhere a vertical is named, its code is with it. */
 export const unitLabel = (u: { name: string; code?: string | null }) => (u.code && u.code !== u.name ? `${u.name} (${u.code})` : u.name);
+/** Such a label in its two parts. A name that ends with other words in brackets, such as "Motor (Fleet)", has no code. */
+export function labelParts(label: string): { name: string; code?: string } {
+  const m = /^(.+) \(([A-Z][A-Z-]*\d+)\)$/.exec(label);
+  return m ? { name: m[1], code: m[2] } : { name: label };
+}
 
 /** The verticals chosen: one, those of a group or a company, or undefined for the whole platform, which
  *  also holds the amounts posted without a vertical. */
@@ -17,5 +22,7 @@ export function scopeIds(units: Unit[], company: string, vertical: string, group
 }
 
 /** `whole`: what everything together is called, where that is not the platform. */
-export const scopeName = (units: Unit[], companies: { id: string; name: string }[], company: string, vertical: string, groupings: Grouping[] = [], whole = PLATFORM): string =>
-  groupAt(groupings, vertical)?.name || (vertical && units.find((u) => u.id === vertical)?.name) || (company && companies.find((c) => c.id === company)?.name) || whole;
+export function scopeName(units: Unit[], companies: { id: string; name: string }[], company: string, vertical: string, groupings: Grouping[] = [], whole = PLATFORM): string {
+  const one = units.find((u) => u.id === vertical);
+  return groupAt(groupings, vertical)?.name || (one && unitLabel(one)) || (company && companies.find((c) => c.id === company)?.name) || whole;
+}

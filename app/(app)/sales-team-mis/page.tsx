@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 async function loadTeamContext(supabase: ReturnType<typeof createClient>, orgId: string) {
   const [busQ, teamsQ] = await Promise.all([
-    supabase.from("business_units").select("id, name, team_id:reporting_unit_id").eq("org_id", orgId).order("code"),
+    supabase.from("business_units").select("id, code, name, team_id:reporting_unit_id").eq("org_id", orgId).order("code"),
     supabase.from("reporting_units").select("id, name, code").eq("org_id", orgId).order("sort_order"),
   ]);
   return { bus: rowsOf(busQ), teams: rowsOf(teamsQ) };

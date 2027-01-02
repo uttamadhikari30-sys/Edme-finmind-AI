@@ -9,6 +9,7 @@ import { loadDeptHeads } from "@/lib/pl/dept-cost";
 import { planYears } from "@/lib/pl/head-data";
 import { DEPT_COST_TITLE } from "@/lib/dept-costs/model";
 import { PAYROLL_EDITORS } from "@/lib/payroll/model";
+import { unitLabel } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export default async function CostControlPage() {
   if ((member.role || "").toLowerCase() === "bh") redirect("/dashboard"); // Finance function
   const orgId = member.org_id;
 
-  const bus = rowsOf(await supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code"));
+  const bus = rowsOf(await supabase.from("business_units").select("id, code, name").eq("org_id", orgId).order("code")).map((b) => ({ ...b, name: unitLabel(b) }));
   const cost = await loadCostConfig(supabase, orgId);
   const { heads, incomplete } = await loadDeptHeads(supabase, orgId, cost.books!.fy, planYears(cost).fy);
   const role = (member.role || "").toLowerCase();

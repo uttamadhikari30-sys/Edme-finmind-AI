@@ -3,6 +3,7 @@
 import ExcelJS from "exceljs";
 import { ALLOCATED_LABEL, DEPT_COST_TITLE, monthLabel, monthsLabel, type Vertical } from "@/lib/dept-costs/model";
 import { headings, vendorBefore, type SheetRow, type YearRow } from "@/lib/dept-costs/one-sheet";
+import { labelParts } from "@/lib/scope";
 
 export const NAVY = "FF1C3687", WHITE = "FFFFFFFF", GREY = "FF7888AA", INK = "FF3A4A63", RULE = "FFD5DCEB";
 /** Three columns have a colour of their own, as on screen: this year's AOP in blue, this year's total in
@@ -32,7 +33,7 @@ const chargesOf = (o: Opts) => o.charges ?? [ALLOCATED_LABEL.common, ALLOCATED_L
 function tabNames(labels: string[]): string[] {
   const used = new Set(["summary", "month on month", "charge to", "history"]);
   return labels.map((l) => {
-    const base = l.replace(/[\\/?*[\]:']/g, " ").replace(/\s+/g, " ").trim().slice(0, 31).trim() || "Sheet";
+    const base = labelParts(l).name.replace(/[\\/?*[\]:']/g, " ").replace(/\s+/g, " ").trim().slice(0, 31).trim() || "Sheet";
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base.slice(0, 27).trim()} ${n}`;
     used.add(name.toLowerCase());

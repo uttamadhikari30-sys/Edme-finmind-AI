@@ -7,6 +7,7 @@ import ExportButtons from "@/components/ui/export-buttons";
 import CompanyVerticalFilter, { type FilterCompany } from "@/components/ui/company-vertical-filter";
 import { useTeamName } from "@/components/shell/org-context";
 import Stat, { Stats } from "@/components/ui/stat";
+import UnitName from "@/components/ui/unit-name";
 import { attainment, ATTAINMENT_NOTE, ATTAINMENT_PILL } from "@/lib/attainment";
 import type { Perf } from "@/lib/performance";
 import { UNASSIGNED } from "@/lib/unassigned";
@@ -144,7 +145,7 @@ export default function VerticalMatrixClient({
                             <div>
                               <div className="font-semibold text-navy">{v.headName}</div>
                               <div className="text-[12px] text-ink-subtle">
-                                {v.name}
+                                <UnitName name={v.name} code={v.code} />
                               </div>
                             </div>
                           </div>

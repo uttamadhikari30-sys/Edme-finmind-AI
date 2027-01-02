@@ -13,7 +13,7 @@ import { beforeAndAfter, impactByUnit } from "@/lib/pl/paper";
 import { totalName } from "@/lib/groups";
 import { loadStructureFor } from "@/lib/groups-load";
 import { myVerticals } from "@/lib/own-vertical";
-import { PLATFORM, scopeIds } from "@/lib/scope";
+import { PLATFORM, scopeIds, unitLabel } from "@/lib/scope";
 import { isOf, rowsOf } from "@/lib/supabase/rows";
 
 export const runtime = "nodejs";
@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
   const units = rowsOf(unitsQ).filter((b) => isOf(mine?.only, b.id)), companies = rowsOf(companiesQ);
   // The first sheet is the platform, or for a Managing Director all their verticals, which are not told apart by company.
   const team = totalName(structure), first = team ?? PLATFORM;
-  const scopeOf = (b: any) => ({ kind: "vertical" as const, name: b.name as string, company: team ?? ((companies.find((c) => c.id === b.company_id)?.name ?? PLATFORM) as string), ids: [b.id as string] });
+  const scopeOf = (b: any) => ({ kind: "vertical" as const, name: unitLabel(b), company: team ?? ((companies.find((c) => c.id === b.company_id)?.name ?? PLATFORM) as string), ids: [b.id as string] });
 
   let scopeList: (Omit<WbScope, "data"> & { ids?: string[] })[];
   if (!structure) scopeList = units.map(scopeOf);

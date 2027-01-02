@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
 import Money from "@/components/ui/money";
+import UnitName from "@/components/ui/unit-name";
 import { compactLakhs, unitOf, useCurrency } from "@/lib/currency";
 import type { Cause } from "@/lib/dashboard-decisions";
 import { share, type Totals } from "@/lib/dashboard-year";
@@ -44,7 +45,7 @@ export default function Variance({ look, now, compared, period, other, accounts,
                 const w = (Math.abs(r.v) / all) * 100;
                 return (
                   <tr key={r.name + i} className="border-b border-[var(--border-2)]">
-                    <td className="w-full max-w-0 py-[5px] pr-3 max-sm:leading-tight sm:truncate" title={r.name}>{r.name}</td>
+                    <td className="w-full max-w-0 py-[5px] pr-3 max-sm:leading-tight sm:truncate" title={r.name}><UnitName name={r.name} /></td>
                     <td className="p-0" aria-hidden><span className="relative block h-[30px] w-[110px]">
                       {!r.many && <i className="absolute top-1/2 h-[6px] -translate-y-1/2 opacity-80" style={{ left: `${r.v >= 0 ? zero : zero - w}%`, width: `max(2px, ${w}%)`, background: good(r.v) ? "var(--green)" : "var(--red)" }} />}
                       <i className="absolute inset-y-0 w-px" style={{ left: `calc(${zero}% - 0.5px)`, background: "var(--border)" }} />
@@ -87,7 +88,7 @@ function Five({ title, rows, under, period, pick, good, foot }: { title: string;
             <li key={r.id} className="flex flex-1">
               <button type="button" onClick={() => pick(r.id)} title={`Show ${r.name} only`} className="flex w-full items-center gap-4 px-5 py-2.5 text-left hover:bg-navy/[0.04] focus-visible:![outline-offset:-3px]">
                 <span aria-hidden className={cn("grid h-8 w-8 flex-shrink-0 place-items-center rounded-full font-mono text-[14px] font-semibold", good ? "bg-edgreen-50 text-edgreen" : "bg-edred-50 text-edred")}>{i + 1}</span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold text-ink">{r.name}</span><span className="block text-[13px] text-ink-muted"><Money v={r.rev} /> against <Money v={r.planRev} /></span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold text-ink"><UnitName name={r.name} /></span><span className="block text-[13px] text-ink-muted"><Money v={r.rev} /> against <Money v={r.planRev} /></span></span>
                 <span className="text-right"><span className={cn("block font-mono text-[18px] font-semibold leading-tight", reached(pace / 100).text)}>{pace.toFixed(1)}%</span><span className="block whitespace-nowrap text-[12.5px] text-ink-subtle">{under(r)}</span></span>
               </button>
             </li>

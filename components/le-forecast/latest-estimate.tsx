@@ -7,12 +7,13 @@ import { useGroupings, useTeamName } from "@/components/shell/org-context";
 import CompanyVerticalFilter, { type FilterCompany, type FilterVertical } from "@/components/ui/company-vertical-filter";
 import ExportButtons from "@/components/ui/export-buttons";
 import Stat, { Stats } from "@/components/ui/stat";
+import UnitName from "@/components/ui/unit-name";
 import AIInsightsCard from "@/components/ai/ai-insights-card";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
 import { accuracyOf, addUp, costLines, ebitda, enteredMonths, expected, planEbitda, share, spanLabel, type Totals, type UnitYear, type Year } from "@/lib/dashboard-year";
 import { axisTick, gridStroke, tooltipCursor, tooltipStyle } from "@/lib/ui/chart-theme";
 import { groupAt } from "@/lib/groups";
-import { scopeIds, scopeName } from "@/lib/scope";
+import { scopeIds, scopeName, unitLabel } from "@/lib/scope";
 import { cn } from "@/lib/utils";
 
 /** The full year, month by month: actual for the months that are posted, the Latest Estimate
@@ -28,9 +29,9 @@ export default function LatestEstimate({ year, verticals, companies, locked, chi
   const n = year.months.length, done = year.months.filter((m) => m.state === "done").length;
   if (!n) return <Card><CardBody className="py-14 text-center text-[14px] text-ink-muted">The fiscal periods for this year have not been set up.</CardBody></Card>;
 
-  const names = new Map(verticals.map((v) => [v.id, v.name]));
+  const names = new Map(verticals.map((v) => [v.id, unitLabel(v)]));
   const ids = scopeIds(verticals, company, unit, groupings), units = year.units.filter((u) => !ids || ids.includes(u.id ?? ""));
-  const scope = ids ? scopeName(verticals, companies, company, unit, groupings) : locked ? verticals[0]?.name ?? "" : all;
+  const scope = ids ? scopeName(verticals, companies, company, unit, groupings) : locked ? verticals.slice(0, 1).map(unitLabel).join("") : all;
   const months = units.length ? expected(units, done) : year.months.map(() => addUp([])), full = addUp(months), actual = addUp(months.slice(0, done)), open = addUp(months.slice(done));
   const { entered, of } = enteredMonths(units, done), costs = costLines(year.costs, units, done);
   const actualSpan = done ? spanLabel(year.months, [0, done - 1]) : "", openSpan = done < n ? spanLabel(year.months, [done, n - 1]) : "";
@@ -162,7 +163,7 @@ function MonthRow({ name, v, typed, aop, done, money, strong, cost, plain, extra
   const full = v.reduce((t, x) => t + x, 0), gap = full - (aop ?? 0);
   return (
     <tr className={strong ? "font-semibold" : ""}>
-      <td className={cn("pin", plain ? "text-ink-muted" : "text-ink")}>{name}</td>
+      <td className={cn("pin", plain ? "text-ink-muted" : "text-ink")}><UnitName name={name} /></td>
       {v.map((x, i) => <td key={i} className={cn("r", plain ? "text-ink-muted" : i >= done && (typed?.[i] != null ? TYPED : OPEN))} title={i >= done && typed?.[i] != null ? "Entered by the Business Head" : undefined}>{money(x)}</td>)}
       <td className={cn("r font-semibold", plain && "text-ink-muted")}>{money(full)}</td>
       {plain ? <><td /><td /><td /></> : <><td className="r text-ink-muted">{aop ? money(aop) : "—"}</td><Gap gap={gap} aop={aop ?? 0} good={cost ? gap <= 0 : gap >= 0} money={money} /></>}

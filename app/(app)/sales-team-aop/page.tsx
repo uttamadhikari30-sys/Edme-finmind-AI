@@ -28,7 +28,7 @@ export default async function SalesTeamAopPage() {
   const orgId = member.org_id;
 
   const [busQ, teamsQ] = await Promise.all([
-    supabase.from("business_units").select("id, name, team_id:reporting_unit_id").eq("org_id", orgId).order("code"),
+    supabase.from("business_units").select("id, code, name, team_id:reporting_unit_id").eq("org_id", orgId).order("code"),
     supabase.from("reporting_units").select("id, name, code").eq("org_id", orgId).order("sort_order"),
   ]);
   const cost = await loadCostConfig(supabase, orgId, undefined, { aop: true }), { fy, basis } = planYears(cost);

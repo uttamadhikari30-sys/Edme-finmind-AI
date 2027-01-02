@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
 import { KpiStrip, type Kpi } from "@/components/ui/kpi-card";
+import UnitName from "@/components/ui/unit-name";
 import DataCutsIntelligence from "@/components/sales/data-cuts-intelligence";
 import DataCutsSetup from "@/components/sales/data-cuts-setup";
 import { formatCurrencyLakhs, useCurrency } from "@/lib/currency";
@@ -184,7 +185,7 @@ function CutTable({ rows, total, view, C, first, showRm = false }: { rows: Row[]
           {rows.map((r) => (
             <tr key={r.id} className={r.level === 0 ? "bg-navy/[0.06]" : undefined}>
               <td style={{ paddingLeft: 12 + (showRm ? r.level * 16 : 0), ...(r.level === 0 && tint(6)) }} className={cn("pin whitespace-nowrap", r.level === 0 ? "font-bold text-ink" : r.level === 1 ? "font-semibold text-ink" : "text-ink-muted")}>
-                {r.onPick ? <button onClick={r.onPick} className="text-left hover:underline underline-offset-2">{r.label}</button> : r.label}
+                {r.onPick ? <button onClick={r.onPick} className="text-left hover:underline underline-offset-2"><UnitName name={r.label} /></button> : <UnitName name={r.label} />}
               </td>
               {cells(r).map(([v, cls], i) => <td key={i} className={cn("r whitespace-nowrap", cls ?? "text-ink-muted")}>{v}</td>)}
             </tr>

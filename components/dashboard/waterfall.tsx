@@ -5,16 +5,21 @@ import Money from "@/components/ui/money";
 import { few } from "@/components/dashboard/mixes";
 import { unitOf, useCurrency } from "@/lib/currency";
 import { share } from "@/lib/dashboard-year";
+import { kindOf } from "@/lib/pl/kinds";
 import { cn } from "@/lib/utils";
 
-/** What becomes of the revenue: each cost taken from it in turn, the largest first, and the EBITDA that is left. */
+/** What becomes of the revenue: first the distribution fees, where there are any, which leaves the net revenue; then each
+ *  cost in turn, the largest first, and the EBITDA that is left. */
 export default function Waterfall({ costs, revenue, plan, period }: { costs: [string, number][]; revenue: number; /** The AOP: the months have not commenced. */ plan: boolean; period: string }) {
   const cur = useCurrency(), cost = costs.reduce((t, [, v]) => t + v, 0), left = revenue - cost, low = Math.min(0, left), wide = Math.max(revenue, 1e-9) - low;
-  const heads = few(costs.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), 6, "Other costs");
+  const isFee = (name: string) => kindOf(name, "expense") === "fees", fees = costs.filter(([name, v]) => v > 0 && isFee(name)), net = revenue - fees.reduce((t, [, v]) => t + v, 0);
+  const heads = few(costs.filter(([name, v]) => v > 0 && !isFee(name)).sort((a, b) => b[1] - a[1]), fees.length ? 4 : 6, "Other costs");
   let at = revenue;
+  const take = ([name, v]: [string, number]) => { const from = at - v, r = { name, v: -v, from, to: at, fill: "color-mix(in srgb, var(--teal) 62%, rgb(var(--surface-rgb)))", strong: false }; at = from; return r; };
   const rows = [
     { name: plan ? "AOP revenue" : "Revenue", v: revenue, from: 0, to: revenue, fill: "var(--actual)", strong: true },
-    ...heads.map(([name, v]) => { const from = at - v, r = { name, v: -v, from, to: at, fill: "color-mix(in srgb, var(--teal) 62%, rgb(var(--surface-rgb)))", strong: false }; at = from; return r; }),
+    ...(fees.length ? [...fees.map(take), { name: "Net revenue", v: net, from: Math.min(0, net), to: Math.max(0, net), fill: net < 0 ? "var(--red)" : "var(--actual)", strong: true }] : []),
+    ...heads.map(take),
     { name: "EBITDA", v: left, from: Math.min(0, left), to: Math.max(0, left), fill: left < 0 ? "var(--red)" : "var(--green)", strong: true },
   ];
   return (

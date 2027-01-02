@@ -9,6 +9,7 @@ import Money from "@/components/ui/money";
 import Range from "@/components/ui/range";
 import PageHeader from "@/components/ui/page-header";
 import Stat from "@/components/ui/stat";
+import UnitName from "@/components/ui/unit-name";
 import { SCENARIOS, assumes, scenarioOf, scenarioText, underScenario, withLevers, type Figures, type ScenarioKey } from "@/lib/aop/scenarios";
 import { beforeCost } from "@/lib/aop/status";
 import type { PlanRow } from "@/lib/aop/summary";
@@ -99,7 +100,7 @@ export default function AopPresentationClient({ planFy, basisFy, status, rows }:
               {top.map((v) => (
                 <div key={v.id}>
                   <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 text-[12.5px]">
-                    <span className="font-semibold text-ink">{v.name}</span>
+                    <UnitName className="font-semibold text-ink" name={v.name} code={v.code} />
                     <span className="text-ink-muted">Brokerage <b className="font-mono text-ink"><Money v={v.revenue} /></b>, EBITDA <b className="font-mono text-ink"><Money v={v.ebitda} /></b></span>
                   </div>
                   <div className="flex h-4 overflow-hidden rounded-sm transition-[width] duration-500" style={{ width: `${Math.max((v.revenue / widest) * 100, 0.5)}%` }}>

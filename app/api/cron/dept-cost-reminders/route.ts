@@ -5,6 +5,7 @@ import { sendReminderEmail } from "@/lib/email/aop-reminders";
 import { APPROVERS, actualYears, fyFor, sheetKey, sheetLabel, unitOf, type Sheet, type SheetId } from "@/lib/dept-costs/model";
 import { actualDue, aopDue, istDate, toSubmit, type Deadline, type MonthDays, type Who } from "@/lib/dept-costs/timeline";
 import { audience, digestEmail, digests, type Item, type Person } from "@/lib/dept-costs/digest";
+import { unitLabel } from "@/lib/scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,13 +31,13 @@ export async function GET(req: NextRequest) {
       db.from("dept_cost_sheets").select("*").eq("org_id", orgId).in("fiscal_year", keys),
       db.from("dept_users").select("department, approver, full_name, email").eq("org_id", orgId).eq("is_active", true),
       db.from("org_members").select("user_id, role, full_name").eq("org_id", orgId).in("role", ["owner", "cfo", "ceo", "finance", "bh"]),
-      db.from("business_units").select("id, name, manager_user_id").eq("org_id", orgId).eq("is_active", true),
+      db.from("business_units").select("id, code, name, manager_user_id").eq("org_id", orgId).eq("is_active", true),
     ]);
     // Without these the job would chase people for work they have already done.
     const bad = sheets.error ?? logins.error ?? members.error ?? verticals.error;
     if (bad) { summary.push({ org: orgId, error: bad.message }); continue; }
 
-    const all = (sheets.data ?? []) as Sheet[], units = (verticals.data ?? []) as { id: string; name: string; manager_user_id: string | null }[], ids = toSubmit(all, units);
+    const all = (sheets.data ?? []) as Sheet[], units = ((verticals.data ?? []) as { id: string; code: string; name: string; manager_user_id: string | null }[]).map((u) => ({ ...u, name: unitLabel(u) })), ids = toSubmit(all, units);
     const ours = <T,>(rows: unknown[] | null) => (rows ?? []).filter((r: any) => r.org_id === orgId) as T[];
     const items: Item[] = [...ours<Deadline>(deadlines).flatMap((d) => aopDue(all, d, today, ids)), ...ours<MonthDays>(monthDays).flatMap((r) => actualDue(all, r, today))].filter((x) => x.remind);
     if (!items.length) { summary.push({ org: orgId, due: 0 }); continue; }

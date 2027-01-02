@@ -1,7 +1,7 @@
 /** Sales Team = a rollup of verticals. Its P&L is that of its verticals together. */
 
 export type TeamLite = { id: string; name: string; code: string; leader_name?: string | null };
-export type BuLite = { id: string; name: string; team_id?: string | null };
+export type BuLite = { id: string; code?: string | null; name: string; team_id?: string | null };
 
 /** Reporting units plus a bucket for sales heads not yet placed in one, so team
  *  totals always add up to the company. */

@@ -6,6 +6,7 @@ import { ChevronDown, Search, X } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
 import Money from "@/components/ui/money";
+import UnitName from "@/components/ui/unit-name";
 import PLHeadStatement, { BAND_H, BandHead, cellColor, cellText, fileName } from "@/components/pl/pl-head-statement";
 import { useCurrency } from "@/lib/currency";
 import { exportTableToCSV, exportTableToPDF } from "@/lib/export";
@@ -17,6 +18,7 @@ import { headCell, type HeadBand } from "@/lib/pl/head-render";
 import { HEAD_ROWS } from "@/lib/pl/head-structure";
 import { frozenNote } from "@/lib/pl/month-cost";
 import type { PaperImpact } from "@/lib/pl/paper";
+import { unitLabel } from "@/lib/scope";
 import { cn } from "@/lib/utils";
 
 const PICK = "max-w-[280px] cursor-pointer rounded-md border-b-2 border-navy/40 bg-transparent px-1 py-0.5 text-[14px] font-semibold text-navy outline-none hover:border-navy focus:border-navy";
@@ -50,7 +52,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
   const set = (patch: Partial<Spec>) => { put(tidy({ ...spec, ...patch })); setAnswer(null); };
   const question = (q: string) => { setText(q); if (!q.trim()) return; const a = ask(q, s, books, spec); setAnswer(a); if (a.understood) put(a.spec); };
 
-  const grouping = groupsOf(s, spec.by, spec.moves), months = monthsOf(spec.period, cost), names = useMemo(() => namesOf(s).filter((n) => n.units.length), [s]), nameOf = (key: string) => names.find((n) => n.key === key)?.name ?? s.verticals.find((v) => v.code === key)?.name ?? key;
+  const grouping = groupsOf(s, spec.by, spec.moves), months = monthsOf(spec.period, cost), names = useMemo(() => namesOf(s).filter((n) => n.units.length), [s]), nameOf = (key: string) => { const v = s.verticals.find((x) => x.code === key); return v ? unitLabel(v) : names.find((n) => n.key === key)?.name ?? key; };
   const side = useMemo(() => sideBySide(e, s, spec), [e, s, spec]);
   const toggle = (b: Block) => { const id = b.id; const now = spec.open.includes("*") ? side.sets.filter((x) => x.b.opens).map((x) => x.b.id) : spec.open; set({ open: b.open ? now.filter((x) => x !== id) : [...now, id] }); };
   const bands: HeadBand[] = side.sets.map(({ b, cols }) => ({ key: b.id, name: b.name, note: b.note, span: cols.length, sum: b.kind === "total" || b.open, toggle: b.opens ? () => toggle(b) : undefined, open: b.open }));
@@ -146,11 +148,11 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
             {blocks.some((b) => b.opens) && spec.view !== "months" && <button type="button" aria-pressed={spec.open.length > 0} onClick={() => set({ open: spec.open.length ? [] : ["*"] })} className={QUIET}>{spec.open.length ? "Totals only" : "Show verticals"}</button>}
             <select aria-label="Add to this P&L" value="" onChange={(ev) => ev.target.value && set({ pick: [...spec.pick, ev.target.value] })} className={cn(QUIET, "max-w-[190px] cursor-pointer")}>
               <option value="">{spec.pick.length ? "Add" : "Select only"}</option>
-              {[...new Set(names.map((n) => n.kind))].map((kind) => <optgroup key={kind} label={kind}>{names.filter((n) => n.kind === kind && !spec.pick.includes(n.key)).map((n) => <option key={n.key} value={n.key}>{n.name}</option>)}</optgroup>)}
+              {[...new Set(names.map((n) => n.kind))].map((kind) => <optgroup key={kind} label={kind}>{names.filter((n) => n.kind === kind && !spec.pick.includes(n.key)).map((n) => <option key={n.key} value={n.key}>{nameOf(n.key)}</option>)}</optgroup>)}
             </select>
             <select aria-label="Leave out a vertical" value="" onChange={(ev) => ev.target.value && set({ except: [...spec.except, ev.target.value] })} className={cn(QUIET, "max-w-[170px] cursor-pointer")}>
               <option value="">Leave out</option>
-              {s.verticals.filter((v) => !spec.except.includes(v.code)).map((v) => <option key={v.code} value={v.code}>{v.name}</option>)}
+              {s.verticals.filter((v) => !spec.except.includes(v.code)).map((v) => <option key={v.code} value={v.code}>{unitLabel(v)}</option>)}
             </select>
             {grouping && !spec.pick.length && <button type="button" aria-expanded={trial} onClick={() => setTrial(!trial)} className={cn(QUIET, trial && "border-navy text-navy")}>Try another structure</button>}
           </div>
@@ -163,7 +165,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
         <CardHeader title={title} right={
           <div className="flex flex-wrap items-center gap-2">
             <span role="status" className="text-[12.5px] text-ink-muted">{said}</span>
-            {spec.view === "months" && blocks.length > 1 && chosen && <select aria-label="P&L of" value={chosen.id} onChange={(ev) => setWho(ev.target.value)} className={PICK}>{blocks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
+            {spec.view === "months" && blocks.length > 1 && chosen && <select aria-label="P&L of" value={chosen.id} onChange={(ev) => setWho(ev.target.value)} className={PICK}>{blocks.map((b) => <option key={b.id} value={b.id}>{b.kind === "vertical" ? fileName(b) : b.name}</option>)}</select>}
             <button type="button" onClick={save} className={QUIET}>Save</button>
             <button type="button" onClick={link} className={QUIET}>Copy link</button>
             <a href={`/api/export/pl-builder?${toQuery(spec)}`} download className={QUIET}>Excel</a>
@@ -181,7 +183,7 @@ export default function PlBuilderClient({ structure: s, cost, aop, impact, query
 
       <p className="px-2 text-[12.5px] text-ink-subtle">
         Each figure is the same as on P&amp;L Statement, added up for the verticals of a business. A period with a month still open shows the Latest Estimate.
-        {double.length > 0 && ` ${double.map((u) => s.verticals.find((v) => v.id === u)?.name).join(", ")} ${double.length === 1 ? "is" : "are"} in more than one column; the total counts ${double.length === 1 ? "it" : "them"} once.`}
+        {double.length > 0 && ` ${s.verticals.filter((v) => double.includes(v.id)).map(unitLabel).join(", ")} ${double.length === 1 ? "is" : "are"} in more than one column; the total counts ${double.length === 1 ? "it" : "them"} once.`}
         {" "}{frozenNote(cost.books)} Numbers are in {currency.code}.
       </p>
     </div>
@@ -246,7 +248,7 @@ function Trial({ s, spec, e, months, set, canEdit }: { s: Structure; spec: Spec;
                 <ul className="mt-2.5 space-y-1.5">
                   {g.units.map((id) => { const v = s.verticals.find((x) => x.id === id)!, moved = spec.moves[v.code] !== undefined; return (
                     <li key={id} draggable onDragStart={(ev) => { held.current = v.code; ev.dataTransfer.setData("text/plain", v.code); ev.dataTransfer.effectAllowed = "move"; }} className={cn("flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-1.5 active:cursor-grabbing", moved ? "border-navy bg-navy-50" : "border-[var(--border)] bg-[rgb(var(--surface-2-rgb))]")}>
-                      <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink">{v.name}{v.team && <span className="font-normal text-ink-subtle"> · {v.team}</span>}</span>
+                      <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink"><UnitName name={v.name} code={v.code} />{v.team && <span className="font-normal text-ink-subtle"> · {v.team}</span>}</span>
                       <span className="relative h-4 w-4 shrink-0 rounded text-ink-muted focus-within:ring-1 focus-within:ring-navy">
                         <ChevronDown className="h-4 w-4" aria-hidden />
                         <select aria-label={`Group of ${v.name}`} title="Move to another group" value={g.id} onChange={(ev) => move(v.code, ev.target.value)} className="absolute inset-0 cursor-pointer opacity-0">

@@ -9,6 +9,7 @@ import { byMonth, expected, loadYear } from "@/lib/dashboard-year";
 import type { LeEntry } from "@/lib/estimate";
 import { myVerticals } from "@/lib/own-vertical";
 import { loadRenewals, monthsLeft } from "@/lib/path-to-aop";
+import { unitLabel } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +34,9 @@ export default async function LatestEstimatePage() {
 
   return (
     <>
-      <PageHeader title="Latest Estimate" subtitle={`${mine ? `${mine.one ? mine.units[0].name : "Your verticals"}, ` : ""}${year.fy}: actual for the months posted, estimated for the rest`} />
+      <PageHeader title="Latest Estimate" subtitle={`${mine ? `${mine.one ? unitLabel(mine.units[0]) : "Your verticals"}, ` : ""}${year.fy}: actual for the months posted, estimated for the rest`} />
       <LatestEstimate year={year} verticals={mine?.one ? mine.units : rowsOf(unitsQ).filter((v) => isOf(mine?.only, v.id))} companies={rowsOf(companiesQ)} locked={!!mine?.one}>
-        {own && <Entry supabase={supabase} orgId={orgId} unit={own.id} name={mine.one ? undefined : own.name} year={{ ...year, units: year.units.filter((u) => u.id === own.id) }} done={done} />}
+        {own && <Entry supabase={supabase} orgId={orgId} unit={own.id} name={mine.one ? undefined : unitLabel(own)} year={{ ...year, units: year.units.filter((u) => u.id === own.id) }} done={done} />}
       </LatestEstimate>
     </>
   );

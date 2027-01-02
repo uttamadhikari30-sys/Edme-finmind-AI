@@ -1,6 +1,7 @@
 /** The actual-revenue Excel: one row per vertical, one column per month, in rupees.
  *  The app hands out the file, and reads the same file back. */
 import ExcelJS from "exceljs";
+import { unitLabel } from "@/lib/scope";
 
 export type RevUnit = { id: string; code: string; name: string };
 export type RevMonth = { id: string; label: string; end: string; /** Started, and not closed. */ open: boolean; closed?: boolean };
@@ -85,7 +86,7 @@ export async function readRevenueFile(buf: ArrayBuffer, units: RevUnit[], months
     if (/^(grand )?total$/i.test(key) || (!key && /^(grand )?total$/i.test(plain(ws.getCell(n, code + 1).value)))) continue;
     const u = by.get(key.toLowerCase());
     if (!u) return { error: key ? `Row ${n}: "${key}" is not a vertical in the system.` : `Row ${n}: enter the vertical code.` };
-    if (seen.has(u.id)) return { error: `${u.name} is on rows ${seen.get(u.id)} and ${n}. Keep one row for each vertical.` };
+    if (seen.has(u.id)) return { error: `${unitLabel(u)} is on rows ${seen.get(u.id)} and ${n}. Keep one row for each vertical.` };
     seen.set(u.id, n);
     for (let i = 0; i < raw.length; i++) {
       const s = raw[i].replace(/[,₹\s]/g, "").replace(/^\((.+)\)$/, "-$1");
@@ -101,12 +102,12 @@ export async function readRevenueFile(buf: ArrayBuffer, units: RevUnit[], months
     if (![...g.values()].some((v) => v !== 0)) continue; // an empty month is one not entered yet
     if (month.closed) {
       const other = units.find((u) => Math.abs((g.get(u.id) ?? 0) - (have.get(`${u.id}|${month.id}`) ?? 0)) >= 0.01);
-      if (other) return { error: `${month.label} is closed, and the revenue of ${other.name} differs from what is recorded. Leave the month empty, or reopen it in Month Close first.` };
+      if (other) return { error: `${month.label} is closed, and the revenue of ${unitLabel(other)} differs from what is recorded. Leave the month empty, or reopen it in Month Close first.` };
       continue;
     }
     if (!month.open) return { error: `${month.label} has figures, but the month has not started.` };
     const rows = units.filter((u) => g.get(u.id)).map((unit) => ({ unit, amount: g.get(unit.id)! }));
-    out.push({ month, rows, total: rows.reduce((t, r) => t + r.amount, 0), blank: units.filter((u) => !g.has(u.id)).map((u) => u.name) });
+    out.push({ month, rows, total: rows.reduce((t, r) => t + r.amount, 0), blank: units.filter((u) => !g.has(u.id)).map(unitLabel) });
   }
   return out.length ? { months: out } : { error: months.some((m) => m.closed) ? "The file does not contain any revenue for a month that is still open." : "The file does not contain any revenue." };
 }
