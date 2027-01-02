@@ -280,15 +280,15 @@ function booked(dataset: Dataset, months: number[], cost: CostOverride | undefin
           fit(entered[k][m], pay ? own.map((code) => (code === "FO_PAY_FIX" ? given!.fixed! : code === "FO_PAY_VR" ? 1 - given!.fixed! : 0)) : weights(cost, own, true), own.map(() => 0)).forEach((v, i) => { out[own[i]] += v; });
         }
         if (k === "pay") for (const [code, v] of teamHeads) keep(code, v);
-        // What nobody has entered is estimated: heads Finance has set count as set, and
-        // approved department costs replace the estimate up to their amount. Where Finance has
+        // What nobody has entered is estimated: Mid Office and Support heads that Finance has set count as
+        // set, and approved department costs replace the estimate up to their amount. Where Finance has
         // entered Mid Office and Support, the departments' part comes on top of it. Entered payroll
-        // takes the place of its estimate.
-        const parts = fit(amount(k, m), weights(cost, heads, true), heads.map(() => 0));
+        // takes the place of its estimate. Front Office cost is each vertical's own.
+        const parts = fit(amount(k, m), weights(cost, heads, false), heads.map(() => 0));
         heads.forEach((code, i) => {
           if (given?.cost[costBucket(code)!]) { if (code !== DEPT_DIRECT_LEAF) out[code] += floor[code] ?? 0; return; }
           if (team[GROUP_OF[code]]) return;
-          const set = cost?.plan?.[code], est = set == null ? parts[i] : ((earned / 12) * set) / 100;
+          const set = costBucket(code) === "direct" ? undefined : cost?.plan?.[code], est = set == null ? parts[i] : ((earned / 12) * set) / 100;
           out[code] += (floor[code] ?? 0) + Math.max(0, est - (approved[code] ?? 0) * u.share);
         });
       }

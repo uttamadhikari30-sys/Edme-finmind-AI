@@ -193,10 +193,7 @@ export default function CostListingClient({
                             </span>
                           ) : (
                             <span className="text-ink-subtle">
-                              No rule.{" "}
-                              <a href="/rule-engine/allocation" className="text-navy font-semibold hover:underline">
-                                Create
-                              </a>
+                              No rule
                             </span>
                           )}
                         </td>
@@ -273,7 +270,7 @@ export default function CostListingClient({
 
       <div className="text-[12px] text-ink-subtle px-2">
         {noHeadCount && <>A rule shares cost by head count, but no head count has been entered for this year. Enter it under <a href="/rule-engine/allocation" className="text-navy font-semibold hover:underline">Allocation Rules</a>. </>}
-        {subtitle}. Allocations use the live <a href="/rule-engine/allocation" className="text-navy font-semibold hover:underline">MIS Allocation Rules</a>. Amend the rules to change the distribution across verticals.
+        {subtitle}. An account is shared across the verticals where a fixed percentage rule is kept for it.
       </div>
     </div>
   );

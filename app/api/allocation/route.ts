@@ -3,8 +3,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logAudit } from "@/lib/audit";
 import { requireMember } from "@/lib/sales/data-cuts-access";
-import { ALLOCATION_EDITORS, fyOf, saveVolumes } from "@/lib/allocation/server";
-import { ALL_COLUMNS, CATEGORY_LABEL, isDriver, poolProblem, type Pool as PoolInput, type VolumeRow } from "@/lib/allocation/model";
+import { ALLOCATION_EDITORS, fyOf, misBegun, saveVolumes } from "@/lib/allocation/server";
+import { ALL_COLUMNS, CATEGORY_LABEL, isDriver, poolProblem, RULES_START, type Pool as PoolInput, type Purpose as Book, type VolumeRow } from "@/lib/allocation/model";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,13 +31,18 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return bad("Some entries are incomplete. Check the pool names, percentages and volumes.");
   const b = parsed.data;
-  const book = b.purpose === "mis" ? "MIS" : "AOP";
+  const book = b.purpose === "mis" ? "MIS" : "AOP", begun = misBegun();
+  if (b.purpose === "mis" && !begun) return bad(`The Latest Estimate and MIS Actual take these rules from ${RULES_START}. Until then they are set for the AOP.`);
   let summary: string;
   if (b.action === "pools") {
     const problem = poolProblem(b.pools as PoolInput[]);
     if (problem) return bad(`${problem}.`);
-    const { error } = await m.supabase.rpc("fn_allocation_pools_save", { p_purpose: b.purpose, p_category: b.category, p_active: b.active, p_pools: b.pools });
-    if (error) return bad(error.code === "P0001" ? error.message : "The cost pools could not be saved. Please try again.");
+    // Until MIS begins with these rules it holds the same ones, not in use.
+    const books: [Book, boolean][] = begun ? [[b.purpose, b.active]] : [["mis", false], ["aop", b.active]];
+    for (const [p_purpose, p_active] of books) {
+      const { error } = await m.supabase.rpc("fn_allocation_pools_save", { p_purpose, p_category: b.category, p_active, p_pools: b.pools });
+      if (error) return bad(error.code === "P0001" ? error.message : "The cost pools could not be saved. Please try again.");
+    }
     summary = `${book} ${CATEGORY_LABEL[b.category]} allocation saved: ${b.pools.length} pools, ${b.active ? "in use" : "not in use"}`;
   } else {
     const error = await saveVolumes(m.supabase, m.orgId, m.user.id, fyOf(b.purpose), b.rows as Omit<VolumeRow, "fiscal_year">[]);

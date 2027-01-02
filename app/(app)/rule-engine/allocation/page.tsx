@@ -2,9 +2,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
-import AllocationRulesClient from "@/components/allocation/allocation-rules-client";
 import DriverAllocationClient from "@/components/allocation/driver-allocation-client";
-import { ALLOCATION_EDITORS, fyOf, loadAllocation } from "@/lib/allocation/server";
+import { RULES_FROM, RULES_START } from "@/lib/allocation/model";
+import { ALLOCATION_EDITORS, fyOf, loadAllocation, misBegun } from "@/lib/allocation/server";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 import { rowsOf } from "@/lib/supabase/rows";
 
@@ -48,28 +48,22 @@ export default async function AllocationRulesPage() {
     loadAllocation(supabase, orgId),
     loadCostConfig(supabase, orgId),
   ]);
-  const rules = rowsOf(rulesQ), canEdit = ALLOCATION_EDITORS.includes(membership.role);
+  const begun = misBegun(), years = { mis: fyOf("mis"), aop: fyOf("aop") };
 
   return (
     <>
       <PageHeader
         title="Allocation Rules"
-        subtitle="How Mid Office and Support cost is shared across the verticals"
+        subtitle={`How Mid Office and Support cost reaches the verticals, from ${RULES_FROM}${begun ? "" : `: in the AOP now, in the Latest Estimate and MIS Actual from ${RULES_START}`}`}
       />
-      <DriverAllocationClient {...allocation} cost={cost} years={{ mis: fyOf("mis"), aop: fyOf("aop") }} canEdit={canEdit} />
-      <details className="mt-6">
-        <summary className="cursor-pointer text-[13.5px] font-semibold text-navy">Fixed percentage rules ({rules.length})</summary>
-        <div className="mt-3">
-          <AllocationRulesClient
-            orgId={orgId}
-            rules={rules}
-            targets={rowsOf(targetsQ)}
-            accounts={rowsOf(accountsQ)}
-            bus={rowsOf(busQ)}
-            canEdit={canEdit}
-          />
-        </div>
-      </details>
+      <DriverAllocationClient
+        {...allocation}
+        cost={cost}
+        years={years}
+        begun={begun}
+        canEdit={ALLOCATION_EDITORS.includes(membership.role)}
+        fixed={{ orgId, rules: rowsOf(rulesQ), targets: rowsOf(targetsQ), accounts: rowsOf(accountsQ), bus: rowsOf(busQ) }}
+      />
     </>
   );
 }

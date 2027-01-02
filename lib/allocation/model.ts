@@ -4,6 +4,9 @@ export type Purpose = "mis" | "aop";
 export type Category = "mid" | "support";
 export const CATEGORY_LABEL: Record<Category, string> = { mid: "Mid Office", support: "Support" };
 
+/** The rules of the Rule Engine are for the AOP of this year, and for MIS from its first day on. */
+export const RULES_FROM = "FY 2027-28", RULES_START = "1 April 2027";
+
 export type Driver = { id: string; label: string; group: "Volume" | "People" | "Workplace" | "Value" | "Neutral"; hint: string; auto?: boolean };
 
 /** Claim size bands, smallest first. */

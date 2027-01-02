@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import PageHeader from "@/components/ui/page-header";
 import ExpenseHeadsClient from "@/components/rules/expense-heads-client";
+import { RULES_FROM } from "@/lib/allocation/model";
 import { loadCostConfig } from "@/lib/pl/cost-config";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function ExpenseHeadsPage() {
 
   return (
     <>
-      <PageHeader title="Expense Heads" subtitle="How the P&L divides payroll, travel and other cost between its heads" />
+      <PageHeader title="Expense Heads" subtitle={`What Mid Office and Support cost is made of, from ${RULES_FROM}: one setting for the AOP, the Latest Estimate and MIS Actual`} />
       <ExpenseHeadsClient cost={await loadCostConfig(supabase, (member as any).org_id)} canEdit={["owner", "finance"].includes(role)} />
     </>
   );

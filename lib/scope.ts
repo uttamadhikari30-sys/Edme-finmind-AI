@@ -5,6 +5,9 @@ import { groupAt, type Grouping } from "@/lib/groups";
 type Unit = { id: string; name: string; company_id?: string | null };
 export const PLATFORM = "Edme Platform";
 
+/** A vertical in words, its name with its code: "Retail (EIBLCC017)". */
+export const unitLabel = (u: { name: string; code?: string | null }) => (u.code && u.code !== u.name ? `${u.name} (${u.code})` : u.name);
+
 /** The verticals chosen: one, those of a group or a company, or undefined for the whole platform, which
  *  also holds the amounts posted without a vertical. */
 export function scopeIds(units: Unit[], company: string, vertical: string, groupings: Grouping[] = []): string[] | undefined {

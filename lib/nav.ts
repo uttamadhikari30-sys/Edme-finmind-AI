@@ -163,7 +163,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "rule-engine",
         label: "Rule Engine",
         pages: [
-          { href: "/rule-engine", label: "Rule Engine", kw: "all rules settings limits threshold conversion consultation paper cap shortfall explanation status growth margin pool mis aop" },
+          { href: "/rule-engine", label: "Rule Engine", kw: "all rules settings limits threshold conversion consultation paper cap shortfall explanation status growth margin pool mis actual aop latest estimate le" },
           { href: "/rule-engine/allocation", label: "Allocation Rules", kw: "cost allocation driver pool mid office support share" },
           { href: "/rule-engine/expense-heads", label: "Expense Heads", kw: "cost heads split template upload" },
           { href: "/rule-engine/variable-pay", label: "VPB Tiers", kw: "variable pay incentive bonus tier rules" },

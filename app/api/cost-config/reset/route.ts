@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { RULES_FROM } from "@/lib/allocation/model";
 import { logAudit } from "@/lib/audit";
 import { defaultCostPct } from "@/lib/pl/head-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-
-/**
- * POST /api/cost-config/reset
- * Re-seeds both profiles from the calibrated default PCT, restoring the baseline
- * (₹1,400 Cr revenue / ₹150 Cr PBT). Used to recover from a bad edit/upload.
- */
+/** POST /api/cost-config/reset: the expense heads from FY 2027-28 on go back to the standard split. */
 export async function POST(_req: NextRequest) {
   const supabase = createClient();
   const {
@@ -34,19 +30,17 @@ export async function POST(_req: NextRequest) {
   }
 
   const base = defaultCostPct();
-  const rows = (["actual", "plan"] as const).flatMap((profile) =>
-    Object.entries(base).map(([leaf_code, pct_of_rev]) => ({
-      org_id: orgId,
-      profile,
-      leaf_code,
-      pct_of_rev,
-      updated_by: user.id,
-      updated_at: new Date().toISOString(),
-    }))
-  );
+  const rows = Object.entries(base).map(([leaf_code, pct_of_rev]) => ({
+    org_id: orgId,
+    profile: "plan",
+    leaf_code,
+    pct_of_rev,
+    updated_by: user.id,
+    updated_at: new Date().toISOString(),
+  }));
 
   const { error } = await supabase.from("cost_config").upsert(rows, { onConflict: "org_id,profile,leaf_code" });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) { console.error("cost_config.reset", error.message); return NextResponse.json({ error: "The expense heads were not reset. Please try again." }, { status: 500 }); }
 
   await logAudit(supabase, {
     orgId,
@@ -54,7 +48,7 @@ export async function POST(_req: NextRequest) {
     role,
     action: "cost_config.reset",
     entity: "cost_config",
-    summary: "Reset all cost heads to the default split",
+    summary: `Reset the expense heads from ${RULES_FROM} to the standard split`,
     metadata: { heads: rows.length },
   });
 

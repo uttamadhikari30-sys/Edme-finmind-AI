@@ -60,7 +60,7 @@ export async function readVolumesWorkbook(buf: ArrayBuffer, units: Unit[], fy: s
   const ws = wb.getWorksheet("Driver Volumes") ?? wb.worksheets[0];
   if (!ws) return { error: "The workbook has no sheets." };
   const title = text(ws.getCell("B1").value).match(/FY 20\d{2}-\d{2}/)?.[0];
-  if (title && title !== fy) return { error: `This file is for ${title}, but ${fy} is open on screen. Switch the rule book or download a new template.` };
+  if (title && title !== fy) return { error: `This file is for ${title}, but ${fy} is open on screen. Download a new template and copy your figures in.` };
   let header = 0;
   ws.eachRow((row, n) => { if (!header && text(row.getCell(1).value).toLowerCase() === "code") header = n; });
   if (!header) return { error: "Column headings do not match. Download the template and copy your figures in." };

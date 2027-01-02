@@ -6,13 +6,16 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { X } from "lucide-react";
+import AllocationRulesClient, { type Account, type Rule, type Target } from "@/components/allocation/allocation-rules-client";
 import { Card, CardBody } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
+import UnitName from "@/components/ui/unit-name";
 import { cn } from "@/lib/utils";
 import { useCurrency, formatCurrencyLakhs } from "@/lib/currency";
 import type { CostConfig } from "@/lib/pl/cost-config";
 import { computeHead } from "@/lib/pl/head-structure";
-import { SHARED, sharing } from "@/lib/pl/cost-control";
+import { COST_HEADS, headName, SHARED, sharing } from "@/lib/pl/cost-control";
+import { unitLabel } from "@/lib/scope";
 import { ALL_MONTHS, closedMonths, deptTotal, getHeadValues, monthsLabel, scopedValues, type Dataset } from "@/lib/pl/head-data";
 import {
   CATEGORY_LABEL, CLAIM_BANDS, DEFAULT_BAND_WEIGHTS, DRIVERS, columnsFor, driverLabel, poolProblem, splitsFrom,
@@ -25,18 +28,20 @@ const GROUPS = ["Volume", "People", "Workplace", "Value", "Neutral"] as const;
 const field = "w-full rounded-md border border-[var(--border)] bg-card px-2.5 py-2 text-[13px] text-ink focus:border-navy outline-none disabled:opacity-70";
 const BASIS: Record<Basis, { label: string; pill: string }> = {
   ready: { label: "Ready", pill: "pill-green" },
-  current: { label: "Using this year's volumes", pill: "pill-gold" },
+  current: { label: "Using earlier volumes", pill: "pill-gold" },
   partial: { label: "One driver has no volumes", pill: "pill-gold" },
   revenue: { label: "No volumes, using revenue", pill: "pill-gold" },
 };
 const bare = (p: StoredPool): Pool => ({ name: p.name, pool_pct: p.pool_pct, driver: p.driver, driver2: p.driver2, mix_pct: p.mix_pct, band_weights: p.band_weights });
 
-/** Mid Office and Support cost pools, the driver each is shared by, and the result. */
-export default function DriverAllocationClient({ pools, volumes, shares, units, cost, years, canEdit }: {
-  pools: StoredPool[]; volumes: VolumeRow[]; shares: ShareRow[]; units: Unit[]; cost: CostConfig; years: Record<Purpose, string>; canEdit: boolean;
+/** Mid Office and Support: what their cost is made of, the driver each part is shared by, and the result. Until MIS has
+ *  come to the first year of these rules (`begun`) there is one rule book, the AOP's; MIS starts with the same one. */
+export default function DriverAllocationClient({ pools, volumes, shares, units, cost, years, begun, canEdit, fixed }: {
+  pools: StoredPool[]; volumes: VolumeRow[]; shares: ShareRow[]; units: Unit[]; cost: CostConfig; years: Record<Purpose, string>; begun: boolean; canEdit: boolean;
+  /** The fixed percentage rules of both books. */ fixed: { orgId: string; rules: Rule[]; targets: Target[]; accounts: Account[]; bus: Unit[] };
 }) {
   const currency = useCurrency();
-  const [purpose, setPurpose] = useState<Purpose>("mis");
+  const [purpose, setPurpose] = useState<Purpose>("aop");
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
   const unsaved = Object.values(dirty).some(Boolean);
   const mark = (key: string) => (d: boolean) => setDirty((s) => (!!s[key] === d ? s : { ...s, [key]: d }));
@@ -56,6 +61,7 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
     }).sort((x, y) => y.now - x.now);
   }, [shares, units, cost, dataset, months]);
   const sum = (k: "mid" | "support" | "now" | "was") => result.reduce((t, r) => t + r[k], 0);
+  const period = purpose === "aop" ? `AOP ${years.aop}` : monthsLabel(cost, months), fixedRules = fixed.rules.filter((r) => r.purpose === purpose);
 
   async function choose(p: Purpose) {
     if (p === purpose || (unsaved && !(await askToLeave()))) return;
@@ -65,31 +71,24 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
 
   return (
     <div className="space-y-4">
-      <Card><CardBody className="py-4">
-        <div className="flex items-center gap-3 flex-wrap">
-          <Choice label="Rule book" value={purpose} options={(["mis", "aop"] as Purpose[]).map((p) => ({ id: p, label: `${p === "mis" ? "MIS" : "AOP"} · ${years[p]}` }))} onChange={(p) => choose(p)} />
-          <p className="text-[13px] text-ink-muted">Each rule book has its own pools and volumes.</p>
-        </div>
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Type type="Direct" name="Front Office" amount={C(company.FO_TOTAL)} note="Booked to its own vertical" dept={dept.direct && C(dept.direct)} />
-          <Type type="Allocated" name="Mid Office" amount={C(company.MO_TOTAL)} note={inUse(mine, "mid")} dept={dept.mid && C(dept.mid)} how={SHARED[sharing(dataset, "admin", "mid", cost)]} />
-          <Type type="Allocated" name="Support" amount={C(company.CC_TOTAL)} note={inUse(mine, "support")} dept={dept.common && C(dept.common)} how={SHARED[sharing(dataset, "admin", "support", cost)]} />
-        </div>
-      </CardBody></Card>
-
-      {CATS.map((c) => (
-        <PoolCard key={`${purpose}-${c}`} purpose={purpose} category={c} stored={mine.filter((p) => p.cost_category === c)} shares={shares} period={purpose === "aop" ? years.aop : monthsLabel(cost, months)} amount={c === "mid" ? company.MO_TOTAL : company.CC_TOTAL} fmt={C} canEdit={canEdit} onDirty={mark(c)} />
-      ))}
+      {begun && <Choice big label="Rule book" value={purpose} options={(["aop", "mis"] as Purpose[]).map((p) => ({ id: p, label: `${p === "mis" ? "Latest Estimate and MIS Actual" : "AOP"} ${years[p]}` }))} onChange={(p) => choose(p)} />}
+      {CATS.map((c) => {
+        const sheets = c === "mid" ? dept.mid : dept.common;
+        return (
+          <PoolCard key={`${purpose}-${c}`} purpose={purpose} category={c} stored={mine.filter((p) => p.cost_category === c)} shares={shares} period={period} amount={c === "mid" ? company.MO_TOTAL : company.CC_TOTAL}
+            heads={COST_HEADS.filter((h) => h.bucket === c).map((h) => ({ name: headName(h.code), v: company[h.code] ?? 0 }))} sheets={sheets ? { amount: C(sheets), how: SHARED[sharing(dataset, "admin", c, cost)] } : null} fmt={C} canEdit={canEdit} onDirty={mark(c)} />
+        );
+      })}
       <Volumes key={`v-${purpose}`} purpose={purpose} fy={years[purpose]} pools={mine} units={units} volumes={volumes} canEdit={canEdit} onDirty={mark("volumes")} />
 
       <Card><CardBody className="p-0">
-        <Head title="Result by vertical" note={unsaved ? "Save your changes to update this table." : "Mid Office and Support cost allocated to each vertical, compared with the cost booked to it."} />
+        <Head title={`Result by vertical · ${period}`} note={unsaved ? "Save your changes to update this table." : "The Mid Office and Support cost of each vertical by these drivers, beside its cost without them."} />
         <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 760 }}>
-          <thead><tr><th>Vertical</th><th className="r">Mid Office</th><th className="r">Support</th><th className="r">By drivers</th><th className="r">As booked</th><th className="r">Difference</th></tr></thead>
+          <thead><tr><th>Vertical</th><th className="r">Mid Office</th><th className="r">Support</th><th className="r">By drivers</th><th className="r">Without drivers</th><th className="r">Difference</th></tr></thead>
           <tbody>
             {result.map((r) => (
               <tr key={r.id}>
-                <td className="text-[13px] font-semibold text-ink">{r.name}</td><td className="r">{C(r.mid)}</td><td className="r">{C(r.support)}</td>
+                <td className="text-[13px] font-semibold text-ink"><UnitName name={r.name} code={r.code} /></td><td className="r">{C(r.mid)}</td><td className="r">{C(r.support)}</td>
                 <td className="r font-semibold text-ink">{C(r.now)}</td><td className="r text-ink-muted">{C(r.was)}</td>
                 <td className="r">{Math.abs(r.change) < 5e4 ? "—" : `${r.change > 0 ? "+" : "−"}${C(Math.abs(r.change))}`}</td>
               </tr>
@@ -98,17 +97,18 @@ export default function DriverAllocationClient({ pools, volumes, shares, units, 
           </tbody>
         </table></div>
       </CardBody></Card>
+
+      <details key={`f-${purpose}`}>
+        <summary className="cursor-pointer text-[13.5px] font-semibold text-navy">Fixed percentage rules ({fixedRules.length})</summary>
+        <div className="mt-3"><AllocationRulesClient {...fixed} purpose={purpose} fy={years[purpose]} copies={begun} canEdit={canEdit} /></div>
+      </details>
     </div>
   );
 }
 
-function inUse(pools: StoredPool[], c: Category) {
-  const p = pools.filter((x) => x.cost_category === c);
-  return p.length && p.every((x) => x.is_active) ? "Shared by cost drivers" : "As booked to each vertical until the drivers are switched on";
-}
-
-function PoolCard({ purpose, category, stored, shares, period, amount, fmt, canEdit, onDirty }: {
+function PoolCard({ purpose, category, stored, shares, period, amount, heads, sheets, fmt, canEdit, onDirty }: {
   purpose: Purpose; category: Category; stored: StoredPool[]; shares: ShareRow[]; period: string; amount: number; fmt: (v: number) => string; canEdit: boolean; onDirty: (d: boolean) => void;
+  /** The expense heads the cost is made of. */ heads: { name: string; v: number }[]; /** How much of it comes from the department sheets, and how that part reaches the verticals. */ sheets: { amount: string; how: string } | null;
 }) {
   const active = stored.length > 0 && stored.every((p) => p.is_active);
   const [rows, setRows] = useState<Pool[]>(() => stored.map(bare));
@@ -119,28 +119,40 @@ function PoolCard({ purpose, category, stored, shares, period, amount, fmt, canE
   const key = JSON.stringify(stored.map(bare));
   useEffect(() => { if (!dirty) setRows(stored.map(bare)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [key]);
 
-  const total = rows.reduce((t, p) => t + (p.pool_pct || 0), 0);
+  const total = rows.reduce((t, p) => t + (p.pool_pct || 0), 0), book = purpose === "mis" ? "MIS" : "AOP";
   const problem = poolProblem(rows);
   const basis = (name: string) => shares.find((s) => s.rule_id === stored.find((p) => p.name === name)?.id)?.basis;
   const edit = (i: number, patch: Partial<Pool>) => { setRows((r) => r.map((p, n) => (n === i ? { ...p, ...patch } : p))); setDirty(true); clear(); };
 
   async function save(on: boolean) {
-    if (await post("/api/allocation", { action: "pools", purpose, category, active: on, pools: rows }, on === active ? "Saved." : on ? "Saved. The P&L now uses these drivers." : "Drivers deactivated. The P&L shows the cost as booked to each vertical.")) setDirty(false);
+    if (await post("/api/allocation", { action: "pools", purpose, category, active: on, pools: rows }, on === active ? "Saved." : on ? `Saved. The ${book} P&L now uses these drivers.` : `Saved. The ${book} P&L no longer uses these drivers.`)) setDirty(false);
   }
 
   return (
     <Card><CardBody className="p-0">
-      <Head title={`${CATEGORY_LABEL[category]} cost pools`} note={`${fmt(amount)} for ${period}, split into pools and shared by driver.`}>
+      <Head title={CATEGORY_LABEL[category]} note={`${fmt(amount)}, ${period}. Divided into cost pools, and each pool is shared by its own driver.`}>
         <span className={cn("pill", active ? "pill-green" : "pill-navy")}>{active ? "In use" : "Not in use"}</span>
         {canEdit && <>
           <Btn disabled={busy || !dirty || !!problem} main={dirty} onClick={() => save(active)}>{busy ? "Saving…" : "Save"}</Btn>
           <Btn disabled={busy || !!problem} onClick={async () => { if (await ask(active
-            ? { title: "Deactivate these drivers?", text: `${CATEGORY_LABEL[category]} cost will show as booked to each vertical.`, action: "Deactivate" }
-            : { title: `Apply these drivers to the ${purpose === "mis" ? "MIS" : "AOP"} P&L?`, text: `Each vertical's ${CATEGORY_LABEL[category]} cost will change. The company total stays the same.`, action: "Apply to P&L" })) save(!active); }}>{active ? "Deactivate" : "Apply to P&L"}</Btn>
+            ? { title: "Deactivate these drivers?", text: `The ${book} P&L then shows ${CATEGORY_LABEL[category]} cost without them. The company total stays the same.`, action: "Deactivate" }
+            : { title: `Apply these drivers to the ${book} P&L?`, text: `Each vertical's ${CATEGORY_LABEL[category]} cost will change. The company total stays the same.`, action: "Apply to P&L" })) save(!active); }}>{active ? "Deactivate" : "Apply to P&L"}</Btn>
         </>}
       </Head>
-      <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 980 }}>
-        <thead><tr><th style={{ width: "21%" }}>Cost pool</th><th className="r" style={{ width: 110 }}>% of cost</th><th className="r" style={{ width: 120 }}>Cost</th><th>Shared by</th><th style={{ width: 200 }}>Volumes</th>{canEdit && <th style={{ width: 40 }} />}</tr></thead>
+      <div className="grid 2xl:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
+      <div className="border-b border-[var(--border)] 2xl:border-b-0 2xl:border-r">
+        <table className="fm-table">
+          <thead><tr><th>Expense head</th><th className="r">{period}</th></tr></thead>
+          <tbody>
+            {heads.map((h) => <tr key={h.name}><td className="text-ink-muted">{h.name}</td><td className="r">{fmt(h.v)}</td></tr>)}
+            <tr className="font-bold"><td className="text-navy">Total</td><td className="r">{fmt(amount)}</td></tr>
+          </tbody>
+        </table>
+        {sheets && <p className="px-5 py-3 text-[12.5px] text-ink-subtle">Includes {sheets.amount} from the <Link href="/department-costs" className="font-semibold text-navy hover:underline">department sheets</Link>, {sheets.how}.</p>}
+      </div>
+      <div className="min-w-0">
+      <div className="overflow-x-auto"><table className="fm-table" style={{ minWidth: 900 }}>
+        <thead><tr><th style={{ width: "21%" }}>Cost pool</th><th className="r" style={{ width: 110 }}>% of cost</th><th className="r" style={{ width: 120 }}>Cost</th><th>Shared by</th><th style={{ width: 170 }}>Volumes</th>{canEdit && <th style={{ width: 40 }} />}</tr></thead>
         <tbody>
           {rows.map((p, i) => {
             const b = basis(p.name);
@@ -181,6 +193,8 @@ function PoolCard({ purpose, category, stored, shares, period, amount, fmt, canE
         {canEdit && <Btn onClick={() => { setRows((r) => [...r, { name: "", pool_pct: +Math.max(0, 100 - total).toFixed(2), driver: category === "mid" ? "rfq" : "headcount", driver2: null, mix_pct: 100, band_weights: DEFAULT_BAND_WEIGHTS }]); setDirty(true); clear(); }}>Add cost pool</Btn>}
         {dirty && problem && <span className="text-[13px] text-edred">{problem}.</span>}
         {note && <span role="status" className={cn("text-[13px]", note.ok ? "text-edgreen" : "text-edred")}>{note.text}</span>}
+      </div>
+      </div>
       </div>
     </CardBody></Card>
   );
@@ -227,8 +241,8 @@ function Volumes({ purpose, fy, pools, units, volumes, canEdit, onDirty }: {
           <thead><tr><th style={{ minWidth: 170, left: 0, zIndex: 4 }}>Vertical</th>{cols.map((c) => <th key={c.key} className="r" style={{ whiteSpace: "normal", minWidth: 120 }}>{c.label}</th>)}</tr></thead>
           <tbody>
             {units.map((u) => (
-              <tr key={u.id}><td className="sticky left-0 z-[1] bg-card text-[13px] font-semibold text-ink">{u.name}</td>{cols.map((c) => (
-                <td key={c.key}><Num label={`${u.name}, ${c.label}`} disabled={!canEdit} value={val(u.id, c.key)} max={1e15} onChange={(v) => { setEdits({ ...edits, [`${u.id}|${c.key}`]: v }); clear(); }} /></td>
+              <tr key={u.id}><td className="sticky left-0 z-[1] bg-card text-[13px] font-semibold text-ink"><UnitName name={u.name} code={u.code} /></td>{cols.map((c) => (
+                <td key={c.key}><Num label={`${unitLabel(u)}, ${c.label}`} disabled={!canEdit} value={val(u.id, c.key)} max={1e15} onChange={(v) => { setEdits({ ...edits, [`${u.id}|${c.key}`]: v }); clear(); }} /></td>
               ))}</tr>
             ))}
             <tr className="font-bold"><td className="sticky left-0 z-[1] bg-card text-navy">Total</td>{cols.map((c) => <td key={c.key} className="r">{units.reduce((t, u) => t + (val(u.id, c.key) ?? 0), 0).toLocaleString("en-IN")}</td>)}</tr>
@@ -283,10 +297,6 @@ function DriverSelect({ label, value, disabled, onChange }: { label: string; val
       {GROUPS.map((g) => <optgroup key={g} label={g}>{DRIVERS.filter((d) => d.group === g).map((d) => <option key={d.id} value={d.id} title={d.hint}>{d.label}</option>)}</optgroup>)}
     </select>
   );
-}
-/** One type of cost. `dept`: how much of it comes from the department sheets, and `how` that part reaches the verticals. */
-function Type({ type, name, amount, note, dept, how }: { type: string; name: string; amount: string; note: string; dept: string | 0; how?: string }) {
-  return <div className="rounded-[10px] border border-[var(--border)] px-4 py-3"><div className="flex items-center gap-2"><span className="text-[13.5px] font-semibold text-ink">{name}</span><span className="pill pill-navy">{type}</span></div><div className="mt-1 font-mono text-[18px] font-semibold text-ink">{amount}</div><div className="mt-0.5 text-[12.5px] text-ink-subtle">{note}</div>{dept !== 0 && <div className="mt-0.5 text-[12.5px] text-ink-subtle">Includes {dept} from the <Link href="/department-costs" className="font-semibold text-navy hover:underline">department sheets</Link>{how && `, ${how}`}</div>}</div>;
 }
 function Head({ title, note, children }: { title: string; note: string; children?: React.ReactNode }) {
   return <div className="flex items-center gap-2.5 flex-wrap px-5 py-3.5 border-b border-[var(--border)]"><div className="flex-1 min-w-[240px]"><h3 className="font-serif text-[17px] font-semibold text-ink">{title}</h3><p className="text-[12.5px] text-ink-subtle">{note}</p></div>{children}</div>;

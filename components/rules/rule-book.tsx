@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
 import PageHeader from "@/components/ui/page-header";
+import { RULES_FROM } from "@/lib/allocation/model";
 import { AOP_CONV_THRESHOLD, isCommitted } from "@/lib/aop/economics";
 import { PAPER_CAPS, paperPct } from "@/lib/aop/paper-caps";
 import { attainment, ATTAINMENT_PILL } from "@/lib/attainment";
@@ -19,15 +20,16 @@ const link = "whitespace-nowrap text-[13px] font-semibold text-navy hover:underl
 const field = "mt-1 block h-9 w-full rounded-lg border border-[var(--border)] bg-card px-3 text-[13.5px] font-normal text-ink outline-none focus:border-navy";
 const short = (n: number) => String(Math.round(n * 100) / 100);
 
-/** Every rule in one list, those of MIS and of the AOP together or apart, and two places to try them with figures of one's own. */
+/** Every rule in one list, those of the AOP, the Latest Estimate and MIS Actual together or apart, and two places to try
+ *  them with figures of one's own. */
 export default function RuleBook({ groups, products, tiers, shortfall, canSet }: { groups: RuleGroup[]; products: Product[]; tiers: Tier[]; shortfall: Limit; /** May change the shortfall limit. */ canSet: boolean }) {
   const [book, setBook] = useState<"all" | Book>("all"), [open, setOpen] = useState("");
   const shown = groups.map((g) => ({ ...g, rules: g.rules.filter((r) => book === "all" || r.books.includes(book)) })).filter((g) => g.rules.length);
 
   return (
     <>
-      <PageHeader title="Rule Engine" subtitle="The rules of MIS and the AOP in one place: how each one stands and who changes it"
-        right={<Choice label="Rules of" value={book} options={[{ id: "all", label: "All" }, { id: "MIS", label: "MIS" }, { id: "AOP", label: "AOP" }]} onChange={(v) => setBook(v)} />} />
+      <PageHeader title="Rule Engine" subtitle={`One set of rules for the AOP, the Latest Estimate and MIS Actual, from ${RULES_FROM}`}
+        right={<Choice label="Rules of" value={book} options={[{ id: "all", label: "All" }, ...(["AOP", "Latest Estimate", "MIS Actual"] as Book[]).map((b) => ({ id: b, label: b }))]} onChange={(v) => setBook(v)} />} />
       <div className="space-y-4">
         <Card>
           <div className="overflow-x-auto">
@@ -44,7 +46,7 @@ export default function RuleBook({ groups, products, tiers, shortfall, canSet }:
                           <tr>
                             <td className="min-w-[190px] max-w-[460px] !py-2.5 align-top"><span className="block text-[14px] font-semibold text-ink">{r.name}</span><span className="block text-[12.5px] text-ink-muted">{r.what}</span></td>
                             <td className="min-w-[200px] max-w-[520px] !py-2.5 align-top text-[13.5px] text-ink">{r.now.map((x) => <span key={x} className="block">{x}</span>)}</td>
-                            <td className="whitespace-nowrap !py-2.5 align-top max-lg:hidden">{r.books.map((b) => <span key={b} className="pill pill-navy mr-1.5">{b}</span>)}</td>
+                            <td className="!py-2.5 align-top max-lg:hidden"><span className="flex flex-wrap gap-1.5">{r.books.map((b) => <span key={b} className="pill pill-navy">{b}</span>)}</span></td>
                             <td className={cn("!py-2.5 align-top text-[13px] max-lg:hidden", r.by ? "text-ink" : "text-ink-subtle")}>{r.by ?? "Fixed in the system"}</td>
                             <td className="!py-2.5 text-right align-top">
                               {r.href ? <Link href={r.href} className={link} aria-label={`Open ${r.name}`}>Open</Link>

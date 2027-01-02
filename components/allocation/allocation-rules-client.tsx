@@ -3,19 +3,20 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import Choice from "@/components/ui/choice";
 import EmptyState from "@/components/ui/empty-state";
+import UnitName from "@/components/ui/unit-name";
 import { PercentInput } from "@/components/ui/amount-input";
 import { createClient } from "@/lib/supabase/client";
 import { ask, tell } from "@/lib/ui/ask";
-import { askToLeave, useUnsaved } from "@/lib/ui/unsaved";
+import { unitLabel } from "@/lib/scope";
+import { useUnsaved } from "@/lib/ui/unsaved";
 import { cn } from "@/lib/utils";
 
 type Purpose = "mis" | "aop";
 type Method = "direct" | "percent" | "headcount" | "revenue";
-type Rule = { id: string; org_id: string; name: string; source_account: string | null; source_type: "expense" | "revenue"; method: Method; is_active: boolean; priority: number; notes: string | null; purpose: Purpose; created_at?: string };
-type Target = { id: string; rule_id: string; business_unit_id: string; weight: number };
-type Account = { id: string; account_code: string; account_name: string; account_type: string };
+export type Rule = { id: string; org_id: string; name: string; source_account: string | null; source_type: "expense" | "revenue"; method: Method; is_active: boolean; priority: number; notes: string | null; purpose: Purpose; created_at?: string };
+export type Target = { id: string; rule_id: string; business_unit_id: string; weight: number };
+export type Account = { id: string; account_code: string; account_name: string; account_type: string };
 type BU = { id: string; code: string; name: string };
 
 const BOOK: Record<Purpose, string> = { mis: "MIS", aop: "AOP" }, other = (p: Purpose): Purpose => (p === "mis" ? "aop" : "mis");
@@ -25,11 +26,11 @@ const NOT_SAVED = "The rule was not saved. Please try again. If this continues, 
 const inp = "mt-1 w-full rounded-lg border border-[var(--border)] bg-card px-3 py-2 text-[13px] font-normal text-ink outline-none focus:border-navy";
 const quiet = "text-[12.5px] font-semibold text-navy underline-offset-2 hover:underline disabled:opacity-60";
 
-/** Fixed percentage rules. The first active one of a book shares approved common cost; a rule
+/** Fixed percentage rules of a book. The first active one shares approved common cost; a rule
  *  kept for one ledger account shares that account in the expense listings. */
-export default function AllocationRulesClient({ orgId, rules, targets, accounts, bus, canEdit = true }: { orgId: string; rules: Rule[]; targets: Target[]; accounts: Account[]; bus: BU[]; canEdit?: boolean }) {
+export default function AllocationRulesClient({ purpose, fy, copies, orgId, rules, targets, accounts, bus, canEdit = true }: { purpose: Purpose; /** The year of the book. */ fy: string; /** The other book is open too. */ copies: boolean; orgId: string; rules: Rule[]; targets: Target[]; accounts: Account[]; bus: BU[]; canEdit?: boolean }) {
   const router = useRouter(), supabase = createClient();
-  const [purpose, setPurpose] = useState<Purpose>("mis"), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   const [form, setForm] = useState(START), [weights, setWeights] = useState<Record<string, number>>({}), [problem, setProblem] = useState("");
   const total = Object.values(weights).reduce((t, v) => t + (v || 0), 0), started = open && (!!form.name || !!form.to || total > 0);
   useUnsaved(started);
@@ -92,23 +93,16 @@ export default function AllocationRulesClient({ orgId, rules, targets, accounts,
     if (!(await ask({ title: `Copy this rule to the ${BOOK[p]} book?`, text: `${r.name}. It is added after the rules already there.`, action: "Copy" }))) return;
     await run(() => add({ name: r.name, source_account: r.source_account, method: r.method, notes: r.notes, purpose: p }, targets.filter((t) => t.rule_id === r.id).map((t) => ({ business_unit_id: t.business_unit_id, weight: Number(t.weight) }))), `${r.name} was not copied. Please try again.`);
   }
-  async function show(p: Purpose) {
-    if (p === purpose || (started && !(await askToLeave()))) return;
-    setPurpose(p); setOpen(false); setForm(START); setWeights({}); setProblem("");
-  }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Choice label="Rule book of the fixed percentages" value={purpose} options={(["mis", "aop"] as Purpose[]).map((p) => ({ id: p, label: `${BOOK[p]} (${rules.filter((r) => r.purpose === p).length})` }))} onChange={(p) => show(p)} />
-        <p className="min-w-[260px] flex-1 text-[12.5px] text-ink-muted">
-          The first active rule shares {purpose === "mis" ? "this year's" : "next year's"} approved department cost marked Common Cost: Support. Without a rule, that cost follows the Support cost pools above.
-          {purpose === "mis" && " A rule kept for one ledger account shares only that account, in Administrative Expenses and Payroll Cost."}
-        </p>
-      </div>
+      <p className="text-[12.5px] text-ink-muted">
+        The first active rule shares the department cost of {fy} that is marked Common Cost: Support. Without a rule, that cost follows the Support cost pools above.
+        {purpose === "mis" && " A rule kept for one ledger account shares only that account, in Administrative Expenses and Payroll Cost."}
+      </p>
 
       <Card>
-        <CardHeader title={`${BOOK[purpose]} rules`} tag={{ label: `${book.length} ${book.length === 1 ? "rule" : "rules"}` }}
+        <CardHeader title={`${BOOK[purpose]} ${fy}`} tag={{ label: `${book.length} ${book.length === 1 ? "rule" : "rules"}` }}
           right={canEdit && <button type="button" onClick={() => setOpen((v) => !v)} className={cn("rounded-lg px-3 py-1.5 text-[12.5px] font-semibold", open ? "border border-[var(--border)] bg-card text-navy" : "bg-navy text-white")}>{open ? "Cancel" : "New rule"}</button>} />
         {open && canEdit && (
           <CardBody className="border-b border-[var(--border-2)]">
@@ -128,7 +122,7 @@ export default function AllocationRulesClient({ orgId, rules, targets, accounts,
                 </label>
                 {form.method === "direct" && (
                   <label className="text-[12.5px] font-semibold text-ink-muted">Vertical
-                    <select value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} className={inp}><option value="">Select a vertical</option>{bus.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+                    <select value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} className={inp}><option value="">Select a vertical</option>{bus.map((b) => <option key={b.id} value={b.id}>{unitLabel(b)}</option>)}</select>
                   </label>
                 )}
               </div>
@@ -136,7 +130,7 @@ export default function AllocationRulesClient({ orgId, rules, targets, accounts,
                 <fieldset>
                   <legend className="mb-1.5 flex w-full items-center text-[12.5px] font-semibold text-ink-muted">Share of each vertical<span className={cn("ml-auto font-mono", Math.abs(total - 100) < 0.01 ? "text-edgreen" : "text-gold")}>Total {+total.toFixed(2)}% of 100%</span></legend>
                   <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
-                    {bus.map((b) => <label key={b.id} className="flex items-center justify-between gap-3 text-[13px] text-ink"><span className="truncate" title={b.name}>{b.name}</span><span className="whitespace-nowrap"><PercentInput label={`${b.name}, percent`} value={weights[b.id] ?? 0} onChange={(v) => setWeights((w) => ({ ...w, [b.id]: v }))} /> %</span></label>)}
+                    {bus.map((b) => <label key={b.id} className="flex items-center justify-between gap-3 text-[13px] text-ink"><UnitName {...b} className="min-w-0" /><span className="whitespace-nowrap"><PercentInput label={`${unitLabel(b)}, percent`} value={weights[b.id] ?? 0} onChange={(v) => setWeights((w) => ({ ...w, [b.id]: v }))} /> %</span></label>)}
                   </div>
                 </fieldset>
               )}
@@ -159,12 +153,12 @@ export default function AllocationRulesClient({ orgId, rules, targets, accounts,
                       <td className="font-semibold text-ink">{r.name}{r.notes && <span className="block max-w-[260px] text-[12px] font-normal text-ink-subtle">{r.notes}</span>}</td>
                       <td className="text-ink-muted">{a ? `${a.account_code} · ${a.account_name}` : r.source_account ? "One ledger account" : purpose === "mis" ? "Department cost, and accounts without a rule" : "Department cost"}</td>
                       <td>{METHOD[r.method] ?? r.method}</td>
-                      <td className="max-w-[300px] text-[12.5px] text-ink-muted">{!t.length ? "—" : r.method === "direct" ? unit(t[0].business_unit_id)?.name ?? "—" : t.map((x) => `${unit(x.business_unit_id)?.code ?? "Inactive"} ${+Number(x.weight).toFixed(2)}%`).join(", ")}</td>
+                      <td className="max-w-[300px] text-[12.5px] text-ink-muted">{!t.length ? "—" : r.method === "direct" ? (unit(t[0].business_unit_id) ? unitLabel(unit(t[0].business_unit_id)!) : "—") : t.map((x) => `${unit(x.business_unit_id)?.code ?? "Inactive"} ${+Number(x.weight).toFixed(2)}%`).join(", ")}</td>
                       <td><span className={cn("pill", s.pill)}>{s.label}</span>{s.why && <span className="mt-0.5 block text-[12px] text-ink-subtle">{s.why}</span>}</td>
                       {canEdit && (
                         <td><div className="flex flex-wrap gap-x-3 gap-y-1">
                           <button type="button" disabled={busy} onClick={() => toggle(r)} className={quiet}>{r.is_active ? "Pause" : "Activate"}</button>
-                          {!r.source_account && <button type="button" disabled={busy} onClick={() => copy(r)} className={quiet}>Copy to {BOOK[other(r.purpose)]}</button>}
+                          {copies && !r.source_account && <button type="button" disabled={busy} onClick={() => copy(r)} className={quiet}>Copy to {BOOK[other(r.purpose)]}</button>}
                           <button type="button" disabled={busy} onClick={() => remove(r)} className={cn(quiet, "text-edred")}>Delete</button>
                         </div></td>
                       )}

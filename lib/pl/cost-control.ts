@@ -46,6 +46,9 @@ export const COST_HEADS: CostHead[] = COST_LEAVES.map((code) => ({
   label: `${officeLabel(code)} · ${LEAF_LABEL[code] ?? code}`,
 }));
 
+/** The name of a head within Mid Office or Support, where the office itself is the heading. */
+export const headName = (code: string) => `${code.startsWith("CC_MGMT_") ? "Management payroll · " : code.startsWith("CC_SUP_") ? "Support payroll · " : code.includes("_PAY_") ? "Payroll · " : ""}${LEAF_LABEL[code] ?? code}`;
+
 export function headsForCat(cat: CostCat): CostHead[] {
   return COST_HEADS.filter((h) => h.cat === cat);
 }

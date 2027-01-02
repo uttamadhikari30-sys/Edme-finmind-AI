@@ -10,6 +10,9 @@
  * The company is its verticals added together, so a total always equals its parts.
  */
 
+/** The same in a line, for the Rule Engine. */
+export const ESTIMATE_NOTE = "A month that has ended is its actual. An open month is what its Business Head entered, or its AOP at the rate achieved so far";
+
 /** A month as a Business Head enters it. */
 export type LeEntry = { premium: number; brokerage_pct: number; conversion_pct: number; pipeline: number };
 /** Expected premium, and the pipeline at its conversion, at the brokerage rate. */

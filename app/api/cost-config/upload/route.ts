@@ -3,15 +3,15 @@ import { revalidatePath } from "next/cache";
 import ExcelJS from "exceljs";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
-import { headAmounts, loadCostConfig, rupeesToPct, type CostProfile } from "@/lib/pl/cost-config";
+import { headAmounts, loadCostConfig, rupeesToPct } from "@/lib/pl/cost-config";
 import { COST_HEADS } from "@/lib/pl/cost-control";
-import { COST_LEAVES } from "@/lib/pl/head-structure";
+import { planYears } from "@/lib/pl/head-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CR = 1e7;
-const VALID = new Set<string>(COST_LEAVES);
+const VALID = new Set(COST_HEADS.filter((h) => h.bucket !== "direct").map((h) => h.code));
 
 const norm = (v: any) => String(v ?? "").trim().toLowerCase();
 const num = (v: any) => {
@@ -22,9 +22,9 @@ const num = (v: any) => {
 
 /**
  * POST /api/cost-config/upload  (multipart: file=<xlsx>)
- * Parses the Expense Heads template and upserts every matched head for both
- * profiles, converting the company ₹ Cr amounts to % of revenue. Matched by the
- * CODE column (label fallback). One upload flows to MIS, AOP, MoM & the assistant.
+ * Reads the Expense Heads template: the Mid Office and Support heads of the AOP, company ₹ Cr
+ * amounts that are stored as % of its revenue. Matched by the CODE column. The actual amounts and the
+ * Front Office rows of an earlier template are left out.
  */
 export async function POST(req: NextRequest) {
   const supabase = createClient();
@@ -56,12 +56,12 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "The Excel file could not be read." }, { status: 400 });
   }
-  const ws = wb.getWorksheet("Cost Heads") ?? wb.worksheets[0];
+  const ws = wb.worksheets[0];
   if (!ws) return NextResponse.json({ error: "The workbook has no worksheet." }, { status: 400 });
 
   // Locate the header row and the columns we need.
   let headerRow = -1;
-  let cCode = -1, cMis = -1, cAop = -1, cHead = -1;
+  let cCode = -1, cAop = -1, fileYear = "";
   ws.eachRow((row, rn) => {
     if (headerRow > 0) return;
     const cells = (row.values as any[]) ?? [];
@@ -70,55 +70,48 @@ export async function POST(req: NextRequest) {
     if (code > 0) {
       headerRow = rn;
       cCode = code;
-      cHead = idxOf((s) => s === "head");
-      cMis = idxOf((s) => s.includes("mis"));
       cAop = idxOf((s) => s.includes("aop") || s.includes("plan"));
+      fileYear = String(cells[cAop] ?? "").match(/FY 20\d{2}-\d{2}/)?.[0] ?? "";
     }
   });
-  if (headerRow < 0 || cMis < 0 || cAop < 0) {
-    return NextResponse.json({ error: "Template header not found (need CODE, MIS ACTUAL, AOP PLAN columns)." }, { status: 400 });
+  if (headerRow < 0 || cAop < 0) {
+    return NextResponse.json({ error: "The column headings were not found. Download the template and copy your amounts in." }, { status: 400 });
   }
 
-  const read: Record<CostProfile, Record<string, number>> = { actual: {}, plan: {} };
+  const cost = await loadCostConfig(supabase, orgId), { fy } = planYears(cost);
+  if (fileYear && fileYear !== fy) return NextResponse.json({ error: `This file is for ${fileYear}, and the AOP in hand is ${fy}. Download a new template and copy your amounts in.` }, { status: 400 });
+
+  const read: Record<string, number> = {};
   let skipped = 0;
   ws.eachRow((row, rn) => {
     if (rn <= headerRow) return;
-    const cell = (i: number) => (i > 0 ? row.getCell(i).value : null);
-    let code = String(cell(cCode) ?? "").trim();
-    if (!VALID.has(code) && cHead > 0) code = ""; // only CODE match supported
-    if (!VALID.has(code)) {
-      if (String(cell(cCode) ?? "").trim() || num(cell(cMis)) != null) skipped++;
-      return;
-    }
-    const mis = num(cell(cMis));
-    const aop = num(cell(cAop));
-    if (mis != null) read.actual[code] = Math.max(0, mis * CR);
-    if (aop != null) read.plan[code] = Math.max(0, aop * CR);
+    const code = String(row.getCell(cCode).value ?? "").trim(), amount = num(row.getCell(cAop).value);
+    if (!code) return;
+    if (!VALID.has(code)) skipped++;
+    else if (amount != null) read[code] = Math.max(0, amount * CR);
   });
 
-  // Heads of a category are stored together, as they share one total: a head left blank keeps its amount.
-  const cost = await loadCostConfig(supabase, orgId), stamp = new Date().toISOString();
-  const rows = (["actual", "plan"] as const).flatMap((profile) => {
-    const now = headAmounts(profile, cost), cats = new Set(COST_HEADS.filter((h) => read[profile][h.code] != null).map((h) => h.cat));
-    return COST_HEADS.filter((h) => cats.has(h.cat)).map((h) => ({ org_id: orgId, profile, leaf_code: h.code, pct_of_rev: rupeesToPct(profile, read[profile][h.code] ?? now[h.code], cost), updated_by: user.id, updated_at: stamp }));
-  });
+  // Heads of a category are stored together, as they share one total in MIS: a head left blank keeps its amount.
+  const stamp = new Date().toISOString(), now = headAmounts("plan", cost);
+  const cats = new Set(COST_HEADS.filter((h) => read[h.code] != null).map((h) => h.cat));
+  const rows = COST_HEADS.filter((h) => cats.has(h.cat)).map((h) => ({ org_id: orgId, profile: "plan", leaf_code: h.code, pct_of_rev: rupeesToPct("plan", read[h.code] ?? now[h.code], cost), updated_by: user.id, updated_at: stamp }));
 
-  if (!rows.length) return NextResponse.json({ error: "No valid rows found in the template." }, { status: 400 });
+  if (!rows.length) return NextResponse.json({ error: "No amounts were found in the file." }, { status: 400 });
 
   const { error } = await supabase.from("cost_config").upsert(rows, { onConflict: "org_id,profile,leaf_code" });
   if (error) { console.error("cost_config.upload", error.message); return NextResponse.json({ error: "The cost percentages were not saved. Please try again." }, { status: 500 }); }
 
-  const heads = new Set([...Object.keys(read.actual), ...Object.keys(read.plan)]);
+  const heads = Object.keys(read).length;
   await logAudit(supabase, {
     orgId,
     user,
     role,
     action: "cost_config.upload",
     entity: "cost_config",
-    summary: `Uploaded cost template — ${heads.size} head${heads.size === 1 ? "" : "s"} updated`,
-    metadata: { heads: heads.size, rows: rows.length, skipped },
+    summary: `Uploaded the expense heads: ${heads} ${heads === 1 ? "head" : "heads"} updated`,
+    metadata: { heads, rows: rows.length, skipped },
   });
 
   revalidatePath("/", "layout"); // every P&L depends on this
-  return NextResponse.json({ ok: true, heads: heads.size, skipped });
+  return NextResponse.json({ ok: true, heads, skipped });
 }
