@@ -9,8 +9,8 @@ import { fyFor, parseSheet } from "@/lib/dept-costs/model";
 import { monthIndex } from "@/lib/month-list";
 import { monthNames, yearBeside } from "@/lib/aop/plan-year";
 import type { MonthSplit } from "@/lib/aop/month-split";
-import { renewalMonths } from "@/lib/aop/months";
-import { loadPlanned, nowOf, phasePlan, type Bucket } from "@/lib/aop/phasing";
+import { add, renewalMonths } from "@/lib/aop/months";
+import { loadPlanned, nowOf, phasePlan, type Bucket, type PhasedCost } from "@/lib/aop/phasing";
 import { isOverhead, isOwn } from "@/lib/aop/plan-costs";
 import { KINDS, kindOf, type CostKind, type Kind, type Pay } from "./kinds";
 import type { PayCost, SheetCost } from "./month-cost";
@@ -26,6 +26,8 @@ export type NextYear = {
   revenue: number[];
   /** The part of revenue that is new business. */
   fresh: number[];
+  /** Distribution fees, which come off it. They are not in `cost`. */
+  fees: number[];
   /** The part of its own cost that is new hiring, and renewals without a due date of their own. */
   joiners: number[]; undated: number;
   /** Brokerage as a fraction of premium, and fixed pay of its payroll. */
@@ -43,6 +45,8 @@ export type UnitBook = {
   /** Last year's ledger and next year's plan, where there are any. */
   prior?: Amounts;
   next?: NextYear;
+  /** Distribution fees of the year after, as a part of revenue: for a Retail vertical once the Rule Engine has a rate. */
+  feeRate?: number;
   /** The department sheets by month: its own cost, and its part of what is shared. A frozen month is also in
    *  `actual` or `prior`; one that is not frozen is here for Finance only. */
   sheet?: Partial<Record<"actual" | "prior", (SheetCost | undefined)[]>>;
@@ -95,6 +99,7 @@ export const NO_POLICIES = { newShare: 36 / 88, yield: 0.152 };
 const DAY = 86400000;
 const zeros = (): number[] => Array(12).fill(0);
 const blank = (): Amounts => Object.fromEntries(KINDS.map((k) => [k, zeros()])) as Amounts;
+const isFee = (c: PhasedCost) => kindOf(c.account.name, "expense") === "fees";
 const noCost = (): Record<CostKind, number[]> => ({ pay: zeros(), travel: zeros(), other: zeros() });
 export const sumOf = (a: number[]) => a.reduce((t, v) => t + v, 0);
 
@@ -152,6 +157,7 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
         newShare: r && r.tagged > 0 ? r.fresh / r.tagged : NO_POLICIES.newShare,
         yield: r && r.brokerage > 0 && r.premium > 0 ? r.brokerage / r.premium : NO_POLICIES.yield,
         renews: id ? renews.get(id) : undefined, sells: id ? sells.get(id) : undefined,
+        feeRate: id && l.fees.units.has(id) ? (l.fees.rate(nextFy) ?? 0) / 100 || undefined : undefined,
       });
     }
     return units.get(id)!;
@@ -179,16 +185,17 @@ export async function loadBooks(supabase: SupabaseClient, orgId: string, only?: 
     for (const b of Object.keys(entered) as Bucket[]) {
       if (!entered[b]) continue;
       const by = noCost();
-      for (const c of p.cost) if (c.bucket === b) c.m.forEach((v, i) => { by[(kindOf(c.account.name, "expense") ?? "other") as CostKind][i] += v; });
+      for (const c of p.cost) if (c.bucket === b && !isFee(c)) c.m.forEach((v, i) => { by[(kindOf(c.account.name, "expense") ?? "other") as CostKind][i] += v; });
       cost[b] = by;
     }
-    if (p.revenue.some((v) => v) || nextApproved) unit(p.id).next = { revenue: p.revenue, fresh: p.fresh, joiners: p.joiners, undated: p.undated, yield: p.yield, fixed: p.fixed, cost };
+    const paid = p.cost.filter(isFee), { feeRate = 0 } = unit(p.id), fees = paid.length ? paid.reduce((t, c) => add(t, c.m), zeros()) : p.revenue.map((v) => v * feeRate);
+    if (p.revenue.some((v) => v) || nextApproved) unit(p.id).next = { revenue: p.revenue, fresh: p.fresh, fees, joiners: p.joiners, undated: p.undated, yield: p.yield, fixed: p.fixed, cost };
   }
   const team = planned.team ?? [], sumPay = (group: string): Pay => team.reduce((t, r) => (r.group === group ? { fixed: t.fixed + r.fixed, variable: t.variable + r.variable } : t), { fixed: 0, variable: 0 });
   for (const t of team) if (t.group === "direct" && t.unit) (unit(t.unit).team ??= {}).direct = { fixed: t.fixed, variable: t.variable };
   for (const c of planned.costs) if (c.pay && c.pay !== "direct") (unit(c.business_unit_id).team ??= {})[c.pay] = { fixed: c.ctc_fixed, variable: c.ctc_variable };
   // In an approved AOP a vertical with payroll alone is planned as well.
-  if (nextApproved) for (const u of units.values()) if (u.team && !u.next) u.next = { revenue: zeros(), fresh: zeros(), joiners: zeros(), undated: 0, yield: 0, fixed: null, cost: { direct: noCost(), mid: noCost(), support: noCost() } };
+  if (nextApproved) for (const u of units.values()) if (u.team && !u.next) u.next = { revenue: zeros(), fresh: zeros(), fees: zeros(), joiners: zeros(), undated: 0, yield: 0, fixed: null, cost: { direct: noCost(), mid: noCost(), support: noCost() } };
   for (const e of l.entered) {
     const p = l.year.find((x) => x.period_label === e.month);
     if (p) (unit(e.unit).typed ??= Array(12).fill(null))[at.get(p.id)!] = e.revenue;

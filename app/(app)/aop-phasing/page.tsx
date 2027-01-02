@@ -12,7 +12,7 @@ import { rowsOf } from "@/lib/supabase/rows";
 
 export const dynamic = "force-dynamic";
 
-const USED = ["NEW", "RENEWAL", "NET_REV", "EBITDA"];
+const USED = ["NEW", "RENEWAL", "CONSULT", "NET_REV", "FEES", "NET_FEES", "EBITDA"];
 
 export default async function AopPhasingPage() {
   const user = await requireUser(), supabase = createClient();
@@ -26,7 +26,7 @@ export default async function AopPhasingPage() {
   const books = booksOf("aop_plan", cost)!, version = await supabase.from("aop_versions").select("status").eq("org_id", orgId).eq("fiscal_year", books.nextFy).maybeSingle();
   if (version.error) throw version.error;
 
-  // The figures of Management P&L (Monthly). What is not with a vertical is a row of its own, so that the rows add up to the company.
+  // The figures of AOP P&L (Monthly). What is not with a vertical is a row of its own, so that the rows add up to the company.
   const list = rowsOf<{ id: string; code: string; name: string }>(units);
   const table = (c: CostOverride) => {
     const year = (ids?: string[]) => ALL_MONTHS.map((m) => computeHead(scopedValues("aop_plan", [m], c, ids))), own = list.map((b) => year([b.id]));
@@ -38,7 +38,7 @@ export default async function AopPhasingPage() {
     const u = books.units.find((x) => (x.id ?? "") === b.id), v = now[i], renewals = v.map((x) => x.RENEWAL), joiners = u?.next?.joiners ?? ALL_MONTHS.map(() => 0);
     return {
       ...b, fresh: totalOf(v.map((x) => x.NEW)), falls: u?.next ? pattern(revenue(u), company) : free[i].map((x) => x.NEW), sells: u?.sells,
-      renewals, undated: u?.next ? u.next.undated : u && !u.renews ? totalOf(renewals) : 0, fees: v.map((x) => x.NET_REV - x.NEW - x.RENEWAL), joiners, other: v.map((x, m) => x.NET_REV - x.EBITDA - joiners[m]),
+      renewals, undated: u?.next ? u.next.undated : u && !u.renews ? totalOf(renewals) : 0, consult: v.map((x) => x.CONSULT), paid: totalOf(v.map((x) => x.NET_REV)) > 0 ? totalOf(v.map((x) => x.FEES)) / totalOf(v.map((x) => x.NET_REV)) : 0, joiners, other: v.map((x, m) => x.NET_FEES - x.EBITDA - joiners[m]),
     };
   });
   if (now[list.length].every((v) => USED.every((k) => Math.abs(v[k]) < 1))) rows.pop();

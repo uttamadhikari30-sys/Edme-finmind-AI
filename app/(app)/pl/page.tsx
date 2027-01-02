@@ -49,7 +49,7 @@ export default async function PLPage() {
   ]);
 
   const months = closedMonths(cost);
-  const inCr = (v: Vals) => { const h = computeHead(v), cr = (x: number) => +(x / 1e7).toFixed(2); return { revenue: cr(h.REV_TOTAL), front_office: cr(h.FO_TOTAL), mid_office: cr(h.MO_TOTAL), common: cr(h.CC_TOTAL), ebitda: cr(h.EBITDA) }; };
+  const inCr = (v: Vals) => { const h = computeHead(v), cr = (x: number) => +(x / 1e7).toFixed(2); return { revenue: cr(h.REV_TOTAL), distribution_fees: cr(h.FEES), net_revenue: cr(h.NET_FEES), front_office: cr(h.FO_TOTAL), mid_office: cr(h.MO_TOTAL), common: cr(h.CC_TOTAL), ebitda: cr(h.EBITDA) }; };
 
   return (
     <>

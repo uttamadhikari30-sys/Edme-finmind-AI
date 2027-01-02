@@ -27,19 +27,23 @@ export default async function ReconciliationFSPage() {
   const { revenue, expense: opex } = perf.company;
   const ebitda = revenue - opex;
 
-  // The statutory result is that of the ledger; in a frozen month the MIS has the cost that was entered instead.
+  // The statutory result is that of the ledger; in a frozen month the MIS has the cost that was entered instead, and it
+  // takes off the distribution fees of Retail before they are posted.
   const frozen = perf.frozen.filter((k) => k.months.length).map((k) => ({ pay: k.pay, more: k.ledger - k.entered })), booked = frozen.reduce((t, k) => t + k.more, 0);
   // No depreciation / finance cost / other-income accounts in the current ledger → nil adjustments.
   const depreciation = 0, financeCost = 0, otherIncome = 0;
-  const pbt = ebitda - booked - depreciation - financeCost + otherIncome;
+  const fees = perf.fees.added - perf.fees.replaced;
+  const pbt = ebitda - booked + fees - depreciation - financeCost + otherIncome;
   const tax = Math.max(0, pbt) * TAX;
   const pat = pbt - tax;
 
   const walk: { label: string; amount: number; kind?: "sub" | "total"; note?: string }[] = [
     { label: "Revenue from operations (MIS)", amount: revenue, kind: "total" },
-    { label: "Less: Operating cost", amount: -opex, kind: "sub" },
+    ...(perf.fees.total ? [{ label: "Less: Distribution fees", amount: -perf.fees.total, kind: "sub" as const }] : []),
+    { label: "Less: Operating cost", amount: -(opex - perf.fees.total), kind: "sub" },
     { label: "EBITDA", amount: ebitda, kind: "total" },
     ...frozen.map(({ pay, more }) => ({ label: more < 0 ? `Add: ${pay ? "Payroll" : "Department cost"} not posted in the ledger` : `Less: ${pay ? "Payroll in the ledger, not on Payroll Cost" : "Non payroll cost in the ledger, not on the department sheets"}`, amount: -more, kind: "sub" as const })),
+    ...(Math.abs(fees) >= 1 ? [{ label: "Add: Distribution fees by the Rule Engine, not posted in the ledger", amount: fees, kind: "sub" as const }] : []),
     { label: "Less: Depreciation & amortisation", amount: -depreciation, kind: "sub", note: "nil in ledger" },
     { label: "Less: Finance cost", amount: -financeCost, kind: "sub", note: "nil in ledger" },
     { label: "Add: Other income", amount: otherIncome, kind: "sub", note: "nil in ledger" },

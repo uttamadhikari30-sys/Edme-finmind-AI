@@ -49,7 +49,7 @@ export default function SalesTeamMisClient({
   const members = teamId ? teamMembers(teamId, bus) : bus;
 
   const kpis: Kpi[] = [
-    { label: "Net Revenue", value: C(act.REV_TOTAL), delta: posted && py.REV_TOTAL ? ((act.REV_TOTAL - py.REV_TOTAL) / py.REV_TOTAL) * 100 : undefined, sub: !posted ? none : py.REV_TOTAL ? "on the year before" : monthsLabel(cost, ytd) },
+    { label: "Revenue", value: C(act.REV_TOTAL), delta: posted && py.REV_TOTAL ? ((act.REV_TOTAL - py.REV_TOTAL) / py.REV_TOTAL) * 100 : undefined, sub: !posted ? none : py.REV_TOTAL ? "on the year before" : monthsLabel(cost, ytd) },
     { label: "Achievement vs AOP", value: !posted ? "—" : aop.REV_TOTAL > 0 ? `${((act.REV_TOTAL / aop.REV_TOTAL) * 100).toFixed(1)}%` : "No AOP" },
     { label: "EBITDA margin", value: posted ? `${act.EBITDA_PCT.toFixed(1)}%` : "—" },
     { label: "EBITDA", value: C(act.EBITDA) },

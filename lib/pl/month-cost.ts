@@ -12,7 +12,7 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import { isOf, type Only } from "@/lib/supabase/rows";
 import { monthsLabel, sheetKey } from "@/lib/dept-costs/model";
 import { monthIndex, yearOf } from "@/lib/month-list";
-import { kindOf, type Pay } from "./kinds";
+import { FEES, kindOf, type Pay } from "./kinds";
 
 export type Split = Record<"direct" | "mid" | "support", number>;
 export type SheetCost = Split & { frozen: boolean };
@@ -61,7 +61,7 @@ export const FROZEN_KINDS = [{ name: ADMIN_COST, is: isAdmin, pay: false }, { na
 export type Grouped = { admin: boolean; pay: boolean };
 export const groupedIn = (year: Period[], cost: MonthCost[]): Grouped => ({ admin: frozenIn(year, cost).length > 0, pay: frozenIn(year, cost, true).length > 0 });
 /** An account as a P&L lists it. */
-export const accountName = (c: Account, grouped: Grouped) => (grouped.admin && isAdmin(c) ? ADMIN_COST : grouped.pay && isPay(c) ? PAYROLL_COST : c.account_name);
+export const accountName = (c: Account, grouped: Grouped) => (grouped.admin && isAdmin(c) ? ADMIN_COST : grouped.pay && isPay(c) ? PAYROLL_COST : kindOf(c.account_name, c.account_type) === "fees" ? FEES : c.account_name);
 
 /** Which months have the cost that Finance has frozen, in words; April is 0, `done` the number of months to
  *  date. Empty while there are none. */

@@ -95,9 +95,9 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "aop-fin",
         label: "Financials (AOP)",
         pages: [
-          { href: "/aop-management-pl", label: "Management P&L (Yearly)", kw: "aop cm1 cm2" },
+          { href: "/aop-management-pl", label: "AOP P&L (Yearly)", kw: "management cm1 cm2 net revenue distribution fees" },
           { href: "/aop-phasing", label: "Monthly Phasing", kw: "percentage new business by month break annual aop months seasonality joining month renewal date", hideFrom: ["ceo", "viewer"] },
-          { href: "/management-pl-mom", label: "Management P&L (Monthly)", kw: "aop monthly" },
+          { href: "/management-pl-mom", label: "AOP P&L (Monthly)", kw: "management monthly" },
           { href: "/aop-pl", label: "Financials as per Companies Act", kw: "aop statutory p&l profit loss balance sheet bs opening cash flow cfs schedule iii" },
         ],
       },

@@ -123,7 +123,10 @@ export default function Cockpit({ year, book, bookLabel, verticals, companies, l
   const named = (id: string) => { const code = verticals.find((v) => v.id === id)?.code; return code ? `${names.get(id)} (${code})` : names.get(id)!; };
   const leaders = units.flatMap((u) => (u.id && names.has(u.id) ? [{ id: u.id, t: inMonths(u, ended) }] : [])).filter((x) => x.t.rev > 0).sort((a, b) => ebitda(b.t) - ebitda(a.t)).slice(0, 3);
   const best: Running[] = leaders.length > 1 ? leaders.map(({ id, t }, i) => ({ label: `No. ${i + 1} by EBITDA`, value: named(id), more: [["Revenue", money(t.rev)], ["EBITDA", money(ebitda(t))]] })) : [];
-  const band = [...figures("YTD", ytd, money), ...best, ...(done > 1 ? [{ label: "Highest month", value: `${year.months[peak].label}, ${money(months[peak].rev)}` }] : []),
+  // Revenue, and right after it what is left once Retail has paid its distributors.
+  const [earned, ...others] = figures("YTD", ytd, money), fees = units.reduce((t, u) => t + ended.reduce((s, i) => s + (u.fees?.[i] ?? 0), 0), 0);
+  const net: Running[] = fees >= 1 ? [{ label: "YTD net revenue", value: money(ytd.rev - fees), more: [["Distribution fees of Retail", money(fees)]] }] : [];
+  const band = [earned, ...net, ...others, ...best, ...(done > 1 ? [{ label: "Highest month", value: `${year.months[peak].label}, ${money(months[peak].rev)}` }] : []),
     ...first("Largest vertical", units.flatMap((u): [string, number][] => (u.id && names.has(u.id) ? [[named(u.id), inMonths(u, ended).rev]] : [])).sort((a, b) => b[1] - a[1])), ...first("Largest product line", added(policies, "product")), ...first("Largest state", added(policies, "state"))];
   // The latest month by itself, each figure against the month before it.
   const changed = (l: Look) => {

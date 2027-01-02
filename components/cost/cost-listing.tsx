@@ -34,7 +34,7 @@ export default async function CostListing({ title, subtitle, covers, advisor }: 
     supabase.from("allocation_drivers").select("business_unit_id, value").eq("org_id", orgId).eq("fiscal_year", fyFor(0)).eq("driver", "headcount"),
   ]);
   const units = rowsOf(unitsQ), rules = rowsOf(rulesQ);
-  const accounts = rowsOf(accountsQ).filter((a) => a.account_type === "expense" && kindOf(a.account_name, "expense") !== "pay").map((a) => ({ ...a, spend: perf.ledger.booked[a.account_code] ?? 0 }));
+  const accounts = rowsOf(accountsQ).filter((a) => a.account_type === "expense" && !["pay", "fees"].includes(kindOf(a.account_name, "expense")!)).map((a) => ({ ...a, spend: perf.ledger.booked[a.account_code] ?? 0 }));
 
   const frozen = perf.frozen.find((k) => !k.pay)!;
   return (

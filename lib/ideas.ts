@@ -3,6 +3,7 @@
  *  clients and your own average brokerage. No market figure appears here, because none is held. */
 import { addUp, ebitda, share, spanLabel, type CostYear, type Totals, type UnitYear, type YearMonth } from "@/lib/dashboard-year";
 import { NO_CLIENT, type Renewal } from "@/lib/path-to-aop";
+import { FEES } from "@/lib/pl/kinds";
 
 export type Idea = {
   id: string; kind: "Revenue" | "EBITDA" | "New line"; title: string; why: string;
@@ -63,10 +64,10 @@ export function ideasFor({ months, done, units, names, costs, open, reach, ids, 
     const ratio = Array.from({ length: done }, (_, i) => { const r = units.reduce((t, u) => t + u.rev[i], 0); return r > 0 ? units.reduce((t, u) => t + u.exp[i], 0) / r : Infinity; }), least = Math.min(...ratio), best = ratio.indexOf(least), usual = all.exp / all.rev;
     if (done > 2 && open && open.rev > 0 && open.exp / open.rev - least >= 0.005 && usual > least) ebit.push({ id: "best", kind: "EBITDA", title: `Repeat the cost level of ${months[best].label}`, why: `Cost took ${pct(least)} of revenue in that month and ${pct(usual)} to date. At that level the months to come keep this much more.`, amount: open.exp - open.rev * least, what: `EBITDA by ${last}`, href: "/pl" });
 
-    // The cost whose share of revenue has grown most in the last three months.
+    // The cost whose share of revenue has grown most in the last three months. Distribution fees only follow the revenue of Retail.
     if (done > 5) {
       const near = units.reduce((t, u) => t + sum(u.rev, done - 3), 0), far = units.reduce((t, u) => t + sum(u.rev, 0, done - 3), 0), heads = new Map<string, [number, number]>();
-      for (const c of costs) { const h = heads.get(c.name) ?? [0, 0]; h[0] += sum(c.v, done - 3); h[1] += sum(c.v, 0, done - 3); heads.set(c.name, h); }
+      for (const c of costs) if (c.name !== FEES) { const h = heads.get(c.name) ?? [0, 0]; h[0] += sum(c.v, done - 3); h[1] += sum(c.v, 0, done - 3); heads.set(c.name, h); }
       const grown = near > 0 && far > 0 ? [...heads].map(([name, [a, b]]) => ({ name, now: a / near, was: b / far, more: a - (b / far) * near })).filter((h) => h.was > 0 && h.more >= near / 1000).sort((a, b) => b.more - a.more)[0] : undefined;
       if (grown) ebit.push({ id: "head", kind: "EBITDA", title: `Bring ${grown.name} back to its earlier level`, why: `It took ${pct(grown.now)} of revenue from ${spanLabel(months, [done - 3, done - 1])} and ${pct(grown.was)} before. At the earlier level, these three months would have cost this much less.`, amount: grown.more, what: "cost in three months", href: full ? "/cost-control" : "/pl" });
     }

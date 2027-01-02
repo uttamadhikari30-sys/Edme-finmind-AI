@@ -33,7 +33,7 @@ export type CopilotScope = {
 function headSummary(label: string, v: Vals): string {
   return (
     `${label} (₹Cr): Total Revenue ${cr(v.REV_TOTAL)} [New ${cr(v.NEW)}, Renewal ${cr(v.RENEWAL)}, ` +
-    `Consultancy ${cr(v.CONSULT)}], Business Sourced ${cr(v.BIZ_SOURCED)}, Net Revenue ${cr(v.NET_REV)}. ` +
+    `Consultancy ${cr(v.CONSULT)}], Business Sourced ${cr(v.BIZ_SOURCED)}, Distribution Fees of Retail ${cr(v.FEES)}, Net Revenue after them ${cr(v.NET_FEES)}. ` +
     `Front-office direct cost ${cr(v.FO_TOTAL)} → CM1 ${cr(v.CM1)} (${v.CM1_PCT.toFixed(1)}%). ` +
     `Mid-office direct cost ${cr(v.MO_TOTAL)} → CM2 ${cr(v.CM2)} (${v.CM2_PCT.toFixed(1)}%). ` +
     `Common cost ${cr(v.CC_TOTAL)} → Normalised EBITDA ${cr(v.EBITDA)} (${v.EBITDA_PCT.toFixed(1)}%), ` +
@@ -112,7 +112,7 @@ export async function buildCopilotContext(): Promise<{ text: string; scope: Copi
       // Entries without an author were set up before launch; see lib/ledger/post-revenue.ts.
       const { count } = await supabase.from("journal_entries").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "posted").is("created_by", null);
       if (count) lines.push("CAUTION: the ledger still holds SAMPLE entries set up for demonstration, so the ledger figures below are not, or not fully, the company's real books. Say so whenever you quote an actual figure. Finance loads real revenue under Ledger Upload.");
-      lines.push(`LEDGER ACTUALS, posted, ${perf.label} (₹Cr): Revenue ${cr1(v.revenue)} vs AOP ${cr1(v.revAOP)} for the same months; cost ${cr1(v.expense)} vs AOP ${cr1(v.expAOP)}; EBITDA ${cr1(v.revenue - v.expense)}. Full-year AOP revenue ${cr1(v.fyRevAOP)}. Use these for any question about what has actually happened.`);
+      lines.push(`LEDGER ACTUALS, posted, ${perf.label} (₹Cr): Revenue ${cr1(v.revenue)} vs AOP ${cr1(v.revAOP)} for the same months; cost ${cr1(v.expense)} vs AOP ${cr1(v.expAOP)}, both with the distribution fees of Retail; EBITDA ${cr1(v.revenue - v.expense)}. Full-year AOP revenue ${cr1(v.fyRevAOP)}. Use these for any question about what has actually happened.`);
     }
     lines.push(`The P&L lines below use the same ledger and AOP totals. New and Renewal follow the policy register, and payroll, travel and other cost are split between Front Office, Mid Office and Common by the Expense Heads of the Rule Engine; say so if you quote those splits. ${frozenNote(cost.books)}${hasPay("mis_aop", cost) ? " The payroll AOP is as Finance entered it, with fixed and variable pay apart." : ""}`);
     lines.push(headSummary(`MIS P&L ACTUAL, ${ytd}`, actYTD));

@@ -133,6 +133,6 @@ export function sideBySide(e: PlEngine, s: Structure, spec: Spec) {
 /** What a month by month P&L opens with: the total, or else the group that was asked for with its verticals. */
 export const firstOf = <T extends { b: Block }>(sets: T[]): T | undefined => sets.find((x) => x.b.kind === "total") ?? sets.find((x) => x.b.open) ?? sets[0];
 /** The lines of the summary. */
-export const LINES: { code: string; name: string }[] = [{ code: "REV_TOTAL", name: "Revenue" }, { code: "CM1", name: "Contribution Margin 1" }, { code: "CM2", name: "Contribution Margin 2" }, { code: "EBITDA", name: "EBITDA" }, { code: "EBITDA_PCT", name: "EBITDA %" }];
+export const LINES: { code: string; name: string }[] = [{ code: "REV_TOTAL", name: "Revenue" }, { code: "NET_FEES", name: "Net Revenue" }, { code: "CM1", name: "Contribution Margin 1" }, { code: "CM2", name: "Contribution Margin 2" }, { code: "EBITDA", name: "EBITDA" }, { code: "EBITDA_PCT", name: "EBITDA %" }];
 /** A percentage is compared in points. */
 export const forLine = (c: HeadCol, code: string): HeadCol => (code.endsWith("_PCT") && c.type === "varPct" ? { ...c, type: "varAmt" } : c);

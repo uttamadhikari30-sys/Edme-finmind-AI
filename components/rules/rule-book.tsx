@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Choice from "@/components/ui/choice";
+import Money from "@/components/ui/money";
 import PageHeader from "@/components/ui/page-header";
 import { RULES_FROM } from "@/lib/allocation/model";
 import { AOP_CONV_THRESHOLD, isCommitted } from "@/lib/aop/economics";
@@ -16,13 +17,15 @@ import { cn } from "@/lib/utils";
 
 type Product = { code: string; name: string };
 type Limit = { limit: number; days: number };
+/** The rate that is set, and the revenue of Retail to date, to show what a rate comes to. */
+type FeeRate = { rate: number | null; revenue: number; period: string; /** Its verticals, by name. */ retail: string };
 const link = "whitespace-nowrap text-[13px] font-semibold text-navy hover:underline", label = "block text-[12.5px] font-semibold text-ink-muted";
 const field = "mt-1 block h-9 w-full rounded-lg border border-[var(--border)] bg-card px-3 text-[13.5px] font-normal text-ink outline-none focus:border-navy";
 const short = (n: number) => String(Math.round(n * 100) / 100);
 
 /** Every rule in one list, those of the AOP, the Latest Estimate and MIS Actual together or apart, and two places to try
  *  them with figures of one's own. */
-export default function RuleBook({ groups, products, tiers, shortfall, canSet }: { groups: RuleGroup[]; products: Product[]; tiers: Tier[]; shortfall: Limit; /** May change the shortfall limit. */ canSet: boolean }) {
+export default function RuleBook({ groups, products, tiers, shortfall, canSet, fees, canSetFees }: { groups: RuleGroup[]; products: Product[]; tiers: Tier[]; shortfall: Limit; /** May change the shortfall limit. */ canSet: boolean; fees: FeeRate; canSetFees: boolean }) {
   const [book, setBook] = useState<"all" | Book>("all"), [open, setOpen] = useState("");
   const shown = groups.map((g) => ({ ...g, rules: g.rules.filter((r) => book === "all" || r.books.includes(book)) })).filter((g) => g.rules.length);
 
@@ -40,7 +43,7 @@ export default function RuleBook({ groups, products, tiers, shortfall, canSet }:
                   <Fragment key={g.title}>
                     <tr className="bg-navy-50/50"><th scope="rowgroup" colSpan={5} className="px-3 py-2 text-left text-[13px] font-semibold text-navy">{g.title}</th></tr>
                     {g.rules.map((r) => {
-                      const inside = r.id === "paper" ? "Show caps" : r.id === "shortfall" && canSet ? "Change" : "", on = open === r.id;
+                      const inside = r.id === "paper" ? "Show caps" : r.id === "shortfall" && canSet ? "Change" : r.id === "fees" && canSetFees ? (fees.rate ? "Change" : "Set") : "", on = open === r.id;
                       return (
                         <Fragment key={r.id}>
                           <tr>
@@ -53,7 +56,7 @@ export default function RuleBook({ groups, products, tiers, shortfall, canSet }:
                                 : inside && <button type="button" onClick={() => setOpen(on ? "" : r.id)} aria-expanded={on} className={link}>{on ? "Close" : inside}</button>}
                             </td>
                           </tr>
-                          {on && inside && <tr><td colSpan={5} className="!whitespace-normal bg-navy/[0.03] !p-0">{r.id === "paper" ? <Caps products={products} /> : <Shortfall now={shortfall} close={() => setOpen("")} />}</td></tr>}
+                          {on && inside && <tr><td colSpan={5} className="!whitespace-normal bg-navy/[0.03] !p-0">{r.id === "paper" ? <Caps products={products} /> : r.id === "fees" ? <FeeForm now={fees} close={() => setOpen("")} /> : <Shortfall now={shortfall} close={() => setOpen("")} />}</td></tr>}
                         </Fragment>
                       );
                     })}
@@ -82,6 +85,36 @@ function Caps({ products }: { products: Product[] }) {
         <tbody>{Object.entries(PAPER_CAPS).map(([code, c]) => <tr key={code}><td className="font-semibold text-ink">{name.get(code) ?? code}</td><td className="r">{c.renewal}%</td><td className="r">{c.fresh}%</td><td className="min-w-[200px] text-[12.5px] text-ink-muted">{c.note ?? ""}</td></tr>)}</tbody>
       </table>
     </div>
+  );
+}
+
+/** What Retail pays its distributors, as a percentage of its revenue. */
+function FeeForm({ now, close }: { now: FeeRate; close: () => void }) {
+  const router = useRouter(), [rate, setRate] = useState(now.rate === null ? "" : String(now.rate)), [busy, setBusy] = useState(false), [err, setErr] = useState(""), by = Number(rate), fee = by > 0 && by <= 100 ? (now.revenue * by) / 100 : 0;
+  async function save(to: number | null) {
+    setBusy(true); setErr("");
+    const res = await fetch("/api/rules/fees", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rate: to }) }).catch(() => null);
+    const out = res ? await res.json().catch(() => null) : null;
+    setBusy(false);
+    if (!res?.ok) return setErr(out?.error ?? "The server did not respond. Please try again.");
+    close(); router.refresh();
+  }
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); save(by); }} className="flex flex-wrap items-end gap-x-6 gap-y-3 px-3 py-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className={label}>Percent of the revenue of Retail<input required type="number" min={0.01} max={100} step="0.01" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} className={cn(field, "max-w-[160px]")} /></label>
+        <button disabled={busy} className="h-9 rounded-lg bg-navy px-4 text-[13px] font-semibold text-white disabled:opacity-60">{busy ? "Saving…" : "Save"}</button>
+        {now.rate !== null && <button type="button" onClick={() => save(null)} disabled={busy} className="h-9 rounded-lg border border-[var(--border)] px-4 text-[13px] font-semibold text-navy hover:border-navy disabled:opacity-60">Remove the rate</button>}
+      </div>
+      {now.revenue > 0 && (
+        <dl className="flex flex-wrap gap-x-8 gap-y-2" aria-live="polite">
+          {([["Revenue", now.revenue], ["Less: Distribution Fees", fee], ["Net Revenue", now.revenue - fee]] as const).map(([name, v]) => <div key={name}><dt className="text-[12.5px] text-ink-muted">{name}</dt><dd className="text-[15px] font-semibold text-ink"><Money v={v} /></dd></div>)}
+          <div className="self-end text-[12.5px] text-ink-muted">{now.retail}, {now.period}</div>
+        </dl>
+      )}
+      <p className="w-full text-[12.5px] text-ink-muted">It applies to every month that has no fee posted in the ledger. Cost that people have entered stays as it is.</p>
+      {err && <p role="alert" className="w-full text-[12.5px] font-medium text-edred">{err}</p>}
+    </form>
   );
 }
 

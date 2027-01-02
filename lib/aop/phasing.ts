@@ -55,7 +55,8 @@ const USUAL: Record<string, RegExp> = { admin: KINDS[5][1], it: KINDS[2][1], mar
 
 /** One entry for each vertical with a saved plan line or cost. */
 export function phasePlan({ lines, costs, accounts, split }: Planned, policies: Policy[], now: AopNow[]): PhasedUnit[] {
-  const expense = accounts.filter((a) => a.type === "expense"), pay = expense.find((a) => PAYROLL.test(a.name));
+  // Distribution fees have an account of their own, which no other cost goes to.
+  const costly = accounts.filter((a) => a.type === "expense"), feeAccount = costly.find((a) => kindOf(a.name, a.type) === "fees"), expense = costly.filter((a) => a !== feeAccount), pay = expense.find((a) => PAYROLL.test(a.name));
   // Department cost is neither payroll nor travel: it is Administrative Cost in the P&L.
   const office = expense.filter((a) => kindOf(a.name, a.type) === "other"), other = office.length ? office : expense;
 
@@ -80,6 +81,7 @@ export function phasePlan({ lines, costs, accounts, split }: Planned, policies: 
 
   /** The accounts a cost goes to, with the part of it for each. */
   const accountsOf = (c: PlanCost): [Account, number][] => {
+    if (feeAccount && !c.dept && !c.shared && kindOf(c.label, "expense") === "fees") return [[feeAccount, 1]];
     if (pay && (c.category === "hiring" || c.ctc_annual > 0)) return [[pay, 1]];
     const text = (c.dept ? c.dept.head ?? "" : c.shared ? "" : c.label).replace(/\b(front|mid|middle|back) ?-?office\b/gi, " "), kind = KINDS.find(([says]) => says.test(text))?.[1] ?? (c.dept && USUAL[c.dept.id]);
     const one = kind && expense.find((a) => kind.test(a.name));

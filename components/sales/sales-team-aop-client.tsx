@@ -33,7 +33,7 @@ export default function SalesTeamAopClient({
   const { columns, plan, basis } = useMemo(() => {
     const plan = scaled("aop_plan");
     const basis = scaled("mis_le");
-    // The columns of the yearly Management P&L.
+    // The columns of AOP P&L (Yearly).
     return { columns: aopColumns({ before: plan, after: plan, basis, basisAop: scaled("mis_aop") }, false, PLAN_FY, BASIS_FY), plan, basis };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teamId, bus, cost]);

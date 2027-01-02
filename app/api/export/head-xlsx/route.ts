@@ -141,7 +141,7 @@ export async function GET(req: NextRequest) {
     /* no logo */
   }
 
-  const title = kind === "aop" ? "AOP P&L — Management" : kind === "mom" ? "Management P&L (Monthly)" : "MIS P&L — Management";
+  const title = kind === "aop" ? "AOP P&L (Yearly)" : kind === "mom" ? "AOP P&L (Monthly)" : "MIS P&L — Management";
   const subtitle = "Contribution-margin structure";
   const wb = buildHeadWorkbook({ title, subtitle, blocks, kinds, scopes, logo });
 

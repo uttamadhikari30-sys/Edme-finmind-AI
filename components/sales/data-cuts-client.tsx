@@ -140,7 +140,7 @@ export default function DataCutsClient({ dc, canEdit }: { dc: DataCuts; canEdit:
 
       <p className="text-[12px] text-ink-subtle leading-relaxed">
         MIS revenue is the posted ledger revenue of each sales head, split by the policies that started in the same months. The Latest Estimate and the AOP are full-year figures and agree with the
-        Management P&amp;L; the AOP&apos;s New / Renewal and LOB follow each head&apos;s plan where entered, while geography and branch follow today&apos;s mix because the plan has none. Revenue includes reward.
+        P&amp;L Statement and the AOP P&amp;L; the AOP&apos;s New / Renewal and LOB follow each head&apos;s plan where entered, while geography and branch follow today&apos;s mix because the plan has none. Revenue includes reward.
         Premium and yield are as recorded in the policy register. Revenue per RM and per CTC compare a full year&apos;s revenue with a full year&apos;s cost.
         {Math.abs(dc.unassigned) >= 1 && ` ${C(dc.unassigned)} of posted revenue is not assigned to a vertical and is not part of these figures.`}
       </p>

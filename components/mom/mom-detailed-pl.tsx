@@ -5,6 +5,7 @@ import { useCurrency, formatCurrencyLakhs, compactLakhs } from "@/lib/currency";
 import ExportButtons from "@/components/ui/export-buttons";
 import { spanLabel, type YearMonth } from "@/lib/dashboard-year";
 import { doneMonths, type MomAccount } from "@/lib/mom";
+import { FEES } from "@/lib/pl/kinds";
 import { cn } from "@/lib/utils";
 
 /** Twelve months of actual and AOP; `at` are the posted months, the only ones that count to date. */
@@ -15,10 +16,11 @@ const afterTax = (v: number) => (v > 0 ? v * 0.75 : v);
 export default function MoMDetailedPL({ months, accounts, note }: { months: YearMonth[]; accounts: MomAccount[]; note: string }) {
   const currency = useCurrency(), tableRef = useRef<HTMLDivElement>(null);
   const at = doneMonths(months), sum = (v: number[]) => at.reduce((t, i) => t + v[i], 0);
-  const total = (type: MomAccount["type"], side: "actual" | "aop") => months.map((_, i) => accounts.filter((a) => a.type === type).reduce((t, a) => t + a[side][i], 0));
-  const rev = total("revenue", "actual"), exp = total("expense", "actual"), revAOP = total("revenue", "aop"), expAOP = total("expense", "aop");
-  const ebitda = rev.map((v, i) => v - exp[i]), ebitdaAOP = revAOP.map((v, i) => v - expAOP[i]), margin = (r: number, e: number) => (r > 0 ? `${((e / r) * 100).toFixed(1)}%` : "—");
-  const of = (type: MomAccount["type"]) => accounts.filter((a) => a.type === type).flatMap((a) => [row({ label: a.name, actual: a.actual, aop: a.aop, cost: type === "expense" }), ...(a.parts ?? []).map(part)]);
+  const all = accounts, fees = all.find((a) => a.name === FEES), accountsOf = (type: MomAccount["type"]) => all.filter((a) => a.type === type && a !== fees), less = (v: number[], by?: number[]) => v.map((x, i) => x - (by?.[i] ?? 0));
+  const total = (type: MomAccount["type"], side: "actual" | "aop") => months.map((_, i) => accountsOf(type).reduce((t, a) => t + a[side][i], 0));
+  const rev = total("revenue", "actual"), exp = total("expense", "actual"), revAOP = total("revenue", "aop"), expAOP = total("expense", "aop"), net = less(rev, fees?.actual), netAOP = less(revAOP, fees?.aop);
+  const ebitda = less(net, exp), ebitdaAOP = less(netAOP, expAOP), margin = (r: number, e: number) => (r > 0 ? `${((e / r) * 100).toFixed(1)}%` : "—");
+  const of = (type: MomAccount["type"]) => accountsOf(type).flatMap((a) => [row({ label: a.name, actual: a.actual, aop: a.aop, cost: type === "expense" }), ...(a.parts ?? []).map(part)]);
   const label = at.length ? spanLabel(months, [at[0], at[at.length - 1]]) : "no month posted yet";
 
   // PAT to date is taxed on the year to date as a whole.
@@ -73,6 +75,8 @@ export default function MoMDetailedPL({ months, accounts, note }: { months: Year
           <tbody>
             {row({ label: "Total revenue", actual: rev, aop: revAOP, head: true })}
             {of("revenue")}
+            {fees && row({ label: `Less: ${FEES}`, actual: fees.actual, aop: fees.aop, cost: true })}
+            {fees && row({ label: `Net revenue after ${FEES}`, actual: net, aop: netAOP, head: true })}
             {row({ label: "Total expense", actual: exp, aop: expAOP, cost: true, head: true })}
             {of("expense")}
             {row({ label: "EBITDA", actual: ebitda, aop: ebitdaAOP, head: true })}

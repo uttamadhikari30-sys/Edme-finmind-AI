@@ -41,7 +41,7 @@ export default async function ManagementPLMomPage() {
   return (
     <>
       <PageHeader
-        title="Management P&L (Monthly)"
+        title="AOP P&L (Monthly)"
         subtitle="The AOP, the actual and the Latest Estimate by month, in the contribution-margin structure"
       />
       <MomHeadClient bus={rowsOf(unitsQ)} companies={rowsOf(companiesQ)} cost={cost} />

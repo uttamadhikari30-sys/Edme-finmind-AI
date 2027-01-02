@@ -9,12 +9,14 @@ import { istDate } from "@/lib/dept-costs/timeline";
 import { fyFor } from "@/lib/dept-costs/model";
 import { yearBeside } from "@/lib/aop/plan-year";
 import { enteredRevenue, estimateOf } from "@/lib/estimate";
+import { feesInLedger, feesInPlan, loadFees } from "@/lib/pl/fees";
+import { FEES, kindOf } from "@/lib/pl/kinds";
 import { accountName, frozenIn, groupedIn, loadMonthCost, withFrozen } from "@/lib/pl/month-cost";
 
 /** due: the month has ended and its books are not posted yet. */
 export type YearMonth = { label: string; state: "done" | "due" | "running" | "ahead"; /** Signed off in Month Close. */ final?: boolean };
-/** Twelve amounts each, April first. id is null for amounts posted without a vertical. */
-export type UnitYear = { id: string | null; rev: number[]; exp: number[]; planRev: number[]; planExp: number[]; /** Revenue its Business Head entered for a month; null where none was. */ typed?: (number | null)[] };
+/** Twelve amounts each, April first. id is null for amounts posted without a vertical. `fees` are the distribution fees in `exp`, `planFees` those in its AOP. */
+export type UnitYear = { id: string | null; rev: number[]; exp: number[]; planRev: number[]; planExp: number[]; /** Revenue its Business Head entered for a month; null where none was. */ typed?: (number | null)[]; fees?: number[]; planFees?: number[] };
 export type CostYear = { unit: string | null; name: string; v: number[]; /** Its AOP. */ plan: number[] };
 /** Months whose revenue or cost still holds sample entries: posted, but by no one. */
 export type Sample = { rev: boolean[]; exp: boolean[] };
@@ -22,14 +24,15 @@ export type Year = { fy: string; months: YearMonth[]; units: UnitYear[]; costs: 
 
 /** The posted ledger lines, the AOP lines and the Business Heads' own estimates of this year.
  *  The dashboard and the P&L statements both start here, so they cannot disagree. A month that Finance has
- *  frozen has the cost entered for it in the ledger's place (lib/pl/month-cost.ts).
+ *  frozen has the cost entered for it in the ledger's place (lib/pl/month-cost.ts), and Retail has its distribution
+ *  fees in every month (lib/pl/fees.ts).
  *  `before` adds last year's ledger, where there is one. */
 export async function loadLines(supabase: SupabaseClient, orgId: string, only?: Only, o: { /** Also the ledger of the year before. */ before?: boolean; /** Another year than the current one. */ fy?: string; /** Who is asking, when `supabase` is not theirs. */ asker?: SupabaseClient } = {}) {
   const fy = o.fy ?? fyFor(0);
   const [periodsQ, known, budgetQ] = await Promise.all([
     supabase.from("fiscal_periods").select("id, period_label, start_date, end_date, status").eq("org_id", orgId),
     postedMonths(o.asker ?? supabase),
-    supabase.from("budgets").select("id").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
+    supabase.from("budgets").select("id, source").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
   ]);
   if (periodsQ.error) throw periodsQ.error;
   if (budgetQ.error) throw budgetQ.error;
@@ -54,15 +57,17 @@ export async function loadLines(supabase: SupabaseClient, orgId: string, only?: 
     const q = supabase.from("le_forecast_lines").select("id, business_unit_id, period_label, premium, brokerage_pct, conversion_pct, pipeline").eq("org_id", orgId).eq("fiscal_year", fy);
     return ofUnits(q, only).order("id", { ascending: true }).range(a, b);
   });
-  const [ledger, plan, priorLedger, le, cost] = await Promise.all([
-    posted(year.map((p) => p.id)), aopLines(supabase, budgetQ.data?.[0]?.id, only), posted(priorYear.map((p) => p.id)), estimates(),
-    loadMonthCost(supabase, { only, server: o.asker && orgId }),
+  const aop = budgetQ.data?.[0] as { id: string; source?: string | null } | undefined;
+  const [ledger, plan, priorLedger, le, cost, fees] = await Promise.all([
+    posted(year.map((p) => p.id)), aopLines(supabase, aop?.id, only), posted(priorYear.map((p) => p.id)), estimates(),
+    loadMonthCost(supabase, { only, server: o.asker && orgId }), loadFees(supabase, orgId),
   ]);
   /** What Business Heads entered for a month, in rupees of revenue. */
   const entered = le.map((l) => ({ unit: l.business_unit_id as string, month: l.period_label as string, revenue: enteredRevenue(l) }));
   const { endedIds, current } = yearToDate(periods, istDate(), known, fy);
   return {
-    fy, year, endedIds, current, plan, entered, priorYear, ledger: withFrozen(ledger, year, cost), priorLedger: withFrozen(priorLedger, priorYear, cost),
+    fy, year, endedIds, current, entered, priorYear, fees, plan: feesInPlan(plan, fees, fy, !aop?.source),
+    ledger: feesInLedger(withFrozen(ledger, year, cost), fees, fy), priorLedger: feesInLedger(withFrozen(priorLedger, priorYear, cost), fees, yearBeside(fy, -1)),
     /** The entered cost by month, the months of this year whose non payroll cost and whose payroll is frozen, and the accounts that are one line for it. */
     cost, frozen: frozenIn(year, cost), payroll: frozenIn(year, cost, true), grouped: groupedIn(year, cost),
   };
@@ -100,15 +105,17 @@ export async function loadYear(supabase: SupabaseClient, orgId: string, only?: O
     if (c.account_type === "revenue") unit(r.business_unit_id).rev[i] += net;
     else if (c.account_type === "expense") {
       unit(r.business_unit_id).exp[i] -= net;
+      if (kindOf(c.account_name, "expense") === "fees") (unit(r.business_unit_id).fees ??= none())[i] -= net;
       cost(r.business_unit_id, c).v[i] -= net;
     }
   }
   for (const r of plan) {
-    const i = at.get(r.period_id), t = r.chart_of_accounts.account_type;
+    const i = at.get(r.period_id), { account_type: t, account_name } = r.chart_of_accounts;
     if (i === undefined) continue;
     if (t === "revenue") unit(r.business_unit_id).planRev[i] += Number(r.amount) || 0;
     else if (t === "expense") {
       unit(r.business_unit_id).planExp[i] += Number(r.amount) || 0;
+      if (kindOf(account_name, t) === "fees") (unit(r.business_unit_id).planFees ??= none())[i] += Number(r.amount) || 0;
       cost(r.business_unit_id, r.chart_of_accounts).plan[i] += Number(r.amount) || 0;
     }
   }
@@ -205,19 +212,22 @@ export function enteredMonths(units: UnitYear[], done: number): { entered: numbe
 }
 /** Each cost account of the chosen verticals, with the Latest Estimate in the open months: the
  *  estimated cost of a vertical is split over its accounts as its AOP is, or as its actual where
- *  it has none, so the accounts always add up to it. */
+ *  it has none, so the accounts always add up to it. Distribution fees have an estimate of their own. */
 export function costLines(costs: CostYear[], units: UnitYear[], done: number): { name: string; v: number[]; plan: number[] }[] {
   const out = new Map<string, { name: string; v: number[]; plan: number[] }>(), spent = (c: CostYear) => c.v.slice(0, done).reduce((t, v) => t + v, 0);
   for (const u of units) {
-    const mine = costs.filter((c) => c.unit === u.id), exp = estimateOf(u, done).exp, all = mine.reduce((t, c) => t + spent(c), 0);
-    const planned = u.rev.map((_, i) => mine.reduce((t, c) => t + c.plan[i], 0));
-    for (const c of mine) {
-      if (!out.has(c.name)) out.set(c.name, { name: c.name, v: c.v.map(() => 0), plan: c.v.map(() => 0) });
-      const row = out.get(c.name)!;
-      c.v.forEach((v, i) => {
-        row.v[i] += i < done ? v : planned[i] > 0 ? (exp[i] * c.plan[i]) / planned[i] : all > 0 ? (exp[i] * spent(c)) / all : 0;
-        row.plan[i] += c.plan[i];
-      });
+    const e = estimateOf(u, done);
+    for (const fees of [false, true]) {
+      const mine = costs.filter((c) => c.unit === u.id && (c.name === FEES) === fees), exp = e.exp.map((v, i) => (fees ? e.fees[i] : v - e.fees[i])), all = mine.reduce((t, c) => t + spent(c), 0);
+      const planned = u.rev.map((_, i) => mine.reduce((t, c) => t + c.plan[i], 0));
+      for (const c of mine) {
+        if (!out.has(c.name)) out.set(c.name, { name: c.name, v: c.v.map(() => 0), plan: c.v.map(() => 0) });
+        const row = out.get(c.name)!;
+        c.v.forEach((v, i) => {
+          row.v[i] += i < done ? v : planned[i] > 0 ? (exp[i] * c.plan[i]) / planned[i] : all > 0 ? (exp[i] * spent(c)) / all : 0;
+          row.plan[i] += c.plan[i];
+        });
+      }
     }
   }
   return [...out.values()].sort((a, b) => b.v.reduce((t, x) => t + x, 0) - a.v.reduce((t, x) => t + x, 0));

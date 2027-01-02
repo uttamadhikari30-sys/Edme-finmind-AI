@@ -7,7 +7,8 @@
  * percentages decide how each total is split between the P&L heads, never how much it is.
  * Once Finance has frozen a month, its other cost is that of the department sheets and its payroll
  * that of Payroll Cost, which say themselves what is Direct, Mid Office and Support, and what is
- * fixed and variable pay (lib/pl/month-cost.ts).
+ * fixed and variable pay (lib/pl/month-cost.ts). Distribution fees are no cost head: they come off the revenue of
+ * the Retail verticals, before Contribution Margin 1 (lib/pl/fees.ts).
  *
  *   mis_actual: posted to the ledger this year
  *   mis_aop:    this year's AOP
@@ -23,7 +24,7 @@ import { KINDS, sumOf, type Amounts, type Books, type CostKind, type Kind, type 
 import type { Pay } from "./kinds";
 import { PAY_GROUPS, type PayCost, type PayGroup, type SheetCost, type Split } from "./month-cost";
 import { shareOf, type Purpose, type Splits } from "@/lib/allocation/model";
-import { atPace, paceOf } from "@/lib/estimate";
+import { atPace, feeShare, paceOf } from "@/lib/estimate";
 import { splitFor } from "@/lib/aop/month-split";
 import { add, pattern, spread } from "@/lib/aop/months";
 
@@ -153,16 +154,18 @@ const costOf = (a: Amounts, m: number) => a.pay[m] + a.travel[m] + a.other[m];
 const REVENUE_KINDS = ["sales", "consult"] as const;
 
 /** The Latest Estimate (lib/estimate.ts) of a vertical, for each kind of revenue and cost.
- *  Within a month the kinds are split as its AOP is, or as the actual where it has none. */
+ *  Within a month the kinds are split as its AOP is, or as the actual where it has none. Distribution fees follow its revenue. */
 function estimate(done: number): (u: UnitBook, k: Kind, m: number) => number {
   const over = (a: Amounts, f: (a: Amounts, m: number) => number, to = 12) => ALL_MONTHS.slice(0, to).reduce((t, m) => t + f(a, m), 0);
-  const paces = new Map<UnitBook, Record<"rev" | "cost", ReturnType<typeof paceOf>>>();
+  const year = (a: Amounts) => ALL_MONTHS.map((m) => revenueOf(a, m));
+  const paces = new Map<UnitBook, Record<"rev" | "cost", ReturnType<typeof paceOf>> & { fees: (m: number) => number }>();
   const paceFor = (u: UnitBook) => {
-    if (!paces.has(u)) paces.set(u, { rev: paceOf(over(u.actual, revenueOf, done), over(u.aop, revenueOf, done), over(u.aop, revenueOf), done), cost: paceOf(over(u.actual, costOf, done), over(u.aop, costOf, done), over(u.aop, costOf), done) });
+    if (!paces.has(u)) paces.set(u, { rev: paceOf(over(u.actual, revenueOf, done), over(u.aop, revenueOf, done), over(u.aop, revenueOf), done), cost: paceOf(over(u.actual, costOf, done), over(u.aop, costOf, done), over(u.aop, costOf), done), fees: feeShare({ rev: year(u.actual), planRev: year(u.aop), fees: u.actual.fees, planFees: u.aop.fees }, done) });
     return paces.get(u)!;
   };
   return (u, k, m) => {
     if (m < done) return u.actual[k][m];
+    if (k === "fees") return (u.typed?.[m] ?? atPace(paceFor(u).rev, revenueOf(u.aop, m))) * paceFor(u).fees(m);
     const rev = k === "sales" || k === "consult", kinds: readonly Kind[] = rev ? REVENUE_KINDS : COST_KINDS;
     const planned = kinds.reduce((t, x) => t + u.aop[x][m], 0), total = (rev ? u.typed?.[m] : null) ?? atPace(paceFor(u)[rev ? "rev" : "cost"], planned);
     const by = (x: Kind) => (planned > 0 ? u.aop[x][m] : sumOf(u.actual[x].slice(0, done))), all = kinds.reduce((t, x) => t + by(x), 0);
@@ -173,9 +176,10 @@ function estimate(done: number): (u: UnitBook, k: Kind, m: number) => number {
 /** Next year of a vertical that has saved no plan: its Latest Estimate plus growth, by month as every AOP falls. Advisory
  *  fees keep the months they have this year. */
 function grown(u: UnitBook, le: (u: UnitBook, k: Kind, m: number) => number, books: Books) {
-  const by = Object.fromEntries(KINDS.map((k) => [k, ALL_MONTHS.map((m) => le(u, k, m) * PLAN_GROWTH)])) as Amounts, year = sumOf(by.sales);
+  const by = Object.fromEntries(KINDS.map((k) => [k, ALL_MONTHS.map((m) => le(u, k, m) * PLAN_GROWTH)])) as Amounts, year = sumOf(by.sales), all = year + sumOf(by.consult);
   const falls = pattern(ALL_MONTHS.map((m) => revenueOf(u.aop, m)), by.sales), fresh = spread(year * u.newShare, pattern(splitFor(books.split, u.id), falls));
-  return { fresh, sales: add(fresh, spread(year * (1 - u.newShare), pattern(u.renews, falls))), consult: by.consult, cost: (k: CostKind) => sumOf(by[k]) / 12 };
+  const sales = add(fresh, spread(year * (1 - u.newShare), pattern(u.renews, falls))), part = u.feeRate ?? (all > 0 ? sumOf(by.fees) / all : 0);
+  return { fresh, sales, consult: by.consult, fees: sales.map((v, m) => (v + by.consult[m]) * part), cost: (k: CostKind) => sumOf(by[k]) / 12 };
 }
 
 /** Splits a total over heads by weight, keeping each at or above its floor. The parts
@@ -250,7 +254,7 @@ function booked(dataset: Dataset, months: number[], cost: CostOverride | undefin
     if (plan && books.nextApproved && !given) continue;
     const ahead = plan ? grown(u, le!, books) : null, sold = given?.revenue ?? ahead?.sales, newly = given?.fresh ?? ahead?.fresh, earned = ahead ? sumOf(sold!) + (given ? 0 : sumOf(ahead.consult)) : 0;
     const amount = (k: Kind, m: number): number =>
-      ahead ? (k === "sales" ? sold![m] : k === "consult" ? (given ? 0 : ahead.consult[m]) : ahead.cost(k))
+      ahead ? (k === "sales" ? sold![m] : k === "consult" ? (given ? 0 : ahead.consult[m]) : k === "fees" ? (given ?? ahead).fees[m] : ahead.cost(k))
       : dataset === "mis_actual" ? u.actual[k][m]
       : dataset === "mis_aop" ? u.aop[k][m]
       : dataset === "mis_py" ? u.prior?.[k][m] ?? 0
@@ -262,6 +266,7 @@ function booked(dataset: Dataset, months: number[], cost: CostOverride | undefin
       out.NEW += fresh;
       out.RENEWAL += sales - fresh;
       out.CONSULT += consult;
+      out.FEES += amount("fees", m);
       out.PREMIUM += yld > 0 ? (sales + consult) / yld : 0;
       // What departments have approved for this vertical: its own, and its part of what is shared. Next year that
       // part is final here, and in the plan already once the cost is frozen; this year scopedValues moves it.

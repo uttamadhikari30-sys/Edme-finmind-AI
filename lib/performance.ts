@@ -5,10 +5,13 @@
  * agree. "To date" means the months of this year that have ended and are posted, for the
  * actual and for the AOP alike: a part-year actual is never measured against a full-year AOP.
  * In a month that Finance has frozen, cost is as it was entered: on the department sheets and on Payroll Cost.
+ * Distribution fees of Retail are in cost (lib/pl/fees.ts).
  */
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { postedMonths, yearToDate } from "@/lib/periods";
 import { fyFor } from "@/lib/dept-costs/model";
+import { feesInLedger, feesInPlan, loadFees } from "@/lib/pl/fees";
+import { FEES, kindOf } from "@/lib/pl/kinds";
 import { accountName, costIn, FROZEN_KINDS, frozenIn, groupedIn, loadMonthCost, withFrozen } from "@/lib/pl/month-cost";
 
 export type Perf = {
@@ -31,19 +34,19 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
   const [periodsQ, posted, budgetQ] = await Promise.all([
     supabase.from("fiscal_periods").select("id, period_label, start_date, end_date, status").eq("org_id", orgId),
     postedMonths(supabase),
-    supabase.from("budgets").select("id").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
+    supabase.from("budgets").select("id, source").eq("org_id", orgId).eq("fiscal_year", fy).order("created_at", { ascending: false }).limit(1),
   ]);
   if (periodsQ.error) throw periodsQ.error;
   if (budgetQ.error) throw budgetQ.error;
   const all = (periodsQ.data as any[]) ?? [], past = yearToDate(all, undefined, undefined, fy).ended;
   const budgetId = budgetQ.data?.[0]?.id as string | undefined;
 
-  const [lines, plan, cost] = await Promise.all([
+  const [lines, budget, cost, fees] = await Promise.all([
     past.length
       ? fetchAll<any>((a, b) =>
           supabase
             .from("journal_entry_lines")
-            .select("id, debit_amount, credit_amount, business_unit_id, chart_of_accounts!inner(account_code, account_name, account_type), journal_entries!inner(status, org_id, period_id)")
+            .select("id, debit_amount, credit_amount, business_unit_id, chart_of_accounts!inner(account_code, account_name, account_type), journal_entries!inner(status, org_id, period_id, created_by)")
             .eq("journal_entries.status", "posted")
             .eq("journal_entries.org_id", orgId)
             .in("journal_entries.period_id", past.map((p) => p.id))
@@ -62,9 +65,11 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
         )
       : [],
     loadMonthCost(supabase),
+    loadFees(supabase, orgId),
   ]);
 
   const { year, ended, endedIds, label, waiting } = yearToDate(all, undefined, posted, fy), ledger = lines.filter((r) => endedIds.has(r.journal_entries.period_id));
+  const plan = feesInPlan(budget, fees, fy, !budgetQ.data?.[0]?.source), actual = withFrozen(ledger, ended, cost), counted = feesInLedger(actual, fees, fy);
   const grouped = groupedIn(year, cost);
   const byBu = new Map<string, Perf>();
   const company = zero();
@@ -77,7 +82,7 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
     fn(byBu.get(buId)!);
   };
   const account = (c: any): AccountPerf => {
-    const name = accountName(c, grouped), key = FROZEN_KINDS.some((k) => k.name === name) ? name : c.account_code;
+    const name = accountName(c, grouped), key = name === FEES || FROZEN_KINDS.some((k) => k.name === name) ? name : c.account_code;
     if (!accounts.has(key)) accounts.set(key, { code: c.account_code, name, type: c.account_type, actual: 0, aop: 0 });
     // The line of an entered cost stands where the first of its accounts did.
     const a = accounts.get(key)!;
@@ -97,7 +102,7 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
     for (const k of frozen) if (k.ids.has(r.journal_entries.period_id) && k.is(c)) k.replaced += dr - cr;
   }
   const months = new Map(ended.map((p) => [p.id, { label: p.period_label as string, revenue: 0, expense: 0 }]));
-  for (const r of withFrozen(ledger, ended, cost)) {
+  for (const r of counted) {
     const net = (Number(r.credit_amount) || 0) - (Number(r.debit_amount) || 0), c = r.chart_of_accounts, m = months.get(r.journal_entries.period_id)!;
     if (c.account_type === "revenue") {
       each(r.business_unit_id, (p) => { p.revenue += net; });
@@ -118,6 +123,8 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
   }
 
   const sum = (k: keyof Perf) => [...byBu.values()].reduce((t, p) => t + p[k], 0);
+  /** Cost of these lines: what distribution fees are, or everything else. */
+  const spent = (list: any[], isFee: boolean) => list.reduce((t, r) => (r.chart_of_accounts.account_type === "expense" && (kindOf(r.chart_of_accounts.account_name, "expense") === "fees") === isFee ? t + (Number(r.debit_amount) || 0) - (Number(r.credit_amount) || 0) : t), 0);
   return {
     fy,
     label,
@@ -132,6 +139,8 @@ export async function loadPerformance(supabase: any, orgId: string, fy = fyFor(0
     /** Posted without a vertical. */
     unallocated: { revenue: company.revenue - sum("revenue"), expense: company.expense - sum("expense") },
     ledger: { debits, credits, booked },
+    /** Distribution fees to date. `added` is the part by the Rule Engine, which is not posted in the ledger, and `replaced` the sample cost that gave way to it. */
+    fees: { total: spent(counted, true), added: spent(counted, true) - spent(actual, true), replaced: spent(actual, false) - spent(counted, false) },
     /** Cost that Finance has frozen: for the department sheets and for payroll, the months to date, the amount entered, and
      *  what the ledger has in its place. */
     frozen: frozen.map((k) => ({ name: k.name, pay: k.pay, months: k.months.map((p) => p.period_label as string), entered: k.months.reduce((t, p) => t + costIn(p, cost, k.pay).reduce((s, c) => s + c.direct + c.mid + c.support, 0), 0), ledger: k.replaced })),

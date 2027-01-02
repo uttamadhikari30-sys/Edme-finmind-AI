@@ -26,7 +26,7 @@ export type AuditRow = {
 /** The area an entry belongs to, by the first word of its action. */
 const AREA: Record<string, string> = {
   aop: "AOP", month: "Month Close", revenue: "Ledger", ledger: "Ledger", dept_cost: DEPT_COST_TITLE, cost_config: "Expense Heads", allocation: "Allocation Rules", variance: "Variance Explanations",
-  client: "Clients", policies: "Policy List", dp: "Debtors & Payables", data_cuts: "Sales Teams", org: "Reporting Structure", user: "Users & Roles", dept_user: "Users & Roles",
+  client: "Clients", policies: "Policy List", dp: "Debtors & Payables", data_cuts: "Sales Teams", org: "Reporting Structure", user: "Users & Roles", dept_user: "Users & Roles", rules: "Rule Engine",
 };
 export const areaOf = (action: string) => AREA[action.split(".")[0]] ?? "Other";
 
@@ -34,7 +34,7 @@ const ROLE: Record<string, string> = { ...ROLE_LABEL, dept: "Department", hod: "
 const LABEL: Record<string, string> = {
   from: "Earlier status", status: "New status", to: "New status", old_role: "Earlier role", new_role: "New role", full_name: "Name", target_name: "Person", target_email: "Email", hod_approved: "Approved by the head",
   due_on: "Due date", submit_by: "Departments submit by", head_by: "Heads approve by", cfo_by: "CFO approves by", limit_pct: "Limit in percent", reply_days: "Working days to reply", aop_inr: "AOP", amount_inr: "Amount", mds: "Managing Directors", heads: "Cost heads",
-  le_future_revenue: "Revenue of the open months", plans_outstanding: "Plans not approved", below_target: "Below the target by", before: "Before the change", after: "After the change", actual_months: "Months of actuals",
+  le_future_revenue: "Revenue of the open months", plans_outstanding: "Plans not approved", below_target: "Below the target by", before: "Before the change", after: "After the change", actual_months: "Months of actuals", rate: "Percent of revenue",
 };
 const words = (key: string) => LABEL[key] ?? key.replace(/_inr$/, "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()).replace(/\b(aop|ebitda|cfo|ctc)\b/gi, (w) => w.toUpperCase());
 /** Details kept as a code, in the words the rest of the app uses for them. */

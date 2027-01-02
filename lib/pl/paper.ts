@@ -1,4 +1,4 @@
-/** Next year's Management P&L before and after the IRDAI consultation paper. The impact
+/** Next year's AOP P&L before and after the IRDAI consultation paper. The impact
  *  is what the verticals entered in AOP Builder, in rupees. */
 import type { Vals } from "./head-structure";
 import type { Books } from "./books";
@@ -18,7 +18,7 @@ export function impactByUnit(lines: any[]): PaperImpact {
 }
 
 /** An estimate is before the paper. A saved plan is after it, because the verticals plan
- *  with the impact in it. So each side is reached from there. */
+ *  with the impact in it. So each side is reached from there. Distribution fees move with the revenue they are paid on. */
 export function beforeAndAfter(plan: Vals, impact: PaperImpact, books?: Books, buIds?: string[]): { before: Vals; after: Vals } {
   const before = { ...plan }, after = { ...plan };
   for (const [id, d] of Object.entries(impact)) {
@@ -26,6 +26,7 @@ export function beforeAndAfter(plan: Vals, impact: PaperImpact, books?: Books, b
     const planned = !!books?.units.find((u) => u.id === id)?.next, to = planned ? before : after, sign = planned ? -1 : 1;
     to.NEW = (to.NEW ?? 0) + sign * d.fresh;
     to.RENEWAL = (to.RENEWAL ?? 0) + sign * d.renewal;
+    to.FEES = (to.FEES ?? 0) + sign * (d.fresh + d.renewal) * (books?.units.find((u) => u.id === id)?.feeRate ?? 0);
   }
   return { before, after };
 }

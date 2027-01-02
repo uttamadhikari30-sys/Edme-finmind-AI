@@ -65,7 +65,7 @@ export default function AopHeadPLClient({
     { label: "AOP Revenue", value: plan.REV_TOTAL, delta: growth(plan.REV_TOTAL, basis.REV_TOTAL) },
     { label: "Normalised EBITDA", value: plan.EBITDA, delta: growth(plan.EBITDA, basis.EBITDA) },
     { label: "EBITDA Margin", pct: plan.EBITDA_PCT, pp: plan.EBITDA_PCT - basis.EBITDA_PCT },
-    { label: "Net Revenue", value: plan.NET_REV, delta: growth(plan.NET_REV, basis.NET_REV) },
+    { label: "Net Revenue", value: plan.NET_FEES, delta: growth(plan.NET_FEES, basis.NET_FEES) },
   ];
 
   return (
@@ -83,7 +83,7 @@ export default function AopHeadPLClient({
         <PlViewSelect value={view} onChange={setView} />
         <div className="flex-1" />
         <HeadExportBar
-          title={`Management P&L (Yearly) — ${scopeLabel} — ${planFy}`}
+          title={`AOP P&L (Yearly) — ${scopeLabel} — ${planFy}`}
           exportKind="aop"
           exportView={view}
           containerRef={tableRef}

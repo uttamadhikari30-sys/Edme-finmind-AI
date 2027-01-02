@@ -18,7 +18,7 @@ import { useGroupings } from "@/components/shell/org-context";
 type BU = { id: string; code: string; name: string; company_id?: string | null };
 
 /**
- * Management P&L (Monthly): the contribution-margin head structure over the twelve
+ * AOP P&L (Monthly): the contribution-margin head structure over the twelve
  * months of the AOP, the actual, or the Latest Estimate. A company or vertical can
  * be selected.
  */
@@ -57,7 +57,7 @@ export default function MomHeadClient({
         />
         <Pick label="Figures" value={dataset} onChange={(v) => setDataset(v as Dataset)}>{choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Pick>
         <div className="flex-1" />
-        <HeadExportBar title={`Management P&L (Monthly) — ${scopeLabel} — ${title}`} exportKind="mom" exportOf={dataset} containerRef={tableRef} />
+        <HeadExportBar title={`AOP P&L (Monthly) — ${scopeLabel} — ${title}`} exportKind="mom" exportOf={dataset} containerRef={tableRef} />
       </div>
 
       <div ref={tableRef}>
@@ -74,7 +74,7 @@ export default function MomHeadClient({
         {dataset === "aop_plan" ? `${planSource(cost)}. ${monthNote(planYears(cost).basis, booksOf("aop_plan", cost)?.split)} ` : dataset === "mis_actual" ? "As posted to the ledger. The year to date counts the months that have ended and are posted; a dash means nothing is posted yet. " : dataset === "mis_le" ? "Posted months are actual, and the rest are the Business Head's own estimate or the AOP at the achievement so far. " : ""}
         {(dataset === "mis_actual" || dataset === "mis_le") && `${frozenNote(cost?.books)} `}
         Select a company or a vertical to view its P&amp;L. Refer to{" "}
-        <a href="/aop-management-pl" className="text-navy font-semibold hover:underline not-italic">Management P&amp;L (Yearly)</a>{" "}
+        <a href="/aop-management-pl" className="text-navy font-semibold hover:underline not-italic">AOP P&amp;L (Yearly)</a>{" "}
         for the annual AOP view.
       </div>
     </div>

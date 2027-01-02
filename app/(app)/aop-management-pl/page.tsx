@@ -45,7 +45,7 @@ export default async function AopManagementPLPage() {
   return (
     <>
       <PageHeader
-        title="Management P&L (Yearly)"
+        title="AOP P&L (Yearly)"
         subtitle={`${PLAN_FY} · ${planSource(cost)}`}
       />
       <AopHeadPLClient

@@ -19,7 +19,7 @@ export type PhaseRow = {
   /** New business of the year, and the months it follows while no percentages are entered. */ fresh: number; falls: number[];
   /** Its new business of the last twelve months, by the month it began. */ sells?: number[];
   renewals: number[]; /** Renewals of the year without a renewal date in the policy list. */ undated: number;
-  fees: number[]; joiners: number[]; other: number[];
+  consult: number[]; /** Distribution fees, as a part of revenue. */ paid: number; joiners: number[]; /** Without those fees. */ other: number[];
 };
 
 const ZERO: number[] = Array(12).fill(0), ALL = "";
@@ -66,13 +66,14 @@ export default function AopPhasingClient({ fiscalYear, basisYear, rows, split, l
     router.refresh();
   }
 
-  const shown = scope ? rows.filter((r) => r.id === scope) : rows, renewals = sum(shown, (r) => r.renewals), sold = sum(shown, fresh), fees = sum(shown, (r) => r.fees), joiners = sum(shown, (r) => r.joiners), other = sum(shown, (r) => r.other);
-  const revenue = add(add(renewals, sold), fees), ebitda = revenue.map((v, i) => v - joiners[i] - other[i]), most = Math.max(1, ...renewals.map((v, i) => Math.max(0, v) + Math.max(0, sold[i]))), undated = shown.reduce((t, r) => t + r.undated, 0);
+  const shown = scope ? rows.filter((r) => r.id === scope) : rows, renewals = sum(shown, (r) => r.renewals), sold = sum(shown, fresh), consult = sum(shown, (r) => r.consult), fees = sum(shown, (r) => add(add(r.renewals, fresh(r)), r.consult).map((v) => v * r.paid)), joiners = sum(shown, (r) => r.joiners), other = sum(shown, (r) => r.other);
+  const revenue = add(add(renewals, sold), consult), net = revenue.map((v, i) => v - fees[i]), ebitda = net.map((v, i) => v - joiners[i] - other[i]), most = Math.max(1, ...renewals.map((v, i) => Math.max(0, v) + Math.max(0, sold[i]))), undated = shown.reduce((t, r) => t + r.undated, 0);
   const result: { label: string; note?: string; v: number[]; strong?: boolean; tint?: string }[] = [
     { label: "Renewals", note: "In the month each policy is due", v: renewals, tint: "bg-navy" },
     { label: "New business", note: "By the percentages above", v: sold, tint: "bg-[var(--actual-2)]" },
-    ...(fees.some((v) => Math.abs(v) >= 1) ? [{ label: "Consultancy", note: `In the months of ${basisYear}`, v: fees }] : []),
+    ...(consult.some((v) => Math.abs(v) >= 1) ? [{ label: "Consultancy", note: `In the months of ${basisYear}`, v: consult }] : []),
     { label: "Revenue", v: revenue, strong: true },
+    ...(fees.some((v) => Math.abs(v) >= 1) ? [{ label: "Less: Distribution Fees", note: "Retail, with its revenue", v: fees }, { label: "Net Revenue", v: net, strong: true }] : []),
     { label: "New joiners", note: "From the month they join", v: joiners },
     { label: "Other cost", note: "The same every month", v: other },
     { label: "EBITDA", v: ebitda, strong: true },
@@ -177,7 +178,7 @@ export default function AopPhasingClient({ fiscalYear, basisYear, rows, split, l
           </table>
         </div>
         <p className="px-5 py-3 text-[12.5px] leading-relaxed text-ink-subtle">
-          {source}.{undated >= 1 && <> Renewals of <Money v={undated} /> have no renewal date in the policy list; they follow the other renewals of the vertical.</>} Management P&amp;L (Monthly), Board Review and the statutory AOP show the same months, and MIS takes them over when the AOP is approved.
+          {source}.{undated >= 1 && <> Renewals of <Money v={undated} /> have no renewal date in the policy list; they follow the other renewals of the vertical.</>} AOP P&amp;L (Monthly), Board Review and the statutory AOP show the same months, and MIS takes them over when the AOP is approved.
         </p>
       </Card>
     </div>

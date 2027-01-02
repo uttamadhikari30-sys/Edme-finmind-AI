@@ -41,6 +41,8 @@ export const HEAD_ROWS: HeadRow[] = [
   { code: "REV_TOTAL", label: "Total — Revenue", level: 0, kind: "subtotal", strong: true },
   { code: "BIZ_SOURCED", label: "Business Sourced", level: 1, kind: "leaf" },
   { code: "NET_REV", label: "Net Revenue incl business sourced", level: 0, kind: "subtotal", strong: true },
+  { code: "FEES", label: "Less: Distribution Fees", level: 1, kind: "leaf", cost: true },
+  { code: "NET_FEES", label: "Net Revenue after Distribution Fees", level: 0, kind: "subtotal", strong: true },
 
   { code: "FO", label: "Front Office — Direct Cost", level: 0, kind: "section" },
   { code: "FO_PAY", label: "Payroll cost", level: 1, kind: "group", cost: true },
@@ -99,7 +101,7 @@ export const HEAD_ROWS: HeadRow[] = [
 
 /** Leaf codes that carry a seeded value (everything else is derived). */
 export const LEAF_CODES = [
-  "PREMIUM", "NEW", "RENEWAL", "CONSULT", "BIZ_SOURCED",
+  "PREMIUM", "NEW", "RENEWAL", "CONSULT", "BIZ_SOURCED", "FEES",
   "FO_PAY_FIX", "FO_PAY_VR", "FO_PAY_VJB", "FO_PAY_RI", "FO_PAY_LTIP", "FO_PAY_CAR",
   "FO_NP_TRAVEL", "FO_NP_OTHER",
   "MO_PAY_FIX", "MO_PAY_VR", "MO_PAY_VJB", "MO_PAY_LTIP", "MO_PAY_CAR",
@@ -110,8 +112,8 @@ export const LEAF_CODES = [
   "GST",
 ] as const;
 
-/** Revenue / memo leaves — NOT editable cost heads. */
-export const NON_COST_LEAVES = new Set(["PREMIUM", "NEW", "RENEWAL", "CONSULT", "BIZ_SOURCED", "GST"]);
+/** Revenue, what comes off it, and memo leaves — NOT editable cost heads. */
+export const NON_COST_LEAVES = new Set(["PREMIUM", "NEW", "RENEWAL", "CONSULT", "BIZ_SOURCED", "FEES", "GST"]);
 
 /** Editable cost heads (every leaf that is a cost line). */
 export const COST_LEAVES = LEAF_CODES.filter((c) => !NON_COST_LEAVES.has(c));
@@ -132,11 +134,12 @@ export function computeHead(v: Vals): Vals {
   o.NBC = (v.NEW || 0) + (v.RENEWAL || 0);
   o.REV_TOTAL = o.NBC + (v.CONSULT || 0);
   o.NET_REV = o.REV_TOTAL + (v.BIZ_SOURCED || 0);
+  o.NET_FEES = o.NET_REV - (v.FEES || 0);
 
   o.FO_PAY = (v.FO_PAY_FIX || 0) + (v.FO_PAY_VR || 0) + (v.FO_PAY_VJB || 0) + (v.FO_PAY_RI || 0) + (v.FO_PAY_LTIP || 0) + (v.FO_PAY_CAR || 0);
   o.FO_NONPAY = (v.FO_NP_TRAVEL || 0) + (v.FO_NP_OTHER || 0);
   o.FO_TOTAL = o.FO_PAY + o.FO_NONPAY;
-  o.CM1 = o.NET_REV - o.FO_TOTAL;
+  o.CM1 = o.NET_FEES - o.FO_TOTAL;
 
   o.MO_PAY = (v.MO_PAY_FIX || 0) + (v.MO_PAY_VR || 0) + (v.MO_PAY_VJB || 0) + (v.MO_PAY_LTIP || 0) + (v.MO_PAY_CAR || 0);
   o.MO_NONPAY = (v.MO_NP_TRAVEL || 0) + (v.MO_NP_OTHER || 0);
